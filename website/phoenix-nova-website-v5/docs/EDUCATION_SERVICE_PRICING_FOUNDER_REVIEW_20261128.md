@@ -109,3 +109,6 @@ Education 二级页（不是全站首页）不展示价格，首屏 CTA 指向�
 
 ## Founder 最新决议｜副学士／高级文凭本科衔接培养
 100节一年 RMB138,000；200节一年 RMB198,000（保留既有80节雅思1V1＋120节学术辅导）；500节两年 RMB398,000（300节学术辅导＋200节雅思1V1），替代480节，定位香港八大冲刺班，包含书面约定范围内的本科高年级申请服务。首测后制定个案合同目标；GPA 3.0以上（4.0制）、IELTS 6.5以上为培养目标，非确定结果。内部选校梯度：3.0以上八大冲刺，2.5以上重点评估SPEED，2.0以上重点评估香港珠海学院；须按身份、资格、专业与当年官方招生核实，不是官方最低线或保录承诺。城大高年级通常录取CGPA≥3.0且限本地学生：https://www.cityu.edu.hk/admo/faq ；SPEED官方衔接要求：https://www.speed-polyu.edu.hk/admission/entrance-requirement/polyu-speed-articulation-top-up-degree-programmes ；珠海学院：https://www.chuhai.edu.hk/en/associate-degreehigher-diploma 。合同中未达GPA/雅思/录取的补救、退款及具体目标院校责任待核定；不将其他套餐退款规则自动移植。不代写作业或代考，不保证院校决定。Education二级仍无价格，不改支付及历史合同。
+
+## Founder 最新补充｜按入学诊断与目标院校分层
+138,000元/100节/一年：本科启航班，较弱基础，合同目标优先评估香港珠海学院或PolyU SPEED；198,000元/200节/一年：本科菁英班，保留120节学术辅导＋80节雅思1V1，中间档建议以SPEED及适合衔接项目为主，按资格择优冲刺八大；398,000元/500节/两年：香港八大冲刺班，较好基础，GPA 3.0+及IELTS 6.5+培养目标，符合本地生及项目资格的优秀学生可冲刺港前五。首次摸底后确定双方书面目标院校、专业、年级、资格及未达目标的责任。GPA 2.0–2.49珠海、2.5–2.99 SPEED、3.0+八大、3.5+合资格优秀生港前五仅为内部选校建议，非院校门槛。香港身份证不等于本地生资格；官方依据：CityU https://www.cityu.edu.hk/admo/faq；SPEED https://www.speed-polyu.edu.hk/admission/entrance-requirement/polyu-speed-articulation-top-up-degree-programmes；珠海 https://www.chuhai.edu.hk/en/associate-degreehigher-diploma。内地《广告法》第24条禁止教育培训广告对升学、考试或效果作保证性承诺，公开网页不使用保录、保绩点宣传；合同风险共担、补救与退款条款待法律及财务核定。仅修改学术服务三级页及测试，不改支付、历史合同或二级页面。

@@ -187,6 +187,10 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.equal(testIdCount(academic,"academic-package-480"),0,"Superseded leadership lesson count");
     assert.equal(testIdCount(academic,"academic-200-ielts"),1);
     assert.equal(testIdCount(academic,"degree-articulation-diagnostic"),1);
+    assert.equal(testIdCount(academic,"academic-100-target"),1);
+    assert.ok(academic.includes(locale==="zh"?"香港珠海学院或PolyU SPEED":"Hong Kong Chu Hai College or PolyU SPEED"));
+    assert.ok(academic.includes(locale==="zh"?"符合本地生及项目资格":"meeting local-student and programme eligibility"));
+    assert.ok(academic.includes(locale==="zh"?"持香港身份证不等于符合本地生招生资格":"A Hong Kong identity card alone does not establish local-student admissions eligibility"));
     assert.ok(academic.includes("3.0") && academic.includes("6.5"));
     assert.ok(academic.includes(locale==="zh"?"不保证成绩或录取":"grades and admissions are not guaranteed"));
     assert.ok(academic.includes(locale==="zh"?"含80节雅思一对一辅导（一年学习周期内）":"Includes 80 one-to-one IELTS lessons within the one-year study period"));
