@@ -18,6 +18,7 @@ test("bilingual public privacy and consultation routes are present and honest ab
   }
   assert.match(prep, /does not create a client/);
   assert.match(prep, /mailto:nova@phoenixnova.com.cn/);
+  assert.match(prep, /href=\{`\/\$\{locale\}\/terms`\}/, "Consultation preparation must link Terms");
   assert.match(policy, /Assessment answers are not automatically sent to CRM/);
   assert.doesNotMatch(prep, /submission successful|提交成功/i);
 });
