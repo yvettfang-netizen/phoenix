@@ -177,7 +177,7 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(hk.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
     for(const amount of ["39.9","980","19,800"]) assert.ok(fees.includes(amount));
     assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
-    for(const [id,amount] of [["100","138,000"],["300","258,000"],["500","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
+    for(const [id,amount] of [["150","138,000"],["300","258,000"],["500","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
     assert.equal(testIdCount(academic,"academic-500-ielts"),1);
     assert.ok(academic.includes(locale==="zh"?"含200节雅思一对一辅导（两年学习周期内）":"Includes 200 one-to-one IELTS lessons within the two-year study period"));
     assert.ok(academic.includes(locale==="zh"?"共500节":"500 lessons in total"));
@@ -192,7 +192,10 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     for(const target of locale==="zh"?["香港都会大学","香港恒生大学","香港珠海学院","东华学院","香港高等教育科技学院","PolyU SPEED"]:["Hong Kong Metropolitan University","The Hang Seng University of Hong Kong","Hong Kong Chu Hai College","Tung Wah College","THEi","PolyU SPEED"]) assert.ok(academic.includes(target));
     assert.doesNotMatch(academic,/198,000/);
     assert.equal(testIdCount(academic,"degree-articulation-diagnostic"),1);
-    assert.equal(testIdCount(academic,"academic-100-target"),1);
+    assert.equal(testIdCount(academic,"academic-150-target"),1);
+    assert.equal(testIdCount(academic,"academic-package-100"),0,"Superseded launch lesson count");
+    assert.ok(academic.includes(locale==="zh"?"100节个性化学术辅导＋50节雅思一对一，共150节":"100 personalised academic tutoring lessons plus 50 one-to-one IELTS lessons, 150 lessons in total"));
+    assert.ok(academic.includes(locale==="zh"?"一年GPA管理及合同约定范围内的本科衔接申请":"One year of GPA monitoring and degree articulation application support within the agreed contract scope"));
     assert.ok(academic.includes(locale==="zh"?"香港珠海学院或PolyU SPEED":"Hong Kong Chu Hai College or PolyU SPEED"));
     assert.ok(academic.includes(locale==="zh"?"符合本地生及项目资格":"meeting local-student and programme eligibility"));
     assert.ok(academic.includes(locale==="zh"?"持香港身份证不等于符合本地生招生资格":"A Hong Kong identity card alone does not establish local-student admissions eligibility"));
