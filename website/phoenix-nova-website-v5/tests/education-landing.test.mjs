@@ -51,7 +51,7 @@ function assertEducationStructure(html, locale) {
   assert.doesNotMatch(stages, /19,800|39,980|100,000/, "Information navigation has no service prices");
   const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
   for (const slug of ["hk-admissions","overseas-admissions","academic-support","research-collaboration"]) assert.ok(serviceArea.includes('href="/'+locale+'/education/'+slug+'"'), "Missing service route "+slug);
-  assert.doesNotMatch(serviceArea,/19,800|138,000|198,000|398,000|100,000/, "Service overview is price-free");
+  assert.doesNotMatch(serviceArea,/19,800|138,000|258,000|398,000|100,000/, "Service overview is price-free");
   assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
@@ -177,7 +177,7 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(hk.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
     for(const amount of ["39.9","980","19,800"]) assert.ok(fees.includes(amount));
     assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
-    for(const [id,amount] of [["100","138,000"],["200","198,000"],["500","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
+    for(const [id,amount] of [["100","138,000"],["300","258,000"],["500","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
     assert.equal(testIdCount(academic,"academic-500-ielts"),1);
     assert.ok(academic.includes(locale==="zh"?"含200节雅思一对一辅导（两年学习周期内）":"Includes 200 one-to-one IELTS lessons within the two-year study period"));
     assert.ok(academic.includes(locale==="zh"?"共500节":"500 lessons in total"));
@@ -185,7 +185,12 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(academic.includes(locale==="zh"?"另300节个性化学术提升与课程辅导":"300 further personalised academic development and tutoring lessons"));
     assert.equal(testIdCount(academic,"academic-package-400"),0,"Superseded leadership lesson count");
     assert.equal(testIdCount(academic,"academic-package-480"),0,"Superseded leadership lesson count");
-    assert.equal(testIdCount(academic,"academic-200-ielts"),1);
+    assert.equal(testIdCount(academic,"academic-300-ielts"),1);
+    assert.equal(testIdCount(academic,"academic-package-200"),0);
+    assert.equal(testIdCount(academic,"degree-articulation-pathway"),1);
+    assert.ok(academic.includes("345–370") && academic.includes("2+2+1"));
+    for(const target of locale==="zh"?["香港都会大学","香港恒生大学","香港珠海学院","东华学院","香港高等教育科技学院","PolyU SPEED"]:["Hong Kong Metropolitan University","The Hang Seng University of Hong Kong","Hong Kong Chu Hai College","Tung Wah College","THEi","PolyU SPEED"]) assert.ok(academic.includes(target));
+    assert.doesNotMatch(academic,/198,000/);
     assert.equal(testIdCount(academic,"degree-articulation-diagnostic"),1);
     assert.equal(testIdCount(academic,"academic-100-target"),1);
     assert.ok(academic.includes(locale==="zh"?"香港珠海学院或PolyU SPEED":"Hong Kong Chu Hai College or PolyU SPEED"));
@@ -193,8 +198,8 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(academic.includes(locale==="zh"?"持香港身份证不等于符合本地生招生资格":"A Hong Kong identity card alone does not establish local-student admissions eligibility"));
     assert.ok(academic.includes("3.0") && academic.includes("6.5"));
     assert.ok(academic.includes(locale==="zh"?"不保证成绩或录取":"grades and admissions are not guaranteed"));
-    assert.ok(academic.includes(locale==="zh"?"含80节雅思一对一辅导（一年学习周期内）":"Includes 80 one-to-one IELTS lessons within the one-year study period"));
-    assert.ok(academic.includes(locale==="zh"?"另120节个性化学术提升与课程辅导，共200节":"120 further personalised academic development and tutoring lessons, 200 lessons in total"));
+    assert.ok(academic.includes(locale==="zh"?"含80节雅思一对一辅导（两年学习周期内）":"Includes 80 one-to-one IELTS lessons within the two-year study period"));
+    assert.ok(academic.includes(locale==="zh"?"另220节个性化学术提升与课程辅导，共300节":"220 further personalised academic development and tutoring lessons, 300 lessons in total"));
     assert.equal(testIdCount(overseas,"canada-school-partners"),1);
     assert.equal(testIdCount(research,"research-collaboration-service"),1);
     for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","postgraduate","doctoral","global"]) {const html=await get(slug);assert.equal(testIdCount(html,"education-stage-pricing"),0,"Knowledge must not expose service packages");}
