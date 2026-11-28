@@ -179,6 +179,8 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
     for(const [id,amount] of [["150","138,000"],["300","258,000"],["500","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
     assert.equal(testIdCount(academic,"academic-500-ielts"),1);
+    assert.equal(testIdCount(academic,"academic-500-target"),1);
+    assert.ok(academic.includes(locale==="zh"?"高考450–500分（750分制参考）学生的主推培养产品":"Recommended development plan for Gaokao students scoring 450–500"));
     assert.ok(academic.includes(locale==="zh"?"含200节雅思一对一辅导（两年学习周期内）":"Includes 200 one-to-one IELTS lessons within the two-year study period"));
     assert.ok(academic.includes(locale==="zh"?"共500节":"500 lessons in total"));
     assert.doesNotMatch(academic,/128,000/,"Superseded academic launch fee");
