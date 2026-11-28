@@ -60,12 +60,113 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
     JOIN identity.journey_station_reminders reminder ON reminder.reminder_id=intent.notice_id
     WHERE intent.accepted_topic='RENEWAL' AND intent.withdrawn_at IS NULL AND intent.expires_at > clock_timestamp();`);
   assert.deepEqual(JSON.parse(discoveredConsultations()), []);
+
+  // Seed two independent, live consultation receipts through the same
+  // canonical CRM event writer used by the family handoff.  The remaining
+  // rows exercise the SQL-side stale/incorrect-source filters.  None of these
+  // fixtures are production identities or a second CRM model.
+  const consultationFixtures = [
+    { base: 400, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: false, horizon: "LATER" },
+    { base: 440, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: false, horizon: "LATER" },
+    { base: 480, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: true, horizon: "LATER" },
+    { base: 520, topic: "RENEWAL", expiresInMinutes: -1, withdrawn: false, horizon: "LATER" },
+    { base: 560, topic: "DOCUMENT", expiresInMinutes: 60, withdrawn: false, horizon: "TO_REVIEW" },
+  ];
+  const consultationValues = consultationFixtures.map(fixture => {
+    const { base } = fixture;
+    const values = {
+      ...fixture,
+      home: id(base), subject: id(base + 1), principal: id(base + 2), membership: id(base + 3),
+      journeyCase: id(base + 4), episode: id(base + 5), doc: id(base + 6), stay: id(base + 7),
+      reminder: id(base + 8), source: id(24), contract: crmFixture.contract,
+      client: id(base + 12), lead: id(base + 13), link: id(base + 14), consent: id(base + 15),
+      event: id(base + 16), organization,
+    };
+    query(`INSERT INTO core.families(family_id,display_name) VALUES(:'home'::uuid,'Synthetic consultation household');
+      INSERT INTO core.people(person_id,display_name) VALUES(:'subject'::uuid,'Synthetic consultation subject');
+      INSERT INTO auth.principals(principal_id,person_id,principal_kind,status)
+        VALUES(:'principal'::uuid,:'subject'::uuid,'FAMILY','ACTIVE');
+      INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from)
+        VALUES(:'membership'::uuid,:'home'::uuid,:'subject'::uuid,'PRIMARY',clock_timestamp()-interval '1 day');
+      INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status)
+        VALUES(:'journeyCase'::uuid,:'home'::uuid,:'subject'::uuid,'SYNTHETIC_CONSULTATION','UNDER_REVIEW');
+      INSERT INTO identity.journey_episodes(episode_id,identity_case_id,started_on,recorded_by)
+        VALUES(:'episode'::uuid,:'journeyCase'::uuid,(clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date-10,:'principal'::uuid);
+      INSERT INTO docs.documents(document_id,family_id,subject_person_id,data_class,document_kind,retention_until)
+        VALUES(:'doc'::uuid,:'home'::uuid,:'subject'::uuid,'IDENTITY_SENSITIVE','SYNTHETIC_CONSULTATION',clock_timestamp()+interval '1 day');
+      INSERT INTO identity.journey_date_revisions(date_revision_id,identity_case_id,episode_id,date_kind,date_basis,
+        target_on,verification,document_id,verified_by,recorded_by)
+        VALUES(:'stay'::uuid,:'journeyCase'::uuid,:'episode'::uuid,'STAY_EXPIRY','CASE_APPROVAL',
+          (clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date + 365,
+          'VERIFIED',:'doc'::uuid,:'principal'::uuid,:'principal'::uuid);
+      INSERT INTO identity.journey_station_reminders(reminder_id,identity_case_id,episode_id,date_revision_id,date_kind,
+        target_on,offset_days,recipient_principal_id,state,attempt_count,delivered_at)
+        VALUES(:'reminder'::uuid,:'journeyCase'::uuid,:'episode'::uuid,:'stay'::uuid,'STAY_EXPIRY',
+          (clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date + 365,365,:'principal'::uuid,'DELIVERED',1,clock_timestamp());
+      INSERT INTO identity.journey_station_notices(reminder_id,published_at)
+        SELECT :'reminder'::uuid,delivered_at FROM identity.journey_station_reminders WHERE reminder_id=:'reminder'::uuid;
+      INSERT INTO crm.clients(client_id,family_id,client_code,relationship_started_at,created_by_principal_id,updated_by_principal_id)
+        VALUES(:'client'::uuid,:'home'::uuid,concat('SYN_METRICS_',right(:'home',6)),clock_timestamp()-interval '1 day',
+          '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021');
+      INSERT INTO crm.leads(lead_id,lead_source_id,contact_person_id,family_id,lead_status,qualification_status,
+        assigned_principal_id,created_by_principal_id,updated_by_principal_id)
+        VALUES(:'lead'::uuid,:'source'::uuid,:'subject'::uuid,:'home'::uuid,'QUALIFIED','QUALIFIED',NULL,
+          '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021');
+      INSERT INTO crm.lead_identity_links(lead_identity_link_id,lead_id,target_kind,client_id,status,evidence_sha256,
+        linked_by_principal_id,verified_by_principal_id,verified_at)
+        VALUES(:'link'::uuid,:'lead'::uuid,'CLIENT',:'client'::uuid,'VERIFIED',repeat('d',64),
+          '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000022',clock_timestamp());
+      INSERT INTO consent.identity_journey_crm_intents(consent_id,notice_id,recipient_id,lead_id,verified_link_id,
+        source_contract_id,accepted_topic,consent_revision,authorized_at,expires_at,withdrawn_at)
+        VALUES(:'consent'::uuid,:'reminder'::uuid,:'principal'::uuid,:'lead'::uuid,:'link'::uuid,:'contract'::uuid,
+          :'topic', 'IDENTITY_CONSULTATION_V1',clock_timestamp()-interval '2 minutes',
+          clock_timestamp()+make_interval(mins => :'expiresInMinutes'::integer),
+          CASE WHEN :'withdrawn'::boolean THEN clock_timestamp() END);`, values);
+    query(`INSERT INTO identity_journey_test.founder_case_scope(organization_id,case_id)
+      VALUES(:'organization'::uuid,:'journeyCase'::uuid);`, values);
+    return values;
+  });
+
+  const asFamily = (fixture, sql) => {
+    const ticket = query(`SELECT auth.issue_context_ticket(:'principal'::uuid,:'subject'::uuid,:'home'::uuid,
+      'FAMILY',clock_timestamp()+interval '45 seconds',gen_random_uuid(),:'principal'::uuid);`, fixture, "binder");
+    assert.match(ticket, /^[0-9a-f-]{36}$/);
+    return query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid,:'principal'::uuid);
+      ${sql}
+      SELECT auth.clear_context();
+      COMMIT;`, { ...fixture, ticket }, "intake").split(/\r?\n/).filter(Boolean).at(-1);
+  };
+  for (const fixture of consultationValues) {
+    const recorded = asFamily(fixture, `SELECT crm.assert_lead_need(:'event'::uuid,:'lead'::uuid,:'contract'::uuid,
+      'IDENTITY','USER_SELECTED','ASSERT',NULL,NULL,:'consent',repeat('e',64));`);
+    assert.equal(recorded, fixture.event);
+    query(`INSERT INTO identity.journey_crm_handoffs(consent_id,lead_event_id,topic,horizon)
+      VALUES(:'consent'::uuid,:'event'::uuid,:'topic',:'horizon');`, fixture);
+  }
+  const allConsultationCandidates = () => query(`SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'case_id', reminder.identity_case_id, 'lead_event_id', handoff.lead_event_id)), '[]')
+    FROM identity.journey_crm_handoffs handoff
+    JOIN consent.identity_journey_crm_intents intent USING(consent_id)
+    JOIN identity.journey_station_reminders reminder ON reminder.reminder_id=intent.notice_id
+    WHERE reminder.identity_case_id IN (SELECT case_id FROM identity_journey_test.founder_case_scope
+      WHERE organization_id=:'organization'::uuid);`, { organization });
+  const consultationAllowlist = JSON.parse(allConsultationCandidates());
+  assert.deepEqual(new Set(consultationAllowlist.map(entry => entry.lead_event_id)),
+    new Set([crmFixture.event, ...consultationValues.map(fixture => fixture.event)]));
+  const firstConsultation = consultationValues[0];
+  const otherCase = id(417);
+  query(`INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status)
+    VALUES(:'otherCase'::uuid,:'home'::uuid,:'subject'::uuid,'SYNTHETIC_OTHER_CONSULTATION','UNDER_REVIEW');
+    INSERT INTO identity_journey_test.founder_case_scope VALUES(:'organization'::uuid,:'otherCase'::uuid);`,
+  { ...firstConsultation, otherCase });
   const allowed = { role: "FOUNDER", domain: "IDENTITY", purpose: "IDENTITY_RENEWAL_SUMMARY", organizationId: organization,
     expiresAt: Date.now() + 60_000, policy: { revision: "synthetic-policy-v1", minimumHouseholds: 2 } };
   let approved = allowed;
   let revoked = false;
   let hasData = true;
   let badProvider = false;
+  let useOtherCase = false;
   const audits = [];
   const provider = {
     async bind() {
@@ -75,11 +176,13 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
         async assertCurrent() { return !revoked; },
         async recordAudit(_, phase) { audits.push(phase); },
         async readAggregates(k) {
+          const consultations = useOtherCase ? consultationAllowlist.map(entry => entry.lead_event_id === firstConsultation.event
+            ? { ...entry, case_id: otherCase } : entry) : consultationAllowlist;
           const data = JSON.parse(query(`SELECT identity.founder_renewal_metrics(:'organization'::uuid,
             ARRAY(SELECT case_id FROM identity_journey_test.founder_case_scope
               WHERE organization_id=:'organization'::uuid AND :'hasData'::boolean),
             :'consultations'::jsonb, :'projects'::jsonb, :'k'::integer);`,
-          { organization, hasData, k, consultations: discoveredConsultations(), projects: JSON.stringify(duplicateServiceLinks) }));
+          { organization, hasData, k, consultations: JSON.stringify(consultations), projects: JSON.stringify(duplicateServiceLinks) }));
           if (badProvider) data.metrics.verifiedRenewalDates = 1;
           return { ...data, internalCaseIds: [recipient.caseId], leadIds: [crmFixture.lead] };
         },
@@ -105,10 +208,17 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   assert.deepEqual(Object.keys(data.metrics).sort(), [...identityRenewalMetricKeys].sort());
   assert.deepEqual(data.metrics, {
     dueWithin90Days: 2, dueIn91To180Days: 2, datesToVerify: 2, reminderFailures: 2,
-    authorizedRenewalConsultations: null, unassignedIdentityLeads: null, renewalServicesInProgress: null,
+    authorizedRenewalConsultations: 2, unassignedIdentityLeads: 2, renewalServicesInProgress: null,
     renewalServicesCompleted: null, verifiedRenewalDates: null, serviceExceptions: null,
   });
   assert.deepEqual(audits, ["ATTEMPT", "PREPARED"]);
+  useOtherCase = true;
+  const mismatched = await read();
+  assert.equal(mismatched.status, 200);
+  const { metrics: mismatchedMetrics } = await mismatched.json();
+  assert.equal(mismatchedMetrics.authorizedRenewalConsultations, null);
+  assert.equal(mismatchedMetrics.unassignedIdentityLeads, null);
+  useOtherCase = false;
   hasData = false;
   assert.deepEqual(await (await read()).json(), { status: "NO_DATA" });
   hasData = true;
@@ -117,7 +227,10 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   badProvider = false;
   revoked = true;
   assert.equal((await read()).status, 403);
-  assert.equal(query(`SELECT has_function_privilege('phoenix_canonical_app',
-    'identity.founder_renewal_metrics(uuid,uuid[],jsonb,jsonb,integer)', 'EXECUTE');`), "f");
-  console.log("PASS scoped Founder summary of linked renewal, 90/180 boundaries, no sales conversion, small household cohorts suppressed");
+  assert.equal(query(`SELECT bool_and(NOT has_function_privilege(role_name,
+    'identity.founder_renewal_metrics(uuid,uuid[],jsonb,jsonb,integer)', 'EXECUTE')) FROM unnest(ARRAY[
+      'phoenix_canonical_app','phoenix_canonical_reader','phoenix_canonical_service_workbench',
+      'phoenix_identity_journey_crm_read','phoenix_identity_journey_crm_conversion'
+    ]::name[]) role_name;`), "t");
+  console.log("PASS scoped Founder summary: 90/180 boundaries, current renewal consent, exact case, no sales conversion, small household cohorts suppressed");
 }

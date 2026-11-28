@@ -51,9 +51,29 @@ BEGIN
     JOIN scoped s ON s.identity_case_id = allowed.case_id
     JOIN crm.lead_events need ON need.lead_event_id = allowed.lead_event_id
       AND need.need_subject_person_id = s.subject_person_id AND need.need_domain = 'IDENTITY'
-      AND need.need_assertion_kind = 'USER_SELECTED' AND need.event_kind IN ('NEED_ASSERTED','NEED_SUPERSEDED')
+      AND need.need_assertion_kind = 'USER_SELECTED' AND need.event_kind = 'NEED_ASSERTED'
     JOIN crm.leads lead ON lead.lead_id = need.lead_id AND lead.family_id = s.family_id AND lead.lead_status <> 'MERGED'
-    WHERE NOT EXISTS (SELECT 1 FROM crm.lead_events newer WHERE newer.need_supersedes_event_id = need.lead_event_id)
+    JOIN identity.journey_crm_handoffs handoff ON handoff.lead_event_id = need.lead_event_id AND handoff.topic = 'RENEWAL'
+    JOIN consent.identity_journey_crm_intents intent ON intent.consent_id = handoff.consent_id
+      AND intent.accepted_topic = handoff.topic AND intent.lead_id = lead.lead_id
+      AND intent.source_contract_id = need.acquisition_contract_id
+      AND need.source_event_ref = intent.consent_id::text AND intent.recipient_id = need.asserted_by_principal_id
+    JOIN identity.journey_station_notices notice ON notice.reminder_id = intent.notice_id
+    JOIN identity.journey_station_reminders reminder ON reminder.reminder_id = notice.reminder_id
+      AND reminder.identity_case_id = s.identity_case_id AND reminder.recipient_principal_id = intent.recipient_id
+      AND reminder.state = 'DELIVERED'
+    JOIN auth.principals recipient ON recipient.principal_id = intent.recipient_id
+      AND recipient.person_id = s.subject_person_id AND recipient.principal_kind = 'FAMILY' AND recipient.status = 'ACTIVE'
+    JOIN crm.lead_identity_links link ON link.lead_identity_link_id = intent.verified_link_id
+      AND link.lead_id = lead.lead_id AND link.target_kind = 'CLIENT'
+      AND link.status = 'VERIFIED' AND link.revoked_at IS NULL
+    JOIN crm.clients client ON client.client_id = link.client_id AND client.family_id = s.family_id
+      AND client.lifecycle_status IN ('ACTIVE','PAUSED')
+    WHERE intent.withdrawn_at IS NULL AND intent.authorized_at <= clock_timestamp() AND intent.expires_at > clock_timestamp()
+      AND EXISTS (SELECT 1 FROM core.family_memberships membership WHERE membership.family_id = s.family_id
+        AND membership.person_id = s.subject_person_id AND membership.valid_from <= clock_timestamp()
+        AND (membership.valid_until IS NULL OR membership.valid_until > clock_timestamp()))
+      AND NOT EXISTS (SELECT 1 FROM crm.lead_events newer WHERE newer.need_supersedes_event_id = need.lead_event_id)
   ), project_rows AS MATERIALIZED (
     SELECT DISTINCT s.family_id, project.service_project_id, project.project_status
     FROM jsonb_to_recordset(p_projects) AS allowed(case_id uuid, project_id uuid)
