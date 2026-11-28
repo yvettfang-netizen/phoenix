@@ -331,6 +331,7 @@ revokeStationAuthorization();
 const verifyRenewalReview = await verifyServiceChain({ query, recipient, crmFixture });
 
 let timelineBrowser;
+let renewalBrowser;
 let residenceBrowser;
 let officialTravelBrowser;
 let memberProfileBrowser;
@@ -344,8 +345,9 @@ if (process.env.IDENTITY_BROWSER_EVIDENCE_DIR) {
   const { verifyFamilyInboxBrowser, verifyFamilyTimelineBrowser, verifyFamilyResidenceBrowser,
     verifyOfficialTravelBrowser, verifyFamilyMemberProfileBrowser, verifyFamilyMemberResidenceBrowser,
     verifyIdentityReviewPlanningBrowser, verifyOpenEndedIdentityBrowser, verifySponsorshipBrowser,
-    verifyAdultDelegationBrowser, verifyDelegationManagementBrowser } = await import("./verify-browser.mjs");
+    verifyAdultDelegationBrowser, verifyDelegationManagementBrowser, verifyRenewalWorkbenchBrowser } = await import("./verify-browser.mjs");
   timelineBrowser = verifyFamilyTimelineBrowser;
+  renewalBrowser = verifyRenewalWorkbenchBrowser;
   residenceBrowser = verifyFamilyResidenceBrowser;
   officialTravelBrowser = verifyOfficialTravelBrowser;
   memberProfileBrowser = verifyFamilyMemberProfileBrowser;
@@ -399,7 +401,7 @@ function setRenewalNoticeAuthorization(active) {
 }
 setRenewalNoticeAuthorization(true);
 const timeline = await verifyTimeline({
-  query, recipient, authConfig, browser: timelineBrowser,
+  query, recipient, authConfig, browser: timelineBrowser, renewalBrowser,
   async onRenewal() {
     verifyRenewalReview();
     const nextNotice = "01910000-0000-7000-8100-000000000057";

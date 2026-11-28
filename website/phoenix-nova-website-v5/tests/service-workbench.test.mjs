@@ -37,6 +37,16 @@ test('unknown or sensitive fields fail the response contract rather than becomin
   }
  }finally{globalThis.fetch=original;}
 });
+test('identity renewal review is GET-only and validates its exact bounded DTO',async()=>{
+ const original=globalThis.fetch,project='01920000-0000-7000-8000-000000000137',resource='projects/'+project+'/renewal-review';let calls=0;
+ try{
+  globalThis.fetch=async(_url,options)=>{calls++;assert.equal(options.method,'GET');return Response.json({schemaVersion:'workbench-renewal-review.v1',projectId:project,revision:1,tasks:[]});};
+  const ok=await handleServiceWorkbench(request(resource),env,'development',resource);assert.equal(ok.status,200);assert.equal(ok.headers.get('cache-control'),'private, no-store');assert.deepEqual(await ok.json(),{schemaVersion:'workbench-renewal-review.v1',projectId:project,revision:1,tasks:[]});
+  const post=await handleServiceWorkbench(request(resource,{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'}),env,'development',resource);assert.equal(post.status,405);assert.equal(calls,1);
+  globalThis.fetch=async()=>Response.json({schemaVersion:'workbench-renewal-review.v1',projectId:'01920000-0000-7000-8000-000000000138',revision:1,tasks:[]});
+  const invalid=await handleServiceWorkbench(request(resource),env,'development',resource);assert.equal(invalid.status,503);
+ }finally{globalThis.fetch=original;}
+});
 test('untrusted upstream origins and unauthorized redirects are not followed',async()=>{
  const original=globalThis.fetch;let calls=0;try{globalThis.fetch=async()=>{calls++;return new Response(null,{status:302,headers:{location:'https://external.invalid'}});};
  assert.equal((await handleServiceWorkbench(request(),{...env,SERVICE_WORKBENCH_API_ORIGIN:'https://external.invalid'},'development','projects')).status,503);assert.equal(calls,0);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { handleIdentityTimeline, identityTimelinePath } from "../../../../website/phoenix-nova-website-v5/lib/identity-journey-timeline.ts";
 
-export async function verifyTimeline({ query, recipient, authConfig, browser, onRenewal }) {
+export async function verifyTimeline({ query, recipient, authConfig, browser, renewalBrowser, onRenewal }) {
   const renewalSql = readFileSync(new URL("./verify-renewal.sql", import.meta.url), "utf8");
   const checksMarker = "-- RENEWAL_COMMITTED_CHECKS";
   const checks = renewalSql.indexOf(checksMarker);
@@ -54,6 +54,15 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
     assert.match(ticket, /^[0-9a-f-]{36}$/, "binder issued Advisor ticket");
     return ticket;
   };
+  const readRenewal = (projectId = project) => {
+    const output = query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
+      SELECT identity.read_journey_workbench_renewals(:'projectId'::uuid)::text AS renewal_read \gset
+      SELECT auth.clear_context();
+      SELECT :'renewal_read';
+      COMMIT;`, { ticket: issueAdvisorTicket(), advisorPrincipal, projectId }, "renewal");
+    return JSON.parse(output.split(/\r?\n/).filter(Boolean).at(-1));
+  };
   const runRenewalBridge = (event, revision, taskId = reviewTask, projectId = project) => {
     const ticket = issueAdvisorTicket();
     const output = query(`BEGIN;
@@ -80,6 +89,18 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   const beforeStale = staleSnapshot();
   assert.ok(beforeStale.includes(pastToken), "the pre-renewal lease is captured");
   const revision = Number(workbenchRevision);
+  assert.equal(query(`SELECT has_function_privilege('phoenix_canonical_app',
+    'identity.read_journey_workbench_renewals(uuid)', 'EXECUTE');`), "f");
+  assert.deepEqual(JSON.parse(query(`SELECT identity.read_journey_workbench_renewals(:'project'::uuid);`,
+    { project }, "renewal")), { status: "DENY" }, "a renewal LOGIN still requires a bound Advisor context");
+  assert.deepEqual(readRenewal("01910000-0000-7000-8100-000000000098"), { status: "DENY" });
+  const reviewResponse = (version, ready) => ({ status: "ALLOW", data: {
+    schemaVersion: "workbench-renewal-review.v1", projectId: project, revision: version,
+    tasks: [{ taskId: reviewTask, ready }],
+  } });
+  const readyReview = readRenewal();
+  assert.deepEqual(readyReview, reviewResponse(revision, true), "only minimal task readiness is returned for the assigned Advisor");
+  await renewalBrowser?.({ review: readyReview.data, advisorPrincipal });
   assert.deepEqual(runRenewalBridge(staleEvent, revision, "01910000-0000-7000-8100-000000000110"),
     { status: "DENY" }, "the typed command cannot use another Workbench task");
   assert.deepEqual(runRenewalBridge(staleEvent, revision, reviewTask, "01910000-0000-7000-8100-000000000098"),
@@ -91,6 +112,7 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   const result = { taskId: reviewTask, eventId: reviewEvent, revision: revision + 1 };
   assert.deepEqual(runRenewalBridge(reviewEvent, revision), { status: "ALLOW", result, replayed: false },
     "renewal LOGIN commits and returns only the Workbench receipt");
+  assert.deepEqual(readRenewal(), reviewResponse(revision + 1, false), "the completed task cannot be confirmed again");
   assert.deepEqual(runRenewalBridge(replayEvent, revision), { status: "ALLOW", result, replayed: true },
     "renewal LOGIN replays the original receipt without producing a second result");
   assert.equal(query(`SELECT published_at::text FROM identity.journey_station_notices

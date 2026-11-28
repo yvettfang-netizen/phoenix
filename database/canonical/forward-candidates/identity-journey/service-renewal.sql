@@ -260,9 +260,80 @@ BEGIN
 END
 $fn$;
 
+-- Minimal, read-only staff projection. The write still locks the same task,
+-- evidence and authority in its own transaction before making any changes.
+CREATE FUNCTION identity.read_journey_workbench_renewals(p_project uuid) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog
+AS $fn$
+DECLARE
+  revision integer;
+  tasks jsonb;
+BEGIN
+  IF auth.current_channel() IS DISTINCT FROM 'ADVISOR' OR auth.write_context_is_live() IS NOT TRUE
+  THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  SELECT w.revision INTO revision FROM service.projects p JOIN service.workbench_settings w USING (service_project_id)
+    WHERE p.service_project_id=p_project AND p.family_id=auth.current_family_id()
+      AND p.primary_domain='IDENTITY' AND p.project_status='ACTIVE'
+      AND service.workbench_writer(p_project) AND service.workbench_opened(p_project)
+      AND NOT EXISTS (SELECT 1 FROM service.project_domains x
+        WHERE x.service_project_id=p_project AND x.business_domain='HEALTH');
+  IF NOT FOUND THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object('taskId',t.task_id,'ready',
+    t.task_status='IN_PROGRESS' AND EXISTS (
+      SELECT 1 FROM identity.journey_renewal_attestations a
+      JOIN identity.journey_date_revisions r ON r.date_revision_id=a.prior_revision_id
+      JOIN identity.journey_episodes episode ON episode.episode_id=r.episode_id
+        AND episode.identity_case_id=r.identity_case_id AND episode.ended_before IS NULL
+      JOIN identity.cases c ON c.identity_case_id=r.identity_case_id
+      JOIN identity.external_facts f ON f.fact_id=a.decision_id AND f.identity_case_id=c.identity_case_id
+      JOIN docs.document_versions v ON v.version_id=a.document_version_id
+      JOIN docs.documents d ON d.document_id=v.document_id AND d.family_id=c.family_id
+        AND d.subject_person_id=c.subject_person_id AND d.data_class='IDENTITY_SENSITIVE'
+      JOIN service.project_subjects s ON s.service_project_id=p_project AND s.family_id=c.family_id
+        AND s.subject_person_id=c.subject_person_id AND s.data_scope='IDENTITY'
+      JOIN core.family_memberships m ON m.family_id=c.family_id AND m.person_id=c.subject_person_id
+      JOIN service.projects project ON project.service_project_id=p_project
+      JOIN identity.journey_crm_service_links origin ON origin.deal_id=project.deal_id
+      JOIN crm.consultations cc ON cc.consultation_id=origin.consultation_id AND cc.client_id=project.client_id
+        AND cc.family_id=c.family_id AND cc.subject_person_id=c.subject_person_id
+      JOIN crm.lead_events need ON need.lead_event_id=origin.lead_event_id AND need.lead_id=cc.lead_id
+        AND need.need_subject_person_id=c.subject_person_id
+      JOIN identity.journey_crm_handoffs handoff ON handoff.lead_event_id=origin.lead_event_id
+      JOIN consent.identity_journey_crm_intents intent ON intent.consent_id=handoff.consent_id
+        AND intent.lead_id=cc.lead_id AND intent.verified_link_id=origin.verified_link_id
+      JOIN identity.journey_station_notices notice ON notice.reminder_id=intent.notice_id
+      JOIN identity.journey_station_reminders reminder ON reminder.reminder_id=notice.reminder_id
+        AND reminder.identity_case_id=c.identity_case_id AND reminder.episode_id=r.episode_id
+      WHERE a.review_task_id=t.task_id AND a.verified_by=auth.current_principal_id()
+        AND a.verified_at<=clock_timestamp() AND f.fact_kind='DECISION' AND f.observed_at<=a.verified_at
+        AND d.withdrawn_at IS NULL AND d.retention_until>clock_timestamp() AND v.created_at<=a.verified_at
+        AND r.date_kind='STAY_EXPIRY' AND r.date_basis='CASE_APPROVAL' AND r.verification='VERIFIED'
+        AND a.verified_target_on>r.target_on AND scope.subject_person_id=c.subject_person_id
+        AND s.status='ACTIVE' AND s.valid_from<=clock_timestamp() AND (s.valid_until IS NULL OR s.valid_until>clock_timestamp())
+        AND m.valid_from<=clock_timestamp() AND (m.valid_until IS NULL OR m.valid_until>clock_timestamp())
+        AND identity.can_record_official_fact(c.identity_case_id,c.subject_person_id)
+        AND NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions newer
+          WHERE newer.supersedes_id=r.date_revision_id OR (newer.official_fact_id=a.decision_id AND newer.date_kind='STAY_EXPIRY'))
+        AND NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions head
+          WHERE head.identity_case_id=c.identity_case_id AND head.episode_id=r.episode_id
+            AND head.date_kind='STAY_EXPIRY' AND head.verification='VERIFIED' AND head.date_revision_id<>r.date_revision_id
+            AND NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions successor WHERE successor.supersedes_id=head.date_revision_id))
+    )) ORDER BY t.task_id), '[]'::jsonb) INTO tasks
+  FROM service.tasks t JOIN service.workbench_task_scope scope USING (task_id)
+  WHERE t.service_project_id=p_project AND t.task_type='IDENTITY_RENEWAL_RESULT_REVIEW'
+    AND t.assigned_principal_id=auth.current_principal_id() AND scope.audience='STAFF';
+
+  RETURN jsonb_build_object('status','ALLOW','data',jsonb_build_object(
+    'schemaVersion','workbench-renewal-review.v1','projectId',p_project,'revision',revision,'tasks',tasks));
+END
+$fn$;
+
 REVOKE ALL ON FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
   identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
   identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[]),
+  identity.read_journey_workbench_renewals(uuid),
   identity.guard_journey_renewal_review_completion()
   FROM PUBLIC, phoenix_canonical_app, phoenix_canonical_reader, phoenix_canonical_service_workbench;
 COMMIT;

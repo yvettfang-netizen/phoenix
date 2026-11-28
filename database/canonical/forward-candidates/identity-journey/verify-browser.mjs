@@ -16,8 +16,14 @@ async function bundleFamilyCenter(view) {
       resolveDir: website,
       contents: `
         import { createRoot } from "react-dom/client";
-        import { FamilyCenterV2 } from "./components/family-center-v2";
         const locale = location.pathname.startsWith("/zh") ? "zh" : "en";
+        ${view === "renewal-workbench" ? `
+        import { ServiceWorkbench } from "./components/service-workbench";
+        document.documentElement.lang = locale;
+        createRoot(document.getElementById("root")).render(
+          <ServiceWorkbench locale={locale} projectId={location.pathname.split("/").at(-1)} />
+        );` : `
+        import { FamilyCenterV2 } from "./components/family-center-v2";
         document.documentElement.lang = locale;
         createRoot(document.getElementById("root")).render(
           <FamilyCenterV2 locale={locale} account workbench
@@ -27,7 +33,7 @@ async function bundleFamilyCenter(view) {
             identityReviewPlanning={${view === "review-planning" || view === "delegated-profile"}}
             identityDelegationManagement={${view === "delegation-management"}}
             identityStationConsent={${view === "station-consent"}} />
-        );`,
+        );`}`,
     },
     bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", jsx: "automatic",
     alias: { "@": website },
@@ -48,12 +54,14 @@ async function bundleFamilyCenter(view) {
   return result.outputFiles[0].text;
 }
 
-async function withFamilyView({ handle, apiPath, view, secondary }, verify) {
+async function withFamilyView({ handle, apiPath, view, secondary, workbenchProject }, verify) {
   const output = process.env.IDENTITY_BROWSER_EVIDENCE_DIR;
   await mkdir(output, { recursive: true });
   const { chromium } = await import(pathToFileURL(join(process.env.PLAYWRIGHT_MODULE, "index.mjs")).href);
   const bundle = await bundleFamilyCenter(view);
-  const css = (await Promise.all(["family-center-v2.css", "family-service-center-panels.css", "family-service-overview.css"]
+  const styles = workbenchProject ? ["service-workbench.css"]
+    : ["family-center-v2.css", "family-service-center-panels.css", "family-service-overview.css"];
+  const css = (await Promise.all(styles
     .map(file => readFile(join(website, "components", file), "utf8")))).join("\n");
   const publicRoot = resolve(website, "public");
   const sessionCookie = "synthetic-identity-inbox";
@@ -85,7 +93,8 @@ async function withFamilyView({ handle, apiPath, view, secondary }, verify) {
         const type = asset.endsWith(".png") ? "image/png" : asset.endsWith(".svg") ? "image/svg+xml" : "image/jpeg";
         return send(200, await readFile(asset), type);
       }
-      if (!/^\/(en|zh)\/family-center$/.test(url.pathname)) return send(404, "", "text/plain");
+      const route = workbenchProject ? `/my-services/${workbenchProject}` : "/family-center";
+      if (![`/en${route}`, `/zh${route}`].includes(url.pathname)) return send(404, "", "text/plain");
       return send(200, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Family OS synthetic browser acceptance</title><link rel="stylesheet" href="/assets/identity-inbox.css"></head>
         <body><div id="root"></div><script src="/assets/identity-inbox.js"></script></body></html>`, "text/html; charset=utf-8");
@@ -101,11 +110,13 @@ async function withFamilyView({ handle, apiPath, view, secondary }, verify) {
   let browser;
   try {
     browser = await chromium.launch();
-    const pageFor = async (locale, width) => {
+    const pageFor = async (locale, width, prepare) => {
       const context = await browser.newContext({ viewport: { width, height: 940 }, locale, timezoneId: "Europe/London" });
       await context.addCookies([{ name: "inbox", value: sessionCookie, url: origin, httpOnly: true, sameSite: "Lax" }]);
       const page = await context.newPage();
-      await page.goto(`${origin}/${locale}/family-center`);
+      await prepare?.(page);
+      const route = workbenchProject ? `/my-services/${workbenchProject}#tasks` : "/family-center";
+      await page.goto(`${origin}/${locale}${route}`);
       return page;
     };
     await verify({ pageFor, output });
@@ -114,6 +125,69 @@ async function withFamilyView({ handle, apiPath, view, secondary }, verify) {
     server.closeAllConnections();
     await new Promise(done => server.close(done));
   }
+}
+
+export async function verifyRenewalWorkbenchBrowser({ review, advisorPrincipal }) {
+  const { projectId, revision, tasks: [{ taskId }] } = review;
+  await withFamilyView({ view: "renewal-workbench", workbenchProject: projectId }, async ({ pageFor, output }) => {
+    for (const [locale, width, staff] of [["zh", 1440, true], ["en", 390, true], ["en", 390, false]]) {
+      let stage = "waiting";
+      let readCount = 0;
+      const submissions = [];
+      const page = await pageFor(locale, width, page => page.route("**/api/service-workbench/**", async route => {
+        const path = new URL(route.request().url()).pathname;
+        const taskStatus = stage === "done" ? "COMPLETED" : "IN_PROGRESS";
+        const currentRevision = stage === "done" ? revision + 1 : revision;
+        if (path.endsWith("/commands")) {
+          submissions.push(route.request().postDataJSON());
+          assert.ok(route.request().headers()["idempotency-key"]);
+          stage = "done";
+          return route.fulfill({ json: { status: "ALLOW" } });
+        }
+        if (path.endsWith("/renewal-review")) {
+          readCount++;
+          return route.fulfill({ json: { ...review, revision: currentRevision, tasks: [{ taskId, ready: stage === "ready" }] } });
+        }
+        if (path.endsWith("/catalogue")) return route.fulfill({ json: { items: [] } });
+        return route.fulfill({ json: {
+          schemaVersion: "service-workbench.v1", project: { id: projectId, code: "TEST_RENEWAL", title: "Synthetic renewal project",
+            scope: "Isolated verification", domain: "IDENTITY", status: "ACTIVE", stage: "DISCOVERY", opened: true, template: "GENERAL",
+            staff, write: staff, manage: false, clinicalEnabled: false, viewerPrincipalId: advisorPrincipal, revision: currentRevision },
+          subjects: [], team: [], milestones: [], applications: [], materials: [], deliverables: [], messages: [], events: [],
+          tasks: staff ? [{ id: taskId, title: "Synthetic renewal review", priority: "MEDIUM", status: taskStatus,
+            dueAt: null, assignee: advisorPrincipal, audience: "STAFF" }] : [], commercial: { availability: "NOT_AUTHORIZED" },
+        } });
+      }));
+      const zh = locale === "zh";
+      await page.getByRole("heading", { name: zh ? "项目待办" : "Project tasks" }).waitFor();
+      const begin = page.getByRole("button", { name: zh ? "开始复核" : "Start review", exact: true });
+      const confirm = page.getByRole("button", { name: zh ? "确认提交复核" : "Confirm review", exact: true });
+      if (!staff) {
+        assert.equal(readCount, 0);
+        assert.equal(await begin.count(), 0);
+      } else {
+        await page.getByText(zh ? "当前续签任务仍在等待受控证据，暂不可复核。" :
+          "The renewal task is waiting for controlled evidence and is not ready for review.", { exact: true }).waitFor();
+        assert.equal(await begin.count(), 0);
+        assert.equal(await page.getByRole("button", { name: zh ? "完成待办" : "Complete task", exact: true }).count(), 0);
+        stage = "ready";
+        await page.getByRole("button", { name: zh ? "刷新资料" : "Refresh", exact: true }).click();
+        await begin.click();
+        assert.deepEqual(submissions, [], "starting review has no write side effect");
+        await page.getByRole("button", { name: zh ? "返回" : "Back", exact: true }).click();
+        assert.equal(await confirm.count(), 0);
+        await begin.click();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.screenshot({ path: join(output, `renewal-workbench-${locale}-${width}.png`), fullPage: true });
+        await confirm.click();
+        await page.getByText(zh ? "已保存，正在显示数据库最新记录。" :
+          "Saved. Showing the latest database records.", { exact: true }).waitFor();
+        assert.deepEqual(submissions, [{ kind: "IDENTITY_RENEWAL_COMPLETE", payload: { taskId, revision } }]);
+      }
+      await page.context().close();
+    }
+  });
+  console.log("PASS Chromium staff renewal waiting, confirmation, minimal write payload and family exclusion");
 }
 
 export async function verifyFamilyInboxBrowser({ handle, noticePath, revokeGrant, receiptCount }) {

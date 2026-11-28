@@ -429,6 +429,11 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   // the attestation exists. Use the revision returned after IN_PROGRESS so
   // this is a same-revision authorization test, not VERSION_CONFLICT.
   const reviewCurrentRevision = startedSnapshot.project.revision;
+  const readinessBeforeAttestation = JSON.parse(invoke("renewal", `SELECT identity.read_journey_workbench_renewals(:'project'::uuid);`));
+  assert.deepEqual(readinessBeforeAttestation, { status: "ALLOW", data: {
+    schemaVersion: "workbench-renewal-review.v1", projectId: vars.project, revision: reviewCurrentRevision,
+    tasks: [{ taskId: reviewTask, ready: false }],
+  } }, "the assigned task is visible but cannot be confirmed until official evidence is attested");
   const genericReviewCompletionEvent = id(165);
   const genericReviewCompletion = JSON.parse(invoke("advisor", `SELECT service.workbench_command(
       :'project'::uuid,'TASK_STATUS',:'body'::jsonb,:'key',:'eventId'::uuid);`, {

@@ -14,6 +14,12 @@ export interface WorkbenchSnapshot{
  commercial:{availability:string;events?:{kind:string;reference:string;source:string;at:string}[]}
 }
 export interface CatalogueItem{institutionId:string;institution:string;programId:string;program:string}
+export interface WorkbenchRenewalReview{
+ schemaVersion:"workbench-renewal-review.v1";
+ projectId:string;
+ revision:number;
+ tasks:{taskId:string;ready:boolean}[];
+}
 
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const keys=(x:unknown,list:string)=>object(x)&&Object.keys(x).sort().join(",")===list.split(",").sort().join(",");
@@ -42,6 +48,13 @@ export function validWorkbenchResponse(resource:string,value:unknown):boolean{
  if(!object(value))return false;
  if(resource==="projects")return keys(value,"schemaVersion,items")&&value.schemaVersion==="service-project-list.v1"&&rows(value.items,"id,title,domain,status,stage,opened,template")&&(value.items as Record<string,unknown>[]).every(r=>typedScalars(r)&&domains.includes(String(r.domain)));
  if(resource==="catalogue")return keys(value,"items")&&rows(value.items,"institutionId,institution,programId,program")&&(value.items as unknown[]).every(typedScalars);
+ if(resource.endsWith("/renewal-review")){
+  if(!keys(value,"projectId,revision,schemaVersion,tasks")||value.schemaVersion!=="workbench-renewal-review.v1"||
+    !uuid(value.projectId)||value.projectId!==resource.split("/")[1]||!Number.isSafeInteger(value.revision)||Number(value.revision)<1||
+    !rows(value.tasks,"taskId,ready"))return false;
+  const tasks=value.tasks as Record<string,unknown>[];
+  return new Set(tasks.map(task=>task.taskId)).size===tasks.length&&tasks.every(task=>uuid(task.taskId)&&typeof task.ready==="boolean");
+ }
  if(resource.endsWith("/commands")||resource.endsWith("/materials"))return keys(value,"status,result,replayed")&&value.status==="ALLOW"&&typeof value.replayed==="boolean"&&object(value.result)&&typedScalars(value.result)&&uuid(value.result.eventId)&&Number.isSafeInteger(value.result.revision)&&Object.keys(value.result).every(k=>["revision","eventId","applicationId","taskId","documentId","versionId","messageId","deliverableId","fromStatus","toStatus","action","outcome","previousOutcome","compensatesEventId","compensationReason"].includes(k));
  if(!keys(value,"schemaVersion,project,subjects,team,milestones,tasks,applications,materials,deliverables,messages,events,commercial")||value.schemaVersion!=="service-workbench.v1")return false;
  if(!keys(value.project,"id,code,title,domain,status,stage,scope,template,revision,opened,staff,write,manage,clinicalEnabled,viewerPrincipalId"))return false;

@@ -228,8 +228,13 @@ ALTER FUNCTION identity.complete_journey_workbench_renewal(uuid,uuid,integer,uui
   SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 ALTER FUNCTION identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])
   OWNER TO phoenix_identity_journey_renewal_executor;
+ALTER FUNCTION identity.read_journey_workbench_renewals(uuid)
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION identity.read_journey_workbench_renewals(uuid)
+  OWNER TO phoenix_identity_journey_renewal_executor;
 GRANT EXECUTE ON FUNCTION identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
   identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
-  identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])
+  identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[]),
+  identity.read_journey_workbench_renewals(uuid)
   TO phoenix_identity_journey_renewal;
 COMMIT;

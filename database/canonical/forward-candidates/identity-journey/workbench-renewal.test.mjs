@@ -21,6 +21,7 @@ const familyId = '66666666-6666-7666-8666-666666666666'
 const ticket = randomUUID()
 const credentials = Object.fromEntries(['staff', 'customer', 'mixed'].map(profile =>
   [profile, 'Bearer ' + randomBytes(32).toString('base64url')]))
+const reviewData = { schemaVersion: 'workbench-renewal-review.v1', projectId, revision: 7, tasks: [{ taskId, ready: true }] }
 
 const allowSnapshot = (identity, overrides = {}) => ({
   status: 'ALLOW',
@@ -91,6 +92,7 @@ function makeHarness(load, options = {}) {
     released: 0,
     genericCalls: 0,
     writerCalls: [],
+    readerCalls: [],
     snapshot: undefined,
     identity: identityFor(options.profile ?? 'STAFF', options.channel),
     safetyCalls: []
@@ -124,6 +126,12 @@ function makeHarness(load, options = {}) {
       return { status: 'ALLOW', replayed: Boolean(options.replayed), result: { eventId, taskId: input.taskId, revision: input.revision + 1, privateField: 'must-not-escape' } }
     }
   }
+  if (options.reader !== false) {
+    deps.readIdentityRenewal = async (identity, scopedProject) => {
+      state.readerCalls.push({ identity, projectId: scopedProject })
+      return options.readResult ?? { status: 'ALLOW', data: reviewData }
+    }
+  }
   const workbench = createServiceWorkbench(deps)
   const server = createAppServer({ serviceWorkbench: workbench })
   return { state, server }
@@ -154,6 +162,41 @@ async function command(origin, body, { token = credentials.staff, marker } = {})
   })
   return { status: response.status, body: await response.json() }
 }
+
+test('renewal review is private, exact and tied to the authorized snapshot revision', async () => {
+  const require = createRequire(pathToFileURL(servicePath))
+  const load = { ...require(errorsPath), ...require(servicePath), ...require(appPath) }
+  const cases = [
+    { options: {}, status: 200, calls: 1 },
+    { options: { reader: false }, status: 404, calls: 0 },
+    { options: { writer: false }, status: 404, calls: 0 },
+    { options: { guardDenied: true }, status: 403, calls: 0 },
+    { options: { snapshotOverrides: { write: false } }, status: 403, calls: 0 },
+    { options: {}, token: credentials.customer, status: 403, calls: 0 },
+    { options: { readResult: { status: 'DENY' } }, status: 403, calls: 1 },
+    { options: { readResult: { status: 'ALLOW', data: { ...reviewData, revision: 8 } } }, status: 409, calls: 1 },
+    { options: { readResult: { status: 'ALLOW', data: { ...reviewData, leakedField: 'ignored' } } }, status: 503, calls: 1 },
+    { options: { readResult: { status: 'ALLOW', data: { ...reviewData, tasks: [{ taskId: eventId, ready: true }] } } }, status: 503, calls: 1 },
+  ]
+  for (const scenario of cases) {
+    const harness = makeHarness(load, scenario.options)
+    const origin = await start(harness)
+    try {
+      const response = await fetch(`${origin}/v1/service-workbench/projects/${projectId}/renewal-review`, {
+        headers: { authorization: scenario.token ?? credentials.staff },
+      })
+      assert.equal(response.status, scenario.status, JSON.stringify(scenario.options))
+      assert.equal(harness.state.readerCalls.length, scenario.calls)
+      assert.equal(harness.state.writerCalls.length, 0)
+      if (scenario.status === 200) {
+        assert.match(response.headers.get('cache-control'), /no-store/)
+        assert.deepEqual(await response.json(), reviewData)
+      }
+    } finally {
+      await stop(harness)
+    }
+  }
+})
 
 test('identity renewal command is a private, minimal, revision-safe HTTP extension', async () => {
   const require = createRequire(pathToFileURL(servicePath))
@@ -293,9 +336,9 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   }
 })
 
-test('the renewal writer uses a bound ticket and revalidates before committing', async () => {
+test('renewal adapters use bound tickets and revalidate before committing', async () => {
   const require = createRequire(pathToFileURL(servicePath))
-  const { createIdentityRenewalWorkbenchWriter } = require('./identity-renewal-workbench.js')
+  const { createIdentityRenewalWorkbenchAccess } = require('./identity-renewal-workbench.js')
   const { AppError } = require(errorsPath)
   const response = { status: 'ALLOW', result: { eventId, taskId, revision: 8 }, replayed: false }
   const binderState = { queries: [], released: 0 }
@@ -308,6 +351,7 @@ test('the renewal writer uses a bound ticket and revalidates before committing',
         async query(sql, params) {
           calls.push({ sql, params })
           if (sql.includes('SELECT current_user=session_user')) return { rows: [{ ok: !blockGuard }] }
+          if (sql.includes('SELECT identity.read_journey_workbench_renewals')) return { rows: [{ result: { status: 'ALLOW', data: reviewData } }] }
           if (sql.includes('SELECT identity.complete_journey_workbench_renewal')) {
             if (revokeOnWrite) revoked = true
             return { rows: [{ result: response }] }
@@ -320,8 +364,18 @@ test('the renewal writer uses a bound ticket and revalidates before committing',
   }
   const identity = identityFor('STAFF')
   identity.assertCurrent = async () => { if (revoked) throw new AppError(403, 'ACCESS_DENIED', 'revoked') }
-  const writer = createIdentityRenewalWorkbenchWriter({ renewal, binder: pool('binder', binderState),
-    async resolveReminderPlan() { return { recipientPrincipalId: familyId, offsets: [14, 7] } } })
+  let reminderPlans = 0
+  const { completeIdentityRenewal: writer, readIdentityRenewal: reader } = createIdentityRenewalWorkbenchAccess({
+    renewal, binder: pool('binder', binderState),
+    async resolveReminderPlan() { reminderPlans++; return { recipientPrincipalId: familyId, offsets: [14, 7] } },
+  })
+  assert.deepEqual(await reader(identity, projectId), { status: 'ALLOW', data: reviewData })
+  const read = calls.find(({ sql }) => sql.includes('SELECT identity.read_journey_workbench_renewals'))
+  assert.deepEqual(read.params, [projectId])
+  assert.ok(calls.some(({ sql, params }) => sql.startsWith('SELECT auth.redeem_context_ticket') && params[0] === ticket))
+  assert.ok(!calls.some(({ sql }) => sql.includes('SELECT identity.complete_journey_workbench_renewal')))
+  assert.equal(reminderPlans, 0)
+  calls.length = 0
   const input = { projectId, taskId, revision: 7 }
   assert.deepEqual(await writer(identity, input), response)
   const write = calls.find(({ sql }) => sql.includes('SELECT identity.complete_journey_workbench_renewal'))
