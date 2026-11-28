@@ -5,10 +5,13 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   const id = sequence => `01910000-0000-7000-8100-${String(sequence).padStart(12, "0")}`;
   const { verifyWithdrawnReceipt, ...crmValues } = crmFixture;
   const vars = { ...recipient, ...crmValues, consultation: id(70), deal: id(75), project: id(80),
-    advisorPerson: id(40), advisorPrincipal: id(41) };
+    advisorPerson: id(40), advisorPrincipal: id(41),
+    otherFamily: id(98) };
   // Existing authorities receive distinct Canonical principals and one-use
   // contexts. Consultation dates and financial references below are synthetic.
-  query(`INSERT INTO auth.principals(principal_id,person_id,principal_kind,status,service_label) VALUES
+  query(`INSERT INTO core.families(family_id,display_name)
+    VALUES(:'otherFamily'::uuid,'Synthetic outside conversion scope');
+    INSERT INTO auth.principals(principal_id,person_id,principal_kind,status,service_label) VALUES
       ('${id(73)}',NULL,'SERVICE','ACTIVE','canonical_service_v2'),
       ('${id(74)}',NULL,'SERVICE','ACTIVE','operations_entitlement_service');
     INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,resource_kind,resource_id)
@@ -18,6 +21,16 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
 
   const contexts = {
     crm: { principal: id(21), person: "", channel: "INTERNAL", login: "app" },
+    // The conversion LOGIN is deliberately not an app/read/intake/executor
+    // member. It can reach only the three scoped conversion wrappers, with a
+    // canonical_crm_v2 INTERNAL context ticket.
+    conversion: { principal: id(21), person: "", channel: "INTERNAL", login: "conversion" },
+    conversionWrongScope: {
+      principal: id(22), person: "", channel: "INTERNAL", familyId: vars.otherFamily, login: "conversion",
+    },
+    conversionWrongPerson: {
+      principal: id(21), person: vars.actor, channel: "INTERNAL", login: "conversion",
+    },
     service: { principal: id(73), person: "", channel: "INTERNAL", login: "app" },
     operations: { principal: id(74), person: "", channel: "INTERNAL", login: "app" },
     advisor: { principal: vars.advisorPrincipal, person: vars.advisorPerson, channel: "ADVISOR", login: "workbench" },
@@ -37,16 +50,6 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       COMMIT;`, { ...vars, ...ctx, ...fields, ticket }, login);
   }
 
-  // The private CRM bridge is intentionally not executable by the generic
-  // app login. Bootstrap is used only by this isolated synthetic harness to
-  // issue the INTERNAL canonical_crm_v2 context. The candidate production
-  // function now resolves and locks the durable intent/handoff itself; the
-  // verifier must not pre-lock a test-only receipt or create a second access
-  // path around that function.
-  function withReceipt(expression, fields) {
-    return invoke("crm", `SELECT ${expression};`, fields, "bootstrap");
-  }
-
   assert.equal(query(`SELECT has_function_privilege(current_user,
     'identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)', 'EXECUTE');`, {}, "app"), "f");
   assert.equal(query(`SELECT has_function_privilege(current_user,
@@ -54,17 +57,55 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(query(`SELECT has_function_privilege(current_user,
     'identity.read_journey_crm_summary(uuid,uuid,uuid)', 'EXECUTE');`, {}, "app"), "f");
 
+  const conversionFunctions = [
+    "identity.book_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)",
+    "identity.follow_up_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,text,uuid)",
+    "identity.open_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)",
+  ];
+  // The conversion boundary is not a synonym for the app, intake or summary
+  // roles. Only the dedicated LOGIN can execute these wrappers.
+  for (const role of ["app", "intake", "reporting"]) {
+    assert.equal(query(`SELECT ${conversionFunctions.map(fn =>
+      `NOT has_function_privilege(current_user,'${fn}','EXECUTE')`).join(" AND ")};`, {}, role), "t",
+    `${role} cannot execute identity conversion wrappers`);
+  }
+  assert.equal(query(`SELECT ${conversionFunctions.map(fn =>
+    `has_function_privilege(current_user,'${fn}','EXECUTE')`).join(" AND ")};`, {}, "conversion"), "t");
+  assert.equal(query(`SELECT NOT has_function_privilege(current_user,
+      (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='crm' AND p.proname='transition_consultation'
+         AND oidvectortypes(p.proargtypes)='uuid, text, text, text, uuid'), 'EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)', 'EXECUTE');`, {}, "conversion"), "t",
+  "conversion cannot call generic CRM transitions or underlying adapters");
+  assert.equal(query(`SELECT NOT has_table_privilege(current_user,
+      'identity.journey_crm_service_links','SELECT,INSERT,UPDATE,DELETE');`, {}, "conversion"), "t");
+
   // The adapter is the only permitted bridge from the accepted identity need
   // to CRM.  All negative cases must return NULL before any consultation or
   // deal row is created; the fixture uses the education need and opaque UUIDs
   // to prove domain, consent and verified-link binding rather than merely
   // checking that the input is well formed.
   const scheduledAt = query("SELECT clock_timestamp() + interval '1 hour';");
-  const schedule = `identity.schedule_journey_crm_consultation(
+  const bookCommand = `identity.book_journey_crm_consultation(
     :'event'::uuid, :'consent'::uuid, :'clientLink'::uuid, :'consultation'::uuid,
     :'advisorPrincipal'::uuid, :'scheduledAt'::timestamptz, :'consultationEvent'::uuid)`;
   const appointment = { scheduledAt, consultationEvent: id(72) };
-  const book = (fields = {}) => withReceipt(schedule, { ...appointment, ...fields });
+  const book = (fields = {}) => invoke("conversion", `SELECT ${bookCommand};`,
+    { ...appointment, ...fields }, "conversion");
+  const followUpCommand = `identity.follow_up_journey_crm_consultation(
+    :'event'::uuid, :'consent'::uuid, :'clientLink'::uuid, :'consultation'::uuid,
+    :'adviser'::uuid, :'next'::text, :'followUpEvent'::uuid)`;
+  const followUpInput = { adviser: vars.advisorPrincipal, next: "IN_PROGRESS", followUpEvent: id(160) };
+  const followUp = (fields = {}) => invoke("conversion", `SELECT ${followUpCommand};`,
+    { ...followUpInput, ...fields }, "conversion");
+  const conversionAudit = (action, decision) => query(`SELECT count(*)
+    FROM audit.access_events
+    WHERE resource_kind='IDENTITY_CRM_CONVERSION' AND action=:'action'
+      AND resource_id=:'event'::uuid AND decision=:'decision';`,
+  { ...vars, action, decision });
   const readSummary = `SELECT row_to_json(summary)::text
     FROM identity.fetch_journey_crm_summary(:'event'::uuid, :'consent'::uuid, :'clientLink'::uuid) summary;`;
   assert.equal(query(readSummary, vars, "reporting"), "", "an unbound reporting login has no case access");
@@ -84,11 +125,31 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   };
   assert.equal(readCrmSummary({ consent: id(62) }), null, "the reporting login must bind the exact consent");
   assert.equal(readCrmSummary({ clientLink: id(63) }), null, "the reporting login must bind the exact verified link");
+  assert.equal(query(`SELECT ${bookCommand};`, { ...vars, ...appointment }, "conversion"), "",
+    "an unbound conversion login cannot book");
+  assert.equal(query(`SELECT NOT pg_has_role(current_user,'phoenix_canonical_app','MEMBER')
+    AND NOT pg_has_role(current_user,'phoenix_identity_journey_crm_intake','MEMBER')
+    AND NOT pg_has_role(current_user,'phoenix_identity_journey_crm_read','MEMBER')
+    AND NOT pg_has_role(current_user,'phoenix_identity_journey_crm_conversion_executor','MEMBER')
+    AND NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user);`, {}, "conversion"), "t");
+  assert.throws(() => query("SET ROLE phoenix_identity_journey_crm_conversion_executor;", {}, "conversion"),
+    error => String(error.stderr).includes("permission denied"));
+  assert.equal(invoke("family", `SELECT ${bookCommand};`, { ...appointment }, "conversion"), "",
+    "conversion booking requires an INTERNAL CRM context");
+  assert.throws(() => invoke("conversionWrongPerson", `SELECT ${bookCommand};`, { ...appointment }, "conversion"),
+    error => String(error.stderr ?? error.message).includes("CONTEXT_SERVICE_ACTOR_MUST_BE_NULL"),
+  "an INTERNAL conversion ticket cannot bind a person to a service principal");
+  assert.equal(invoke("conversionWrongScope", `SELECT ${bookCommand};`, { ...appointment }, "conversion"), "",
+    "conversion booking is bound to the exact family scope");
+  assert.equal(book({ event: id(69) }), "", "an unbound need cannot schedule a consultation");
   assert.equal(book({ consent: id(62) }), "", "a missing receipt cannot schedule a consultation");
   assert.equal(book({ clientLink: id(63) }), "", "an unverified client link cannot schedule a consultation");
-  assert.equal(invoke("crm", `SELECT ${schedule};`, { ...appointment, event: vars.educationEvent }, "bootstrap"),
-    "", "the private SQL boundary also rejects an education need");
+  assert.equal(book({ event: vars.educationEvent }), "", "the conversion boundary rejects an education need");
+  assert.equal(book({ advisorPrincipal: id(42) }), "", "the conversion boundary rejects an unbound adviser owner");
   assert.equal(book(), vars.consultation);
+  assert.ok(Number(conversionAudit("BOOK", "DENY")) >= 6,
+    "all denied booking scopes are recorded as conversion audit events");
+  assert.equal(conversionAudit("BOOK", "ALLOW"), "1");
   assert.deepEqual(readCrmSummary(), {
     domain: "IDENTITY", topic: "RENEWAL", horizon: "WITHIN_90_DAYS",
   });
@@ -101,26 +162,55 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(book({ consultation: id(60), consultationEvent: id(61) }), "",
     "a replay with a different consultation ID cannot duplicate the link");
 
+  assert.equal(followUp({ consent: id(62) }), "f", "follow-up binds the exact consent");
+  assert.equal(followUp({ clientLink: id(63) }), "f", "follow-up binds the exact verified link");
+  assert.equal(followUp({ adviser: id(42) }), "f", "follow-up binds the assigned adviser");
+  assert.equal(invoke("family", `SELECT ${followUpCommand};`, { ...followUpInput }, "conversion"), "f",
+    "follow-up requires an INTERNAL CRM context");
+  assert.equal(invoke("conversionWrongScope", `SELECT ${followUpCommand};`, { ...followUpInput }, "conversion"), "f",
+    "follow-up is bound to the exact family scope");
+  assert.ok(Number(conversionAudit("FOLLOW_UP", "DENY")) >= 4,
+    "all denied follow-up scopes are recorded as conversion audit events");
+
   // A deal is not allowed before the consultation is completed.  This is the
   // service-chain refusal boundary, not a client-side ordering convention.
   const dealInput = { dealAssignment: id(76), dealEvent: id(77) };
-  const makeDeal = (fields = {}) => withReceipt(`identity.create_journey_crm_deal(
+  const makeDealCommand = `identity.open_journey_crm_deal(
     :'event'::uuid, :'consent'::uuid, :'deal'::uuid, :'dealAssignment'::uuid,
-    'Synthetic identity renewal opportunity', 0, 'HKD', :'dealEvent'::uuid)`, { ...dealInput, ...fields });
+    'Synthetic identity renewal opportunity', 0, 'HKD', :'dealEvent'::uuid)`;
+  const makeDeal = (fields = {}) => invoke("conversion", `SELECT ${makeDealCommand};`,
+    { ...dealInput, ...fields }, "conversion");
   assert.equal(makeDeal(), "", "a deal cannot be created before consultation follow-up is complete");
+  assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 1,
+    "a pre-completion deal attempt is recorded as a conversion denial");
 
   const consultationStartedEvent = id(160);
   const consultationCompletedEvent = id(161);
-  assert.equal(invoke("crm", `SELECT crm.transition_consultation(
+  assert.throws(() => invoke("crm", `SELECT crm.transition_consultation(
     :'consultation'::uuid, 'IN_PROGRESS', 'IDENTITY_RENEWAL_REVIEW',
     'IDENTITY_RENEWAL_SERVICE', :'consultationStartedEvent'::uuid);`, {
     consultationStartedEvent,
-  }), "t");
-  assert.equal(invoke("crm", `SELECT crm.transition_consultation(
+  }), error => String(error.stderr ?? error.message).includes("IDENTITY_JOURNEY_STEP_REQUIRES_CONVERSION_ROLE"),
+  "generic CRM cannot start a linked identity consultation");
+  assert.equal(followUp({ followUpEvent: appointment.consultationEvent }), "f",
+    "an existing booking event cannot be reused as a follow-up");
+  assert.equal(query(`SELECT status FROM crm.consultations WHERE consultation_id=:'consultation'::uuid;`, vars),
+    "SCHEDULED", "an event collision cannot change the consultation");
+  assert.equal(followUp(), "t", "conversion follow-up starts the linked consultation");
+  assert.equal(followUp(), "t", "exact follow-up replay is idempotent");
+  assert.equal(followUp({ followUpEvent: id(162) }), "f",
+    "a different follow-up event cannot duplicate the status transition");
+  assert.equal(makeDeal(), "", "a deal remains blocked until consultation follow-up completes");
+  assert.throws(() => invoke("crm", `SELECT crm.transition_consultation(
     :'consultation'::uuid, 'COMPLETED', 'IDENTITY_RENEWAL_REVIEW',
     'IDENTITY_RENEWAL_SERVICE', :'consultationCompletedEvent'::uuid);`, {
     consultationCompletedEvent,
-  }), "t");
+  }), error => String(error.stderr ?? error.message).includes("IDENTITY_JOURNEY_STEP_REQUIRES_CONVERSION_ROLE"),
+  "generic CRM cannot complete a linked identity consultation");
+  assert.equal(followUp({ next: "COMPLETED", followUpEvent: consultationCompletedEvent }), "t",
+    "conversion follow-up completes the linked consultation");
+  assert.equal(followUp({ next: "COMPLETED", followUpEvent: consultationCompletedEvent }), "t",
+    "exact completion replay is idempotent");
   assert.equal(query(`SELECT count(*) FROM crm.consultation_events
     WHERE consultation_id=:'consultation'::uuid AND event_kind='STATUS_CHANGED'
       AND consultation_event_id IN (:'consultationStartedEvent'::uuid, :'consultationCompletedEvent'::uuid);`, {
@@ -136,7 +226,7 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       AND consultation_id=:'consultation'::uuid AND deal_id=:'deal'::uuid;`, vars), "1");
 
   // The accepted handoff is withdrawn only after the natural consultation →
-  // deal chain exists.  The candidate adapter must then deny both operations
+  // deal chain exists. The candidate must then deny all three operations
   // in fresh INTERNAL transactions, while leaving the persisted provenance
   // row immutable and exact.
   await verifyWithdrawnReceipt();
@@ -146,7 +236,12 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       AND principal_id=:'reportingPrincipal'::uuid AND family_id=:'familyId'::uuid;`,
     { ...vars, reportingPrincipal: contexts.crm.principal }), "2");
   assert.equal(book(), "", "withdrawn consent denies later consultation scheduling");
+  assert.equal(followUp({ next: "COMPLETED", followUpEvent: id(163) }), "f",
+    "withdrawn consent denies later consultation follow-up");
   assert.equal(makeDeal(), "", "withdrawn consent denies later deal creation");
+  assert.ok(Number(conversionAudit("BOOK", "DENY")) >= 7);
+  assert.ok(Number(conversionAudit("FOLLOW_UP", "DENY")) >= 5);
+  assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 2);
   assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links
     WHERE lead_event_id=:'event'::uuid AND verified_link_id=:'clientLink'::uuid
       AND consultation_id=:'consultation'::uuid AND deal_id=:'deal'::uuid;`, vars), "1");
