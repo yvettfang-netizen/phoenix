@@ -80,11 +80,40 @@ BEGIN
     JOIN scoped s ON s.identity_case_id = allowed.case_id
     JOIN service.projects project ON project.service_project_id = allowed.project_id
       AND project.family_id = s.family_id AND project.primary_domain = 'IDENTITY'
-    WHERE EXISTS (SELECT 1 FROM service.project_subjects subject WHERE subject.service_project_id = project.service_project_id
-      AND subject.family_id = s.family_id AND subject.subject_person_id = s.subject_person_id AND subject.data_scope = 'IDENTITY'
-      AND ((subject.status = 'ACTIVE' AND subject.valid_from <= clock_timestamp()
-        AND (subject.valid_until IS NULL OR subject.valid_until > clock_timestamp()))
-        OR (project.project_status = 'COMPLETED' AND subject.status = 'ENDED' AND subject.valid_until = project.completed_at)))
+    JOIN crm.deals deal ON deal.deal_id = project.deal_id AND deal.client_id = project.client_id
+      AND deal.family_id = project.family_id AND deal.business_domain = 'IDENTITY' AND deal.deal_status = 'WON'
+    JOIN identity.journey_crm_service_links origin ON origin.deal_id = deal.deal_id
+    JOIN crm.consultations consultation ON consultation.consultation_id = origin.consultation_id
+      AND consultation.lead_id = deal.primary_lead_id AND consultation.client_id = deal.client_id
+      AND consultation.family_id = s.family_id AND consultation.subject_person_id = s.subject_person_id
+      AND consultation.business_domain = 'IDENTITY' AND consultation.status = 'COMPLETED'
+    JOIN crm.lead_events need ON need.lead_event_id = origin.lead_event_id AND need.lead_id = consultation.lead_id
+      AND need.need_subject_person_id = s.subject_person_id AND need.need_domain = 'IDENTITY'
+      AND need.need_assertion_kind = 'USER_SELECTED' AND need.event_kind = 'NEED_ASSERTED'
+    JOIN identity.journey_crm_handoffs handoff ON handoff.lead_event_id = need.lead_event_id AND handoff.topic = 'RENEWAL'
+    JOIN consent.identity_journey_crm_intents intent ON intent.consent_id = handoff.consent_id
+      AND intent.accepted_topic = handoff.topic AND intent.lead_id = need.lead_id
+      AND intent.source_contract_id = need.acquisition_contract_id
+      AND need.source_event_ref = intent.consent_id::text AND intent.recipient_id = need.asserted_by_principal_id
+      AND intent.verified_link_id = origin.verified_link_id
+    JOIN crm.lead_identity_links link ON link.lead_identity_link_id = origin.verified_link_id
+      AND link.client_id = project.client_id AND link.target_kind = 'CLIENT' AND link.lead_id = need.lead_id
+    JOIN identity.journey_station_notices notice ON notice.reminder_id = intent.notice_id
+    JOIN identity.journey_station_reminders reminder ON reminder.reminder_id = notice.reminder_id
+      AND reminder.identity_case_id = s.identity_case_id AND reminder.recipient_principal_id = intent.recipient_id
+      AND reminder.state = 'DELIVERED'
+    -- The historical receipt proves origin. Independently scoped service
+    -- reporting is distinct from current CRM consultation permission.
+    WHERE NOT EXISTS (SELECT 1 FROM service.project_domains domain WHERE domain.service_project_id = project.service_project_id
+      AND domain.business_domain = 'HEALTH')
+      AND EXISTS (
+        SELECT 1 FROM service.project_subjects subject
+        WHERE subject.service_project_id = project.service_project_id AND subject.family_id = s.family_id
+          AND subject.subject_person_id = s.subject_person_id AND subject.data_scope = 'IDENTITY'
+          AND ((subject.status = 'ACTIVE' AND subject.valid_from <= clock_timestamp()
+            AND (subject.valid_until IS NULL OR subject.valid_until > clock_timestamp()))
+            OR (project.project_status = 'COMPLETED' AND subject.status = 'ENDED' AND subject.valid_until = project.completed_at))
+      )
   ), metric_rows AS (
     SELECT CASE WHEN target_on <= as_of + 90 THEN 'dueWithin90Days' ELSE 'dueIn91To180Days' END AS metric,
       family_id, date_revision_id AS record_id FROM deadlines

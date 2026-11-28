@@ -151,6 +151,104 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   assert.deepEqual(new Set(consultationAllowlist.map(entry => entry.lead_event_id)),
     new Set([crmFixture.event, ...consultationValues.map(fixture => fixture.event)]));
   const firstConsultation = consultationValues[0];
+  // Build one additional, independently scoped service project from the first
+  // live consultation receipt.  This is deliberately seeded into the existing
+  // Canonical CRM/Service tables (not a test-only shadow model) so the summary
+  // must prove Deal -> completed Consultation -> immutable service link ->
+  // delivered notice -> exact Identity case before counting it.
+  const compoundConsultation = id(580), compoundDeal = id(581), compoundProject = id(582),
+    compoundSubject = id(583), compoundWorkbenchContract = id(584),
+    compoundWorkbenchPayment = id(585), compoundWorkbenchOpening = id(586);
+  const mixedProject = id(590), mixedSubject = id(591), mixedWorkbenchContract = id(592),
+    mixedWorkbenchPayment = id(593), mixedWorkbenchOpening = id(594), mixedDomain = id(595);
+  const serviceFixture = {
+    ...firstConsultation,
+    compoundConsultation, compoundDeal, compoundProject, compoundSubject,
+    compoundWorkbenchContract, compoundWorkbenchPayment, compoundWorkbenchOpening,
+    mixedProject, mixedSubject, mixedWorkbenchContract, mixedWorkbenchPayment,
+    mixedWorkbenchOpening, mixedDomain,
+  };
+  query(`
+    INSERT INTO crm.consultations(consultation_id,lead_id,client_id,family_id,subject_person_id,
+      business_domain,status,owner_principal_id,scheduled_at,started_at,completed_at,
+      created_by_principal_id)
+    VALUES(:'compoundConsultation'::uuid,:'lead'::uuid,:'client'::uuid,:'home'::uuid,:'subject'::uuid,
+      'IDENTITY','COMPLETED','01910000-0000-7000-8100-000000000021',clock_timestamp()-interval '2 hours',
+      clock_timestamp()-interval '90 minutes',clock_timestamp()-interval '60 minutes',
+      '01910000-0000-7000-8100-000000000021');
+    INSERT INTO crm.deals(deal_id,client_id,family_id,primary_lead_id,deal_name,business_domain,
+      deal_status,won_lost_reason_code,estimated_amount,currency,owner_principal_id,created_by_principal_id,updated_by_principal_id)
+    VALUES(:'compoundDeal'::uuid,:'client'::uuid,:'home'::uuid,:'lead'::uuid,
+      'Synthetic founder renewal service','IDENTITY','WON','SYNTHETIC_TEST',NULL,NULL,
+      '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021',
+      '01910000-0000-7000-8100-000000000021');
+    INSERT INTO identity.journey_crm_service_links(lead_event_id,verified_link_id,consultation_id,deal_id)
+      VALUES(:'event'::uuid,:'link'::uuid,:'compoundConsultation'::uuid,:'compoundDeal'::uuid);
+    INSERT INTO service.projects(service_project_id,client_id,family_id,deal_id,project_code,project_name,
+      project_status,primary_domain,start_at,target_completion_at,created_by_principal_id,updated_by_principal_id)
+    VALUES(:'compoundProject'::uuid,:'client'::uuid,:'home'::uuid,:'compoundDeal'::uuid,
+      'SYN_FOUNDER_RENEWAL_582','Synthetic founder renewal service','ACTIVE','IDENTITY',
+      clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days',
+      '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021');
+    INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,
+      subject_role,data_scope,access_status,status,valid_from,created_by_principal_id)
+    VALUES(:'compoundSubject'::uuid,:'compoundProject'::uuid,:'home'::uuid,:'subject'::uuid,
+      'SERVICE_RECIPIENT','IDENTITY','REFERENCE_ONLY','ACTIVE',clock_timestamp()-interval '1 hour',
+      '01910000-0000-7000-8100-000000000021');
+    INSERT INTO service.workbench_settings(service_project_id,template_kind,service_scope,current_stage,
+      document_retention_until,revision)
+    VALUES(:'compoundProject'::uuid,'GENERAL','Synthetic founder renewal','DISCOVERY',clock_timestamp()+interval '7 days',1);
+    INSERT INTO service.workbench_commercial_events(event_id,service_project_id,source_system,source_event_id,
+      event_kind,external_reference,evidence_sha256,source_version,occurred_at,recorded_by_principal_id)
+    VALUES
+      (:'compoundWorkbenchContract'::uuid,:'compoundProject'::uuid,'phoenix_operations','FOUNDER_582_CONTRACT',
+        'CONTRACT_SIGNED','SYN_FOUNDER_CONTRACT',repeat('c',64),1,clock_timestamp()-interval '50 minutes',
+        '01910000-0000-7000-8100-000000000021'),
+      (:'compoundWorkbenchPayment'::uuid,:'compoundProject'::uuid,'phoenix_operations','FOUNDER_582_PAYMENT',
+        'PAYMENT_CONFIRMED','SYN_FOUNDER_PAYMENT',repeat('c',64),2,clock_timestamp()-interval '40 minutes',
+        '01910000-0000-7000-8100-000000000021'),
+      (:'compoundWorkbenchOpening'::uuid,:'compoundProject'::uuid,'phoenix_operations','FOUNDER_582_OPENING',
+        'OPENING_APPROVED','SYN_FOUNDER_OPENING',repeat('c',64),3,clock_timestamp()-interval '30 minutes',
+        '01910000-0000-7000-8100-000000000021');
+
+    -- A second project has the same valid CRM provenance but is marked as
+    -- mixed with HEALTH in the canonical domain table.  The Founder summary
+    -- must exclude it rather than infer scope from primary_domain alone.
+    INSERT INTO service.projects(service_project_id,client_id,family_id,deal_id,project_code,project_name,
+      project_status,primary_domain,start_at,target_completion_at,created_by_principal_id,updated_by_principal_id)
+    VALUES(:'mixedProject'::uuid,:'client'::uuid,:'home'::uuid,:'compoundDeal'::uuid,
+      'SYN_FOUNDER_MIXED_590','Synthetic mixed-domain project','ACTIVE','IDENTITY',
+      clock_timestamp()-interval '1 hour',clock_timestamp()+interval '7 days',
+      '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021');
+    INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,
+      subject_role,data_scope,access_status,status,valid_from,created_by_principal_id)
+    VALUES(:'mixedSubject'::uuid,:'mixedProject'::uuid,:'home'::uuid,:'subject'::uuid,
+      'SERVICE_RECIPIENT','IDENTITY','REFERENCE_ONLY','ACTIVE',clock_timestamp()-interval '1 hour',
+      '01910000-0000-7000-8100-000000000021');
+    INSERT INTO service.project_domains(project_domain_id,service_project_id,business_domain,created_by_principal_id)
+    VALUES(:'mixedDomain'::uuid,:'mixedProject'::uuid,'HEALTH',
+      '01910000-0000-7000-8100-000000000021');
+    INSERT INTO service.workbench_settings(service_project_id,template_kind,service_scope,current_stage,
+      document_retention_until,revision)
+    VALUES(:'mixedProject'::uuid,'GENERAL','Synthetic mixed-domain renewal','DISCOVERY',clock_timestamp()+interval '7 days',1);
+    INSERT INTO service.workbench_commercial_events(event_id,service_project_id,source_system,source_event_id,
+      event_kind,external_reference,evidence_sha256,source_version,occurred_at,recorded_by_principal_id)
+    VALUES
+      (:'mixedWorkbenchContract'::uuid,:'mixedProject'::uuid,'phoenix_operations','FOUNDER_590_CONTRACT',
+        'CONTRACT_SIGNED','SYN_MIXED_CONTRACT',repeat('c',64),1,clock_timestamp()-interval '50 minutes',
+        '01910000-0000-7000-8100-000000000021'),
+      (:'mixedWorkbenchPayment'::uuid,:'mixedProject'::uuid,'phoenix_operations','FOUNDER_590_PAYMENT',
+        'PAYMENT_CONFIRMED','SYN_MIXED_PAYMENT',repeat('c',64),2,clock_timestamp()-interval '40 minutes',
+        '01910000-0000-7000-8100-000000000021'),
+      (:'mixedWorkbenchOpening'::uuid,:'mixedProject'::uuid,'phoenix_operations','FOUNDER_590_OPENING',
+        'OPENING_APPROVED','SYN_MIXED_OPENING',repeat('c',64),3,clock_timestamp()-interval '30 minutes',
+        '01910000-0000-7000-8100-000000000021');`, serviceFixture);
+  assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links
+    WHERE lead_event_id=:'event'::uuid AND consultation_id=:'compoundConsultation'::uuid
+      AND deal_id=:'compoundDeal'::uuid;`, serviceFixture), "1");
+  assert.equal(query(`SELECT service.workbench_opened(:'compoundProject'::uuid)
+    AND service.workbench_opened(:'mixedProject'::uuid);`, serviceFixture), "t");
+
   const otherCase = id(417);
   query(`INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status)
     VALUES(:'otherCase'::uuid,:'home'::uuid,:'subject'::uuid,'SYNTHETIC_OTHER_CONSULTATION','UNDER_REVIEW');
@@ -158,6 +256,13 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   { ...firstConsultation, otherCase });
   const allowed = { role: "FOUNDER", domain: "IDENTITY", purpose: "IDENTITY_RENEWAL_SUMMARY", organizationId: organization,
     expiresAt: Date.now() + 60_000, policy: { revision: "synthetic-policy-v1", minimumHouseholds: 2 } };
+  let includeHealthMixed = true;
+  const founderProjectAllowlist = () => [
+    ...duplicateServiceLinks,
+    { case_id: useOtherCase ? otherCase : firstConsultation.journeyCase, project_id: compoundProject },
+    { case_id: useOtherCase ? otherCase : firstConsultation.journeyCase, project_id: compoundProject },
+    ...(includeHealthMixed ? [{ case_id: firstConsultation.journeyCase, project_id: mixedProject }] : []),
+  ];
   let approved = allowed;
   let revoked = false;
   let hasData = true;
@@ -178,7 +283,8 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
             ARRAY(SELECT case_id FROM identity_journey_test.founder_case_scope
               WHERE organization_id=:'organization'::uuid AND :'hasData'::boolean),
             :'consultations'::jsonb, :'projects'::jsonb, :'k'::integer);`,
-          { organization, hasData, k, consultations: JSON.stringify(consultations), projects: JSON.stringify(duplicateServiceLinks) }));
+          { organization, hasData, k, consultations: JSON.stringify(consultations),
+            projects: JSON.stringify(founderProjectAllowlist()) }));
           if (badProvider) data.metrics.verifiedRenewalDates = 1;
           return { ...data, internalCaseIds: [recipient.caseId], leadIds: [crmFixture.lead] };
         },
@@ -211,17 +317,52 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   assert.deepEqual(Object.keys(data.metrics).sort(), [...identityRenewalMetricKeys].sort());
   assert.deepEqual(data.metrics, {
     dueWithin90Days: 2, dueIn91To180Days: 2, datesToVerify: 2, reminderFailures: 2,
-    authorizedRenewalConsultations: 2, unassignedIdentityLeads: 2, renewalServicesInProgress: null,
+    authorizedRenewalConsultations: 2, unassignedIdentityLeads: 2, renewalServicesInProgress: 2,
     renewalServicesCompleted: null, verifiedRenewalDates: null, serviceExceptions: null,
   });
   assert.deepEqual(audits, ["ATTEMPT", "PREPARED"]);
+  includeHealthMixed = false;
+  const withoutMixedDomain = await read();
+  assert.equal(withoutMixedDomain.status, 200);
+  assert.equal((await withoutMixedDomain.json()).metrics.renewalServicesInProgress, 2,
+    "a mixed HEALTH project is excluded without changing the two valid in-progress projects");
+  includeHealthMixed = true;
   useOtherCase = true;
   const mismatched = await read();
   assert.equal(mismatched.status, 200);
   const { metrics: mismatchedMetrics } = await mismatched.json();
   assert.equal(mismatchedMetrics.authorizedRenewalConsultations, null);
   assert.equal(mismatchedMetrics.unassignedIdentityLeads, null);
+  assert.equal(mismatchedMetrics.renewalServicesInProgress, null,
+    "a same-person alternate case cannot authorize the service project cohort");
   useOtherCase = false;
+
+  // Observe status branches for the same authorized projects. Roll back the
+  // synthetic snapshots so the original renewal remains intact for recovery.
+  const projectStatusMetrics = setup => JSON.parse(query(`BEGIN;
+    ${setup}
+    SELECT identity.founder_renewal_metrics(:'organization'::uuid,
+      ARRAY(SELECT case_id FROM identity_journey_test.founder_case_scope WHERE organization_id=:'organization'::uuid),
+      '[]', :'projects'::jsonb, 2);
+    ROLLBACK;`, { organization, project, compoundProject, blockedTask: id(587),
+      projects: JSON.stringify(founderProjectAllowlist()) })).metrics;
+  const exceptionMetrics = projectStatusMetrics(`
+    UPDATE service.projects SET project_status='ON_HOLD' WHERE service_project_id=:'project'::uuid;
+    INSERT INTO service.tasks(task_id,service_project_id,task_type,task_title,task_status,priority,
+      created_by_principal_id,updated_by_principal_id)
+    VALUES(:'blockedTask'::uuid,:'compoundProject'::uuid,'SYNTHETIC_SCOPE_REVIEW','Synthetic review','BLOCKED','MEDIUM',
+      '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000021');`);
+  assert.equal(exceptionMetrics.serviceExceptions, 2);
+  assert.equal(exceptionMetrics.renewalServicesInProgress, null);
+  const completionMetrics = projectStatusMetrics(`
+    UPDATE service.projects SET project_status='COMPLETED',completed_at=transaction_timestamp()
+      WHERE service_project_id IN (:'project'::uuid,:'compoundProject'::uuid);
+    UPDATE service.project_subjects SET status='ENDED',valid_until=transaction_timestamp(),
+      ended_by_principal_id='01910000-0000-7000-8100-000000000021'
+      WHERE service_project_id IN (:'project'::uuid,:'compoundProject'::uuid) AND status='ACTIVE';`);
+  assert.equal(completionMetrics.renewalServicesCompleted, 2);
+  assert.equal(completionMetrics.renewalServicesInProgress, null);
+
   hasData = false;
   assert.deepEqual(await (await read()).json(), { status: "NO_DATA" });
   hasData = true;
@@ -235,5 +376,5 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
       'phoenix_canonical_app','phoenix_canonical_reader','phoenix_canonical_service_workbench',
       'phoenix_identity_journey_crm_read','phoenix_identity_journey_crm_conversion'
     ]::name[]) role_name;`), "t");
-  console.log("PASS scoped Founder summary: 90/180 boundaries, current renewal consent, exact case, no sales conversion, small household cohorts suppressed");
+  console.log("PASS scoped Founder summary: renewal consent, exact case and project, active/completed/exception counts, HEALTH exclusion and small household suppression");
 }
