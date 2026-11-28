@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
@@ -17,7 +18,9 @@ const eventId = '33333333-3333-7333-8333-333333333333'
 const principalId = '44444444-4444-7444-8444-444444444444'
 const actorPersonId = '55555555-5555-7555-8555-555555555555'
 const familyId = '66666666-6666-7666-8666-666666666666'
-const ticket = '77777777-7777-7777-8777-777777777777'
+const ticket = randomUUID()
+const credentials = Object.fromEntries(['staff', 'customer', 'mixed'].map(profile =>
+  [profile, 'Bearer ' + randomBytes(32).toString('base64url')]))
 
 const allowSnapshot = (identity, overrides = {}) => ({
   status: 'ALLOW',
@@ -102,9 +105,9 @@ function makeHarness(load, options = {}) {
     objects: { async put() {}, async get() { return Buffer.alloc(0) } },
     mode: 'private-staging',
     resolve: async (authorization) => {
-      if (authorization === 'Bearer customer-token') return state.identity = identityFor('CUSTOMER', 'FAMILY')
-      if (authorization === 'Bearer staff-token') return state.identity = identityFor('STAFF', options.channel ?? 'ADVISOR')
-      if (authorization === 'Bearer mixed-token') return state.identity = identityFor('STAFF', 'ADVISOR')
+      if (authorization === credentials.customer) return state.identity = identityFor('CUSTOMER', 'FAMILY')
+      if (authorization === credentials.staff) return state.identity = identityFor('STAFF', options.channel ?? 'ADVISOR')
+      if (authorization === credentials.mixed) return state.identity = identityFor('STAFF', 'ADVISOR')
       throw new AppError(401, 'UNAUTHENTICATED', '未登录')
     },
     projectSafetyGuard: async (_client, identity, guardedProject) => {
@@ -137,11 +140,11 @@ async function stop(harness) {
   await new Promise(resolve => harness.server.close(() => resolve()))
 }
 
-async function command(origin, body, { token = 'Bearer staff-token', marker, key = 'renewal-test-key-001' } = {}) {
+async function command(origin, body, { token = credentials.staff, marker } = {}) {
   const headers = {
     authorization: token,
     'content-type': 'application/json',
-    'idempotency-key': key
+    'idempotency-key': randomUUID()
   }
   if (marker !== undefined) headers['x-phoenix-customer-bridge'] = marker
   const response = await fetch(`${origin}/v1/service-workbench/projects/${projectId}/commands`, {
@@ -173,7 +176,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
     assert.ok(valid.state.queries.some(query => query.sql.includes('SELECT NOT (rolsuper')))
     assert.ok(valid.state.queries.some(query => query.sql.includes('service.workbench_snapshot')))
 
-    const generic = await command(validOrigin, { kind: 'PROJECT_STATUS', payload: { status: 'IN_PROGRESS' } }, { key: 'generic-test-key-001' })
+    const generic = await command(validOrigin, { kind: 'PROJECT_STATUS', payload: { status: 'IN_PROGRESS' } })
     assert.equal(generic.status, 200)
     assert.deepEqual(generic.body, { status: 'ALLOW', data: { untouched: true } })
     assert.equal(valid.state.genericCalls, 1)
@@ -182,7 +185,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
     const browserFields = await command(validOrigin, {
       kind: 'IDENTITY_RENEWAL_COMPLETE',
       payload: { taskId, revision: 7, decision: 'APPROVE', date: '2099-01-01', identity: principalId, actorPersonId }
-    }, { key: 'browser-fields-key-001' })
+    })
     assert.equal(browserFields.status, 422)
     assert.equal(browserFields.body.error.code, 'INVALID_COMMAND')
     assert.equal(valid.state.writerCalls.length, 1)
@@ -191,7 +194,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
       kind: 'IDENTITY_RENEWAL_COMPLETE',
       payload: { taskId, revision: 7 },
       identity: principalId
-    }, { key: 'unknown-body-key-001' })
+    })
     assert.equal(unknownBody.status, 422)
     assert.equal(unknownBody.body.error.code, 'INVALID_COMMAND')
     assert.equal(valid.state.writerCalls.length, 1)
@@ -212,10 +215,10 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const customer = makeHarness(load, { profile: 'CUSTOMER' })
   const customerOrigin = await start(customer)
   try {
-    const familyDenied = await command(customerOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: 'Bearer customer-token', key: 'customer-family-key-001' })
+    const familyDenied = await command(customerOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: credentials.customer })
     assert.equal(familyDenied.status, 403)
     assert.equal(familyDenied.body.error.code, 'ACCESS_DENIED')
-    const customerBridgeDenied = await command(customerOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: 'Bearer customer-token', marker: 'p1', key: 'customer-bridge-key-001' })
+    const customerBridgeDenied = await command(customerOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: credentials.customer, marker: 'p1' })
     assert.equal(customerBridgeDenied.status, 403)
     assert.equal(customerBridgeDenied.body.error.code, 'ACCESS_DENIED')
     assert.equal(customer.state.writerCalls.length, 0)
@@ -226,7 +229,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const wrongDomain = makeHarness(load, { snapshotOverrides: { domain: 'EDUCATION' } })
   const wrongDomainOrigin = await start(wrongDomain)
   try {
-    const response = await command(wrongDomainOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { key: 'wrong-domain-key-001' })
+    const response = await command(wrongDomainOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } })
     assert.equal(response.status, 403)
     assert.equal(response.body.error.code, 'ACCESS_DENIED')
     assert.equal(wrongDomain.state.writerCalls.length, 0)
@@ -237,7 +240,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const mixed = makeHarness(load, { guardDenied: true })
   const mixedOrigin = await start(mixed)
   try {
-    const response = await command(mixedOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: 'Bearer mixed-token', key: 'mixed-safety-key-001' })
+    const response = await command(mixedOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { token: credentials.mixed })
     assert.equal(response.status, 403)
     assert.equal(response.body.error.code, 'ACCESS_DENIED')
     assert.equal(mixed.state.writerCalls.length, 0)
@@ -248,7 +251,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const stale = makeHarness(load)
   const staleOrigin = await start(stale)
   try {
-    const response = await command(staleOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 6 } }, { key: 'stale-revision-key-001' })
+    const response = await command(staleOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 6 } })
     assert.equal(response.status, 409)
     assert.equal(response.body.error.code, 'REVISION_OR_IDEMPOTENCY_CONFLICT')
     assert.equal(stale.state.writerCalls.length, 0)
@@ -259,7 +262,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const writerConflict = makeHarness(load, { writerStatus: 'CONFLICT' })
   const writerConflictOrigin = await start(writerConflict)
   try {
-    const response = await command(writerConflictOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { key: 'writer-conflict-key-001' })
+    const response = await command(writerConflictOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } })
     assert.equal(response.status, 409)
     assert.equal(response.body.error.code, 'REVISION_OR_IDEMPOTENCY_CONFLICT')
     assert.equal(writerConflict.state.writerCalls.length, 1)
@@ -270,7 +273,7 @@ test('identity renewal command is a private, minimal, revision-safe HTTP extensi
   const untrusted = makeHarness(load, { writerError: true })
   const untrustedOrigin = await start(untrusted)
   try {
-    const response = await command(untrustedOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } }, { key: 'writer-error-key-001' })
+    const response = await command(untrustedOrigin, { kind: 'IDENTITY_RENEWAL_COMPLETE', payload: { taskId, revision: 7 } })
     assert.equal(response.status, 503)
     assert.equal(response.body.error.code, 'WORKBENCH_UNAVAILABLE')
     assert.doesNotMatch(JSON.stringify(response.body), /untrusted writer secret/i)
