@@ -21,3 +21,35 @@ test("bilingual public privacy and consultation routes are present and honest ab
   assert.match(policy, /Assessment answers are not automatically sent to CRM/);
   assert.doesNotMatch(prep, /submission successful|提交成功/i);
 });
+
+test("legal pages and footer links are bilingual, substantive and remain noindex", async () => {
+  const [privacyRoute, termsRoute, privacy, terms, layout, footer, footerCss] = await Promise.all([
+    read("app/[locale]/privacy/page.tsx"),
+    read("app/[locale]/terms/page.tsx"),
+    read("components/public-privacy-page.tsx"),
+    read("components/public-terms-page.tsx"),
+    read("components/public-legal-layout.tsx"),
+    read("components/site-ecosystem-content.tsx"),
+    read("components/site-chrome-v3.module.css"),
+  ]);
+  for (const route of [privacyRoute, termsRoute]) {
+    assert.match(route, /locale !== "zh" && locale !== "en"/);
+    assert.match(route, /robots: \{ index: false, follow: false \}/);
+  }
+  assert.equal((privacy.match(/id: "privacy-/g) ?? []).length, 26, "Privacy must have 13 sections in both languages");
+  assert.equal((terms.match(/id: "terms-/g) ?? []).length, 28, "Terms must have 14 sections in both languages");
+  for (const phrase of ["180天", "24个月", "30天", "15个工作日", "180 days", "24 months", "30 days", "15 business days", "nova@phoenixnova.com.cn"]) {
+    assert.ok(privacy.includes(phrase), "Privacy term missing: " + phrase);
+  }
+  for (const phrase of ["收费", "退款", "未成年人", "AI", "知识产权", "Terms of Service", "refunds", "intellectual property"]) {
+    assert.ok(terms.toLowerCase().includes(phrase.toLowerCase()), "Terms topic missing: " + phrase);
+  }
+  assert.match(layout, /localePath=\{"\/" \+ kind\}/);
+  assert.match(layout, /localeHref=\{"\/" \+ otherLocale \+ "\/" \+ kind\}/);
+  assert.match(footer, /localizedHref\(locale, "\/privacy"\)/);
+  assert.match(footer, /localizedHref\(locale, "\/terms"\)/);
+  assert.equal((footer.match(/<LegalFooterLinks locale=\{locale\}/g) ?? []).length, 2, "Both footer variants must show legal links");
+  assert.match(footerCss, /\.legalLinks/);
+  assert.doesNotMatch(terms, /\[effective date\]|\[governing law\]|【[^】]+】/i);
+  assert.doesNotMatch(privacy, /\[effective date\]|\[controller\]|【[^】]+】/i);
+});
