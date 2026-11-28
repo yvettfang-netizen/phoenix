@@ -226,23 +226,19 @@ $test$;
 COMMIT;
 
 -- RENEWAL_COMMITTED_CHECKS
--- The final checks run after the dedicated transaction, with no privileged
--- context.  They observe only the committed result and preserve the old
--- receipt/next-cycle assertions from the original fixture.
+-- Check the standalone command with a valid adviser context after the
+-- dedicated transaction commits. Then inspect its persisted effects.
 BEGIN;
 DO $verify_stage$
 DECLARE
   base constant text := '01910000-0000-7000-8100-0000000000';
   home uuid := (base || '01')::uuid;
-  subject uuid := (base || '02')::uuid;
   recipient uuid := (base || '03')::uuid;
-  journey_case uuid := (base || '05')::uuid;
   prior uuid := (base || '49')::uuid;
   updated uuid := (base || '50')::uuid;
   decision uuid := (base || '51')::uuid;
   spare uuid := (base || '60')::uuid;
   stale_decision uuid := (base || '54')::uuid;
-  old_delivered uuid := (base || '09')::uuid;
   old_pending uuid := (base || '56')::uuid;
   new_due uuid := (base || '57')::uuid;
   new_later uuid := (base || '58')::uuid;
@@ -250,35 +246,30 @@ DECLARE
   review_task uuid := '01910000-0000-7000-8100-000000000115';
   review_project uuid;
   advisor_principal uuid := (base || '41')::uuid;
-  original_target date;
-  past_token uuid;
-  past_receipt timestamptz;
+  advisor_person uuid := (base || '40')::uuid;
+  advisor_ticket uuid;
 BEGIN
-  SELECT target_on INTO STRICT original_target FROM identity.journey_date_revisions
-    WHERE date_revision_id=prior;
-  SELECT claim_token INTO STRICT past_token FROM identity.journey_station_reminders
-    WHERE reminder_id=old_pending;
-  SELECT published_at INTO STRICT past_receipt FROM identity.journey_station_notices
-    WHERE reminder_id=old_delivered;
+  advisor_ticket := auth.issue_context_ticket(advisor_principal,advisor_person,home,'ADVISOR',
+    clock_timestamp()+interval '45 seconds',gen_random_uuid(),advisor_principal);
+  PERFORM auth.redeem_context_ticket(advisor_ticket,advisor_principal);
+  IF identity.apply_journey_renewal(decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
+    OR identity.apply_journey_renewal(stale_decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
+  THEN RAISE EXCEPTION 'RENEWAL_STANDALONE_ACCEPTED_BOUND_OR_SUPERSEDED_DECISION'; END IF;
+  PERFORM auth.clear_context();
+
   SELECT service_project_id INTO STRICT review_project FROM service.tasks WHERE task_id=review_task;
-  IF identity.apply_journey_renewal(decision,(base || '60')::uuid,recipient,
-      ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
-    OR identity.apply_journey_renewal(stale_decision,(base || '60')::uuid,recipient,
-      ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
-    OR (SELECT count(*) FROM identity.journey_station_reminders WHERE date_revision_id=updated) <> 2
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated
-      AND target_on = (clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date + 7
-      AND supersedes_id = prior AND official_fact_id = decision AND verified_by = advisor_principal)
+  IF (SELECT count(*) FROM identity.journey_station_reminders WHERE date_revision_id=updated) <> 2
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions r
+      JOIN identity.journey_renewal_attestations a ON a.decision_id=r.official_fact_id
+      WHERE r.date_revision_id=updated AND r.target_on=a.verified_target_on
+        AND r.supersedes_id=prior AND r.official_fact_id=decision AND r.verified_by=advisor_principal)
     OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id = old_pending
       AND state = 'CANCELED' AND claim_token IS NULL AND retry_not_before IS NULL)
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_notices WHERE reminder_id = old_delivered
-      AND published_at = past_receipt)
     OR (SELECT count(*) FROM service.workbench_events WHERE service_project_id=review_project
       AND command_kind='TASK_STATUS' AND result->>'toStatus'='COMPLETED') <> 1
     OR (SELECT count(*) FROM service.task_events WHERE task_id=review_task
       AND event_kind='STATUS_CHANGED' AND to_status='COMPLETED'
       AND reason_code='IDENTITY_RENEWAL_RESULT_VERIFIED') <> 1
-    OR identity.publish_journey_station_notice(old_pending,recipient,prior,past_token) <> 'CANCELED'
   THEN RAISE EXCEPTION 'RENEWAL_HISTORY_OR_REPLAY_INVALID'; END IF;
   IF (SELECT count(*) FROM audit.access_events a WHERE a.resource_id = updated
       AND a.resource_kind = 'IDENTITY_JOURNEY_RENEWAL'

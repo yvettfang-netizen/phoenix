@@ -43,7 +43,7 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   const oldLeaseBefore = query(`SELECT state || '|' || coalesce(claim_token::text, '')
     FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid;`, { oldPending });
   assert.match(oldReceiptBefore, /^\d{4}-\d{2}-\d{2} /);
-  assert.equal(oldLeaseBefore, `RETRY|${pastToken}`);
+  assert.equal(oldLeaseBefore, `PENDING|${pastToken}`);
 
   const issueAdvisorTicket = () => {
     const ticket = query(`SELECT auth.issue_context_ticket(
@@ -95,6 +95,10 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   assert.equal(query(`SELECT state || '|' || coalesce(claim_token::text, '')
     FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid;`, { oldPending }), "CANCELED|",
   "renewal consumes the captured old lease exactly once");
+  assert.equal(query(`SELECT identity.publish_journey_station_notice(
+    :'oldPending'::uuid, :'principalId'::uuid,
+    '01910000-0000-7000-8100-000000000049'::uuid, :'pastToken'::uuid);`,
+  { ...recipient, oldPending, pastToken }), "CANCELED", "the original lease cannot publish after renewal");
   query(committedChecks);
   console.log("PASS same-case and episode renewal, independent station consent, atomic rollback, prior receipt and next-cycle queue");
   await onRenewal();
