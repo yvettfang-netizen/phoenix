@@ -285,7 +285,14 @@ export function SiteFooter({ locale, appearance = "v3", consultationPath = "/ide
           <p>{pick(locale, "公开信息仅用于方向理解，不构成录取、身份、医疗、法律或收益保证。", "Public information supports understanding only and is not a guarantee of admission, immigration, medical, legal or financial outcomes.")}</p>
         </div>
       </div>
-      <div className="shell site-footer__bottom"><span>© 2026 Phoenix Nova™</span><span>Phoenix Nova website V5 · Private Review</span></div>
+      <div className="shell site-footer__bottom">
+        <span>© 2026 Phoenix Nova™</span>
+        <nav aria-label={pick(locale, "网站法律信息", "Website legal information")} style={{ display: "flex", flexWrap: "wrap", gap: "12px 20px" }}>
+          <Link href={`/${locale}/privacy`}>{pick(locale, "隐私政策", "Privacy Policy")}</Link>
+          <Link href={`/${locale}/terms`}>{pick(locale, "服务条款", "Terms of Service")}</Link>
+        </nav>
+        <span>Phoenix Nova website V5 · Private Review</span>
+      </div>
     </footer>
   );
 }
