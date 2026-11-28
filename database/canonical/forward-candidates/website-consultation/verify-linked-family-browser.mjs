@@ -5,7 +5,7 @@ import { bundleComponents } from "../../verification/p1/browser.mjs";
 
 const site = new URL("../../../../website/phoenix-nova-website-v5/", import.meta.url);
 const projectTitle = "Synthetic linked education service";
-const brandPath = "/brand/official/v3/phoenix-nova-header@2x.png";
+const brandPath = "/brand/official/v3/phoenix-nova-bilingual-b@2x.png";
 
 export async function verifyLinkedFamilyBrowser({ origin, project, bridge, stop, restart, revoke, openBrowser }) {
   const bundle = await bundleComponents();

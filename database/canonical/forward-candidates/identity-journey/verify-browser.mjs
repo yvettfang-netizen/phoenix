@@ -233,13 +233,27 @@ export async function verifyFamilyInboxBrowser({ handle, noticePath, revokeGrant
   });
 }
 
+function identityNavigation(page, locale, width) {
+  const mobile = width <= 760;
+  return page.locator(mobile ? ".family-os-v3-bottom" : ".family-os-v3-nav")
+    .getByRole("button", { name: locale === "zh" ? (mobile ? "身份" : "我的身份") :
+      (mobile ? "Identity" : "My Identity"), exact: true });
+}
+
+async function openIdentitySection(page, label) {
+  const section = page.locator(".family-os-v3-tabs").getByRole("button", { name: label, exact: true });
+  await section.click();
+  assert.equal(await section.getAttribute("aria-pressed"), "true");
+}
+
 export async function verifyFamilyTimelineBrowser({ handle, apiPath, expectedDate, revoke }) {
   await withFamilyView({ handle, apiPath, view: "timeline" }, async ({ pageFor, output }) => {
     const open = async (locale, width, filename) => {
       const page = await pageFor(locale, width);
-      const nav = page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ });
+      const nav = identityNavigation(page, locale, width);
       const timeline = page.getByRole("region", { name: locale === "zh" ? "获准逗留期限" : "Permitted stay timeline" });
       await nav.click();
+      await openIdentitySection(page, locale === "zh" ? "续签日历" : "Renewal calendar");
       await timeline.locator('[data-date-status="current"] time').first().waitFor();
       assert.equal(await timeline.locator('[data-date-status="current"] time').first().getAttribute("datetime"), expectedDate);
       assert.equal(await timeline.locator('[data-date-status="historical"]').count(), 1);
@@ -252,6 +266,7 @@ export async function verifyFamilyTimelineBrowser({ handle, apiPath, expectedDat
     revoke();
     await mobile.page.reload();
     await mobile.nav.click();
+    await openIdentitySection(mobile.page, "续签日历");
     await mobile.timeline.getByText("当前会话无法读取期限。", { exact: true }).waitFor();
     assert.equal(await mobile.timeline.locator("time").count(), 0);
     console.log("PASS Chromium Family OS permitted stay timeline, history, responsive and revoked access");
@@ -262,10 +277,11 @@ export async function verifyFamilyResidenceBrowser({ handle, apiPath, revokeRead
   await withFamilyView({ handle, apiPath, view: "residence" }, async ({ pageFor, output }) => {
     const open = async (locale, width) => {
       const page = await pageFor(locale, width);
-      const nav = page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ });
+      const nav = identityNavigation(page, locale, width);
       const residence = page.getByRole("region", { name: locale === "zh"
         ? "出入境与通常居住记录" : "Travel, entry and ordinary residence records" });
       await nav.click();
+      await openIdentitySection(page, locale === "zh" ? "七年居留" : "Seven-year residence");
       await residence.getByText(locale === "zh" ? "护照资格：需人工核验" : "Passport eligibility: human review required").waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       return { page, residence };
@@ -306,7 +322,8 @@ export async function verifyOfficialTravelBrowser({ handle, apiPath, arrivalDate
       ["zh", 390, "已核验出入境日期", "入境／抵港", "出境／离港"],
     ]) {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
+      await openIdentitySection(page, locale === "zh" ? "出入境记录" : "Travel records");
       const panel = page.getByRole("region", { name: title });
       await panel.locator("article").filter({ hasText: arrival }).locator(`time[datetime="${arrivalDate}"]`).waitFor();
       await panel.locator("article").filter({ hasText: departure }).locator(`time[datetime="${departureDate}"]`).waitFor();
@@ -322,7 +339,7 @@ export async function verifyFamilyMemberProfileBrowser({ handle, apiPath, revoke
   await withFamilyView({ handle, apiPath, view: "profile" }, async ({ pageFor, output }) => {
     const open = async (locale, width) => {
       const page = await pageFor(locale, width);
-      const nav = page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ });
+      const nav = identityNavigation(page, locale, width);
       await nav.click();
       const panel = page.getByRole("region", { name: locale === "zh" ? "成员身份档案" : "Member identity profile" });
       const self = panel.getByRole("button", { name: new RegExp(selfLabel) });
@@ -357,7 +374,7 @@ export async function verifyOpenEndedIdentityBrowser({ handle, apiPath, withdraw
     async function open(locale, width, caption, label) {
       const page = await pageFor(locale, width);
       const title = locale === "zh" ? "成员身份档案" : "Member identity profile";
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       const panel = page.getByRole("region", { name: title });
       const self = panel.getByRole("button", { name: /Synthetic member/ });
       await self.click();
@@ -392,7 +409,7 @@ export async function verifySponsorshipBrowser({ handle, apiPath, sponsorship })
       ["zh", 390, "成员身份档案", ended ? "已核验的保证关系结束" : "已核验的保证关系记录"],
     ]) {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       const panel = page.getByRole("region", { name: title });
       await panel.getByRole("button", { name: /Synthetic member/ }).click();
       await panel.getByText(caption, { exact: true }).waitFor();
@@ -408,7 +425,7 @@ export async function verifyAdultDelegationBrowser({ handle, apiPath, expectedDa
   await withFamilyView({ handle, apiPath, view: "delegated-profile" }, async ({ pageFor, output }) => {
     async function open(locale, width, title, badge) {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       const panel = page.getByRole("region", { name: title });
       const member = panel.getByRole("button", { name: new RegExp(badge) });
       await member.click();
@@ -442,7 +459,7 @@ export async function verifyDelegationManagementBrowser({
   }, async ({ pageFor, output }) => {
     async function open(locale, width) {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       await page.getByRole("button", { name: /Synthetic profile owner/ }).click();
       const panel = page.getByRole("region", { name: locale === "zh" ? "身份档案授权查阅" : "Identity profile delegation" });
       await panel.waitFor();
@@ -489,7 +506,7 @@ export async function verifyFamilyMemberResidenceBrowser({
   await withFamilyView({ handle, apiPath: profilePath, view: "member-residence", secondary }, async ({ pageFor, output }) => {
     const open = async (locale, width) => {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       const profile = page.getByRole("region", { name: locale === "zh" ? "成员身份档案" : "Member identity profile" });
       const guardian = profile.getByRole("button", { name: new RegExp(guardianLabel) });
       const self = profile.getByRole("button", { name: new RegExp(selfLabel) });
@@ -542,7 +559,7 @@ export async function verifyIdentityReviewPlanningBrowser({
   await withFamilyView({ handle: handleProfile, apiPath: profilePath, view: "review-planning", secondary }, async ({ pageFor, output }) => {
     const open = async (locale, width) => {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       const profile = page.getByRole("region", { name: locale === "zh" ? "成员身份档案" : "Member identity profile" });
       const own = profile.getByRole("button", { name: new RegExp(ownLabel) });
       const guardian = profile.getByRole("button", { name: new RegExp(guardianLabel) });
@@ -619,7 +636,7 @@ export async function verifyIdentityStationConsentBrowser({
   }, async ({ pageFor, output }) => {
     const open = async (locale, width) => {
       const page = await pageFor(locale, width);
-      await page.getByRole("button", { name: locale === "zh" ? /我的身份/ : /My Identity/ }).click();
+      await identityNavigation(page, locale, width).click();
       await page.getByRole("button", { name: /Synthetic station owner/ }).click();
       const region = page.getByRole("region", { name: locale === "zh" ? /身份提醒授权/ : /Identity reminder authorization/ });
       await region.waitFor();

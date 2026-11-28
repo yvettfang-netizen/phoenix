@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -74,7 +75,11 @@ try {
       await page.close();
     }
   }
-  await writeFile(join(evidence, "report.json"), JSON.stringify({ scope: "review-only built Worker", sha: process.env.FAMILY_V3_SOURCE_SHA, matrix }, null, 2));
+  const serverEntry = await readFile(new URL("../dist/server/index.js", import.meta.url));
+  const workerEntrySha256 = createHash("sha256").update(serverEntry).digest("hex");
+  await writeFile(join(evidence, "report.json"), JSON.stringify({
+    scope: "review-only built Worker", sha: process.env.FAMILY_V3_SOURCE_SHA, workerEntrySha256, matrix,
+  }, null, 2));
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
