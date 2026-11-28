@@ -96,8 +96,12 @@ GRANT SELECT (service_project_id, deal_id, client_id, family_id, primary_domain,
 CREATE POLICY journey_renewal_project_scope ON service.projects FOR ALL TO phoenix_identity_journey_renewal_executor
   USING (identity.journey_renewal_advisor_scope(family_id) AND primary_domain = 'IDENTITY'
     AND service.workbench_writer(service_project_id)) WITH CHECK (false);
-GRANT SELECT (service_project_id), UPDATE (service_project_id)
+GRANT SELECT (service_project_id, revision), UPDATE (service_project_id)
   ON service.workbench_settings TO phoenix_identity_journey_renewal_executor;
+GRANT SELECT (service_project_id, business_domain) ON service.project_domains TO phoenix_identity_journey_renewal_executor;
+CREATE POLICY journey_renewal_project_domains_scope ON service.project_domains FOR SELECT
+  TO phoenix_identity_journey_renewal_executor
+  USING (EXISTS (SELECT 1 FROM service.projects p WHERE p.service_project_id=project_domains.service_project_id));
 CREATE POLICY journey_renewal_settings_lock ON service.workbench_settings FOR UPDATE
   TO phoenix_identity_journey_renewal_executor
   USING (EXISTS (SELECT 1 FROM service.projects p WHERE p.service_project_id = workbench_settings.service_project_id))
@@ -128,7 +132,7 @@ CREATE POLICY journey_renewal_task_scope_lock ON service.workbench_task_scope FO
   TO phoenix_identity_journey_renewal_executor
   USING (audience = 'STAFF' AND EXISTS (SELECT 1 FROM service.tasks t WHERE t.task_id = workbench_task_scope.task_id))
   WITH CHECK (false);
-GRANT SELECT (event_id, service_project_id, subject_person_id, actor_principal_id, idempotency_key, command_kind)
+GRANT SELECT (event_id, service_project_id, subject_person_id, actor_principal_id, idempotency_key, command_kind, result)
   ON service.workbench_events TO phoenix_identity_journey_renewal_executor;
 GRANT SELECT (task_event_id, task_id, to_status, reason_code)
   ON service.task_events TO phoenix_identity_journey_renewal_executor;
@@ -220,7 +224,12 @@ ALTER FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],
   SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 ALTER FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)
   OWNER TO phoenix_identity_journey_renewal_executor;
+ALTER FUNCTION identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])
+  OWNER TO phoenix_identity_journey_renewal_executor;
 GRANT EXECUTE ON FUNCTION identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
-  identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)
+  identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
+  identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])
   TO phoenix_identity_journey_renewal;
 COMMIT;

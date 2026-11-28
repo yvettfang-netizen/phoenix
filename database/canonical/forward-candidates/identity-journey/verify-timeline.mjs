@@ -19,7 +19,7 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   const advisorPrincipal = "01910000-0000-7000-8100-000000000041";
   const advisorPerson = "01910000-0000-7000-8100-000000000040";
   const reviewTask = "01910000-0000-7000-8100-000000000115";
-  const decision = "01910000-0000-7000-8100-000000000051";
+  const project = "01910000-0000-7000-8100-000000000080";
   const updated = "01910000-0000-7000-8100-000000000050";
   const oldPending = "01910000-0000-7000-8100-000000000056";
   const newDue = "01910000-0000-7000-8100-000000000057";
@@ -54,21 +54,21 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
     assert.match(ticket, /^[0-9a-f-]{36}$/, "binder issued Advisor ticket");
     return ticket;
   };
-  const runRenewalBridge = (event, revision) => {
+  const runRenewalBridge = (event, revision, taskId = reviewTask, projectId = project) => {
     const ticket = issueAdvisorTicket();
     const output = query(`BEGIN;
       SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
-      SELECT coalesce(identity.apply_journey_service_renewal(
-        :'decision'::uuid, :'updated'::uuid, :'recipient'::uuid,
+      SELECT identity.complete_journey_workbench_renewal(
+        :'projectId'::uuid, :'taskId'::uuid, :'revision'::integer,
+        :'updated'::uuid, :'event'::uuid, :'recipient'::uuid,
         ARRAY[365,7,1]::smallint[],
-        ARRAY[:'alreadyLate'::uuid, :'newDue'::uuid, :'newLater'::uuid],
-        :'revision'::integer, :'event'::uuid)::text, 'NULL') AS renewal_result \\gset
+        ARRAY[:'alreadyLate'::uuid, :'newDue'::uuid, :'newLater'::uuid])::text AS renewal_result \\gset
       SELECT auth.clear_context();
       SELECT :'renewal_result';
       COMMIT;`,
-    { ticket, advisorPrincipal, decision, updated, recipient: recipient.principalId,
+    { ticket, advisorPrincipal, projectId, taskId, updated, recipient: recipient.principalId,
       alreadyLate, newDue, newLater, revision, event }, "renewal");
-    return output.split(/\r?\n/).filter(Boolean).at(-1);
+    return JSON.parse(output.split(/\r?\n/).filter(Boolean).at(-1));
   };
   const staleSnapshot = () => query(`SELECT
       (SELECT count(*) FROM identity.journey_date_revisions WHERE date_revision_id=:'updated'::uuid)
@@ -79,16 +79,20 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, on
   { updated, staleEvent, reviewTask, oldPending, oldDelivered });
   const beforeStale = staleSnapshot();
   assert.ok(beforeStale.includes(pastToken), "the pre-renewal lease is captured");
-  assert.equal(runRenewalBridge(staleEvent, Number(workbenchRevision) - 1), "NULL",
+  const revision = Number(workbenchRevision);
+  assert.deepEqual(runRenewalBridge(staleEvent, revision, "01910000-0000-7000-8100-000000000110"),
+    { status: "DENY" }, "the typed command cannot use another Workbench task");
+  assert.deepEqual(runRenewalBridge(staleEvent, revision, reviewTask, "01910000-0000-7000-8100-000000000098"),
+    { status: "DENY" }, "the typed command requires the same project as the task");
+  assert.deepEqual(runRenewalBridge(staleEvent, revision - 1), { status: "CONFLICT" },
     "renewal LOGIN rejects a stale Workbench revision");
   assert.equal(staleSnapshot(), beforeStale,
     "stale renewal leaves no revision, event, task, or lease mutation");
-  assert.equal(runRenewalBridge(reviewEvent, Number(workbenchRevision)), updated,
-    "renewal LOGIN commits the typed service bridge");
-  assert.equal(runRenewalBridge(reviewEvent, Number(workbenchRevision)), updated,
-    "renewal LOGIN replays the original bridge idempotently");
-  assert.equal(runRenewalBridge(replayEvent, Number(workbenchRevision)), updated,
-    "renewal LOGIN accepts an idempotent replay event without a second result");
+  const result = { taskId: reviewTask, eventId: reviewEvent, revision: revision + 1 };
+  assert.deepEqual(runRenewalBridge(reviewEvent, revision), { status: "ALLOW", result, replayed: false },
+    "renewal LOGIN commits and returns only the Workbench receipt");
+  assert.deepEqual(runRenewalBridge(replayEvent, revision), { status: "ALLOW", result, replayed: true },
+    "renewal LOGIN replays the original receipt without producing a second result");
   assert.equal(query(`SELECT published_at::text FROM identity.journey_station_notices
     WHERE reminder_id=:'oldDelivered'::uuid;`, { oldDelivered }), oldReceiptBefore,
   "renewal does not rewrite the prior delivery receipt");

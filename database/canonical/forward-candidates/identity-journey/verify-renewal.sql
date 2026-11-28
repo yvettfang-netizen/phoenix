@@ -123,6 +123,17 @@ BEGIN
     VALUES(active_consent,home,subject,advisor_person,subject,'IDENTITY_CASE','IDENTITY_SENSITIVE',
       'ACTIVE',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '1 hour');
 
+  BEGIN
+    INSERT INTO service.project_domains(project_domain_id,service_project_id,business_domain,created_by_principal_id)
+      VALUES((base || 'b0')::uuid,review_project,'HEALTH',advisor_principal);
+    IF identity.complete_journey_workbench_renewal(review_project,review_task,workbench_revision,
+        updated,review_expired_event,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[])->>'status' IS DISTINCT FROM 'DENY'
+      OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
+    THEN RAISE EXCEPTION 'RENEWAL_COMMAND_ACCEPTED_MIXED_HEALTH_PROJECT'; END IF;
+    RAISE SQLSTATE 'PJT03';
+  EXCEPTION WHEN SQLSTATE 'PJT03' THEN NULL;
+  END;
+
   -- Check the service bridge without an adapter pre-lock. Only this fixture
   -- transaction changes grant state; roll back the probe before the main run.
   BEGIN

@@ -4,6 +4,8 @@ on:
     paths:
       - 'database/canonical/forward-candidates/identity-journey/**'
       - 'database/canonical/forward-candidates/service-workbench/0038_service_project_workbench.sql'
+      - 'Phoenix Compass/education compass/server/src/services/identity-renewal-workbench.ts'
+      - 'Phoenix Compass/education compass/server/src/services/service-workbench.ts'
       - 'website/phoenix-nova-website-v5/lib/identity-journey*.ts'
       - 'website/phoenix-nova-website-v5/worker/index.ts'
       - 'website/phoenix-nova-website-v5/components/family-identity-inbox.tsx'
@@ -49,6 +51,12 @@ jobs:
       - run: |
           candidate=database/canonical/forward-candidates/identity-journey
           node --experimental-strip-types --import "./$candidate/register-native-typescript.mjs" --test "$candidate/consultation.test.mjs"
+      - name: Trusted Workbench command build and HTTP regression
+        run: |
+          backend='Phoenix Compass/education compass/server'
+          npm ci --prefix "$backend" --ignore-scripts --no-audit --no-fund
+          npm run --prefix "$backend" build
+          node --test database/canonical/forward-candidates/identity-journey/workbench-renewal.test.mjs
       - name: Install pinned browser and website components
         if: matrix.pg == '17'
         run: |

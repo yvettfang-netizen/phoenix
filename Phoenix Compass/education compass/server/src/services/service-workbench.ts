@@ -63,6 +63,8 @@ export async function privateWorkbenchObjects(directory:string):Promise<Workbenc
 export interface WorkbenchDependencies {
  app:Pool;binder:Pool;objects:WorkbenchObjects
  resolve(authorization:string|undefined):Promise<WorkbenchIdentity>
+ /** Private trusted adapter; never configured by normal application bootstrap. */
+ completeIdentityRenewal?:(identity:WorkbenchIdentity,input:{projectId:string;taskId:string;revision:number})=>Promise<Record<string,unknown>>
  /** Explicit local synthetic preview only; never set by normal application bootstrap. */
  syntheticLogin?:(alias:string)=>Promise<string>
  /** The private staging composition installs the 0040 staff safety gate. */
@@ -129,6 +131,7 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<
  `,[role,workbenchRole,schemas,roleFunctions[role]])
  if(result.rows[0]?.ok!==true)throw failure()
 }
+export {guard as verifyWorkbenchDatabaseRole}
 export function createServiceWorkbench(deps:WorkbenchDependencies){
  if(!['test','development','private-staging'].includes(deps.mode))throw failure()
  const privateStaging=deps.mode==='private-staging'
@@ -186,8 +189,53 @@ export function createServiceWorkbench(deps:WorkbenchDependencies){
    resource==='download'?[project??null,version??null]:[project??null]
   return (await c.query(query,params)).rows[0].result
  },project)
+ async function completeIdentityRenewal(authorization:string|undefined,project:string,body:Record<string,unknown>,customerRoute:boolean){
+  const writer=deps.completeIdentityRenewal
+  if(!writer)throw failure(404,'NOT_FOUND')
+  if(Object.keys(body).sort().join(',')!=='kind,payload'||body.kind!=='IDENTITY_RENEWAL_COMPLETE'||
+    !body.payload||typeof body.payload!=='object'||Array.isArray(body.payload))throw failure(422,'INVALID_COMMAND')
+  const payload=body.payload as Record<string,unknown>
+  if(Object.keys(payload).sort().join(',')!=='revision,taskId'||typeof payload.taskId!=='string'||!uuid.test(payload.taskId)||
+    typeof payload.revision!=='number'||!Number.isSafeInteger(payload.revision)||payload.revision<1||payload.revision>=2147483647)throw failure(422,'INVALID_COMMAND')
+  const taskId=payload.taskId,revision=payload.revision
+  let verifiedIdentity:WorkbenchIdentity|undefined
+  await run(authorization,customerRoute,async(c,identity)=>{
+   if((identity.profile!=='STAFF'&&identity.profile!=='SYNTHETIC')||identity.channel!=='ADVISOR')return {status:'DENY'}
+   const asRecord=(value:unknown):Record<string,unknown>|undefined=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:undefined
+   const snapshot=asRecord((await c.query('SELECT service.workbench_snapshot($1) AS result',[project])).rows[0]?.result)
+   const data=asRecord(snapshot?.data),projectData=asRecord(data?.project)
+   const taskData=Array.isArray(data?.tasks)?asRecord(data.tasks.find(item=>asRecord(item)?.id===taskId)):undefined
+   const snapshotRevision=projectData?.revision
+   if(snapshot?.status!=='ALLOW'||data?.schemaVersion!=='service-workbench.v1'||projectData?.id!==project||
+     projectData.domain!=='IDENTITY'||projectData.status!=='ACTIVE'||projectData.opened!==true||projectData.staff!==true||projectData.write!==true||
+     projectData.viewerPrincipalId!==identity.principalId||typeof snapshotRevision!=='number'||!Number.isSafeInteger(snapshotRevision)||snapshotRevision<1||
+     !taskData||taskData.status!=='IN_PROGRESS'&&taskData.status!=='COMPLETED'||taskData.audience!=='STAFF'||taskData.assignee!==identity.principalId)return {status:'DENY'}
+   if(taskData.status==='IN_PROGRESS'&&snapshotRevision!==revision)return {status:'CONFLICT'}
+   verifiedIdentity=identity
+   return {status:'ALLOW'}
+  },project)
+  if(!verifiedIdentity)throw failure()
+  let written:Record<string,unknown>
+  try{
+   written=await writer(verifiedIdentity,{projectId:project,taskId,revision})
+   await verifiedIdentity.assertCurrent()
+  }catch(error){
+   if(error instanceof AppError&&error.status===401)throw failure(401,'SIGN_IN_REQUIRED')
+   if(error instanceof AppError&&error.status===403)throw failure(403,'ACCESS_DENIED')
+   throw failure()
+  }
+  const status=written?.status
+  if(status==='DENY')throw failure(403,'ACCESS_DENIED')
+  if(status==='CONFLICT')throw failure(409,'REVISION_OR_IDEMPOTENCY_CONFLICT')
+  if(status==='INVALID')throw failure(422,'INVALID_COMMAND')
+  const writtenResult=written&&typeof written.result==='object'&&!Array.isArray(written.result)?written.result as Record<string,unknown>:undefined
+  if(status!=='ALLOW'||!writtenResult||typeof writtenResult.eventId!=='string'||!uuid.test(writtenResult.eventId)||
+    writtenResult.taskId!==taskId||writtenResult.revision!==revision+1||typeof written.replayed!=='boolean')throw failure()
+  return {status:'ALLOW',result:{eventId:writtenResult.eventId,taskId,revision:writtenResult.revision},replayed:written.replayed}
+ }
  async function command(authorization:string|undefined,project:string,body:Record<string,unknown>,key:string,upload:boolean,customerRoute=false){
   if(!/^[A-Za-z0-9_-]{16,100}$/.test(key))throw failure(400,'IDEMPOTENCY_KEY_REQUIRED')
+  if(!upload&&body.kind==='IDENTITY_RENEWAL_COMPLETE')return completeIdentityRenewal(authorization,project,body,customerRoute)
   return run(authorization,customerRoute,async(c,identity)=>{
    if(identity.profile==='CUSTOMER'){
     const gate=(await c.query('SELECT service.workbench_customer_snapshot($1) AS result',[project])).rows[0].result

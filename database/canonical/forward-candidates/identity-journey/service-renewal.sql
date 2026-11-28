@@ -129,6 +129,8 @@ BEGIN
     FOR UPDATE;
   IF NOT FOUND OR service.workbench_opened(review_project) IS NOT TRUE
     OR service.workbench_writer(review_project) IS NOT TRUE
+    OR EXISTS (SELECT 1 FROM service.project_domains x
+      WHERE x.service_project_id=review_project AND x.business_domain='HEALTH')
   THEN RETURN NULL; END IF;
   -- The original notice identifies the serviced case and episode. Existing
   -- commercial delivery does not depend on the current sales-consultation grant.
@@ -218,8 +220,49 @@ BEGIN
 END
 $fn$;
 
+-- The Workbench command selects only its task and revision. The decision and
+-- accepted date are resolved from the trusted attestation, not HTTP input.
+CREATE FUNCTION identity.complete_journey_workbench_renewal(
+  p_project uuid, p_task uuid, p_workbench_revision integer, p_result_revision uuid,
+  p_event uuid, p_recipient uuid, p_offsets smallint[], p_job_ids uuid[]
+) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog
+AS $fn$
+DECLARE
+  decision uuid;
+  receipt record;
+BEGIN
+  IF auth.current_channel() IS DISTINCT FROM 'ADVISOR' OR auth.write_context_is_live() IS NOT TRUE
+    OR p_workbench_revision IS NULL OR p_workbench_revision < 1
+  THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  SELECT a.decision_id INTO decision FROM identity.journey_renewal_attestations a
+    JOIN service.tasks t ON t.task_id=a.review_task_id
+    WHERE t.task_id=p_task AND t.service_project_id=p_project AND t.task_type='IDENTITY_RENEWAL_RESULT_REVIEW'
+      AND t.assigned_principal_id=auth.current_principal_id() AND a.verified_by=auth.current_principal_id();
+  IF NOT FOUND THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  IF identity.apply_journey_service_renewal(decision,p_result_revision,p_recipient,p_offsets,p_job_ids,
+      p_workbench_revision,p_event) IS NULL THEN
+    RETURN jsonb_build_object('status', CASE WHEN EXISTS (SELECT 1 FROM service.workbench_settings w
+      WHERE w.service_project_id=p_project AND w.revision<>p_workbench_revision)
+      THEN 'CONFLICT' ELSE 'DENY' END);
+  END IF;
+
+  SELECT w.event_id, w.result->'revision' AS revision INTO STRICT receipt
+    FROM service.workbench_events w JOIN service.task_events e ON e.task_event_id=w.event_id
+    WHERE w.service_project_id=p_project AND w.actor_principal_id=auth.current_principal_id()
+      AND w.idempotency_key='identity-renewal-' || encode(sha256(uuid_send(decision)), 'hex')
+      AND w.command_kind='TASK_STATUS' AND e.task_id=p_task
+      AND e.to_status='COMPLETED' AND e.reason_code='IDENTITY_RENEWAL_RESULT_VERIFIED';
+  RETURN jsonb_build_object('status','ALLOW','replayed',receipt.event_id<>p_event,
+    'result',jsonb_build_object('taskId',p_task,'eventId',receipt.event_id,'revision',receipt.revision));
+END
+$fn$;
+
 REVOKE ALL ON FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
   identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
+  identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[]),
   identity.guard_journey_renewal_review_completion()
   FROM PUBLIC, phoenix_canonical_app, phoenix_canonical_reader, phoenix_canonical_service_workbench;
 COMMIT;
