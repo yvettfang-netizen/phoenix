@@ -192,6 +192,7 @@ function MilestoneRow({ milestone, locale }: { milestone: Milestone; locale: Loc
 
 export function FamilyIdentityProfile({
   locale,
+  scope = "all",
   onMemberSelectionChange,
   memberResidence,
   reviewPlanningEnabled = false,
@@ -199,6 +200,7 @@ export function FamilyIdentityProfile({
   stationConsent,
 }: {
   locale: Locale;
+  scope?: "all" | "documents" | "passport";
   /**
    * Notifies the parent only after an authorized member profile has
    * loaded.  The parent uses this to mount separately scoped, read-only
@@ -327,6 +329,9 @@ export function FamilyIdentityProfile({
   }, [clearSensitive, loadMembers, onMemberSelectionChange]);
 
   const selectedMember = selectedRef ? members.find((member) => member.ref === selectedRef) : null;
+  const visibleMilestones = (episode: NonNullable<typeof profile>["episodes"][number]) =>
+    episode.milestones.filter(({kind}) => scope === "all" || kind === "PASSPORT_EXPIRY" ||
+      (scope === "documents" && ["TRAVEL_DOCUMENT_EXPIRY", "HKIC_AGE_11", "HKIC_AGE_18", "VISA_ISSUED"].includes(kind)));
   return <section className="fc-panel" aria-labelledby="fc-identity-profile-title">
     <div className="fc-heading">
       <h2 id="fc-identity-profile-title"><ShieldCheck aria-hidden="true" />{text(locale, "成员身份档案", "Member identity profile")}</h2>
@@ -357,20 +362,20 @@ export function FamilyIdentityProfile({
           <span>{episode.endedBefore ? text(locale, "历史阶段", "Historical stage") : text(locale, "当前阶段", "Current stage")}</span>
         </div>
         <p className="fc-muted">{formatDate(episode.startedOn, locale)}{episode.endedBefore ? ` — ${formatDate(episode.endedBefore, locale)}` : ` · ${text(locale, "仍在记录中", "ongoing")}`}</p>
-        {episode.stayTerm === identityNoFixedExpiryTerm
+        {scope === "all" && (episode.stayTerm === identityNoFixedExpiryTerm
           ? <p className="fc-muted">{text(locale, "该阶段的已核验决定未设固定逗留期限。", "The verified decision for this stage specifies no fixed limit of stay.")}</p>
           : !episode.milestones.some((milestone) => milestone.kind === "STAY_EXPIRY")
             ? <p className="fc-muted">{text(locale, "未显示获准逗留期限。", "No permitted-stay expiry is shown.")}</p>
-            : null}
-        {episode.sponsorship ? <p className="fc-muted">
+            : null)}
+        {scope === "all" && episode.sponsorship ? <p className="fc-muted">
           <span>{text(locale,
             episode.sponsorship.status === "ENDED" ? "已核验的保证关系结束" : "已核验的保证关系记录",
             episode.sponsorship.status === "ENDED" ? "Verified end of sponsorship" : "Verified sponsorship recorded")}</span>
           {" · "}
           <time dateTime={episode.sponsorship.effectiveOn}>{formatDate(episode.sponsorship.effectiveOn, locale)}</time>
         </p> : null}
-        {episode.milestones.length ? <div role="list" aria-label={text(locale, "身份节点", "Identity milestones")}>
-          {episode.milestones.map((milestone, milestoneIndex) => <MilestoneRow key={`${milestone.kind}-${milestone.on}-${milestoneIndex}`} milestone={milestone} locale={locale} />)}
+        {visibleMilestones(episode).length ? <div role="list" aria-label={text(locale, "身份节点", "Identity milestones")}>
+          {visibleMilestones(episode).map((milestone, milestoneIndex) => <MilestoneRow key={`${milestone.kind}-${milestone.on}-${milestoneIndex}`} milestone={milestone} locale={locale} />)}
         </div> : <p className="fc-muted">{text(locale, "暂无可显示的身份节点。", "No identity milestones are available.")}</p>}
       </article>) : <p className="fc-muted">{text(locale, "暂无可显示的身份阶段。", "No identity stages are available.")}</p>}
       <p className="fc-muted">{text(locale, "已核验与待核验信息分开显示；日期仅反映授权资料中的记录，不代表资格判断。", "Verified and reported information are shown separately. Dates reflect authorized records and do not determine eligibility.")}</p>
