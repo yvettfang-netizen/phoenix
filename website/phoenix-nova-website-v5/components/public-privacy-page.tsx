@@ -128,7 +128,7 @@ const copy = {
         id: "privacy-controller",
         heading: "Scope and responsible organisation",
         paragraphs: [
-          "This policy covers the Phoenix Nova™ public website and consultation preparation features expressly linked from it. Fengqi Global Information Technology (Shenzhen) Co., Ltd. (凤启环球信息科技（深圳）有限公司) is the proposed personal information handler for website enquiries. Phoenix Nova™ is a brand, not automatically a separate legal controller.",
+          "This policy covers the Phoenix Nova™ public website and consultation preparation features expressly linked from it. 凤启环球信息科技（深圳）有限公司 is the proposed personal information handler for website enquiries. Phoenix Nova™ is a brand, not automatically a separate legal controller.",
           "References to our Hong Kong headquarters, Shenzhen operations and regional network describe our service presence. They do not mean every office, partner or related entity can access your information. A separate contracting entity should provide its own relevant notice when applicable.",
           "Privacy contact: nova@phoenixnova.com.cn. You may use this mailbox to ask about this policy, exercise information rights or report security concerns. Do not attach identity documents, medical records or other sensitive files to an initial email."
         ]
@@ -233,7 +233,7 @@ const copy = {
         heading: "Changes and contact",
         paragraphs: [
           "We may update this policy to reflect changes in services, technical configuration or law. Material changes will be notified as required, and renewed consent sought where applicable. The effective date and approved version will be confirmed at formal publication.",
-          "Proposed responsible organisation: 凤启环球信息科技（深圳）有限公司 (Fengqi Global Information Technology (Shenzhen) Co., Ltd.); privacy and enquiry mailbox: nova@phoenixnova.com.cn. The mailbox's ability to handle privacy rights requests, hosting arrangements and any cross-border processing remain subject to verification before launch."
+          "Proposed responsible organisation: 凤启环球信息科技（深圳）有限公司; privacy and enquiry mailbox: nova@phoenixnova.com.cn. The mailbox's ability to handle privacy rights requests, hosting arrangements and any cross-border processing remain subject to verification before launch."
         ]
       }
     ]
