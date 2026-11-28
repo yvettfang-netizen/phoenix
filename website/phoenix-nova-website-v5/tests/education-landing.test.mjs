@@ -41,14 +41,17 @@ function assertLocaleNavigation(html, locale) {
 
 function assertEducationStructure(html, locale) {
   assert.ok(educationLanding(html), `${locale}: data-education-landing marker is missing`);
-  assert.match(html, /href=["\']#education-pathways["\']/, `${locale}: primary pricing CTA missing`);
+  assert.match(html, /href=["\']#education-services["\']/, `${locale}: primary pricing CTA missing`);
   assert.equal((html.match(/<h1\b/gi) ?? []).length, 1, `${locale}: Education needs one h1`);
   assert.equal(testIdCount(html, "education-service"), 4, `${locale}: Education needs four services`);
   assert.equal(testIdCount(html, "education-stage-card"), 8, "Eight stage cards required");
   const stages = html.slice(html.indexOf('id="education-pathways"'), html.indexOf('id="education-services"'));
-  for (const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","subdegrees","postgraduate","doctoral","signature"]) assert.ok(stages.includes('href="/'+locale+'/education/'+slug+'"'), "Stage must navigate to third-level route: "+slug);
+  for (const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","subdegrees","postgraduate","doctoral","global"]) assert.ok(stages.includes('href="/'+locale+'/education/'+slug+'"'), "Stage must navigate to third-level route: "+slug);
   for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on second-level page: "+id);
-  assert.doesNotMatch(stages, /39,980/, "Unapproved primary price");
+  assert.doesNotMatch(stages, /19,800|39,980|100,000/, "Information navigation has no service prices");
+  const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
+  for (const slug of ["hk-admissions","overseas-admissions","academic-support","research-collaboration"]) assert.ok(serviceArea.includes('href="/'+locale+'/education/'+slug+'"'), "Missing service route "+slug);
+  assert.doesNotMatch(serviceArea,/19,800|128,000|198,000|398,000|100,000/, "Service overview is price-free");
   assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
@@ -160,25 +163,23 @@ test("Education addition preserves Health probe and legacy Compass routes", asyn
   }
 });
 
-test("Detailed pricing belongs only to corresponding third-level routes", async t => {
-  const worker = createV5Worker();
-  t.after(() => worker.dispose());
+test("Service fees stay in service routes, separate from knowledge pages", async t => {
+  const worker = createV5Worker(); t.after(() => worker.dispose());
   for (const locale of ["zh","en"]) {
-    const get = async slug => {const response = await request(worker, `/${locale}/education/${slug}`); assert.equal(response.status, 200, slug); return response.text();};
-    const under = await get("hong-kong-universities"), masters = await get("postgraduate"), bespoke = await get("signature"), fees = await get("application-fees");
-    for (const [html, amounts] of [[under,["19,800","39,800","49,800","69,800"]],[masters,["19,800","39,800","80,000","8,000","11,800","3,000","36,800"]],[bespoke,["100,000"]],[fees,["39.9","980","19,800"]]]) for (const amount of amounts) assert.ok(html.includes(amount), "Missing fee "+amount);
-    assert.equal(testIdCount(under,"gaokao-pricing"),1);
-    assert.equal(testIdCount(masters,"masters-pricing"),1);
-    assert.equal(testIdCount(bespoke,"shared-signature-pricing"),1);
-    assert.equal(testIdCount(fees,"application-fee-journey"),1);
-    assert.doesNotMatch(under,/data-testid="masters-refund-/);
-    for (const id of ["a","b","c"]) assert.equal(testIdCount(masters,"masters-refund-"+id),1);
+    const get = async slug => {const response=await request(worker,`/${locale}/education/${slug}`);assert.equal(response.status,200,slug);return response.text();};
+    const hk=await get("hk-admissions"), bespoke=await get("signature"), fees=await get("application-fees"), academic=await get("academic-support"), overseas=await get("overseas-admissions"), research=await get("research-collaboration");
+    for(const amount of ["19,800","39,800","49,800","69,800","80,000","100,000","8,000","11,800","3,000","36,800"]) assert.ok(hk.includes(amount),"Hong Kong fee "+amount);
+    for(const id of ["school-entry-pricing","gaokao-pricing","masters-pricing","doctoral-pricing"]) assert.equal(testIdCount(hk,id),1);
+    for(const id of ["a","b","c"]) assert.equal(testIdCount(hk,"masters-refund-"+id),1);
     assert.equal(testIdCount(bespoke,"masters-refund-d"),1);
-    assert.ok(masters.includes(locale==="zh"?"最多4所院校、8个专业申请项目":"up to 4 institutions and 8 programme applications"));
-    assert.ok(masters.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
     assert.ok(bespoke.includes(locale==="zh"?"本科定制退款条款另行书面约定":"Undergraduate bespoke refund terms are agreed separately"));
+    assert.ok(hk.includes(locale==="zh"?"最多4所院校、8个专业申请项目":"up to 4 institutions and 8 programme applications"));
+    assert.ok(hk.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
+    for(const amount of ["39.9","980","19,800"]) assert.ok(fees.includes(amount));
     assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
-    for (const slug of ["kindergarten","primary-schools","secondary-schools"]) {const html=await get(slug);assert.equal(testIdCount(html,"school-entry-pricing"),1);assert.ok(html.includes("19,800"));assert.doesNotMatch(html,/39,980/);}
-    assert.equal(testIdCount(await get("doctoral"),"doctoral-pricing"),1);
+    for(const [id,amount] of [["100","128,000"],["200","198,000"],["400","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
+    assert.equal(testIdCount(overseas,"canada-school-partners"),1);
+    assert.equal(testIdCount(research,"research-collaboration-service"),1);
+    for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","postgraduate","doctoral","global"]) {const html=await get(slug);assert.equal(testIdCount(html,"education-stage-pricing"),0,"Knowledge must not expose service packages");}
   }
 });

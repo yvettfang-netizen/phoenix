@@ -129,29 +129,20 @@ async function assertCompass(pageRoute) {
   const start = page.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i });
   assert.equal(await start.count(), 2, `${route}: Pathways and Compass retain controlled assessment actions; hero is pricing-first`);
   const hero = page.locator('section[aria-labelledby="education-title"]');
-  const pricingLink = hero.locator('a[href="#education-pathways"]');
+  const pricingLink = hero.locator('a[href="#education-services"]');
   assert.equal(await hero.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i }).count(), 0, `${route}: hero must not retain the assessment button`);
   assert.equal(await pricingLink.count(), 1, `${route}: hero pricing CTA must be unique`);
-  assert.match(await pricingLink.innerText(), /19,800/, `${route}: hero pricing CTA must show entry fee`);
+  assert.doesNotMatch(await pricingLink.innerText(), /19,800/, `${route}: hero must be price-free`);
   assert.ok(await pricingLink.isVisible(), `${route}: hero pricing CTA must be visible`);
   assert.equal(await page.locator("#education-pathways").getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i }).count(), 1, `${route}: pathways assessment action must remain`);
   await pricingLink.click();
-  assert.equal(new URL(page.url()).hash, "#education-pathways", `${route}: hero pricing CTA must navigate to the pricing anchor`);
+  assert.equal(new URL(page.url()).hash, "#education-services", `${route}: hero CTA must navigate to service overview`);
   const stages = page.getByTestId("education-stage-card");
   assert.equal(await stages.count(), 8, `${route}: eight stage cards`);
   const locale = route.split("/")[1];
   const stageText = await stages.allTextContents();
-  assert.doesNotMatch(stageText.join(" "), /39,980/, "Unapproved price must not be visible");
-  for (const [slug, marker, amount] of [["hong-kong-universities","gaokao-pricing","19,800"],["postgraduate","masters-pricing","19,800"],["signature","shared-signature-pricing","100,000"],["kindergarten","school-entry-pricing","19,800"],["primary-schools","school-entry-pricing","19,800"],["secondary-schools","school-entry-pricing","19,800"],["doctoral","doctoral-pricing",null]]) {
-    const href = `/${locale}/education/${slug}`;
-    const card = page.locator(`#education-pathways a[href="${href}"]`);
-    if (amount) assert.ok((await card.innerText()).includes(amount));
-    await card.click();
-    await page.waitForURL(`**${href}`);
-    assert.ok(await page.getByTestId(marker).isVisible(), `${route}: third-level pricing must be visible`);
-    await page.goto(`${origin}/${locale}/education`, {waitUntil:"networkidle"});
-    await loaded();
-  }
+  assert.doesNotMatch(stageText.join(" "), /19,800|100,000|39,980/, "Information navigation must be price-free");
+  for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","subdegrees","postgraduate","doctoral","global"]) assert.equal(await page.locator(`#education-pathways a[href="/${locale}/education/${slug}"]`).count(),1);
   assert.equal(await page.getByTestId("gaokao-pricing").count(),0);
   assert.equal(await page.getByTestId("masters-pricing").count(),0);
   for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: every assessment action must remain disabled`);
@@ -160,17 +151,17 @@ async function assertCompass(pageRoute) {
 }
 
 async function assertServiceDetails(route) {
-  const services = page.getByTestId("education-service");
-  assert.equal(await services.count(), 4, `${route}: four service cards are required`);
-  for (let index = 0; index < await services.count(); index++) {
-    const card = services.nth(index);
-    const details = card.locator("details");
-    assert.equal(await details.count(), 1, `${route}: service ${index + 1} must use one native details disclosure`);
-    const detail = details.first();
-    if (await detail.getAttribute("open") !== null) await detail.locator("summary").click();
-    await detail.locator("summary").focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await detail.getAttribute("open") !== null, true, `${route}: service ${index + 1} did not open from the keyboard`);
+  const locale = route.split("/")[1];
+  assert.equal(await page.getByTestId("education-service").count(),4);
+  for(const [slug,marker] of [["hk-admissions","hk-admissions-service"],["overseas-admissions","overseas-admissions-service"],["academic-support","academic-support-service"],["research-collaboration","research-collaboration-service"]]) {
+    const href=`/${locale}/education/${slug}`;
+    const card=page.locator(`#education-services a[href="${href}"]`);
+    assert.equal(await card.count(),1);
+    assert.doesNotMatch(await card.innerText(),/19,800|100,000|128,000|198,000|398,000/);
+    await card.focus();await page.keyboard.press("Enter");
+    await page.waitForURL(`**${href}`);
+    assert.ok(await page.getByTestId(marker).isVisible());
+    await page.goto(`${origin}/${locale}/education`,{waitUntil:"networkidle"});await loaded();
   }
 }
 
