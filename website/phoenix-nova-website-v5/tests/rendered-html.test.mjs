@@ -92,3 +92,35 @@ test("keeps the serial novel inside Insights", async () => {
   assert.match(await insights.text(), /《维港之上》/);
   assert.match(await home.text(), /凤启洞察/);
 });
+
+test("renders complete bilingual legal pages and accessible footer links", async () => {
+  for (const locale of ["zh", "en"]) {
+    const other = locale === "zh" ? "en" : "zh";
+    const home = await get("/" + locale);
+    assert.equal(home.status, 200);
+    const homeHtml = await home.text();
+    for (const slug of ["privacy", "terms"]) {
+      const response = await get("/" + locale + "/" + slug);
+      assert.equal(response.status, 200, "/" + locale + "/" + slug);
+      const html = await response.text();
+      assert.match(html, /name="robots" content="[^"]*noindex/i);
+      assert.ok(html.includes('href="/' + other + "/" + slug + '"'), "Language switch should preserve legal route");
+      assert.ok(html.includes('href="/' + locale + '/privacy"'), "Privacy link missing");
+      assert.ok(html.includes('href="/' + locale + '/terms"'), "Terms link missing");
+      assert.ok(html.includes("nova@phoenixnova.com.cn"), "Privacy contact missing");
+      assert.ok(html.includes('aria-label="' + (locale === "zh" ? "本页目录" : "On this page") + '"'), "Legal contents navigation missing");
+      assert.equal((html.match(/<h1\b/g) ?? []).length, 1, "Legal page must have exactly one h1");
+      assert.ok(homeHtml.includes('href="/' + locale + "/" + slug + '"'), "Footer legal link missing: " + slug);
+      if (slug === "privacy") {
+        assert.ok(html.includes(locale === "zh" ? "隐私政策" : "Privacy Policy"));
+        assert.ok(html.includes(locale === "zh" ? "180天" : "180 days"));
+      } else {
+        assert.ok(html.includes(locale === "zh" ? "网站服务条款" : "Website Terms of Service"));
+        assert.ok(html.includes(locale === "zh" ? "退款" : "refunds"));
+      }
+    }
+  }
+  for (const path of ["/fr/privacy", "/fr/terms"]) {
+    assert.equal((await get(path)).status, 404, "Unsupported locale must not render a legal page");
+  }
+});
