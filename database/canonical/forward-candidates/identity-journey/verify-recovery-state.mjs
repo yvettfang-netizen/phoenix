@@ -133,6 +133,10 @@ WITH s AS MATERIALIZED (
     ('conversion_native_consultation_transition',has_function_privilege('identity_journey_fixture_conversion','crm.transition_consultation(uuid,text,text,text,uuid)','EXECUTE')),
     ('conversion_raw_crm_service_link',has_table_privilege('identity_journey_fixture_conversion','identity.journey_crm_service_links','SELECT,INSERT,UPDATE,DELETE')),
     ('conversion_missing_follow_up',NOT has_function_privilege('identity_journey_fixture_conversion','identity.follow_up_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,text,uuid)','EXECUTE')),
+    ('conversion_missing_renewal_follow_up',NOT has_function_privilege('identity_journey_fixture_conversion','identity.schedule_journey_crm_renewal_follow_up(uuid,uuid,uuid)','EXECUTE')),
+    ('conversion_native_follow_up_scheduler',has_function_privilege('identity_journey_fixture_conversion','crm.schedule_follow_up(uuid,text,uuid,uuid,uuid,text,uuid,timestamptz)','EXECUTE')),
+    ('conversion_raw_follow_ups',has_any_column_privilege('identity_journey_fixture_conversion','crm.follow_ups','SELECT,INSERT,UPDATE')),
+    ('app_schedule_identity_renewal_follow_up',has_function_privilege('phoenix_canonical_app','identity.schedule_journey_crm_renewal_follow_up(uuid,uuid,uuid)','EXECUTE')),
     ('app_read_crm_summary',has_function_privilege('phoenix_canonical_app','identity.read_journey_crm_summary(uuid,uuid,uuid)','EXECUTE')),
     ('app_fetch_crm_summary',has_function_privilege('phoenix_canonical_app','identity.fetch_journey_crm_summary(uuid,uuid,uuid)','EXECUTE')),
     ('app_submit_crm_handoff',has_function_privilege('phoenix_canonical_app','identity.submit_journey_crm_handoff(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE')),
@@ -159,7 +163,13 @@ WITH s AS MATERIALIZED (
   SELECT jsonb_build_object('intent_exists',i.consent_id IS NOT NULL,
     'intent_active',i.consent_id IS NOT NULL AND i.withdrawn_at IS NULL AND i.expires_at > clock_timestamp(),
     'intent_withdrawn',i.withdrawn_at IS NOT NULL,'receipt_exists',r.consent_id IS NOT NULL,
-    'receipt_event_id',r.lead_event_id,'consultation_id',chain.consultation_id,'deal_id',chain.deal_id) value
+    'receipt_event_id',r.lead_event_id,'consultation_id',chain.consultation_id,'deal_id',chain.deal_id,
+    'renewal_follow_ups',coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.follow_up_id,'status',f.status,
+      'assignee',f.assigned_principal_id,'audit_count',(SELECT count(*) FROM audit.access_events e
+        WHERE e.resource_kind='IDENTITY_CRM_SERVICE_FOLLOW_UP' AND e.resource_id=f.follow_up_id
+          AND e.decision='ALLOW' AND e.reason_code='VERIFIED_RENEWAL_HANDOFF')) ORDER BY f.follow_up_id)
+      FROM crm.follow_ups f WHERE f.deal_id=chain.deal_id AND f.target_kind='DEAL'
+        AND f.title='Identity renewal service follow-up' AND f.due_at IS NULL),'[]'::jsonb)) value
   FROM (SELECT 1) x LEFT JOIN consent.identity_journey_crm_intents i
     ON i.notice_id=:'originalNoticeId'::uuid AND i.recipient_id=:'principalId'::uuid AND i.accepted_topic='RENEWAL'
   LEFT JOIN identity.journey_crm_handoffs r ON r.consent_id=i.consent_id

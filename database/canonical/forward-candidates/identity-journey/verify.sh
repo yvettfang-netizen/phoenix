@@ -33,7 +33,7 @@ psql_synthetic() {
   docker exec -i -e PGPASSFILE=/tmp/canonical-premerge.pgpass "$container" psql "${args[@]}" "$@"
 }
 
-for protected_candidate in storage.sql crm-intake.sql crm-chain.sql crm-access.sql crm-conversion-access.sql service-renewal.sql renewal-access.sql official-travel.sql document-dates.sql review-plans.sql episode-transition.sql sponsorship.sql adult-delegation.sql station-authorization.sql; do
+for protected_candidate in storage.sql crm-intake.sql crm-chain.sql crm-access.sql crm-conversion-access.sql crm-renewal-follow-up.sql service-renewal.sql renewal-access.sql official-travel.sql document-dates.sql review-plans.sql episode-transition.sql sponsorship.sql adult-delegation.sql station-authorization.sql; do
   if output=$(psql_synthetic -d phoenix_canonical_dev < "$candidate/$protected_candidate" 2>&1); then
     echo "The unapproved database-name guard did not block $protected_candidate." >&2
     exit 1
@@ -51,6 +51,7 @@ psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-acc
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-conversion-access.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/service-renewal.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/renewal-access.sql"
+psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-renewal-follow-up.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/residence.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/episode-transition.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/sponsorship.sql"

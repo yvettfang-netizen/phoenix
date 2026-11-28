@@ -49,6 +49,12 @@ export async function verifyRenewalRecovery({ container, query, restoredQuery, r
   assert.equal(beforeWithdrawal.service_renewal.workbench_completion_event_count, 1);
   assert.deepEqual([beforeWithdrawal.authorization.crm.consultation_id, beforeWithdrawal.authorization.crm.deal_id],
     [id(70), id(75)]);
+  assert.equal(beforeWithdrawal.authorization.crm.renewal_follow_ups.length, 1);
+  const followUp = beforeWithdrawal.authorization.crm.renewal_follow_ups[0];
+  assert.match(followUp.id, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(followUp.status, "PENDING");
+  assert.equal(followUp.assignee, id(41));
+  assert.equal(followUp.audit_count, 1);
   assert.deepEqual(beforeWithdrawal.authorization.notice, { exists: true, active: false, withdrawn: true });
   assert.equal(beforeWithdrawal.canonical_ledger.count, 37);
   assert.ok(beforeWithdrawal.candidate_security.grants.every(row => row.allowed === false));

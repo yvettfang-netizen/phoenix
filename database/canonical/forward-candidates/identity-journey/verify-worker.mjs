@@ -403,7 +403,7 @@ setRenewalNoticeAuthorization(true);
 const timeline = await verifyTimeline({
   query, recipient, authConfig, browser: timelineBrowser, renewalBrowser,
   async onRenewal() {
-    verifyRenewalReview();
+    await verifyRenewalReview();
     const nextNotice = "01910000-0000-7000-8100-000000000057";
     const nextRevision = "01910000-0000-7000-8100-000000000050";
     setRenewalNoticeAuthorization(false);

@@ -71,6 +71,7 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     "identity.book_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)",
     "identity.follow_up_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,text,uuid)",
     "identity.open_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)",
+    "identity.schedule_journey_crm_renewal_follow_up(uuid,uuid,uuid)",
   ];
   // The conversion boundary is not a synonym for the app, intake or summary
   // roles. Only the dedicated LOGIN can execute these wrappers.
@@ -90,6 +91,15 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     AND NOT has_function_privilege(current_user,
       'identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)', 'EXECUTE');`, {}, "conversion"), "t",
   "conversion cannot call generic CRM transitions or underlying adapters");
+  // Check the actual disposable conversion LOGIN's effective grants from the
+  // bootstrap connection.  The LOGIN intentionally has no crm schema usage,
+  // so resolving these privileges while bound to it would mask the result as
+  // a schema lookup error.
+  assert.equal(query(`SELECT NOT has_function_privilege('identity_journey_fixture_conversion',
+      'crm.schedule_follow_up(uuid,text,uuid,uuid,uuid,text,uuid,timestamptz)','EXECUTE')
+    AND NOT has_table_privilege('identity_journey_fixture_conversion',
+      'crm.follow_ups','SELECT,INSERT,UPDATE,DELETE');`, {}, "app"), "t",
+  "conversion LOGIN cannot call the native scheduler or read/write crm.follow_ups");
   assert.equal(query(`SELECT NOT has_table_privilege(current_user,
       'identity.journey_crm_service_links','SELECT,INSERT,UPDATE,DELETE');`, {}, "conversion"), "t");
 
@@ -236,6 +246,18 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 1,
     "a pre-completion deal attempt is recorded as a conversion denial");
 
+  const renewalFollowUpCommand = `identity.schedule_journey_crm_renewal_follow_up(
+    :'event'::uuid, :'consent'::uuid, :'completionEvent'::uuid)`;
+  const renewalFollowUp = (fields = {}, context = "conversion") => {
+    const output = invoke(context, `SELECT ${renewalFollowUpCommand};`,
+      { completionEvent: id(151), ...fields }, "conversion");
+    assert.ok(typeof output === "string" && output.trim().length > 0,
+      "typed renewal follow-up adapter must return a JSON decision");
+    return JSON.parse(output);
+  };
+  assert.deepEqual(renewalFollowUp(), { status: "DENY" },
+    "renewal CRM follow-up cannot be queued before a genuine Workbench completion");
+
   const consultationStartedEvent = id(160);
   const consultationCompletedEvent = id(161);
   assert.throws(() => invoke("crm", `SELECT crm.transition_consultation(
@@ -277,26 +299,6 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     WHERE lead_event_id=:'event'::uuid AND verified_link_id=:'clientLink'::uuid
       AND consultation_id=:'consultation'::uuid AND deal_id=:'deal'::uuid;`, vars), "1");
 
-  // The accepted handoff is withdrawn only after the natural consultation →
-  // deal chain exists. The candidate must then deny all three operations
-  // in fresh INTERNAL transactions, while leaving the persisted provenance
-  // row immutable and exact.
-  await verifyWithdrawnReceipt();
-  assert.equal(readCrmSummary(), null, "withdrawn consent yields no CRM summary");
-  assert.equal(query(`SELECT count(DISTINCT decision) FROM audit.access_events
-    WHERE resource_kind='IDENTITY_CRM_SUMMARY' AND resource_id=:'event'::uuid AND action='READ'
-      AND principal_id=:'reportingPrincipal'::uuid AND family_id=:'familyId'::uuid;`,
-    { ...vars, reportingPrincipal: contexts.crm.principal }), "2");
-  assert.equal(book(), "", "withdrawn consent denies later consultation scheduling");
-  assert.equal(followUp({ next: "COMPLETED", followUpEvent: id(163) }), "f",
-    "withdrawn consent denies later consultation follow-up");
-  assert.equal(makeDeal(), "", "withdrawn consent denies later deal creation");
-  assert.equal(conversionAudit("BOOK", "DENY"), "6");
-  assert.ok(Number(conversionAudit("FOLLOW_UP", "DENY")) >= 5);
-  assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 2);
-  assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links
-    WHERE lead_event_id=:'event'::uuid AND verified_link_id=:'clientLink'::uuid
-      AND consultation_id=:'consultation'::uuid AND deal_id=:'deal'::uuid;`, vars), "1");
   assert.equal(invoke("service", `SELECT service.create_project(:'project'::uuid, :'client'::uuid, :'familyId'::uuid,
     :'deal'::uuid, 'SYN_IDENTITY_RENEWAL', 'Synthetic identity renewal project', 'IDENTITY', NULL, NULL, '${id(81)}');
     SELECT service.add_project_subject_authorized('${id(82)}', :'project'::uuid, :'actor'::uuid, 'IDENTITY', NULL, '${id(83)}');
@@ -396,7 +398,7 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       AND d.deal_id=:'deal'::uuid AND p.service_project_id=:'project'::uuid AND p.primary_domain='IDENTITY';`, vars), "1");
   assert.equal(query(`SELECT count(*) FROM service.workbench_commercial_events WHERE service_project_id=:'project'::uuid;`, vars), "5");
   assert.equal(query("SELECT count(*) FROM identity.external_facts WHERE fact_kind='DECISION';"), "0");
-  console.log("PASS exact renewal receipt through consultation follow-up, deal, withdrawal denial and the same Family Workbench");
+  console.log("PASS exact renewal receipt through consultation follow-up, deal and same Family Workbench bootstrap");
 
   // The result-review task is the existing STAFF task from the service plan.
   // Put it in progress before verify-renewal.sql binds the attestation.  The
@@ -461,8 +463,10 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(query(`SELECT count(*) FROM service.task_events
     WHERE task_event_id=:'eventId'::uuid AND task_id=:'task'::uuid;`,
   { eventId: nativeReviewCompletionEvent, task: reviewTask }), "0");
+  assert.deepEqual(renewalFollowUp(), { status: "DENY" },
+    "a marked review task in progress is not a genuine Workbench completion");
 
-  return function verifyRenewalReview() {
+  return async function verifyRenewalReview() {
     const verifiedRevision = id(50);
     assert.equal(query(`SELECT count(*) FROM identity.journey_date_revisions r
       JOIN identity.journey_renewal_attestations attestation ON attestation.decision_id=r.official_fact_id
@@ -504,6 +508,71 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       WHERE resource_kind='SERVICE_WORKBENCH' AND resource_id=:'project'::uuid
         AND action='TASK_STATUS' AND decision='ALLOW'
         AND reason_code='WORKBENCH_COMMAND_COMMITTED';`, { project: vars.project }), "2");
+
+    // Gate 7 crosses the same original, consented CRM receipt only after the
+    // marked Workbench result-review task has completed.  All three inputs
+    // remain typed and bound to the original family/need; the result payload
+    // intentionally contains no dates, case IDs or document IDs.
+    assert.deepEqual(renewalFollowUp({ completionEvent: id(152) }), { status: "DENY" },
+      "a different Workbench event cannot authorize the CRM follow-up");
+    assert.deepEqual(renewalFollowUp({ consent: id(62) }), { status: "DENY" },
+      "a different consent cannot authorize the CRM follow-up");
+    assert.deepEqual(renewalFollowUp({}, "conversionWrongScope"), { status: "DENY" },
+      "a different family scope cannot authorize the CRM follow-up");
+    const renewalFollowUpResult = renewalFollowUp();
+    assert.equal(renewalFollowUpResult.status, "ALLOW");
+    assert.equal(renewalFollowUpResult.replayed, false);
+    assert.match(renewalFollowUpResult.followUpId, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(Object.keys(renewalFollowUpResult).sort(), ["followUpId", "replayed", "status"],
+      "the CRM DTO contains only the approved follow-up identity and replay state");
+    const renewalFollowUpReplay = renewalFollowUp();
+    assert.deepEqual(renewalFollowUpReplay, {
+      status: "ALLOW", followUpId: renewalFollowUpResult.followUpId, replayed: true,
+    }, "same-case renewal follow-up replay is idempotent");
+    assert.equal(query(`SELECT count(*) FROM crm.follow_ups
+      WHERE target_kind='DEAL' AND deal_id=:'deal'::uuid;`, vars), "1",
+      "exactly one native DEAL follow-up row is created");
+    assert.equal(query(`SELECT count(*) FROM crm.follow_ups
+      WHERE follow_up_id=:'followUpId'::uuid AND target_kind='DEAL' AND deal_id=:'deal'::uuid
+        AND title='Identity renewal service follow-up' AND status='PENDING'
+        AND assigned_principal_id=:'advisorPrincipal'::uuid
+        AND created_by_principal_id=:'conversionPrincipal'::uuid AND due_at IS NULL;`, {
+      ...vars, followUpId: renewalFollowUpResult.followUpId,
+      conversionPrincipal: contexts.conversion.principal,
+    }), "1", "the native row keeps the adviser, fixed title and no due date");
+    assert.equal(query(`SELECT count(*) FROM audit.access_events
+      WHERE resource_kind='IDENTITY_CRM_SERVICE_FOLLOW_UP' AND action='FOLLOW_UP'
+        AND resource_id=:'followUpId'::uuid AND decision='ALLOW'
+        AND reason_code='VERIFIED_RENEWAL_HANDOFF';`, {
+      followUpId: renewalFollowUpResult.followUpId,
+    }), "1", "the accepted native follow-up has one immutable audit event");
+
+    // Consent withdrawal occurs only after the same-case follow-up and replay.
+    // It must remove no existing native row, return no DTO id, and deny every
+    // later conversion mutation in a fresh INTERNAL transaction.
+    const followUpRowsBeforeWithdrawal = query(`SELECT count(*) FROM crm.follow_ups
+      WHERE target_kind='DEAL' AND deal_id=:'deal'::uuid;`, vars);
+    await verifyWithdrawnReceipt();
+    assert.deepEqual(renewalFollowUp(), { status: "DENY" },
+      "withdrawn consent denies renewal CRM follow-up without returning a DTO id");
+    assert.equal(query(`SELECT count(*) FROM crm.follow_ups
+      WHERE target_kind='DEAL' AND deal_id=:'deal'::uuid;`, vars), followUpRowsBeforeWithdrawal,
+      "withdrawal cannot write a second or replacement native follow-up row");
+    assert.equal(readCrmSummary(), null, "withdrawn consent yields no CRM summary");
+    assert.equal(query(`SELECT count(DISTINCT decision) FROM audit.access_events
+      WHERE resource_kind='IDENTITY_CRM_SUMMARY' AND resource_id=:'event'::uuid AND action='READ'
+        AND principal_id=:'reportingPrincipal'::uuid AND family_id=:'familyId'::uuid;`,
+      { ...vars, reportingPrincipal: contexts.crm.principal }), "2");
+    assert.equal(book(), "", "withdrawn consent denies later consultation scheduling");
+    assert.equal(followUp({ next: "COMPLETED", followUpEvent: id(163) }), "f",
+      "withdrawn consent denies later consultation follow-up");
+    assert.equal(makeDeal(), "", "withdrawn consent denies later deal creation");
+    assert.equal(conversionAudit("BOOK", "DENY"), "6");
+    assert.ok(Number(conversionAudit("FOLLOW_UP", "DENY")) >= 5);
+    assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 2);
+    assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links
+      WHERE lead_event_id=:'event'::uuid AND verified_link_id=:'clientLink'::uuid
+        AND consultation_id=:'consultation'::uuid AND deal_id=:'deal'::uuid;`, vars), "1");
     console.log("PASS supersession links the original expiry notice, consultation handoff and the same Identity Workbench task atomically");
   };
 }
