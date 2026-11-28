@@ -45,6 +45,13 @@ try {
       const shell = page.locator("[data-family-os-v3]");
       await shell.waitFor();
       await page.waitForFunction(() => document.querySelector("[data-testid=brand-mark] img")?.naturalWidth > 0);
+      assert.equal(await shell.locator(".fc-product strong").evaluate(text => {
+        const product = text.getBoundingClientRect();
+        const controls = document.querySelector(".family-os-v3-top-actions").getBoundingClientRect();
+        const asset = document.querySelector(".brand-mark__asset-wrap");
+        return text.scrollWidth <= text.clientWidth && product.right <= controls.left &&
+          getComputedStyle(asset).backgroundColor === "rgba(0, 0, 0, 0)";
+      }), true, `${locale}, ${width}: product label, brand and controls fit the header`);
       const navigation = shell.locator(width <= 760 ? ".family-os-v3-bottom" : ".family-os-v3-nav");
       const pages = locale === "zh"
         ? [["overview","总览"],["identity",width <= 760 ? "身份" : "我的身份"],["learning",width <= 760 ? "学习" : "我的学习"],
