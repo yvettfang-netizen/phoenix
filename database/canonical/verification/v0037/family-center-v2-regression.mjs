@@ -23,8 +23,9 @@ const root=createRoot(document.getElementById('family-v2-probe'));window.__famil
         await page.setViewportSize({width,height:1050});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${locale} ${width} overflow`);
         assert.equal(await page.locator('.fc-services article').count(),4);
-        assert.equal(await page.locator('.fc-sidebar nav button').count(),5);
-        assert(await page.locator('.fc-hero').boundingBox());
+        assert.equal(await page.locator('.family-os-v3-nav button').count(),7);
+        assert.equal(await page.locator('.family-os-v3-bottom button').count(),5);
+        assert(await page.locator('.family-os-v3-highlight').boundingBox());
         if(process.env.FAMILY_CENTER_SCREENSHOTS){mkdirSync(process.env.FAMILY_CENTER_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.FAMILY_CENTER_SCREENSHOTS,`${locale}-${width}.png`),fullPage:true});}
       }
     }
@@ -38,10 +39,11 @@ const root=createRoot(document.getElementById('family-v2-probe'));window.__famil
     await page.getByLabel('Family',{exact:true}).selectOption('demo-family-b');assert.equal(await page.getByRole('button',{name:'Pin Health',exact:true}).getAttribute('aria-pressed'),'false');
     await page.getByLabel('Family',{exact:true}).selectOption('demo-family-a');await page.getByLabel('Subject',{exact:true}).selectOption('demo-self-a');assert.equal(await page.locator('.fc-service-detail').count(),0);
     await page.getByLabel('Subject',{exact:true}).selectOption('demo-child-a');
-    await page.getByRole('button',{name:'Education & Reports',exact:false}).first().click();
+    await page.locator('.family-os-v3-nav').getByRole('button',{name:'My Learning',exact:true}).click();
+    await page.getByRole('button',{name:'View education & reports',exact:true}).click();
     await page.getByRole('button',{name:'Learning planning summary · sample'}).click();await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});
-    await page.getByRole('button',{name:'Overview',exact:false}).first().click();
+    await page.locator('.family-os-v3-nav').getByRole('button',{name:'Overview',exact:true}).click();
     for(const state of ['loading','empty','no-permission','unavailable','stale','error']){await page.getByLabel('Module status preview',{exact:true}).selectOption(state);assert.equal(await page.locator('.fc-members button').count(),0);assert.equal(await page.locator('.fc-service-detail').count(),0);}
     await page.getByLabel('Module status preview',{exact:true}).selectOption('ready');
     await page.getByRole('button',{name:'Notifications',exact:true}).focus();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Notifications');
