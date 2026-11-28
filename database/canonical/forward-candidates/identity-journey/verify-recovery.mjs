@@ -43,6 +43,8 @@ export async function verifyRenewalRecovery({ container, query, restoredQuery, r
   assert.deepEqual(beforeWithdrawal.reminders.map(row => row.state), ["CANCELED", "DELIVERED", "PENDING"]);
   assert.deepEqual(beforeWithdrawal.revisions.map(row => [row.id, row.supersedes_id]), [[id(49), null], [id(50), id(49)]]);
   assert.equal(beforeWithdrawal.service_renewal.task_status, "COMPLETED");
+  assert.equal(beforeWithdrawal.service_renewal.linked_evidence_count, 1);
+  assert.equal(beforeWithdrawal.service_renewal.evidence_audit_count, 1);
   assert.equal(beforeWithdrawal.service_renewal.completion_event_count, 1);
   assert.equal(beforeWithdrawal.service_renewal.workbench_completion_event_count, 1);
   assert.deepEqual([beforeWithdrawal.authorization.crm.consultation_id, beforeWithdrawal.authorization.crm.deal_id],

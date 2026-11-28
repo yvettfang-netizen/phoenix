@@ -128,7 +128,7 @@ echo "PASS competing sessions, expired claim recovery, stale Worker fencing, dur
 
 # The CRM handoff must exercise Canonical with a real FAMILY app LOGIN, separate
 # from the issuer and fixture owners. Only the disposable container sees secrets.
-for role in app binder workbench intake reporting conversion renewal; do
+for role in app binder workbench intake reporting conversion renewal evidence; do
   synthetic_login="identity_journey_fixture_$role"
   synthetic_password="$(openssl rand -hex 32)"
   printf '127.0.0.1:5432:*:%s:%s\n' "$synthetic_login" "$synthetic_password" |
@@ -146,6 +146,7 @@ GRANT phoenix_identity_journey_crm_intake TO identity_journey_fixture_intake WIT
 GRANT phoenix_identity_journey_crm_read TO identity_journey_fixture_reporting WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_identity_journey_crm_conversion TO identity_journey_fixture_conversion WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_identity_journey_renewal TO identity_journey_fixture_renewal WITH INHERIT TRUE, SET FALSE;
+GRANT phoenix_identity_journey_evidence TO identity_journey_fixture_evidence WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_canonical_context_binder TO identity_journey_fixture_binder WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_canonical_service_workbench TO identity_journey_fixture_workbench WITH INHERIT TRUE, SET FALSE;
 SQL

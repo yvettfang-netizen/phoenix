@@ -68,6 +68,16 @@ WITH s AS MATERIALIZED (
 ), workbench AS (
   SELECT jsonb_build_object('project_id',p.service_project_id,'project_status',pr.project_status,
     'workbench_revision',w.revision,'task_id',t.task_id,'task_status',t.task_status,
+    'linked_evidence_count',(
+      SELECT count(*) FROM identity.journey_renewal_attestations a
+      JOIN identity.journey_date_revisions r ON r.official_fact_id=a.decision_id
+        AND r.supersedes_id=a.prior_revision_id AND r.target_on=a.verified_target_on AND r.verified_by=a.verified_by
+      JOIN docs.document_versions v ON v.version_id=a.document_version_id AND v.document_id=r.document_id
+      WHERE a.review_task_id=t.task_id AND r.date_revision_id=:'updatedRevision'::uuid),
+    'evidence_audit_count',(
+      SELECT count(*) FROM audit.access_events e WHERE e.resource_id=t.task_id
+        AND e.resource_kind='IDENTITY_JOURNEY_RENEWAL_EVIDENCE' AND e.action='VERIFY' AND e.decision='ALLOW'
+        AND e.reason_code='RENEWAL_EVIDENCE_RECORDED'),
     'completion_event_id',te.task_event_id,'completion_event_count',(
       SELECT count(*) FROM service.task_events x WHERE x.task_id=t.task_id
         AND x.event_kind='STATUS_CHANGED' AND x.from_status='IN_PROGRESS'
@@ -111,6 +121,10 @@ WITH s AS MATERIALIZED (
     ('renewal_raw_revision_access',has_table_privilege('identity_journey_fixture_renewal','identity.journey_date_revisions','SELECT,INSERT,UPDATE,DELETE')),
     ('renewal_raw_apply',has_function_privilege('identity_journey_fixture_renewal','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
     ('renewal_missing_apply',NOT has_function_privilege('identity_journey_fixture_renewal','identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)','EXECUTE')),
+    ('renewal_issue_evidence',has_function_privilege('identity_journey_fixture_renewal','identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)','EXECUTE')),
+    ('evidence_missing_issue',NOT has_function_privilege('identity_journey_fixture_evidence','identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)','EXECUTE')),
+    ('evidence_raw_attestation_access',has_any_column_privilege('identity_journey_fixture_evidence','identity.journey_renewal_attestations','SELECT,INSERT,UPDATE')),
+    ('evidence_apply_renewal',has_function_privilege('identity_journey_fixture_evidence','identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])','EXECUTE')),
     ('app_schedule_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),
     ('app_create_journey_deal',has_function_privilege('phoenix_canonical_app','identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)','EXECUTE')),
     ('app_book_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.book_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),

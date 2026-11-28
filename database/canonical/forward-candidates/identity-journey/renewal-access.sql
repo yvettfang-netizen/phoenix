@@ -12,20 +12,24 @@ CREATE ROLE phoenix_identity_journey_renewal NOLOGIN NOINHERIT NOSUPERUSER
   NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE phoenix_identity_journey_renewal_executor NOLOGIN NOINHERIT NOSUPERUSER
   NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE phoenix_identity_journey_evidence NOLOGIN NOINHERIT NOSUPERUSER
+  NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
-GRANT USAGE ON SCHEMA auth, identity TO phoenix_identity_journey_renewal;
+GRANT USAGE ON SCHEMA auth, identity TO phoenix_identity_journey_renewal, phoenix_identity_journey_evidence;
 GRANT EXECUTE ON FUNCTION auth.redeem_context_ticket(uuid,uuid), auth.clear_context()
-  TO phoenix_identity_journey_renewal;
+  TO phoenix_identity_journey_renewal, phoenix_identity_journey_evidence;
 GRANT USAGE ON SCHEMA auth, core, identity, casework, consent, docs, service, crm, audit
   TO phoenix_identity_journey_renewal_executor;
 GRANT EXECUTE ON FUNCTION auth.current_principal_id(), auth.current_actor_person_id(),
   auth.current_family_id(), auth.current_channel(), auth.write_context_is_live(), core.is_uuid_v7(uuid),
   casework.has_active_advisor_assignment(text,uuid), identity.can_record_official_fact(uuid,uuid),
+  docs.can_read_document(uuid,text),
   service.workbench_writer(uuid), service.workbench_opened(uuid), service.workbench_command(uuid,text,jsonb,text,uuid),
   service.workbench_staff(uuid,boolean), service.workbench_can_read(uuid), service.workbench_subject(uuid,uuid),
   service.workbench_task_visible(uuid,uuid,text), audit.record_write_decision(text,text,uuid,boolean,text),
   identity.lock_journey_station_self_scope(uuid,uuid,uuid), identity.lock_journey_station_authorization(uuid,uuid,uuid),
   identity.journey_reminder_needs_open_episode(text),
+  identity.journey_renewal_evidence_subject(uuid,uuid,uuid,uuid,uuid,date,timestamptz),
   identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)
   TO phoenix_identity_journey_renewal_executor;
 
@@ -73,13 +77,17 @@ CREATE POLICY journey_renewal_case_consent_scope ON consent.grants FOR ALL
   TO phoenix_identity_journey_renewal_executor
   USING (identity.journey_renewal_advisor_scope(family_id) AND grantee_person_id = auth.current_actor_person_id()
     AND purpose = 'IDENTITY_CASE' AND data_class = 'IDENTITY_SENSITIVE') WITH CHECK (false);
+CREATE POLICY journey_renewal_document_consent_lock ON consent.grants FOR ALL
+  TO phoenix_identity_journey_renewal_executor
+  USING (identity.journey_renewal_advisor_scope(family_id) AND grantee_person_id=auth.current_actor_person_id()
+    AND purpose='DOCUMENT_READ' AND data_class='IDENTITY_SENSITIVE') WITH CHECK (false);
 
 GRANT SELECT (fact_id, identity_case_id, fact_kind, observed_at)
   ON identity.external_facts TO phoenix_identity_journey_renewal_executor;
 CREATE POLICY journey_renewal_fact_scope ON identity.external_facts FOR SELECT
   TO phoenix_identity_journey_renewal_executor
   USING (EXISTS (SELECT 1 FROM identity.cases c WHERE c.identity_case_id = external_facts.identity_case_id));
-GRANT SELECT (document_id, family_id, subject_person_id, data_class, withdrawn_at, retention_until), UPDATE (document_id)
+GRANT SELECT (document_id, family_id, subject_person_id, data_class, document_kind, withdrawn_at, retention_until), UPDATE (document_id)
   ON docs.documents TO phoenix_identity_journey_renewal_executor;
 CREATE POLICY journey_renewal_doc_scope ON docs.documents FOR ALL TO phoenix_identity_journey_renewal_executor
   USING (identity.journey_renewal_advisor_scope(family_id) AND data_class = 'IDENTITY_SENSITIVE'
@@ -168,12 +176,18 @@ GRANT SELECT (episode_id, identity_case_id, ended_before), UPDATE (episode_id)
 CREATE POLICY journey_renewal_episode_scope ON identity.journey_episodes FOR ALL TO phoenix_identity_journey_renewal_executor
   USING (EXISTS (SELECT 1 FROM identity.cases c WHERE c.identity_case_id = journey_episodes.identity_case_id)) WITH CHECK (false);
 GRANT SELECT ON identity.journey_renewal_attestations TO phoenix_identity_journey_renewal_executor;
-GRANT UPDATE (decision_id) ON identity.journey_renewal_attestations TO phoenix_identity_journey_renewal_executor;
+GRANT UPDATE (decision_id), INSERT (decision_id,prior_revision_id,document_version_id,verified_target_on,
+  verified_by,verified_at,review_task_id) ON identity.journey_renewal_attestations TO phoenix_identity_journey_renewal_executor;
 CREATE POLICY journey_renewal_attestation_scope ON identity.journey_renewal_attestations FOR ALL
   TO phoenix_identity_journey_renewal_executor
   USING (identity.journey_renewal_advisor_scope(auth.current_family_id()) AND verified_by = auth.current_principal_id()
     AND EXISTS (SELECT 1 FROM identity.external_facts f WHERE f.fact_id = journey_renewal_attestations.decision_id))
   WITH CHECK (false);
+CREATE POLICY journey_renewal_evidence_append ON identity.journey_renewal_attestations FOR INSERT
+  TO phoenix_identity_journey_renewal_executor
+  WITH CHECK (identity.journey_renewal_advisor_scope(auth.current_family_id())
+    AND verified_by=auth.current_principal_id() AND review_task_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM identity.external_facts f WHERE f.fact_id=journey_renewal_attestations.decision_id));
 GRANT SELECT, INSERT (date_revision_id, identity_case_id, episode_id, date_kind, date_basis, target_on, verification,
   official_fact_id, document_id, verified_by, supersedes_id, recorded_by), UPDATE (date_revision_id)
   ON identity.journey_date_revisions TO phoenix_identity_journey_renewal_executor;
@@ -232,6 +246,12 @@ ALTER FUNCTION identity.read_journey_workbench_renewals(uuid)
   SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 ALTER FUNCTION identity.read_journey_workbench_renewals(uuid)
   OWNER TO phoenix_identity_journey_renewal_executor;
+ALTER FUNCTION identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)
+  OWNER TO phoenix_identity_journey_renewal_executor;
+GRANT EXECUTE ON FUNCTION identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)
+  TO phoenix_identity_journey_evidence;
 GRANT EXECUTE ON FUNCTION identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
   identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
   identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[]),

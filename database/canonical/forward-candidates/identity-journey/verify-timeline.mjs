@@ -18,8 +18,12 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
   query(bootstrapFixture);
   const advisorPrincipal = "01910000-0000-7000-8100-000000000041";
   const advisorPerson = "01910000-0000-7000-8100-000000000040";
+  const subjectPerson = "01910000-0000-7000-8100-000000000002";
   const reviewTask = "01910000-0000-7000-8100-000000000115";
   const project = "01910000-0000-7000-8100-000000000080";
+  const documentReadConsent = "01910000-0000-7000-8100-000000000063";
+  const evidenceFunction = "identity.record_journey_renewal_evidence(uuid,uuid,integer,uuid,uuid,uuid,date)";
+  const wrongKindVersion = "01910000-0000-7000-8100-000000000065";
   const updated = "01910000-0000-7000-8100-000000000050";
   const oldPending = "01910000-0000-7000-8100-000000000056";
   const newDue = "01910000-0000-7000-8100-000000000057";
@@ -44,6 +48,7 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
     FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid;`, { oldPending });
   assert.match(oldReceiptBefore, /^\d{4}-\d{2}-\d{2} /);
   assert.equal(oldLeaseBefore, `PENDING|${pastToken}`);
+  const revision = Number(workbenchRevision);
 
   const issueAdvisorTicket = () => {
     const ticket = query(`SELECT auth.issue_context_ticket(
@@ -61,6 +66,36 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
       SELECT auth.clear_context();
       COMMIT;`, { ticket: issueAdvisorTicket(), advisorPrincipal, projectId }, "renewal");
     return JSON.parse(output.split(/\r?\n/).filter(Boolean).at(-1));
+  };
+  // Reuse the exact target date persisted by the bootstrap fixture rather
+  // than recomputing the Hong Kong date across a midnight boundary.
+  const expectedTarget = query(`SELECT to_char(verified_target_on, 'YYYY-MM-DD')
+    FROM identity.journey_renewal_attestations
+    WHERE decision_id='01910000-0000-7000-8100-000000000052'::uuid;`);
+  const recordEvidence = ({
+    projectId = project,
+    taskId = reviewTask,
+    expectedRevision = revision,
+    priorRevision = "01910000-0000-7000-8100-000000000049",
+    decisionId = "01910000-0000-7000-8100-000000000051",
+    documentVersion = "01910000-0000-7000-8100-000000000046",
+    verifiedTarget = expectedTarget,
+  } = {}) => {
+    const output = query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
+      SELECT identity.record_journey_renewal_evidence(
+        :'projectId'::uuid, :'taskId'::uuid, :'expectedRevision'::integer,
+        :'priorRevision'::uuid, :'decisionId'::uuid, :'documentVersion'::uuid,
+        :'verifiedTarget'::date)::text AS evidence_result \\gset
+      SELECT auth.clear_context();
+      SELECT :'evidence_result';
+      COMMIT;`, {
+      ticket: issueAdvisorTicket(), advisorPrincipal, projectId, taskId,
+      expectedRevision, priorRevision, decisionId, documentVersion, verifiedTarget,
+    }, "evidence");
+    const result = output.split(/\r?\n/).filter(Boolean).at(-1);
+    assert.ok(result, "evidence LOGIN returned a JSON response");
+    return JSON.parse(result);
   };
   const runRenewalBridge = (event, revision, taskId = reviewTask, projectId = project) => {
     const ticket = issueAdvisorTicket();
@@ -87,7 +122,20 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
   { updated, staleEvent, reviewTask, oldPending, oldDelivered });
   const beforeStale = staleSnapshot();
   assert.ok(beforeStale.includes(pastToken), "the pre-renewal lease is captured");
-  const revision = Number(workbenchRevision);
+  // The evidence LOGIN is the only typed ingress for the attestation tuple;
+  // the existing renewal LOGIN may only consume an already verified tuple.
+  assert.equal(query(`SELECT has_function_privilege(current_user, :'evidenceFunction', 'EXECUTE');`,
+    { evidenceFunction }, "evidence"), "t", "evidence LOGIN has only the evidence writer");
+  assert.equal(query(`SELECT NOT has_function_privilege(current_user,
+      'identity.complete_journey_workbench_renewal(uuid,uuid,integer,uuid,uuid,uuid,smallint[],uuid[])', 'EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)', 'EXECUTE');`,
+    {}, "evidence"), "t", "evidence LOGIN cannot execute renewal adapters");
+  assert.equal(query(`SELECT NOT has_function_privilege(current_user, :'evidenceFunction', 'EXECUTE');`,
+    { evidenceFunction }, "renewal"), "t", "renewal LOGIN cannot execute the evidence writer");
+  assert.equal(query(`SELECT NOT has_table_privilege(current_user,
+      'identity.journey_renewal_attestations','SELECT,INSERT,UPDATE,DELETE');`, {}, "evidence"), "t",
+    "evidence LOGIN has no raw attestation table privilege");
   assert.equal(query(`SELECT has_function_privilege('phoenix_canonical_app',
     'identity.read_journey_workbench_renewals(uuid)', 'EXECUTE');`), "f");
   assert.deepEqual(JSON.parse(query(`SELECT identity.read_journey_workbench_renewals(:'project'::uuid);`,
@@ -98,8 +146,46 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
     tasks: [{ taskId: reviewTask, ready }],
   } });
   const readyReview = readRenewal();
-  assert.deepEqual(readyReview, reviewResponse(revision, true), "only minimal task readiness is returned for the assigned Advisor");
-  await renewalBrowser?.({ review: readyReview.data, advisorPrincipal });
+  assert.deepEqual(readyReview, reviewResponse(revision, false),
+    "an IDENTITY_CASE grant alone does not expose a ready evidence action");
+  assert.deepEqual(recordEvidence(), { status: "DENY" },
+    "evidence LOGIN cannot record without independent DOCUMENT_READ consent");
+  query(`INSERT INTO consent.grants(
+      consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,
+      purpose,data_class,status,granted_at,expires_at)
+    VALUES(:'documentReadConsent'::uuid,:'familyId'::uuid,:'subjectPerson'::uuid,
+      :'advisorPerson'::uuid,:'subjectPerson'::uuid,'DOCUMENT_READ','IDENTITY_SENSITIVE',
+      'ACTIVE',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '1 hour');`, {
+    documentReadConsent, familyId: recipient.familyId, subjectPerson, advisorPerson,
+  });
+  assert.deepEqual(recordEvidence({ decisionId: "01910000-0000-7000-8100-000000000052" }),
+    { status: "DENY" }, "an OFFICIAL_RECEIPT fact cannot be used as renewal evidence");
+  assert.deepEqual(recordEvidence({ documentVersion: "01910000-0000-7000-8100-000000000048" }),
+    { status: "DENY" }, "a document from another family cannot be used as renewal evidence");
+  assert.deepEqual(recordEvidence({ documentVersion: wrongKindVersion }),
+    { status: "DENY" }, "a same-family document with the wrong kind cannot be used as renewal evidence");
+  assert.deepEqual(recordEvidence({ projectId: "01910000-0000-7000-8100-000000000098" }),
+    { status: "DENY" }, "evidence is bound to the assigned identity project");
+  assert.deepEqual(recordEvidence({ expectedRevision: revision - 1 }),
+    { status: "CONFLICT" }, "stale evidence revision is fenced");
+  assert.deepEqual(recordEvidence(), { status: "ALLOW", replayed: false },
+    "evidence LOGIN records the reviewed tuple through the typed writer");
+  assert.deepEqual(recordEvidence(), { status: "ALLOW", replayed: true },
+    "the evidence writer replays the exact idempotent tuple");
+  const alteredTarget = query(`SELECT to_char(:'expectedTarget'::date+1,'YYYY-MM-DD');`, { expectedTarget });
+  assert.deepEqual(recordEvidence({ verifiedTarget: alteredTarget }), { status: "CONFLICT" },
+    "reusing a decision cannot overwrite its attested date");
+  assert.equal(query(`SELECT count(*) FROM audit.access_events
+    WHERE action='VERIFY' AND resource_kind='IDENTITY_JOURNEY_RENEWAL_EVIDENCE'
+      AND resource_id=:'reviewTask'::uuid AND reason_code='RENEWAL_EVIDENCE_RECORDED';`,
+    { reviewTask }), "1", "the positive evidence write has one audit receipt");
+  const readyAfterEvidence = readRenewal();
+  assert.deepEqual(readyAfterEvidence, reviewResponse(revision, true),
+    "the reviewed evidence becomes ready only after the typed writer succeeds");
+  query(readFileSync(new URL("./verify-renewal-guards.sql", import.meta.url), "utf8"));
+  assert.equal(staleSnapshot(), beforeStale, "the rollback probes preserve the persisted task, prior lease and evidence");
+  console.log("PASS isolated evidence issuer, independent Docs consent, immutable date and cross-role renewal handoff");
+  await renewalBrowser?.({ review: readyAfterEvidence.data, advisorPrincipal });
   assert.deepEqual(runRenewalBridge(staleEvent, revision, "01910000-0000-7000-8100-000000000110"),
     { status: "DENY" }, "the typed command cannot use another Workbench task");
   assert.deepEqual(runRenewalBridge(staleEvent, revision, reviewTask, "01910000-0000-7000-8100-000000000098"),

@@ -15,6 +15,8 @@ DECLARE
   doc_version uuid := (base || '46')::uuid;
   other_doc uuid := (base || '47')::uuid;
   other_version uuid := (base || '48')::uuid;
+  wrong_kind_doc uuid := (base || '64')::uuid;
+  wrong_kind_version uuid := (base || '65')::uuid;
   prior uuid := (base || '49')::uuid;
   updated uuid := (base || '50')::uuid;
   decision uuid := (base || '51')::uuid;
@@ -27,7 +29,6 @@ DECLARE
   review_collision_event uuid := '01910000-0000-7000-8100-000000000152';
   review_stale_event uuid := '01910000-0000-7000-8100-000000000153';
   review_replay_event uuid := '01910000-0000-7000-8100-000000000154';
-  review_expired_event uuid := '01910000-0000-7000-8100-000000000155';
   old_pending uuid := (base || '56')::uuid;
   new_due uuid := (base || '57')::uuid;
   new_later uuid := (base || '58')::uuid;
@@ -51,7 +52,6 @@ DECLARE
   alternate_casework uuid := (base || 'a5')::uuid;
   alternate_assignment uuid := (base || 'a6')::uuid;
   alternate_case_scope uuid;
-  without_notice_event uuid := (base || 'a7')::uuid;
   alternate_review_event uuid := (base || 'a8')::uuid;
 BEGIN
   IF current_database() <> 'phoenix_identity_journey_synthetic_ci' THEN RAISE EXCEPTION 'SYNTHETIC_RENEWAL_FIXTURE_REQUIRED'; END IF;
@@ -67,19 +67,24 @@ BEGIN
 
   INSERT INTO core.families(family_id,display_name) VALUES(other_home,'Synthetic unrelated household');
   INSERT INTO docs.documents(document_id,family_id,subject_person_id,data_class,document_kind,retention_until)
-    VALUES(doc,home,subject,'IDENTITY_SENSITIVE','SYNTHETIC_RENEWAL_RESULT',clock_timestamp()+interval '1 day'),
-          (other_doc,other_home,subject,'IDENTITY_SENSITIVE','SYNTHETIC_WRONG_FAMILY',clock_timestamp()+interval '1 day');
+    VALUES(doc,home,subject,'IDENTITY_SENSITIVE','HK_IDENTITY_RENEWAL_DECISION',clock_timestamp()+interval '1 day'),
+          (other_doc,other_home,subject,'IDENTITY_SENSITIVE','HK_IDENTITY_RENEWAL_DECISION',clock_timestamp()+interval '1 day'),
+          (wrong_kind_doc,home,subject,'IDENTITY_SENSITIVE','SYNTHETIC_WRONG_KIND',clock_timestamp()+interval '1 day');
   INSERT INTO docs.document_versions(version_id,document_id,version_no,content_sha256,storage_key,size_bytes)
     VALUES(doc_version,doc,1,repeat('a',64),'synthetic/renewal-evidence-a',1),
-          (other_version,other_doc,1,repeat('b',64),'synthetic/renewal-evidence-b',1);
+          (other_version,other_doc,1,repeat('b',64),'synthetic/renewal-evidence-b',1),
+          (wrong_kind_version,wrong_kind_doc,1,repeat('c',64),'synthetic/renewal-evidence-wrong-kind',1);
   INSERT INTO identity.external_facts(fact_id,identity_case_id,fact_kind,source_name,external_reference,observed_at)
     VALUES(decision,journey_case,'DECISION','Synthetic fixture','synthetic-approved',clock_timestamp()),
           (invalid_receipt,journey_case,'OFFICIAL_RECEIPT','Synthetic fixture','synthetic-receipt',clock_timestamp()),
           (wrong_document_decision,journey_case,'DECISION','Synthetic fixture','synthetic-wrong-document',clock_timestamp()),
           (stale_decision,journey_case,'DECISION','Synthetic fixture','synthetic-stale-prior',clock_timestamp());
   INSERT INTO identity.journey_renewal_attestations(decision_id,prior_revision_id,document_version_id,verified_target_on,verified_by,review_task_id)
-    VALUES(decision,prior,doc_version,expected_target,advisor_principal,review_task),
-          (invalid_receipt,prior,doc_version,expected_target,advisor_principal,NULL),
+    -- The main decision is intentionally *not* inserted by bootstrap.  The
+    -- positive attestation must come through the isolated evidence LOGIN in
+    -- verify-timeline.mjs.  Keep the malformed/stale rows as fixture-only
+    -- negative cases; they never authorize the main renewal task.
+    VALUES(invalid_receipt,prior,doc_version,expected_target,advisor_principal,NULL),
           (wrong_document_decision,prior,other_version,expected_target,advisor_principal,NULL),
           (stale_decision,prior,doc_version,expected_target+30,advisor_principal,NULL);
   IF NOT EXISTS (SELECT 1 FROM service.tasks t JOIN service.workbench_task_scope scope USING (task_id)
@@ -106,64 +111,12 @@ BEGIN
       AND t.assigned_principal_id=advisor_principal;
   INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,
     purpose,data_class,status,granted_at,expires_at)
-    VALUES((base || '61')::uuid,home,subject,advisor_person,subject,'IDENTITY_CASE','IDENTITY_SENSITIVE',
-      'ACTIVE',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour');
-  IF identity.apply_journey_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],review_task) IS NOT NULL
-    THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_AUTHORITY_ACCEPTED'; END IF;
-  IF identity.apply_journey_service_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],
-      workbench_revision,review_expired_event) IS NOT NULL
-  THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_BRIDGE_AUTHORITY_ACCEPTED'; END IF;
-  IF (identity.read_journey_workbench_renewals(review_project)->'data'->'tasks')
-      IS DISTINCT FROM jsonb_build_array(jsonb_build_object('taskId',review_task,'ready',false))
-  THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_AUTHORITY_EXPOSED_READY_ACTION'; END IF;
-  IF (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
-    OR (SELECT revision FROM service.workbench_settings WHERE service_project_id=review_project)
-      IS DISTINCT FROM workbench_revision
-    OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=review_expired_event)
-  THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_BRIDGE_NOT_ROLLED_BACK'; END IF;
-  INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,
-    purpose,data_class,status,granted_at,expires_at)
     VALUES(active_consent,home,subject,advisor_person,subject,'IDENTITY_CASE','IDENTITY_SENSITIVE',
       'ACTIVE',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '1 hour');
+  -- The independent DOCUMENT_READ grant is intentionally added by the real
+  -- evidence LOGIN fixture after its IDENTITY_CASE-only denial.  Bootstrap
+  -- must not make the positive evidence tuple appear pre-authorized.
 
-  BEGIN
-    INSERT INTO service.project_domains(project_domain_id,service_project_id,business_domain,created_by_principal_id)
-      VALUES((base || 'b0')::uuid,review_project,'HEALTH',advisor_principal);
-    IF identity.complete_journey_workbench_renewal(review_project,review_task,workbench_revision,
-        updated,review_expired_event,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[])->>'status' IS DISTINCT FROM 'DENY'
-      OR identity.read_journey_workbench_renewals(review_project)->>'status' IS DISTINCT FROM 'DENY'
-      OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
-    THEN RAISE EXCEPTION 'RENEWAL_COMMAND_ACCEPTED_MIXED_HEALTH_PROJECT'; END IF;
-    RAISE SQLSTATE 'PJT03';
-  EXCEPTION WHEN SQLSTATE 'PJT03' THEN NULL;
-  END;
-
-  -- Check the service bridge without an adapter pre-lock. Only this fixture
-  -- transaction changes grant state; roll back the probe before the main run.
-  BEGIN
-    UPDATE consent.identity_journey_station_grants g SET withdrawn_at=clock_timestamp()
-      WHERE g.identity_case_id=journey_case AND g.recipient_principal_id=recipient
-        AND g.withdrawn_at IS NULL AND g.expires_at>clock_timestamp();
-    IF NOT FOUND THEN RAISE EXCEPTION 'RENEWAL_STATION_FIXTURE_MISSING'; END IF;
-    bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],
-      workbench_revision,without_notice_event);
-    IF bridge_result IS NOT NULL
-      OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
-      OR EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=new_due)
-      OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=without_notice_event)
-      OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
-    THEN RAISE EXCEPTION 'WITHDRAWN_STATION_CONSENT_DID_NOT_BLOCK_ATOMIC_RENEWAL'; END IF;
-
-    bridge_result := identity.apply_journey_service_renewal(decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[],
-      workbench_revision,without_notice_event);
-    IF bridge_result IS DISTINCT FROM updated
-      OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated AND supersedes_id=prior)
-      OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'COMPLETED'
-      OR EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE date_revision_id=updated)
-    THEN RAISE EXCEPTION 'RENEWAL_WITHOUT_STATION_REMINDERS_NOT_INDEPENDENT'; END IF;
-    RAISE SQLSTATE 'PJT01';
-  EXCEPTION WHEN SQLSTATE 'PJT01' THEN NULL;
-  END;
 
   -- Both probes have the same subject and valid Advisor scope. Their official
   -- dates are independently writable, but neither is covered by this deal.
@@ -214,26 +167,10 @@ BEGIN
   IF identity.apply_journey_renewal(spare,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
     OR identity.apply_journey_renewal(invalid_receipt,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
     OR identity.apply_journey_renewal(wrong_document_decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
-    OR identity.apply_journey_renewal(decision,updated,advisor_principal,ARRAY[7]::smallint[],ARRAY[new_due],review_task) IS NOT NULL
-    OR identity.apply_journey_renewal(decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[]) IS NOT NULL
   THEN RAISE EXCEPTION 'RENEWAL_ACCEPTED_UNVERIFIED_OR_WRONG_SCOPE'; END IF;
   IF NOT EXISTS (SELECT 1 FROM identity.list_journey_stay_timeline(home,journey_case,recipient,10)
     WHERE record_id = prior AND is_current AND valid_until = original_target)
   THEN RAISE EXCEPTION 'RENEWAL_TIMELINE_PRIOR_NOT_CURRENT'; END IF;
-  -- A reminder-id collision must preserve the old lease and Workbench state.
-  -- Keep the fixture alive if the canonical unique violation reaches it.
-  BEGIN
-    bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,
-      ARRAY[365,7,1]::smallint[],ARRAY[already_late,old_delivered,new_later],workbench_revision,review_collision_event);
-    IF bridge_result IS NOT NULL THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_COLLISION_ACCEPTED'; END IF;
-  EXCEPTION WHEN unique_violation THEN NULL;
-  END;
-  IF EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
-    OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=review_collision_event)
-    OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=old_pending AND claim_token=past_token)
-  THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_COLLISION_NOT_ATOMIC'; END IF;
-
   -- The stale-workbench and positive bridge are deliberately run by the
   -- isolated renewal LOGIN in verify-timeline.mjs.  Bootstrap only seeds
   -- evidence and performs the fixture's negative/rollback probes.
