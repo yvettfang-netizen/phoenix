@@ -197,7 +197,18 @@ function ScopedCenter({
           <div><small>{t('下一件重要的事','Next priority')}</small>
           <h2>{priority?.title??services[0]?.title??t('暂无已核验的近期事项','No verified upcoming item')}</h2>
           <p>{priority?`${priority.date} · ${priority.source}`:services[0]?.next??t('接通授权后，可在此查看重要期限与下一步。','Important dates and next steps appear here once access is connected.')}</p></div>
-          <button type="button" onClick={()=>{setIdentitySection('renewal');go('identity');}}>{t('查看身份计划','View identity plan')}<ArrowRight size={16}/></button>
+          <button type="button" onClick={()=>{
+            if (priority && priority.domain!=='identity') {
+              setDetail(`${priority.title} · ${priority.date} · ${priority.source}`);
+            } else if (!priority && services.length) {
+              go('services');
+            } else {
+              setIdentitySection('renewal');
+              go('identity');
+            }
+          }}>{priority && priority.domain!=='identity'?t('查看详情','View details')
+            : !priority&&services.length?t('查看服务','View services')
+            : t('查看身份计划','View identity plan')}<ArrowRight size={16}/></button>
         </section>
         <div className="family-os-v3-panels">
           <section className="fc-panel family-os-v3-panel"><div className="fc-heading"><h2>{t('近期事项','Upcoming actions')}</h2>
