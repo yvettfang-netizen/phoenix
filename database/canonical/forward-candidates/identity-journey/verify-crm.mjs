@@ -110,11 +110,10 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
   const privateHandoffs = (id) => query(`SELECT count(*) FROM identity.journey_crm_handoffs
     WHERE consent_id = :'id'::uuid;`, { id });
 
-  // No synthetic authoritative writer remains. Calling the retired helper must
-  // fail closed rather than silently exercising a second data model.
-  assert.throws(() => query("SELECT identity_journey_test.record_crm_need(NULL,NULL,NULL,NULL,NULL);", vars, "app"),
-    error => String(error.stderr ?? error.message).includes("function identity_journey_test.record_crm_need") ||
-      String(error.stderr ?? error.message).includes("does not exist"));
+  // Verify absence through catalog introspection. The app's lack of access to
+  // the test namespace would otherwise deny even a function that still exists.
+  assert.equal(query("SELECT to_regprocedure('identity_journey_test.record_crm_need(uuid,text,uuid,text,text)') IS NULL;"), "t");
+  assert.equal(query("SELECT has_schema_privilege(current_user,'identity_journey_test','USAGE');", {}, "app"), "f");
 
   let revokeBeforeWrite = false;
   const env = {
@@ -301,8 +300,6 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
       WHERE action = 'REVOKE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
         AND resource_id = :'consent'::uuid AND decision = 'ALLOW';`, vars), "1");
     withdrawn = true;
-    assert.equal(asFamily(`SELECT identity_journey_test.record_journey_crm_need(
-      :'consent'::uuid, :'event'::uuid, 'TO_REVIEW');`), "DENIED");
     assert.equal((await submit()).status, 403);
     assert.equal(identityNeeds(), "1");
     assert.equal(query(`SELECT count(*) FROM identity.journey_crm_handoffs
