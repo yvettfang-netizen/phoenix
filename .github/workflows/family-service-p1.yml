@@ -60,6 +60,22 @@ jobs:
           node "$RUNNER_TEMP/p1-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Synthetic Canonical identity fixture contracts
         run: node --test database/canonical/verification/p1/canonical-auth-fixture.test.mjs
+      - name: Bilingual Family OS V3 review browser
+        if: matrix.pg == '17'
+        timeout-minutes: 10
+        working-directory: website/phoenix-nova-website-v5
+        env:
+          FAMILY_V3_EVIDENCE_DIR: ${{ runner.temp }}/family-os-v3-review
+          FAMILY_V3_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/p1-browser/node_modules/playwright
+        run: node tests/family-os-v3-browser.mjs
+      - name: Upload Family OS V3 review evidence
+        if: always() && matrix.pg == '17'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: family-os-v3-bilingual-browser
+          path: ${{ runner.temp }}/family-os-v3-review/**
+          if-no-files-found: warn
       - name: Synthetic Canonical identity to BFF to PostgreSQL acceptance
         timeout-minutes: 10
         env:

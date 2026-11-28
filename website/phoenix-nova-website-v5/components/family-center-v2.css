@@ -487,10 +487,89 @@
   font-size: 11px;
 }
 
+.family-os-v3-shell .family-os-v3-content { padding: 0; }
+.family-os-v3-shell .family-os-v3-brand img { width: 138px; height: auto; }
+.family-os-v3-shell .family-os-v3-brand .fc-product {
+  border-inline-start: 1px solid var(--family-os-line);
+  padding-inline-start: 12px;
+}
+.family-os-v3-shell .family-os-v3-top-actions > a,
+.family-os-v3-shell .family-os-v3-top-actions > button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+}
+.family-os-v3-shell .family-os-v3-page-head { display: block; }
+.family-os-v3-shell .family-os-v3-page-head > p { margin: 0; color: var(--family-os-muted); }
+.family-os-v3-shell .family-os-v3-privacy {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding: 16px 10px 0;
+  border-top: 1px solid var(--family-os-line);
+  color: var(--family-os-muted);
+  font-size: 12px;
+}
+.family-os-v3-shell .family-os-v3-highlight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.family-os-v3-shell .family-os-v3-highlight h2 { margin: 8px 0; }
+.family-os-v3-shell .family-os-v3-highlight p { margin: 0; color: #ccdedb; }
+.family-os-v3-shell .family-os-v3-highlight > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  color: white;
+  background: transparent;
+  border: 1px solid #668b8d;
+  border-radius: 22px;
+}
+.family-os-v3-shell .family-os-v3-tabs,
+.family-os-v3-shell .family-os-v3-secondary-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.family-os-v3-shell .family-os-v3-tabs {
+  overflow-x: auto;
+  border-bottom: 1px solid var(--family-os-line);
+  scrollbar-width: thin;
+}
+.family-os-v3-shell .family-os-v3-tabs button {
+  min-height: 44px;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+.family-os-v3-shell .family-os-v3-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--family-os-deep);
+  color: var(--family-os-deep);
+  font-weight: 650;
+}
+.family-os-v3-shell .family-os-v3-secondary-actions { flex-wrap: wrap; }
+.family-os-v3-shell .family-os-v3-panel .fc-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--family-os-deep);
+}
+
 @media (max-width: 1050px) {
   .family-os-v3-shell .family-os-v3-layout,
   .family-os-v3-shell .fc-layout { grid-template-columns: 196px minmax(0, 1fr); }
-  .family-os-v3-shell .family-os-v3-content,
   .family-os-v3-shell .fc-main { padding: 32px 26px; }
   .family-os-v3-shell .family-os-v3-panels,
   .family-os-v3-shell .two-col { gap: 16px; }
@@ -523,8 +602,10 @@
   .family-os-v3-shell .fc-layout { display: block; min-height: calc(100vh - 62px); }
   .family-os-v3-shell .family-os-v3-side,
   .family-os-v3-shell .fc-sidebar { display: none; }
-  .family-os-v3-shell .family-os-v3-content,
-  .family-os-v3-shell .fc-main { padding: 26px 16px 100px; }
+  .family-os-v3-shell .fc-main { padding: 26px 16px calc(100px + env(safe-area-inset-bottom, 0px)); }
+  .family-os-v3-shell .family-os-v3-brand img { width: clamp(75px, 27vw, 115px); height: auto; }
+  .family-os-v3-shell .family-os-v3-brand .fc-product { padding-inline-start: 8px; }
+  .family-os-v3-shell .family-os-v3-top-actions { gap: 0; }
   .family-os-v3-shell .family-os-v3-page-head,
   .family-os-v3-shell .page-head { align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-bottom: 21px; }
   .family-os-v3-shell .family-os-v3-page-head h1,
@@ -538,6 +619,7 @@
   .family-os-v3-shell .fc-priority h2,
   .family-os-v3-shell .fc-hero h1,
   .family-os-v3-shell .fc-hero h2 { font-size: 22px; }
+  .family-os-v3-shell .family-os-v3-highlight { align-items: flex-start; flex-direction: column; }
   .family-os-v3-shell .family-os-v3-panels,
   .family-os-v3-shell .two-col,
   .family-os-v3-shell .service-grid { grid-template-columns: 1fr; gap: 15px; margin-bottom: 22px; }
@@ -562,11 +644,14 @@
     border-top: 1px solid var(--family-os-line);
   }
   .family-os-v3-shell .family-os-v3-bottom button,
+  .family-os-v3-shell .family-os-v3-bottom a,
   .family-os-v3-shell .mobile-nav button {
     display: flex;
     align-items: center;
     flex-direction: column;
+    justify-content: center;
     min-width: 0;
+    min-height: 44px;
     gap: 5px;
     padding: 5px 0;
     color: #7c8a85;
