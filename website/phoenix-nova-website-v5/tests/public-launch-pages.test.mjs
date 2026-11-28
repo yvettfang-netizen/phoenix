@@ -50,6 +50,9 @@ test("legal pages and footer links are bilingual, substantive and remain noindex
   assert.match(footer, /localizedHref\(locale, "\/terms"\)/);
   assert.equal((footer.match(/<LegalFooterLinks locale=\{locale\}/g) ?? []).length, 2, "Both footer variants must show legal links");
   assert.match(footerCss, /\.legalLinks/);
+  const classicFooter = await read("components/v5-site.tsx");
+  assert.match(classicFooter, /href=\{`\/\$\{locale\}\/privacy`\}/, "Classic footer Privacy link missing");
+  assert.match(classicFooter, /href=\{`\/\$\{locale\}\/terms`\}/, "Classic footer Terms link missing");
   assert.doesNotMatch(terms, /\[effective date\]|\[governing law\]|【[^】]+】/i);
   assert.doesNotMatch(privacy, /\[effective date\]|\[controller\]|【[^】]+】/i);
 });
