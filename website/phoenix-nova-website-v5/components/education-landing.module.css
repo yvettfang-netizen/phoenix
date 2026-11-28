@@ -76,5 +76,16 @@
 
 .stageDetailPricing .gaokaoHero .gaokaoHeroAction{color:#fff}.stageDetailPricing .gaokaoHero .gaokaoHeroAction svg{flex:none}.stageDetailPricing .gaokaoHero p{max-width:none}.stageDetailPricing .gaokaoReference{min-width:0}.stageDetailPricing .gaokaoReferencePrice strong{overflow-wrap:anywhere}
 
+.stageDetailPricing .schoolAdmissionsAction {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  color: #164d42;
+  font-weight: 600;
+}
+
+.schoolAdmissionsAction svg { flex: none; }
+
 /* Information-first Education landing, four independent service destinations. */
 .explorerSearch{display:flex;align-items:center;justify-content:space-between;min-height:48px;max-width:720px;margin:0 0 20px;padding:12px 18px;background:#fff;border:1px solid #c8d8cb;border-radius:5px;color:#164d42;text-decoration:none}.page .serviceCard{text-decoration:none;transition:border-color .2s,background .2s;min-width:0}.page .serviceCard:hover{border-color:#85a692;background:#eef5ed}.serviceBanner{min-height:98px;display:grid;place-items:center;background:linear-gradient(125deg,#dce8db,#b9cebf);color:#173f3d;font-size:14px;letter-spacing:.13em;padding:16px;text-align:center}.serviceCard:nth-child(2) .serviceBanner{background:linear-gradient(125deg,#e5e7d9,#c8d7cc)}.serviceCard:nth-child(3) .serviceBanner{background:linear-gradient(125deg,#d8e5dc,#b9ceca)}.serviceBanner.researchBanner{background:#16483f;color:#e4c992}.page .serviceContent{display:flex;flex-direction:column}.serviceContent .stageCardAction{margin-top:auto}.serviceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.academicPackageGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.academicPackageGrid .gaokaoPlan{min-width:0}.academicPackageGrid .gaokaoPlan strong{font-size:clamp(24px,3vw,38px);color:#164d42}.academicPackageGrid .gaokaoPlan .pricingPrice{font-size:clamp(22px,3vw,30px)}@media(max-width:700px){.serviceGrid,.academicPackageGrid{grid-template-columns:1fr}.serviceBanner{min-height:76px}}

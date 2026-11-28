@@ -109,7 +109,7 @@ export function EducationSchoolAdmissions({ locale }: { locale: Locale }) {
         <p>{copy(["官津派位按教育局规则办理，派位志愿与自主招生申请额度分别计算。自主招生及插班按学校要求和学位空缺办理。", "Government and aided school allocation follows Education Bureau rules. Allocation preferences and school-based application quotas are counted separately. School-based admissions and transfers follow each school’s requirements and vacancies."])}</p>
         <p>{copy(["服务费按一名学生及约定入学周期计。报名费、校方测评费、留位费及学费等第三方费用另计。具体服务、付款与退款条件以书面方案和合同为准。派位与录取由教育局或学校按适用机制决定，本服务不保证录取。", "Advisory fees cover one student and one agreed intake cycle. School application, assessment, deposit and tuition fees are separate. The written proposal and contract set out the service scope, payment and refund terms. The Education Bureau or the school makes placement and admission decisions, as applicable. Admission is not guaranteed."])}</p>
       </aside>
-      <Link className={styles.pricingAction} href={`/${locale}/education#consultation`}>
+      <Link className={styles.schoolAdmissionsAction} href={`/${locale}/education#consultation`}>
         {copy(["咨询孩子适用的入学方案", "Discuss the right plan for your child"])}
         <ArrowUpRight aria-hidden="true" size={17} />
       </Link>
