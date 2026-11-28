@@ -57,9 +57,8 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
   const readRenewal = (projectId = project) => {
     const output = query(`BEGIN;
       SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
-      SELECT identity.read_journey_workbench_renewals(:'projectId'::uuid)::text AS renewal_read \gset
+      SELECT identity.read_journey_workbench_renewals(:'projectId'::uuid);
       SELECT auth.clear_context();
-      SELECT :'renewal_read';
       COMMIT;`, { ticket: issueAdvisorTicket(), advisorPrincipal, projectId }, "renewal");
     return JSON.parse(output.split(/\r?\n/).filter(Boolean).at(-1));
   };

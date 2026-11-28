@@ -113,6 +113,9 @@ BEGIN
   IF identity.apply_journey_service_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],
       workbench_revision,review_expired_event) IS NOT NULL
   THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_BRIDGE_AUTHORITY_ACCEPTED'; END IF;
+  IF (identity.read_journey_workbench_renewals(review_project)->'data'->'tasks')
+      IS DISTINCT FROM jsonb_build_array(jsonb_build_object('taskId',review_task,'ready',false))
+  THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_AUTHORITY_EXPOSED_READY_ACTION'; END IF;
   IF (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
     OR (SELECT revision FROM service.workbench_settings WHERE service_project_id=review_project)
       IS DISTINCT FROM workbench_revision
@@ -128,6 +131,7 @@ BEGIN
       VALUES((base || 'b0')::uuid,review_project,'HEALTH',advisor_principal);
     IF identity.complete_journey_workbench_renewal(review_project,review_task,workbench_revision,
         updated,review_expired_event,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[])->>'status' IS DISTINCT FROM 'DENY'
+      OR identity.read_journey_workbench_renewals(review_project)->>'status' IS DISTINCT FROM 'DENY'
       OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
     THEN RAISE EXCEPTION 'RENEWAL_COMMAND_ACCEPTED_MIXED_HEALTH_PROJECT'; END IF;
     RAISE SQLSTATE 'PJT03';
@@ -189,6 +193,9 @@ BEGIN
       INSERT INTO service.workbench_task_scope(task_id,subject_person_id,audience) VALUES(alternate_task,subject,'STAFF');
       INSERT INTO identity.journey_renewal_attestations(decision_id,prior_revision_id,document_version_id,verified_target_on,verified_by,review_task_id)
         VALUES(alternate_decision,alternate_prior,doc_version,expected_target,advisor_principal,alternate_task);
+      IF NOT coalesce((identity.read_journey_workbench_renewals(review_project)->'data'->'tasks')
+        @> jsonb_build_array(jsonb_build_object('taskId',alternate_task,'ready',false)),false)
+      THEN RAISE EXCEPTION 'RENEWAL_REVIEW_EXPOSED_OTHER_CASE_OR_EPISODE'; END IF;
       bridge_result := identity.apply_journey_service_renewal(alternate_decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[],
         workbench_revision,alternate_review_event);
       IF bridge_result IS NOT NULL
