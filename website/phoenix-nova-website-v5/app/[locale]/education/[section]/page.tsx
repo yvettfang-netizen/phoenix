@@ -53,7 +53,14 @@ export default async function EducationSection({ params }: Props) {
     <header><p>{t("教育信息中心 · 候选预览", "Education information centre · Candidate preview")}</p><h1>{stage.names[locale]}</h1><p>{stage.descriptions[locale]}</p></header>
     {["signature", "application-fees"].includes(section) && <EducationStagePricing locale={locale} section={section} />}
     <EducationServiceDetail locale={locale} section={section} />
-    {["kindergarten","primary-schools","secondary-schools","hong-kong-universities","postgraduate","subdegrees","doctoral"].includes(section) && <section><h2>{t("了解专业升学服务", "Explore professional admissions services")}</h2><Link href={`/${locale}/education/hk-admissions`}>{t("进入香港升学规划", "Explore Hong Kong admissions planning")} ↗</Link></section>}
+    {["kindergarten", "primary-schools", "secondary-schools"].includes(section) && <section>
+      <h2>{t("了解专业升学服务", "Explore professional admissions services")}</h2>
+      <Link href={`/${locale}/education/hk-admissions#education-package-primary`}>{t("查看幼儿园及中小学入学套餐", "View kindergarten and school admissions packages")} ↗</Link>
+    </section>}
+    {["hong-kong-universities", "postgraduate", "subdegrees", "doctoral"].includes(section) && <section>
+      <h2>{t("了解专业升学服务", "Explore professional admissions services")}</h2>
+      <Link href={`/${locale}/education/hk-admissions`}>{t("进入香港升学规划", "Explore Hong Kong admissions planning")} ↗</Link>
+    </section>}
     {section === "global" && <section><Link href={`/${locale}/education/overseas-admissions`}>{t("了解海外升学服务", "Explore overseas admissions services")} ↗</Link></section>}
     {section === "doctoral" && <section><h2>{t("博士及研究方向", "Doctoral and research pathways")}</h2><p>{t("博士及 DBA 的申请资格、研究方向与导师要求须按院校及项目核实。", "Verify doctoral and DBA eligibility, research interests and supervision requirements by institution and programme.")}</p></section>}
     {Object.hasOwn(preparation, section) && <section><h2>{t("先了解路径，再核实适用条件。", "Understand the pathway, then verify the conditions.")}</h2>{preparation[section].map((pair, i) => <article key={i}><h3>{t(`规划准备 0${i + 1}`, `Planning step 0${i + 1}`)}</h3><p>{pair[zh ? 0 : 1]}</p></article>)}</section>}

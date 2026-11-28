@@ -161,6 +161,22 @@ async function assertServiceDetails(route) {
     await card.focus();await page.keyboard.press("Enter");
     await page.waitForURL(`**${href}`);
     assert.ok(await page.getByTestId(marker).isVisible());
+    if (slug === "hk-admissions") {
+      const schoolPricing = page.getByTestId("school-entry-pricing");
+      const launch = schoolPricing.getByTestId("school-entry-plan-a");
+      assert.match(await launch.innerText(), /19,800/);
+      for (const plan of ["b", "c", "d"]) {
+        const card = schoolPricing.getByTestId(`school-entry-plan-${plan}`);
+        const copy = await card.innerText();
+        assert.match(copy, locale === "zh" ? /评估后书面报价/ : /Written quote after assessment/);
+        assert.doesNotMatch(copy, /39,800|80,000|100,000/);
+      }
+      const bespoke = await schoolPricing.getByTestId("school-entry-plan-d").innerText();
+      assert.match(bespoke, /Band 1/);
+      assert.match(bespoke, locale === "zh" ? /国际名校/ : /selective international schools/);
+      assert.equal(await schoolPricing.locator(`a[href="/${locale}/education#consultation"]`).count(), 1);
+      assert.equal(await schoolPricing.locator("form").count(), 0);
+    }
     await page.goto(`${origin}/${locale}/education`,{waitUntil:"networkidle"});await loaded();
   }
 }

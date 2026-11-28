@@ -170,6 +170,16 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     const hk=await get("hk-admissions"), bespoke=await get("signature"), fees=await get("application-fees"), academic=await get("academic-support"), overseas=await get("overseas-admissions"), research=await get("research-collaboration");
     for(const amount of ["19,800","39,800","49,800","69,800","80,000","100,000","8,000","11,800","3,000","36,800"]) assert.ok(hk.includes(amount),"Hong Kong fee "+amount);
     for(const id of ["school-entry-pricing","gaokao-pricing","masters-pricing","doctoral-pricing"]) assert.equal(testIdCount(hk,id),1);
+    for (const id of ["a", "b", "c", "d"]) assert.equal(testIdCount(hk, `school-entry-plan-${id}`), 1);
+    for (const stage of ["kindergarten", "primary", "secondary"]) assert.equal(testIdCount(hk, `school-entry-stage-${stage}`), 1);
+    assert.equal((hk.match(/\bid="education-package-primary"/g) ?? []).length, 1);
+    assert.ok(hk.includes(locale === "zh" ? "香港俗称 Band 1 的中学或国际名校" : "commonly referred to as Band 1, or selective international schools"));
+    assert.ok(hk.includes(locale === "zh" ? "派位志愿与自主招生申请额度分别计算" : "Allocation preferences and school-based application quotas are counted separately"));
+    for (const slug of ["kindergarten", "primary-schools", "secondary-schools"]) {
+      const knowledge = await get(slug);
+      assert.ok(knowledge.includes(`href="/${locale}/education/hk-admissions#education-package-primary"`));
+      assert.equal(testIdCount(knowledge, "school-entry-pricing"), 0);
+    }
     for(const id of ["a","b","c"]) assert.equal(testIdCount(hk,"masters-refund-"+id),1);
     assert.equal(testIdCount(bespoke,"masters-refund-d"),1);
     assert.ok(bespoke.includes(locale==="zh"?"本科定制退款条款另行书面约定":"Undergraduate bespoke refund terms are agreed separately"));

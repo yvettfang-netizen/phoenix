@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Check } from "lucide-react";
 import type { Locale } from "./v5-site";
+import { EducationSchoolAdmissions } from "./education-school-admissions";
 import styles from "./education-landing.module.css";
 
 const Arrow = () => <ArrowUpRight aria-hidden="true" size={17} />;
@@ -91,7 +92,7 @@ export function EducationStagePricing({ locale, section }: { locale: Locale; sec
         </section>
 
     </>}
-    {school && <section id="education-package-primary" data-testid="school-entry-pricing" className={styles.gaokaoSection}><div className={styles.gaokaoHero}><div><p className={styles.gaokaoKicker}>{t("全国统一收费", "Nationwide standard fees")}</p><h3>{t("成长启航计划", "School Admissions Launch")}</h3><p>{t("常规入学及插班申请，按学校类型、入学资格和家庭需求制定方案。其他档次的价格、学校额度及退款条件待进一步确认，以书面报价为准。", "Standard school entry and transfer guidance tailored to school type, eligibility and family needs. Further tier fees, quotas and refund conditions remain subject to confirmation and written quotation.")}</p><Link className={styles.gaokaoHeroAction} href={`/${locale}/education#consultation`}>{t("了解入学申请方案", "Explore school admissions")}<Arrow /></Link></div><div className={styles.gaokaoHeroPrice}><span>{t("人民币服务费", "Service fee in RMB")}</span><strong>{t("¥19,800", "RMB 19,800")}</strong><span>{t("起", "From")}</span></div></div></section>}
+    {school && <EducationSchoolAdmissions locale={locale} />}
     {section === "doctoral" && <section className={styles.gaokaoSection} id="education-package-research" data-testid="doctoral-pricing"><article className={styles.gaokaoPlan}><h3>{t("博士 PhD／DBA 进阶规划", "PhD / DBA · Research pathways")}</h3><p className={styles.pricingPrice}>{t("评估后书面报价", "Written quote after assessment")}</p><p>{t("研究定位、学术背景与申请路径评估；导师沟通和材料支持按合同范围执行。", "Research positioning, academic profile and admissions review; supervisor outreach and material support as contracted.")}</p><Link className={styles.textLink} href={`/${locale}/education#consultation`}>{t("了解专项服务", "Explore specialist guidance")}<Arrow /></Link></article></section>}
     {section === "application-fees" && <>
         <section className={styles.feeJourney} id="education-application-fees" aria-labelledby="application-fees-title" data-testid="application-fee-journey">
