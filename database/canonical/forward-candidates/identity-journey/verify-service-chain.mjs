@@ -65,11 +65,25 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     :'advisorPrincipal'::uuid, :'scheduledAt'::timestamptz, :'consultationEvent'::uuid)`;
   const appointment = { scheduledAt, consultationEvent: id(72) };
   const book = (fields = {}) => withReceipt(schedule, { ...appointment, ...fields });
-  const readCrmSummary = () => {
-    const output = invoke("crm", `SELECT row_to_json(summary)::text
-      FROM identity.read_journey_crm_summary(:'event'::uuid, :'consent'::uuid, :'clientLink'::uuid) summary;`, {}, "bootstrap");
+  const readSummary = `SELECT row_to_json(summary)::text
+    FROM identity.fetch_journey_crm_summary(:'event'::uuid, :'consent'::uuid, :'clientLink'::uuid) summary;`;
+  assert.equal(query(readSummary, vars, "reporting"), "", "an unbound reporting login has no case access");
+  assert.equal(invoke("family", readSummary, {}, "reporting"), "", "a reporting login with a family ticket cannot read the CRM projection");
+  assert.equal(query(`SELECT NOT pg_has_role(current_user,'phoenix_canonical_app','MEMBER')
+    AND NOT pg_has_role(current_user,'phoenix_identity_journey_crm_executor','MEMBER')
+    AND NOT has_table_privilege(current_user,'identity.journey_crm_handoffs','SELECT,INSERT,UPDATE,DELETE')
+    AND NOT has_table_privilege(current_user,(SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='consent' AND c.relname='identity_journey_crm_intents'),'SELECT,INSERT,UPDATE,DELETE')
+    AND NOT has_function_privilege(current_user,'identity.read_journey_crm_summary(uuid,uuid,uuid)','EXECUTE')
+    AND NOT has_function_privilege(current_user,'identity.withdraw_journey_crm_handoff(uuid)','EXECUTE');`, {}, "reporting"), "t");
+  assert.throws(() => query("SET ROLE phoenix_identity_journey_crm_executor;", {}, "reporting"),
+    error => String(error.stderr).includes("permission denied"));
+  const readCrmSummary = (fields = {}) => {
+    const output = invoke("crm", readSummary, fields, "reporting");
     return output ? JSON.parse(output) : null;
   };
+  assert.equal(readCrmSummary({ consent: id(62) }), null, "the reporting login must bind the exact consent");
+  assert.equal(readCrmSummary({ clientLink: id(63) }), null, "the reporting login must bind the exact verified link");
   assert.equal(book({ consent: id(62) }), "", "a missing receipt cannot schedule a consultation");
   assert.equal(book({ clientLink: id(63) }), "", "an unverified client link cannot schedule a consultation");
   assert.equal(invoke("crm", `SELECT ${schedule};`, { ...appointment, event: vars.educationEvent }, "bootstrap"),
@@ -127,6 +141,10 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   // row immutable and exact.
   await verifyWithdrawnReceipt();
   assert.equal(readCrmSummary(), null, "withdrawn consent yields no CRM summary");
+  assert.equal(query(`SELECT count(DISTINCT decision) FROM audit.access_events
+    WHERE resource_kind='IDENTITY_CRM_SUMMARY' AND resource_id=:'event'::uuid AND action='READ'
+      AND principal_id=:'reportingPrincipal'::uuid AND family_id=:'familyId'::uuid;`,
+    { ...vars, reportingPrincipal: contexts.crm.principal }), "2");
   assert.equal(book(), "", "withdrawn consent denies later consultation scheduling");
   assert.equal(makeDeal(), "", "withdrawn consent denies later deal creation");
   assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links

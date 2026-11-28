@@ -33,7 +33,7 @@ psql_synthetic() {
   docker exec -i -e PGPASSFILE=/tmp/canonical-premerge.pgpass "$container" psql "${args[@]}" "$@"
 }
 
-for protected_candidate in storage.sql crm-intake.sql crm-chain.sql service-renewal.sql official-travel.sql document-dates.sql review-plans.sql episode-transition.sql sponsorship.sql adult-delegation.sql station-authorization.sql; do
+for protected_candidate in storage.sql crm-intake.sql crm-chain.sql crm-access.sql service-renewal.sql official-travel.sql document-dates.sql review-plans.sql episode-transition.sql sponsorship.sql adult-delegation.sql station-authorization.sql; do
   if output=$(psql_synthetic -d phoenix_canonical_dev < "$candidate/$protected_candidate" 2>&1); then
     echo "The unapproved database-name guard did not block $protected_candidate." >&2
     exit 1
@@ -47,6 +47,7 @@ psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/../serv
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/station-authorization.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-intake.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-chain.sql"
+psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-access.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/service-renewal.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/residence.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/episode-transition.sql"
@@ -125,7 +126,7 @@ echo "PASS competing sessions, expired claim recovery, stale Worker fencing, dur
 
 # The CRM handoff must exercise Canonical with a real FAMILY app LOGIN, separate
 # from the issuer and fixture owners. Only the disposable container sees secrets.
-for role in app binder workbench; do
+for role in app binder workbench intake reporting; do
   synthetic_login="identity_journey_fixture_$role"
   synthetic_password="$(openssl rand -hex 32)"
   printf '127.0.0.1:5432:*:%s:%s\n' "$synthetic_login" "$synthetic_password" |
@@ -138,6 +139,9 @@ done
 unset synthetic_password
 psql_synthetic -q -d "$db" <<'SQL'
 GRANT phoenix_canonical_app TO identity_journey_fixture_app WITH INHERIT TRUE, SET FALSE;
+GRANT phoenix_canonical_app TO identity_journey_fixture_intake WITH INHERIT TRUE, SET FALSE;
+GRANT phoenix_identity_journey_crm_intake TO identity_journey_fixture_intake WITH INHERIT TRUE, SET FALSE;
+GRANT phoenix_identity_journey_crm_read TO identity_journey_fixture_reporting WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_canonical_context_binder TO identity_journey_fixture_binder WITH INHERIT TRUE, SET FALSE;
 GRANT phoenix_canonical_service_workbench TO identity_journey_fixture_workbench WITH INHERIT TRUE, SET FALSE;
 SQL

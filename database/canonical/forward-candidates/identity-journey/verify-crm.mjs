@@ -9,26 +9,39 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
   const client = "01910000-0000-7000-8100-000000000023";
   const clientLink = "01910000-0000-7000-8100-000000000026";
   const contract = "01910000-0000-7000-8100-000000000027";
+  const educationContract = "01910000-0000-7000-8100-000000000033";
   const consent = "01910000-0000-7000-8100-000000000028";
   const event = "01910000-0000-7000-8100-000000000029";
   const educationEvent = "01910000-0000-7000-8100-000000000030";
   const withdrawnConsent = "01910000-0000-7000-8100-000000000031";
   const atomicityConsent = "01910000-0000-7000-8100-000000000032";
   const revision = identityConsultationRevision;
-  const vars = { ...recipient, actor, lead, client, clientLink, contract, consent, event,
-    educationEvent, withdrawnConsent, atomicityConsent, revision };
+  const vars = { ...recipient, actor, lead, client, clientLink, contract, educationContract,
+    consent, event, educationEvent, withdrawnConsent, atomicityConsent, revision };
 
-  // The contract is the same Canonical acquisition object used by the real CRM
-  // writer. Its entry metadata is deliberately specific to this consultation
-  // path; a generic website/education contract must not authorize this handoff.
+  // Keep the existing generic education contract separate from the exact
+  // consultation contract.  Canonical 0036 binds each need to the source
+  // LOGIN, so the app LOGIN can assert only the education baseline while the
+  // intake LOGIN owns the identity-consultation handoff.
+  query(`SELECT crm.register_acquisition_contract(:'educationContract'::uuid,
+    '01910000-0000-7000-8100-000000000024', 'education-website-v1',
+    jsonb_build_object('entry_ref', 'website/education', 'entry_revision', 'EDUCATION_V1',
+      'manifest_ref', 'synthetic/approved-fixture', 'manifest_sha256', repeat('c', 64)),
+    'synthetic/approval', repeat('c',64), 'synthetic/retention', repeat('c',64), 'identity_journey_fixture_app',
+    clock_timestamp() - interval '1 hour', clock_timestamp() + interval '1 hour', 'EDUCATION_APPLICATION');`, vars);
+
+  // The exact contract is the same Canonical acquisition object used by the
+  // real CRM writer. Its entry metadata is deliberately specific to this
+  // consultation path; the generic website/education contract must not
+  // authorize this handoff.
   query(`SELECT crm.register_acquisition_contract(:'contract'::uuid,
     '01910000-0000-7000-8100-000000000024', 'identity-consultation-v1',
     jsonb_build_object('entry_ref', 'family-os/identity-consultation', 'entry_revision', :'revision',
       'manifest_ref', 'synthetic/approved-fixture', 'manifest_sha256', repeat('a', 64)),
-    'synthetic/approval', repeat('a',64), 'synthetic/retention', repeat('a',64), 'identity_journey_fixture_app',
-    clock_timestamp() - interval '1 hour', clock_timestamp() + interval '1 hour', NULL);`, vars);
+    'synthetic/approval', repeat('a',64), 'synthetic/retention', repeat('a',64), 'identity_journey_fixture_intake',
+    clock_timestamp() - interval '1 hour', clock_timestamp() + interval '1 hour', 'IDENTITY_CASE');`, vars);
 
-  function asFamily(sql, values = {}) {
+  function asFamily(sql, values = {}, role = "intake") {
     const ticket = query(`SELECT auth.issue_context_ticket(:'principalId'::uuid, :'actor'::uuid, :'familyId'::uuid,
       'FAMILY', clock_timestamp() + interval '45 seconds', gen_random_uuid(), :'principalId'::uuid);`, vars, "binder");
     assert.match(ticket, /^[0-9a-f-]{36}$/);
@@ -37,24 +50,59 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
       SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'principalId'::uuid);
       ${sql}
       SELECT auth.clear_context();
-      COMMIT;`, { ...vars, ...values, ticket }, "app");
+      COMMIT;`, { ...vars, ...values, ticket }, role);
     return output.split("\n").filter(Boolean).at(-1);
   }
 
   // The existing CRM need writer remains the only way to create the education
   // baseline. The app LOGIN cannot write CRM or private candidate tables, and
   // cannot call private candidate functions directly.
-  assert.equal(asFamily(`SELECT crm.assert_lead_need(:'educationEvent'::uuid, :'lead'::uuid, :'contract'::uuid,
-    'EDUCATION','USER_SELECTED','ASSERT',NULL,NULL,'ci-education-context',repeat('b',64));`, { educationEvent }), educationEvent);
+  assert.equal(asFamily(`SELECT crm.assert_lead_need(:'educationEvent'::uuid, :'lead'::uuid, :'educationContract'::uuid,
+    'EDUCATION','USER_SELECTED','ASSERT',NULL,NULL,'ci-education-context',repeat('b',64));`, { educationEvent }, "app"), educationEvent);
 
-  const allowed = query(`SELECT (NOT has_table_privilege(current_user,'crm.clients','INSERT,UPDATE,DELETE')
+  const appBoundary = query(`SELECT (NOT has_table_privilege(current_user,'crm.clients','INSERT,UPDATE,DELETE')
     AND NOT has_table_privilege(current_user,'crm.lead_events','INSERT,UPDATE,DELETE')
     AND NOT has_table_privilege(current_user,'consent.identity_journey_crm_intents','INSERT,UPDATE,DELETE')
     AND NOT has_table_privilege(current_user,'identity.journey_crm_handoffs','INSERT,UPDATE,DELETE')
     AND NOT pg_has_role(current_user,'phoenix_canonical_context_binder','MEMBER')
     AND NOT has_function_privilege(current_user,
-      'identity.submit_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE'));`, {}, "app");
-  assert.equal(allowed, "t");
+      'identity.submit_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.submit_journey_crm_handoff(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.withdraw_journey_crm_handoff(uuid)','EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.fetch_journey_crm_summary(uuid,uuid,uuid)','EXECUTE'));`, {}, "app");
+  assert.equal(appBoundary, "t");
+
+  const intakeBoundary = query(`SELECT (NOT has_table_privilege(current_user,'consent.identity_journey_crm_intents','SELECT,INSERT,UPDATE,DELETE')
+    AND NOT has_table_privilege(current_user,'identity.journey_crm_handoffs','SELECT,INSERT,UPDATE,DELETE')
+    AND has_function_privilege(current_user,
+      'identity.submit_journey_crm_handoff(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE')
+    AND has_function_privilege(current_user,'identity.withdraw_journey_crm_handoff(uuid)','EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.submit_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE'));`, {}, "intake");
+  assert.equal(intakeBoundary, "t");
+
+  for (const role of ["app", "intake"]) {
+    assert.throws(() => query("SELECT consent_id FROM consent.identity_journey_crm_intents LIMIT 1;", {}, role),
+      error => String(error.stderr ?? error.message).includes("permission denied"));
+    assert.throws(() => query("UPDATE consent.identity_journey_crm_intents SET withdrawn_at = withdrawn_at WHERE false;", {}, role),
+      error => String(error.stderr ?? error.message).includes("permission denied"));
+    assert.throws(() => query("SET ROLE phoenix_identity_journey_crm_executor;", {}, role),
+      error => String(error.stderr ?? error.message).includes("permission denied"));
+  }
+
+  // A generic app LOGIN cannot use the intake contract.  The private trigger
+  // must also reject a direct raw assert from intake when no registered intent
+  // is present; only the production handoff wrapper creates that intent.
+  assert.equal(asFamily(`SELECT COALESCE(crm.assert_lead_need(:'event'::uuid, :'lead'::uuid,
+    :'contract'::uuid, 'IDENTITY','USER_SELECTED','ASSERT',NULL,NULL,
+    'ci-raw-identity-without-intent',repeat('d',64))::text, 'DENIED');`, {}, "app"), "DENIED");
+  assert.throws(() => asFamily(`SELECT crm.assert_lead_need(:'event'::uuid, :'lead'::uuid,
+    :'contract'::uuid, 'IDENTITY','USER_SELECTED','ASSERT',NULL,NULL,
+    'ci-raw-identity-without-intent',repeat('d',64));`, {}, "intake"),
+    error => String(error.stderr ?? error.message).includes("IDENTITY_JOURNEY_CRM_CONSENT_REQUIRED"));
 
   const identityNeeds = () => query("SELECT count(*) FROM crm.lead_events WHERE need_domain = 'IDENTITY';");
   const privateIntents = (id) => query(`SELECT count(*) FROM consent.identity_journey_crm_intents
@@ -109,7 +157,7 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
             AND client.client_id = :'client'::uuid AND client.family_id = c.family_id
             AND client.lifecycle_status IN ('ACTIVE','PAUSED')
           JOIN crm.acquisition_contract_revisions source ON source.contract_id = :'contract'::uuid
-            AND source.allowed_app_login = 'identity_journey_fixture_app'
+            AND source.allowed_app_login = 'identity_journey_fixture_intake'
             AND source.entry_ref = 'family-os/identity-consultation'
             AND source.entry_revision = :'revision'
             AND source.revoked_at IS NULL
@@ -151,7 +199,7 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
                 boundNotice: selection.noticeId, topic: selection.topic, expires: expiresAt,
               });
               assert.equal(authorized, withdrawnConsent);
-              assert.equal(asFamily(`SELECT identity_journey_test.withdraw_journey_crm_consultation(
+              assert.equal(asFamily(`SELECT identity.withdraw_journey_crm_handoff(
                 :'withdrawnConsent'::uuid);`), "t");
               return asFamily(`SELECT identity_journey_test.record_journey_crm_need(
                 :'withdrawnConsent'::uuid, :'event'::uuid, :'horizon');`, {
@@ -161,7 +209,7 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
 
             // The standard API is atomic: an append denial rolls back its new
             // intent, so HTTP never leaves an orphan consent row.
-            return asFamily(`SELECT COALESCE(identity_journey_test.submit_journey_crm_consultation(
+            return asFamily(`SELECT COALESCE(identity.submit_journey_crm_handoff(
               :'consent'::uuid, :'event'::uuid, :'boundNotice'::uuid, :'lead'::uuid,
               :'clientLink'::uuid, :'contract'::uuid, :'topic', :'revision',
               :'expires'::timestamptz, true, :'horizon'), 'DENIED');`, {
@@ -204,7 +252,7 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
 
   // A deliberately wrong horizon proves the atomic submit wrapper rolls back
   // both the new intent and the CRM need when the append cannot be accepted.
-  assert.equal(asFamily(`SELECT COALESCE(identity_journey_test.submit_journey_crm_consultation(
+  assert.equal(asFamily(`SELECT COALESCE(identity.submit_journey_crm_handoff(
     :'atomicityConsent'::uuid, :'event'::uuid, :'noticeId'::uuid, :'lead'::uuid, :'clientLink'::uuid,
     :'contract'::uuid, 'RENEWAL', :'revision', clock_timestamp()+interval '1 hour', true, 'LATER'), 'DENIED');`), "DENIED");
   assert.equal(privateIntents(atomicityConsent), "0");
@@ -222,9 +270,21 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
   assert.equal(query(`SELECT count(*) FROM crm.lead_events e
     JOIN identity.journey_crm_handoffs r ON r.lead_event_id = e.lead_event_id
     JOIN crm.lead_identity_links l ON l.lead_id = e.lead_id AND l.status = 'VERIFIED'
-    WHERE e.lead_event_id = :'event'::uuid AND e.recorded_by_login = 'identity_journey_fixture_app'
+    WHERE e.lead_event_id = :'event'::uuid AND e.recorded_by_login = 'identity_journey_fixture_intake'
       AND e.actor_principal_id = :'principalId'::uuid AND l.client_id = :'client'::uuid
       AND r.topic = 'RENEWAL' AND r.horizon = 'WITHIN_90_DAYS' AND r.consent_id = :'consent'::uuid;`, vars), "1");
+  assert.equal(query(`SELECT count(*) FROM audit.access_events
+    WHERE action = 'CREATE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
+      AND resource_id = :'consent'::uuid AND decision = 'ALLOW';`, vars), "1");
+  assert.equal(query(`SELECT count(*) FROM audit.access_events
+    WHERE action = 'CREATE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
+      AND resource_id = :'withdrawnConsent'::uuid AND decision = 'ALLOW';`, vars), "1");
+  assert.equal(query(`SELECT count(*) FROM audit.access_events
+    WHERE action = 'REVOKE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
+      AND resource_id = :'withdrawnConsent'::uuid AND decision = 'ALLOW';`, vars), "1");
+  assert.equal(query(`SELECT count(*) FROM audit.access_events
+    WHERE action = 'CREATE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
+      AND resource_id = :'atomicityConsent'::uuid AND decision = 'ALLOW';`, vars), "0");
 
   // Keep the real candidate receipt live for the downstream CRM/service-chain
   // adapter. The final withdrawal is intentionally exposed as a callback so
@@ -235,8 +295,11 @@ export async function verifyCrmHandoff({ query, recipient, authConfig }) {
     assert.equal(withdrawn, false, "consultation withdrawal is one-way in this fixture");
     assert.equal(query(`SELECT count(*) FROM identity.journey_crm_handoffs
       WHERE consent_id = :'consent'::uuid AND lead_event_id = :'event'::uuid;`, vars), "1");
-    assert.equal(asFamily(`SELECT identity_journey_test.withdraw_journey_crm_consultation(
+    assert.equal(asFamily(`SELECT identity.withdraw_journey_crm_handoff(
       :'consent'::uuid);`), "t");
+    assert.equal(query(`SELECT count(*) FROM audit.access_events
+      WHERE action = 'REVOKE' AND resource_kind = 'IDENTITY_CONSULTATION_CONSENT'
+        AND resource_id = :'consent'::uuid AND decision = 'ALLOW';`, vars), "1");
     withdrawn = true;
     assert.equal(asFamily(`SELECT identity_journey_test.record_journey_crm_need(
       :'consent'::uuid, :'event'::uuid, 'TO_REVIEW');`), "DENIED");

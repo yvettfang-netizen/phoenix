@@ -29,9 +29,11 @@ VALUES ('01910000-0000-7000-8100-000000000026', '01910000-0000-7000-8100-0000000
   '01910000-0000-7000-8100-000000000021', '01910000-0000-7000-8100-000000000022', clock_timestamp());
 
 -- The private candidate owns the authoritative intent and handoff rows.  The
--- synthetic app LOGIN gets only these test-only SECURITY DEFINER adapters so
--- the CI path still exercises the real session_user and FAMILY context.  No
--- synthetic intent/receipt tables are created and no consent is pre-seeded.
+-- synthetic intake LOGIN gets only these two test-only SECURITY DEFINER
+-- adapters so the revoke-before-write edge can exercise the real session_user
+-- and FAMILY context.  The regular submit/withdraw path uses the
+-- production-shaped wrappers from crm-access.sql.  No synthetic intent/receipt
+-- tables are created and no consent is pre-seeded.
 CREATE FUNCTION identity_journey_test.authorize_journey_crm_consultation(
   p_consent uuid, p_notice uuid, p_lead uuid, p_link uuid, p_contract uuid,
   p_topic text, p_version text, p_expires timestamptz, p_confirmed boolean
@@ -41,7 +43,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $fn$
 BEGIN
-  IF session_user <> 'identity_journey_fixture_app' THEN RETURN NULL; END IF;
+  IF session_user <> 'identity_journey_fixture_intake' THEN RETURN NULL; END IF;
   RETURN identity.authorize_journey_crm_consultation(
     p_consent, p_notice, p_lead, p_link, p_contract,
     p_topic, p_version, p_expires, p_confirmed);
@@ -56,51 +58,25 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $fn$
 BEGIN
-  IF session_user <> 'identity_journey_fixture_app' THEN RETURN 'DENIED'; END IF;
+  IF session_user <> 'identity_journey_fixture_intake' THEN RETURN 'DENIED'; END IF;
   RETURN identity.record_journey_crm_need(p_consent, p_event, p_expected_horizon);
 END
 $fn$;
 
-CREATE FUNCTION identity_journey_test.submit_journey_crm_consultation(
-  p_consent uuid, p_event uuid, p_notice uuid, p_lead uuid, p_link uuid, p_contract uuid,
-  p_topic text, p_version text, p_expires timestamptz, p_confirmed boolean,
-  p_expected_horizon text
-) RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $fn$
-BEGIN
-  IF session_user <> 'identity_journey_fixture_app' THEN RETURN 'DENIED'; END IF;
-  RETURN identity.submit_journey_crm_consultation(
-    p_consent, p_event, p_notice, p_lead, p_link, p_contract,
-    p_topic, p_version, p_expires, p_confirmed, p_expected_horizon);
-END
-$fn$;
-
-CREATE FUNCTION identity_journey_test.withdraw_journey_crm_consultation(p_consent uuid)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $fn$
-BEGIN
-  IF session_user <> 'identity_journey_fixture_app' THEN RETURN false; END IF;
-  RETURN identity.withdraw_journey_crm_consultation(p_consent);
-END
-$fn$;
+-- Run the test-only edge adapters with the same no-login executor as the
+-- serving wrappers.  This keeps the fixture from becoming an unscoped
+-- bootstrap superuser path while preserving the explicit session_user guard.
+ALTER FUNCTION identity_journey_test.authorize_journey_crm_consultation(
+  uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean)
+  OWNER TO phoenix_identity_journey_crm_executor;
+ALTER FUNCTION identity_journey_test.record_journey_crm_need(uuid,uuid,text)
+  OWNER TO phoenix_identity_journey_crm_executor;
 
 REVOKE ALL ON FUNCTION identity_journey_test.authorize_journey_crm_consultation(
   uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean),
-  identity_journey_test.record_journey_crm_need(uuid,uuid,text),
-  identity_journey_test.submit_journey_crm_consultation(
-    uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text),
-  identity_journey_test.withdraw_journey_crm_consultation(uuid) FROM PUBLIC;
-GRANT USAGE ON SCHEMA identity_journey_test TO identity_journey_fixture_app;
+  identity_journey_test.record_journey_crm_need(uuid,uuid,text) FROM PUBLIC;
+GRANT USAGE ON SCHEMA identity_journey_test TO identity_journey_fixture_intake;
 GRANT EXECUTE ON FUNCTION identity_journey_test.authorize_journey_crm_consultation(
   uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean),
-  identity_journey_test.record_journey_crm_need(uuid,uuid,text),
-  identity_journey_test.submit_journey_crm_consultation(
-    uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text),
-  identity_journey_test.withdraw_journey_crm_consultation(uuid)
-  TO identity_journey_fixture_app;
+  identity_journey_test.record_journey_crm_need(uuid,uuid,text)
+  TO identity_journey_fixture_intake;

@@ -106,6 +106,8 @@ WITH s AS MATERIALIZED (
     ('app_schedule_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),
     ('app_create_journey_deal',has_function_privilege('phoenix_canonical_app','identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)','EXECUTE')),
     ('app_read_crm_summary',has_function_privilege('phoenix_canonical_app','identity.read_journey_crm_summary(uuid,uuid,uuid)','EXECUTE')),
+    ('app_fetch_crm_summary',has_function_privilege('phoenix_canonical_app','identity.fetch_journey_crm_summary(uuid,uuid,uuid)','EXECUTE')),
+    ('app_submit_crm_handoff',has_function_privilege('phoenix_canonical_app','identity.submit_journey_crm_handoff(uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,boolean,text)','EXECUTE')),
     ('app_crm_origin_access',has_table_privilege('phoenix_canonical_app','identity.journey_crm_service_links','SELECT,INSERT,UPDATE,DELETE')),
     ('app_crm_intent_access',has_table_privilege('phoenix_canonical_app','consent.identity_journey_crm_intents','SELECT,INSERT,UPDATE,DELETE')),
     ('app_crm_handoff_access',has_table_privilege('phoenix_canonical_app','identity.journey_crm_handoffs','SELECT,INSERT,UPDATE,DELETE')),
