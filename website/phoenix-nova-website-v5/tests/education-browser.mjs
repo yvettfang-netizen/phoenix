@@ -129,28 +129,31 @@ async function assertCompass(pageRoute) {
   const start = page.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i });
   assert.equal(await start.count(), 2, `${route}: Pathways and Compass retain controlled assessment actions; hero is pricing-first`);
   const hero = page.locator('section[aria-labelledby="education-title"]');
-  const pricingLink = hero.locator('a[href="#education-packages"]');
+  const pricingLink = hero.locator('a[href="#education-pathways"]');
   assert.equal(await hero.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i }).count(), 0, `${route}: hero must not retain the assessment button`);
   assert.equal(await pricingLink.count(), 1, `${route}: hero pricing CTA must be unique`);
   assert.match(await pricingLink.innerText(), /19,800/, `${route}: hero pricing CTA must show entry fee`);
   assert.ok(await pricingLink.isVisible(), `${route}: hero pricing CTA must be visible`);
   assert.equal(await page.locator("#education-pathways").getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i }).count(), 1, `${route}: pathways assessment action must remain`);
   await pricingLink.click();
-  assert.equal(new URL(page.url()).hash, "#education-packages", `${route}: hero pricing CTA must navigate to the pricing anchor`);
+  assert.equal(new URL(page.url()).hash, "#education-pathways", `${route}: hero pricing CTA must navigate to the pricing anchor`);
   const stages = page.getByTestId("education-stage-card");
   assert.equal(await stages.count(), 8, `${route}: eight stage cards`);
-  for (const [target, disclosure] of [["gaokao-hk-undergraduate","undergraduate-pricing-disclosure"],["masters-launch","masters-pricing-disclosure"]]) {
-    const panel = page.getByTestId(disclosure);
-    const card = page.locator(`#education-pathways a[href="#education-package-${target}"]`);
-    assert.match(await card.innerText(), /19,800/);
-    if (await panel.getAttribute("open") !== null) await panel.locator("summary").click();
+  const locale = route.split("/")[1];
+  const stageText = await stages.allTextContents();
+  assert.doesNotMatch(stageText.join(" "), /39,980/, "Unapproved price must not be visible");
+  for (const [slug, marker, amount] of [["hong-kong-universities","gaokao-pricing","19,800"],["postgraduate","masters-pricing","19,800"],["signature","shared-signature-pricing","100,000"],["kindergarten","school-entry-pricing","19,800"],["primary-schools","school-entry-pricing","19,800"],["secondary-schools","school-entry-pricing","19,800"],["doctoral","doctoral-pricing",null]]) {
+    const href = `/${locale}/education/${slug}`;
+    const card = page.locator(`#education-pathways a[href="${href}"]`);
+    if (amount) assert.ok((await card.innerText()).includes(amount));
     await card.click();
-    assert.equal(new URL(page.url()).hash, "#education-package-"+target);
-    assert.equal(await panel.getAttribute("open") !== null, true, `${route}: fragment must reveal native details`);
-    assert.ok(await page.locator("#education-package-"+target).isVisible());
+    await page.waitForURL(`**${href}`);
+    assert.ok(await page.getByTestId(marker).isVisible(), `${route}: third-level pricing must be visible`);
+    await page.goto(`${origin}/${locale}/education`, {waitUntil:"networkidle"});
+    await loaded();
   }
-  assert.match(await page.locator('#education-pathways a[href="#education-package-tailored"]').innerText(), /100,000/);
-  assert.doesNotMatch(await stages.allTextContents().then(x=>x.join(" ")), /39,980/, "Unapproved price must not be visible");
+  assert.equal(await page.getByTestId("gaokao-pricing").count(),0);
+  assert.equal(await page.getByTestId("masters-pricing").count(),0);
   for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: every assessment action must remain disabled`);
   assert.equal(await compass.getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).count(), 1, `${route}: Compass has one assessment action`);
   assert.equal(await page.locator('a[href*="/education/assessment"],a[href*="/education/result"],a[href*="/education/questionnaire"]').count(), 0, `${route}: controlled Compass must not expose questionnaire/result routes`);

@@ -41,24 +41,14 @@ function assertLocaleNavigation(html, locale) {
 
 function assertEducationStructure(html, locale) {
   assert.ok(educationLanding(html), `${locale}: data-education-landing marker is missing`);
-  assert.match(html, /href=["\']#education-packages["\']/, `${locale}: primary pricing CTA missing`);
+  assert.match(html, /href=["\']#education-pathways["\']/, `${locale}: primary pricing CTA missing`);
   assert.equal((html.match(/<h1\b/gi) ?? []).length, 1, `${locale}: Education needs one h1`);
   assert.equal(testIdCount(html, "education-service"), 4, `${locale}: Education needs four services`);
-  assert.equal(testIdCount(html, "education-pricing-package"), 3, "Education pricing retains undergraduate launch and two other-stage cards");
-  assert.equal(testIdCount(html, "masters-pricing"), 1, "Masters pricing must be unique");
-  assert.equal(testIdCount(html, "shared-signature-pricing"), 1, "One shared undergraduate and masters signature section");
-  assert.equal(testIdCount(html, "application-fee-journey"), 1, "Application fee journey must be unique");
-  assert.equal(testIdCount(html, "education-pricing-terms"), 1, "Education pricing must explain service boundaries once");
-  assert.equal(testIdCount(html, "gaokao-pricing"), 1, "Gaokao pricing section must be unique");
-  assert.equal(testIdCount(html, "education-stage-card"), 8, "Eight stage service cards required");
-  for (const id of ["undergraduate-pricing-disclosure", "masters-pricing-disclosure"]) assert.equal(testIdCount(html, id), 1, "One disclosure per admissions stage");
+  assert.equal(testIdCount(html, "education-stage-card"), 8, "Eight stage cards required");
   const stages = html.slice(html.indexOf('id="education-pathways"'), html.indexOf('id="education-services"'));
-  for (const anchor of ["gaokao-hk-undergraduate","masters-launch","tailored","research"]) assert.ok(stages.includes('href="#education-package-'+anchor+'"'), "Stage card must lead to package: "+anchor);
-  assert.doesNotMatch(stages, /39,980/, "No pending primary price");
-  for (const id of ["gaokao-plan-b", "gaokao-plan-c", "gaokao-plan-d"]) assert.equal(testIdCount(html, id), 1, `Missing Gaokao tier: ${id}`);
-  for (const id of ["primary", "gaokao-hk-undergraduate", "masters-standard", "masters-vip", "tailored", "research"]) {
-    assert.equal((html.match(new RegExp(`\\bid=["']education-package-${id}["']`, "gi")) ?? []).length, 1, `Package anchor missing: ${id}`);
-  }
+  for (const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","subdegrees","postgraduate","doctoral","signature"]) assert.ok(stages.includes('href="/'+locale+'/education/'+slug+'"'), "Stage must navigate to third-level route: "+slug);
+  for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on second-level page: "+id);
+  assert.doesNotMatch(stages, /39,980/, "Unapproved primary price");
   assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
@@ -67,58 +57,9 @@ function assertEducationStructure(html, locale) {
     assert.equal((html.match(new RegExp(`\\bid=["']${escapeRegExp(id)}["']`, "gi")) ?? []).length, 1, `${locale}: #${id} must be unique`);
   }
   const servicesAt = html.indexOf('id="education-services"');
-  const packagesAt = html.indexOf('id="education-packages"');
   const compassAt = html.indexOf('id="education-compass"');
   const academyAt = html.indexOf('id="academy"');
-  assert.ok(servicesAt >= 0 && servicesAt < packagesAt && packagesAt < compassAt && compassAt < academyAt, "Education pricing order changed");
-  const pricing = html.slice(packagesAt, compassAt);
-  const a = pricing.indexOf('id="education-package-gaokao-hk-undergraduate"');
-  const b = pricing.indexOf('id="education-package-gaokao-dual"');
-  const c = pricing.indexOf('id="education-package-gaokao-gba"');
-  const d = pricing.indexOf('id="education-package-gaokao-global"');
-  const other = pricing.indexOf('id="education-masters-pricing"');
-  assert.ok(a >= 0 && a < b && b < c && c < d && d < other, "Gaokao ladder order must be A/B/C/D before other services");
-  for (const [part, price, count] of [[pricing.slice(a,b), "19,800", 4], [pricing.slice(b,c), "39,800", 6], [pricing.slice(c,d), "49,800", 10], [pricing.slice(d,other), "69,800", 16]]) {
-    assert.ok(part.includes((locale === "zh" ? "¥" : "RMB ") + price), `Missing Gaokao fee ${price}`);
-    assert.ok(part.includes(locale === "zh" ? count + "所院校" : count + " institutions"), `Missing Gaokao quota ${count}`);
-  }
-  assert.ok(pricing.slice(c,d).includes(locale === "zh" ? "重点推荐" : "RECOMMENDED"), "Plan C recommendation missing");
-  assert.ok(pricing.includes(locale === "zh" ? "全国统一收费" : "Nationwide standard fees"), "Nationwide undergraduate pricing label missing");
-  assert.doesNotMatch(pricing.slice(a,d), /潮州|Chaozhou|regional offer/i, "Undergraduate fees must not be geographically restricted");
-  assert.ok(pricing.slice(d,other).includes(locale === "zh" ? "不含内地综评" : "no mainland comprehensive evaluation"), "Plan D must exclude mainland comprehensive evaluation");
-  assert.doesNotMatch(pricing, /39,980/, "Unapproved primary price must not be public");
-  const m = ["masters-launch","masters-standard","masters-vip","tailored"].map(id=>pricing.indexOf('id="education-package-'+id+'"'));
-  const endMasters = pricing.indexOf('id="education-package-primary"');
-  assert.ok(other < m[0] && m[0] < m[1] && m[1] < m[2] && m[2] < m[3] && m[3] < endMasters, "Masters tier order");
-  for(const [i, amount] of ["19,800","39,800","80,000","100,000"].entries()) {
-    assert.ok(pricing.slice(m[i],m[i+1] ?? endMasters).includes((locale === "zh" ? "¥" : "RMB ")+amount), "Missing masters tier "+amount);
-  }
-  assert.ok(pricing.slice(m[0],m[1]).includes(locale === "zh" ? "最多4所院校、8个专业申请项目" : "up to 4 institutions and 8 programme applications"), "Masters launch quota");
-  assert.ok(pricing.slice(m[1],m[2]).includes(locale === "zh" ? "最多6所院校、12个专业申请项目" : "Up to 6 institutions and 12 programme applications"), "Masters premium quota");
-  for (const id of ["a","b","c","d"]) assert.equal(testIdCount(html, "masters-refund-"+id), 1, "Refund tier missing: "+id);
-  assert.equal(testIdCount(html, "masters-risk-sharing"), 1, "Risk-sharing terms missing");
-  for (const [part, amounts] of [[pricing.slice(m[0],m[1]),["8,000","11,800"]],[pricing.slice(m[1],m[2]),["3,000","36,800"]]]) for (const amount of amounts) assert.ok(part.includes(amount), "Refund amount missing "+amount);
-  for (const part of [pricing.slice(m[2],m[3]),pricing.slice(m[3],endMasters)]) assert.ok(part.includes(locale === "zh" ? "服务费全额退还" : "Full service-fee refund"), "Full refund wording missing");
-  assert.ok(pricing.slice(m[3],endMasters).includes(locale === "zh" ? "本科定制退款条款另行书面约定" : "Undergraduate bespoke refund terms are agreed separately"), "Undergraduate scope must be separate");
-  assert.doesNotMatch(pricing.slice(a,other), /data-testid="masters-refund-/, "Do not attach masters refunds to undergraduate tiers");
-  assert.ok(pricing.slice(m[3],endMasters).includes(locale === "zh" ? "名校定制服务" : "Bespoke Selective Admissions"), "Shared specialist positioning");
-  assert.ok(pricing.slice(m[3],endMasters).includes(locale === "zh" ? "本科与硕士全国统一10万元起" : "for both undergraduate and master’s admissions"), "Shared signature applicability");
-  assert.ok(pricing.slice(d,other).includes('href="#education-package-tailored"'), "Undergraduate must link to shared signature");
-  assert.ok(pricing.slice(m[2],m[3]).includes('href="#education-package-tailored"'), "Masters must link to shared signature");
-  assert.doesNotMatch(pricing, /89,980/, "Superseded master's VIP price");
-  assert.ok(pricing.includes(locale === "zh" ? "并非强制逐项购买" : "not mandatory sequential purchases"), "Assessment fees are optional");
-  assert.ok(pricing.includes(locale === "zh" ? "评估后书面报价" : "Written quote after assessment"), "Custom tiers must remain scoped quotations");
-  assert.ok(pricing.includes(locale === "zh" ? "不保证录取" : "admission is not guaranteed"), "Non-guarantee wording is missing");
-  assert.ok(!pricing.includes("<form") && !pricing.includes('href="/checkout') && !pricing.includes('href="/payment'), "Pricing preview cannot expose a checkout or payment route");
-  assert.ok(pricing.includes(locale === "zh" ? "香港小学入学" : "Hong Kong Primary School"), "Primary entry/transfer package is missing");
-  assert.ok(pricing.includes(locale === "zh" ? "内地高考报读香港本科" : "Mainland Gaokao"), "Gaokao HK undergraduate package is missing");
-  assert.ok(pricing.includes(locale === "zh" ? "K–12服务范围按书面约定" : "K–12 scope is agreed in writing"), "Unconfirmed K–12 scope must remain contractual");
-  assert.ok(pricing.includes(locale === "zh" ? "12个专业申请项目" : "12 programme applications"), "Masters programme scope must be bounded");
-  assert.ok(pricing.includes(locale === "zh" ? "评估费用与抵扣" : "Assessment fees and credits"), "Assessment credit explanation is missing");
-  assert.ok(pricing.includes(locale === "zh" ? "¥39.9" : "RMB 39.9"), "Independent Discovery fee must be distinguished");
-  assert.ok(pricing.includes(locale === "zh" ? "¥980" : "RMB 980"), "Human Review fee must be explained");
-  assert.ok(pricing.includes(locale === "zh" ? "交付后7天" : "seven days after delivery"), "Credit window must start after review delivery");
-  assert.ok(pricing.includes(locale === "zh" ? "第三方费用" : "Third-party costs"), "Third-party exclusions must be explained");
+  assert.ok(servicesAt >= 0 && servicesAt < compassAt && compassAt < academyAt, "Education section order changed");
   assert.match(html.slice(compassAt, academyAt), /education-compass-controlled/i, `${locale}: controlled Education Compass marker is missing`);
   assert.match(html.slice(compassAt, academyAt), unavailableCopy, `${locale}: Compass state must be truthful and unavailable`);
   assert.match(html, hasAttribute("select", "id", "education-direction"), `${locale}: consultation direction select is missing`);
@@ -216,5 +157,28 @@ test("Education addition preserves Health probe and legacy Compass routes", asyn
   }
   for (const path of ["/education", "/fr/education", "/zh/education/assessment", "/en/education/result"]) {
     assert.equal((await request(worker, path)).status, 404, `${path} must not become an unreviewed public route`);
+  }
+});
+
+test("Detailed pricing belongs only to corresponding third-level routes", async t => {
+  const worker = createV5Worker();
+  t.after(() => worker.dispose());
+  for (const locale of ["zh","en"]) {
+    const get = async slug => {const response = await request(worker, `/${locale}/education/${slug}`); assert.equal(response.status, 200, slug); return response.text();};
+    const under = await get("hong-kong-universities"), masters = await get("postgraduate"), bespoke = await get("signature"), fees = await get("application-fees");
+    for (const [html, amounts] of [[under,["19,800","39,800","49,800","69,800"]],[masters,["19,800","39,800","80,000","8,000","11,800","3,000","36,800"]],[bespoke,["100,000"]],[fees,["39.9","980","19,800"]]]) for (const amount of amounts) assert.ok(html.includes(amount), "Missing fee "+amount);
+    assert.equal(testIdCount(under,"gaokao-pricing"),1);
+    assert.equal(testIdCount(masters,"masters-pricing"),1);
+    assert.equal(testIdCount(bespoke,"shared-signature-pricing"),1);
+    assert.equal(testIdCount(fees,"application-fee-journey"),1);
+    assert.doesNotMatch(under,/data-testid="masters-refund-/);
+    for (const id of ["a","b","c"]) assert.equal(testIdCount(masters,"masters-refund-"+id),1);
+    assert.equal(testIdCount(bespoke,"masters-refund-d"),1);
+    assert.ok(masters.includes(locale==="zh"?"最多4所院校、8个专业申请项目":"up to 4 institutions and 8 programme applications"));
+    assert.ok(masters.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
+    assert.ok(bespoke.includes(locale==="zh"?"本科定制退款条款另行书面约定":"Undergraduate bespoke refund terms are agreed separately"));
+    assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
+    for (const slug of ["kindergarten","primary-schools","secondary-schools"]) {const html=await get(slug);assert.equal(testIdCount(html,"school-entry-pricing"),1);assert.ok(html.includes("19,800"));assert.doesNotMatch(html,/39,980/);}
+    assert.equal(testIdCount(await get("doctoral"),"doctoral-pricing"),1);
   }
 });

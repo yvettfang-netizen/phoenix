@@ -6,6 +6,7 @@ import { EDUCATION_STAGE_DESCRIPTORS, UGC_FUNDED_INSTITUTIONS } from "@/lib/educ
 import { educationAlternates, safeJsonLd, EDUCATION_PROPOSED_ORIGIN } from "@/lib/education-publication";
 import { educationUniversityProfiles } from "@/lib/education-university-profiles";
 import styles from "@/components/education-knowledge.module.css";
+import { EducationStagePricing } from "@/components/education-stage-pricing";
 
 type Props = { params: Promise<{ locale: string; section: string }> };
 const preparation: Record<string, readonly [string, string][]> = {
@@ -18,17 +19,22 @@ const preparation: Record<string, readonly [string, string][]> = {
   global: [["从学生实际修读的课程和目标学位出发，再查阅目标大学认可的申请资格。", "Start with the student's actual curriculum and target degree, then check qualifications accepted by the destination university."], ["IB、A-Level、AP 与 DSE 不应与单一国家绝对绑定。是否接受及附加科目要求以目标大学当年的规定为准。", "Do not bind IB, A-Level, AP or DSE exclusively to one country. Acceptance and additional subject requirements depend on the university's current rules."], ["比较路径时同时考虑课程选择、语言准备、申请周期及家庭长期安排。国家展示不代表合作关系或录取保证。", "Compare curriculum, language preparation, application cycle and longer-term family arrangements. Destination coverage does not imply partnerships or admission guarantees."]],
   academy: [["凤启学苑｜启明堂提供课程及导师服务方向介绍；Education Compass 负责需求识别，ASKWISE 是独立学习支持产品。", "Phoenix Academy | Qiming Hall introduces course and tutor services. Education Compass identifies planning needs, while ASKWISE is a separate learning-support product."], ["课程、导师、排期及费用须正式确认。本候选不伪造课程可预约状态或学员、导师登录。", "Courses, tutors, schedules and fees require confirmation. This candidate does not simulate bookable availability or student and tutor sign-in."], ["学习记录未来须关联既有获授权成员及学生身份。未建立安全交接前，不在此收集作业、成绩单或创建独立学生档案。", "Future learning records must reference existing authorised member and student identities. Until secure handoff exists, this entry does not collect homework or transcripts or create separate learner profiles."]],
 };
+const servicePages: Record<string, { names: { zh: string; en: string }; descriptions: { zh: string; en: string } }> = {
+  signature: { names: { zh: "名校定制服务", en: "Bespoke selective admissions" }, descriptions: { zh: "本科与硕士共享高端定制，资格预审、一人一策。", en: "Shared bespoke undergraduate and master’s admissions, subject to eligibility." } },
+  doctoral: { names: { zh: "博士及高阶学术规划", en: "Doctoral and advanced academic planning" }, descriptions: { zh: "PhD、DBA、研究方向及学术发展规划。", en: "PhD, DBA, research interests and academic development." } },
+  "application-fees": { names: { zh: "申请窗口与收费规则", en: "Application journey and service fees" }, descriptions: { zh: "了解免费初评、数字化探索、专业顾问评估及正式申请收费。", en: "Understand free assessment, digital discovery, adviser review and admissions fees." } },
+};
 function stageFor(section: string) { return EDUCATION_STAGE_DESCRIPTORS.find(stage => stage.routes.en.endsWith(`/${section}`)); }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, section } = await params;
   if (locale !== "zh" && locale !== "en") return {};
-  const stage = stageFor(section); if (!stage) return {};
+  const stage = stageFor(section) ?? servicePages[section]; if (!stage) return {};
   return { title: stage.names[locale], description: stage.descriptions[locale], alternates: educationAlternates(locale, section), robots: { index: false, follow: false } };
 }
 export default async function EducationSection({ params }: Props) {
   const { locale, section } = await params;
   if (locale !== "zh" && locale !== "en") notFound();
-  const stage = stageFor(section); if (!stage || !preparation[section]) notFound();
+  const stage = stageFor(section) ?? servicePages[section]; if (!stage || (!preparation[section] && !servicePages[section])) notFound();
   const zh = locale === "zh"; const t = (cn: string, en: string) => zh ? cn : en;
   const url = educationAlternates(locale, section).canonical;
   const graph = { "@context": "https://schema.org", "@graph": [
@@ -39,7 +45,8 @@ export default async function EducationSection({ params }: Props) {
   return <div className={styles.page} lang={zh ? "zh-Hans" : "en"}><SiteHeader locale={locale} page="education" appearance="v3" /><main className={styles.wrap}>
     <nav aria-label={t("面包屑", "Breadcrumb")}><Link href={`/${locale}/education`}>{t("凤启教育", "Phoenix Education")}</Link> / {stage.names[locale]}</nav>
     <header><p>{t("教育信息中心 · 候选预览", "Education information centre · Candidate preview")}</p><h1>{stage.names[locale]}</h1><p>{stage.descriptions[locale]}</p></header>
-    <section><h2>{t("先了解路径，再核实适用条件。", "Understand the pathway, then verify the conditions.")}</h2>{preparation[section].map((pair, i) => <article key={i}><h3>{t(`规划准备 0${i + 1}`, `Planning step 0${i + 1}`)}</h3><p>{pair[zh ? 0 : 1]}</p></article>)}</section>
+    <EducationStagePricing locale={locale} section={section} />
+    {preparation[section] && <section><h2>{t("先了解路径，再核实适用条件。", "Understand the pathway, then verify the conditions.")}</h2>{preparation[section].map((pair, i) => <article key={i}><h3>{t(`规划准备 0${i + 1}`, `Planning step 0${i + 1}`)}</h3><p>{pair[zh ? 0 : 1]}</p></article>)}</section>}
     {section === "hong-kong-universities" && <section><h2>{t("八所教资会资助大学 · 官方入口", "Eight UGC-funded universities · Official entries")}</h2><div className={styles.grid}>{UGC_FUNDED_INSTITUTIONS.map(university => <article key={university.entityId}><h3>{university.names[locale]}</h3><Link href={`/${locale}/education/universities/${educationUniversityProfiles.find(profile => profile.entityId === university.entityId)?.slug}`}>{t("查看独立资料页", "View university profile")} ↗</Link><p>{t("教资会资助大学；完整院校档案待审核。", "UGC-funded university; complete profile awaits review.")}</p><a href={university.officialHomepage!} rel="noopener noreferrer">{t("大学官方网站", "Official university website")} ↗</a></article>)}</div></section>}
     <section><h2>{t("官方核实与下一步", "Official verification and next steps")}</h2><p>{t("院校、课程、入学资格、费用和日期应向官方逐项确认。本页不构成录取承诺。", "Verify institutions, curricula, eligibility, fees and dates with official sources. This page does not promise admission.")}</p><ul><li><a href="https://www.edb.gov.hk/en/student-parents/sch-info/sch-search/index.html">{t("教育局学校资料及检索", "Education Bureau school information and search")}</a></li><li><a href="https://www.ugc.edu.hk/eng/ugc/site/fund_inst.html">{t("教资会资助大学名录", "UGC-funded university directory")}</a></li></ul><Link href={`/${locale}/education#education-compass`}>{t("了解教育罗盘 · 暂未开放", "Explore Education Compass · Not open yet")}</Link><p><Link href={`/${locale}/education#consultation`}>{t("独立准备教育咨询", "Prepare an education consultation independently")}</Link></p></section>
   </main><SiteFooter locale={locale} appearance="v3" consultationPath="/education#consultation" /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(graph) }} /></div>;
