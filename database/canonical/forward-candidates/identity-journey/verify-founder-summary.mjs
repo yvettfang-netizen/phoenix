@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { identityRenewalMetricKeys, readFounderIdentitySummary } from "../../../../website/phoenix-nova-website-v5/lib/identity-journey-founder-summary.ts";
 
 export async function verifyFounderSummary({ query, recipient, crmFixture }) {
@@ -66,12 +67,21 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   // rows exercise the SQL-side stale/incorrect-source filters.  None of these
   // fixtures are production identities or a second CRM model.
   const consultationFixtures = [
-    { base: 400, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: false, horizon: "LATER" },
-    { base: 440, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: false, horizon: "LATER" },
-    { base: 480, topic: "RENEWAL", expiresInMinutes: 60, withdrawn: true, horizon: "LATER" },
-    { base: 520, topic: "RENEWAL", expiresInMinutes: -1, withdrawn: false, horizon: "LATER" },
-    { base: 560, topic: "DOCUMENT", expiresInMinutes: 60, withdrawn: false, horizon: "TO_REVIEW" },
+    { base: 400, topic: "RENEWAL", expiresInSeconds: 3600, horizon: "LATER" },
+    { base: 440, topic: "RENEWAL", expiresInSeconds: 3600, horizon: "LATER" },
+    { base: 560, topic: "DOCUMENT", expiresInSeconds: 3600, horizon: "TO_REVIEW" },
+    { base: 520, topic: "RENEWAL", expiresInSeconds: 10, horizon: "LATER" },
   ];
+  const asFamily = (fixture, sql) => {
+    const ticket = query(`SELECT auth.issue_context_ticket(:'principal'::uuid,:'subject'::uuid,:'home'::uuid,
+      'FAMILY',clock_timestamp()+interval '45 seconds',gen_random_uuid(),:'principal'::uuid);`, fixture, "binder");
+    assert.match(ticket, /^[0-9a-f-]{36}$/);
+    return query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid,:'principal'::uuid);
+      ${sql}
+      SELECT auth.clear_context();
+      COMMIT;`, { ...fixture, ticket }, "intake").split(/\r?\n/).filter(Boolean).at(-1);
+  };
   const consultationValues = consultationFixtures.map(fixture => {
     const { base } = fixture;
     const values = {
@@ -117,33 +127,19 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
         VALUES(:'link'::uuid,:'lead'::uuid,'CLIENT',:'client'::uuid,'VERIFIED',repeat('d',64),
           '01910000-0000-7000-8100-000000000021','01910000-0000-7000-8100-000000000022',clock_timestamp());
       INSERT INTO consent.identity_journey_crm_intents(consent_id,notice_id,recipient_id,lead_id,verified_link_id,
-        source_contract_id,accepted_topic,consent_revision,authorized_at,expires_at,withdrawn_at)
+        source_contract_id,accepted_topic,consent_revision,authorized_at,expires_at)
         VALUES(:'consent'::uuid,:'reminder'::uuid,:'principal'::uuid,:'lead'::uuid,:'link'::uuid,:'contract'::uuid,
-          :'topic', 'IDENTITY_CONSULTATION_V1',clock_timestamp()-interval '2 minutes',
-          clock_timestamp()+make_interval(mins => :'expiresInMinutes'::integer),
-          CASE WHEN :'withdrawn'::boolean THEN clock_timestamp() END);`, values);
-    query(`INSERT INTO identity_journey_test.founder_case_scope(organization_id,case_id)
+          :'topic','IDENTITY_CONSULTATION_V1',clock_timestamp()-interval '1 second',
+          clock_timestamp()+make_interval(secs => :'expiresInSeconds'::integer));`, values);
+    const recorded = asFamily(values, `SELECT crm.assert_lead_need(:'event'::uuid,:'lead'::uuid,:'contract'::uuid,
+      'IDENTITY','USER_SELECTED','ASSERT',NULL,NULL,:'consent',repeat('e',64));`);
+    assert.equal(recorded, values.event);
+    query(`INSERT INTO identity.journey_crm_handoffs(consent_id,lead_event_id,topic,horizon)
+      VALUES(:'consent'::uuid,:'event'::uuid,:'topic',:'horizon');
+      INSERT INTO identity_journey_test.founder_case_scope(organization_id,case_id)
       VALUES(:'organization'::uuid,:'journeyCase'::uuid);`, values);
     return values;
   });
-
-  const asFamily = (fixture, sql) => {
-    const ticket = query(`SELECT auth.issue_context_ticket(:'principal'::uuid,:'subject'::uuid,:'home'::uuid,
-      'FAMILY',clock_timestamp()+interval '45 seconds',gen_random_uuid(),:'principal'::uuid);`, fixture, "binder");
-    assert.match(ticket, /^[0-9a-f-]{36}$/);
-    return query(`BEGIN;
-      SELECT auth.redeem_context_ticket(:'ticket'::uuid,:'principal'::uuid);
-      ${sql}
-      SELECT auth.clear_context();
-      COMMIT;`, { ...fixture, ticket }, "intake").split(/\r?\n/).filter(Boolean).at(-1);
-  };
-  for (const fixture of consultationValues) {
-    const recorded = asFamily(fixture, `SELECT crm.assert_lead_need(:'event'::uuid,:'lead'::uuid,:'contract'::uuid,
-      'IDENTITY','USER_SELECTED','ASSERT',NULL,NULL,:'consent',repeat('e',64));`);
-    assert.equal(recorded, fixture.event);
-    query(`INSERT INTO identity.journey_crm_handoffs(consent_id,lead_event_id,topic,horizon)
-      VALUES(:'consent'::uuid,:'event'::uuid,:'topic',:'horizon');`, fixture);
-  }
   const allConsultationCandidates = () => query(`SELECT coalesce(jsonb_agg(jsonb_build_object(
     'case_id', reminder.identity_case_id, 'lead_event_id', handoff.lead_event_id)), '[]')
     FROM identity.journey_crm_handoffs handoff
@@ -199,6 +195,13 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
     assert.equal((await read()).status, 403);
   }
   assert.equal(audits.length, 0);
+  const expiryFixture = consultationValues.at(-1);
+  const expiresInMilliseconds = Number(query(`SELECT ceil(extract(epoch FROM expires_at-clock_timestamp())*1000)
+    FROM consent.identity_journey_crm_intents WHERE consent_id=:'consent'::uuid;`, expiryFixture));
+  assert.ok(Number.isFinite(expiresInMilliseconds) && expiresInMilliseconds <= 10_000);
+  if (expiresInMilliseconds >= 0) await delay(expiresInMilliseconds + 10);
+  assert.equal(query(`SELECT expires_at <= clock_timestamp() AND withdrawn_at IS NULL
+    FROM consent.identity_journey_crm_intents WHERE consent_id=:'consent'::uuid;`, expiryFixture), "t");
   approved = allowed;
   const overview = await read();
   assert.equal(overview.status, 200);
