@@ -65,6 +65,11 @@ BEGIN
     OR has_table_privilege('phoenix_canonical_app','identity.journey_renewal_attestations','SELECT,INSERT,UPDATE,DELETE')
   THEN RAISE EXCEPTION 'RENEWAL_SCOPE_NOT_CLOSED'; END IF;
 
+  -- The same adult household continues into the residence tests. Consent
+  -- for its own fixed document version requires this existing proof early.
+  INSERT INTO core.civil_capacity_history(capacity_record_id,person_id,capacity_status,evidence_ref,verified_by_principal_id)
+    VALUES('01910000-0000-7000-8100-000000000193'::uuid,subject,'ADULT_VERIFIED',
+      'synthetic/residence-capacity',advisor_principal);
   INSERT INTO core.families(family_id,display_name) VALUES(other_home,'Synthetic unrelated household');
   INSERT INTO docs.documents(document_id,family_id,subject_person_id,data_class,document_kind,retention_until)
     VALUES(doc,home,subject,'IDENTITY_SENSITIVE','HK_IDENTITY_RENEWAL_DECISION',clock_timestamp()+interval '1 day'),
