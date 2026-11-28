@@ -43,6 +43,16 @@ DECLARE
   review_project uuid;
   workbench_revision integer;
   bridge_result uuid;
+  alternate_case uuid := (base || 'a0')::uuid;
+  alternate_episode uuid := (base || 'a1')::uuid;
+  alternate_decision uuid := (base || 'a2')::uuid;
+  alternate_prior uuid := (base || 'a3')::uuid;
+  alternate_task uuid := (base || 'a4')::uuid;
+  alternate_casework uuid := (base || 'a5')::uuid;
+  alternate_assignment uuid := (base || 'a6')::uuid;
+  alternate_case_scope uuid;
+  without_notice_event uuid := (base || 'a7')::uuid;
+  alternate_review_event uuid := (base || 'a8')::uuid;
 BEGIN
   IF current_database() <> 'phoenix_identity_journey_synthetic_ci' THEN RAISE EXCEPTION 'SYNTHETIC_RENEWAL_FIXTURE_REQUIRED'; END IF;
   IF has_function_privilege('phoenix_canonical_app', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])', 'EXECUTE')
@@ -109,8 +119,76 @@ BEGIN
     purpose,data_class,status,granted_at,expires_at)
     VALUES(active_consent,home,subject,advisor_person,subject,'IDENTITY_CASE','IDENTITY_SENSITIVE',
       'ACTIVE',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '1 hour');
-  IF identity.lock_journey_station_authorization(home,journey_case,recipient) IS NULL
-  THEN RAISE EXCEPTION 'RENEWAL_STATION_AUTHORITY_MISSING'; END IF;
+
+  -- Check the service bridge without an adapter pre-lock. Only this fixture
+  -- transaction changes grant state; roll back the probe before the main run.
+  BEGIN
+    UPDATE consent.identity_journey_station_grants g SET withdrawn_at=clock_timestamp()
+      WHERE g.identity_case_id=journey_case AND g.recipient_principal_id=recipient
+        AND g.withdrawn_at IS NULL AND g.expires_at>clock_timestamp();
+    IF NOT FOUND THEN RAISE EXCEPTION 'RENEWAL_STATION_FIXTURE_MISSING'; END IF;
+    bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],
+      workbench_revision,without_notice_event);
+    IF bridge_result IS NOT NULL
+      OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
+      OR EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=new_due)
+      OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=without_notice_event)
+      OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
+    THEN RAISE EXCEPTION 'WITHDRAWN_STATION_CONSENT_DID_NOT_BLOCK_ATOMIC_RENEWAL'; END IF;
+
+    bridge_result := identity.apply_journey_service_renewal(decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[],
+      workbench_revision,without_notice_event);
+    IF bridge_result IS DISTINCT FROM updated
+      OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated AND supersedes_id=prior)
+      OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'COMPLETED'
+      OR EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE date_revision_id=updated)
+    THEN RAISE EXCEPTION 'RENEWAL_WITHOUT_STATION_REMINDERS_NOT_INDEPENDENT'; END IF;
+    RAISE SQLSTATE 'PJT01';
+  EXCEPTION WHEN SQLSTATE 'PJT01' THEN NULL;
+  END;
+
+  -- Both probes have the same subject and valid Advisor scope. Their official
+  -- dates are independently writable, but neither is covered by this deal.
+  FOREACH alternate_case_scope IN ARRAY ARRAY[journey_case,alternate_case] LOOP
+    BEGIN
+      IF alternate_case_scope=alternate_case THEN
+        INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status)
+          VALUES(alternate_case,home,subject,'SYNTHETIC_INDEPENDENT_IDENTITY_CASE','UNDER_REVIEW');
+        INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,resource_kind,resource_id)
+          VALUES(alternate_casework,home,subject,'Synthetic independent identity review','OPEN','IDENTITY_CASE',alternate_case);
+        INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until)
+          VALUES(alternate_assignment,alternate_casework,advisor_person,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
+      END IF;
+      INSERT INTO identity.journey_episodes(episode_id,identity_case_id,started_on,recorded_by)
+        VALUES(alternate_episode,alternate_case_scope,today_hk-30,advisor_principal);
+      INSERT INTO identity.journey_date_revisions(date_revision_id,identity_case_id,episode_id,date_kind,date_basis,
+          target_on,verification,document_id,verified_by,recorded_by)
+        VALUES(alternate_prior,alternate_case_scope,alternate_episode,'STAY_EXPIRY','CASE_APPROVAL',
+          today_hk+1,'VERIFIED',doc,advisor_principal,advisor_principal);
+      INSERT INTO identity.external_facts(fact_id,identity_case_id,fact_kind,source_name,external_reference,observed_at)
+        VALUES(alternate_decision,alternate_case_scope,'DECISION','Synthetic fixture','synthetic-independent-scope',clock_timestamp());
+      INSERT INTO service.tasks(task_id,service_project_id,task_type,task_title,task_status,priority,
+          assigned_principal_id,created_by_principal_id,updated_by_principal_id)
+        SELECT alternate_task,service_project_id,task_type,'Synthetic alternate review',task_status,priority,
+          assigned_principal_id,advisor_principal,advisor_principal
+        FROM service.tasks WHERE task_id=review_task;
+      INSERT INTO service.workbench_task_scope(task_id,subject_person_id,audience) VALUES(alternate_task,subject,'STAFF');
+      INSERT INTO identity.journey_renewal_attestations(decision_id,prior_revision_id,document_version_id,verified_target_on,verified_by,review_task_id)
+        VALUES(alternate_decision,alternate_prior,doc_version,expected_target,advisor_principal,alternate_task);
+      bridge_result := identity.apply_journey_service_renewal(alternate_decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[],
+        workbench_revision,alternate_review_event);
+      IF bridge_result IS NOT NULL
+        OR (SELECT task_status FROM service.tasks WHERE task_id=alternate_task) IS DISTINCT FROM 'IN_PROGRESS'
+        OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=alternate_review_event)
+        OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
+      THEN RAISE EXCEPTION 'RENEWAL_ACCEPTED_OTHER_CASE_OR_EPISODE'; END IF;
+      IF identity.apply_journey_renewal(alternate_decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[])
+        IS DISTINCT FROM updated
+      THEN RAISE EXCEPTION 'ALTERNATE_RENEWAL_FIXTURE_LACKS_INDEPENDENT_AUTHORITY'; END IF;
+      RAISE SQLSTATE 'PJT02';
+    EXCEPTION WHEN SQLSTATE 'PJT02' THEN NULL;
+    END;
+  END LOOP;
 
   IF identity.apply_journey_renewal(spare,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
     OR identity.apply_journey_renewal(invalid_receipt,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL

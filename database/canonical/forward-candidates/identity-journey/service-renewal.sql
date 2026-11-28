@@ -13,8 +13,7 @@ $guard$;
 ALTER TABLE identity.journey_renewal_attestations
   ADD COLUMN review_task_id uuid UNIQUE REFERENCES service.tasks;
 
--- Invoker rights. The private adapter must hold the exact result-write and
--- notice-purpose grants before invoking this command on its transaction.
+-- Invoker rights. The private adapter must hold the result-write authority.
 CREATE FUNCTION identity.apply_journey_service_renewal(
   p_decision uuid, p_revision uuid, p_recipient uuid, p_offsets smallint[],
   p_reminder_ids uuid[], p_workbench_revision integer, p_event uuid
@@ -25,20 +24,23 @@ AS $fn$
 DECLARE
   review_task uuid;
   review_project uuid;
+  renewal_case uuid;
+  renewal_episode uuid;
   renewal_subject uuid;
   review_status text;
   existing_revision uuid;
   action_key text;
   action_result jsonb;
   applied_revision uuid;
+  reminder_grant_until timestamptz;
 BEGIN
   IF auth.current_channel() IS DISTINCT FROM 'ADVISOR' OR auth.write_context_is_live() IS NOT TRUE
     OR core.is_uuid_v7(p_revision) IS NOT TRUE OR core.is_uuid_v7(p_event) IS NOT TRUE
     OR p_workbench_revision IS NULL OR p_workbench_revision < 1
   THEN RETURN NULL; END IF;
 
-  SELECT a.review_task_id, t.service_project_id, c.subject_person_id
-    INTO review_task, review_project, renewal_subject
+  SELECT a.review_task_id, t.service_project_id, c.identity_case_id, r.episode_id, c.subject_person_id
+    INTO review_task, review_project, renewal_case, renewal_episode, renewal_subject
     FROM identity.journey_renewal_attestations a
     JOIN identity.journey_date_revisions r ON r.date_revision_id = a.prior_revision_id
     JOIN identity.cases c ON c.identity_case_id = r.identity_case_id
@@ -59,15 +61,21 @@ BEGIN
   IF NOT FOUND OR service.workbench_opened(review_project) IS NOT TRUE
     OR service.workbench_writer(review_project) IS NOT TRUE
   THEN RETURN NULL; END IF;
-  -- The intake link is historical provenance. The decision and notice grants
-  -- remain independent and are evaluated when the attested result is applied.
+  -- The original notice identifies the serviced case and episode. Existing
+  -- commercial delivery does not depend on the current sales-consultation grant.
   PERFORM 1 FROM service.projects project
     JOIN identity.journey_crm_service_links origin ON origin.deal_id=project.deal_id
     JOIN crm.consultations c ON c.consultation_id=origin.consultation_id
     JOIN crm.lead_events e ON e.lead_event_id=origin.lead_event_id AND e.lead_id=c.lead_id
+    JOIN identity.journey_crm_handoffs handoff ON handoff.lead_event_id=e.lead_event_id
+    JOIN consent.identity_journey_crm_intents intent ON intent.consent_id=handoff.consent_id
+      AND intent.lead_id=e.lead_id AND intent.verified_link_id=origin.verified_link_id
+    JOIN identity.journey_station_notices notice ON notice.reminder_id=intent.notice_id
+    JOIN identity.journey_station_reminders reminder ON reminder.reminder_id=notice.reminder_id
     WHERE project.service_project_id=review_project AND c.family_id=project.family_id
       AND c.client_id=project.client_id AND c.subject_person_id=renewal_subject
       AND e.need_subject_person_id=renewal_subject
+      AND reminder.identity_case_id=renewal_case AND reminder.episode_id=renewal_episode
     FOR SHARE OF origin, c;
   IF NOT FOUND THEN RETURN NULL; END IF;
   PERFORM 1 FROM service.workbench_settings WHERE service_project_id = review_project FOR UPDATE;
@@ -111,6 +119,12 @@ BEGIN
       AND e.to_status = 'COMPLETED' AND e.reason_code = 'IDENTITY_RENEWAL_RESULT_VERIFIED'
   ) THEN RETURN NULL; END IF;
 
+  IF existing_revision IS NULL AND p_recipient IS NOT NULL THEN
+    reminder_grant_until := identity.lock_journey_station_authorization(
+      auth.current_family_id(), renewal_case, p_recipient);
+    IF reminder_grant_until IS NULL THEN RETURN NULL; END IF;
+  END IF;
+
   BEGIN
     action_result := service.workbench_command(review_project, 'TASK_STATUS', jsonb_build_object(
       'revision', p_workbench_revision, 'id', review_task, 'status', 'COMPLETED',
@@ -121,6 +135,7 @@ BEGIN
       THEN RAISE EXCEPTION USING ERRCODE = 'PJI01'; END IF;
     applied_revision := identity.apply_journey_renewal(p_decision, p_revision, p_recipient, p_offsets, p_reminder_ids);
     IF applied_revision IS DISTINCT FROM coalesce(existing_revision, p_revision)
+      OR (reminder_grant_until IS NOT NULL AND reminder_grant_until <= clock_timestamp())
       THEN RAISE EXCEPTION USING ERRCODE = 'PJI01'; END IF;
     RETURN applied_revision;
   EXCEPTION WHEN SQLSTATE 'PJI01' THEN
