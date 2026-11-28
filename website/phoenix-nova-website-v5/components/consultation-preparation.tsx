@@ -10,6 +10,7 @@ const copy = {
     body: "在正式接收接口开放前，您可以先了解服务方向，或通过公开邮箱主动联系。请不要在邮件或公开页面发送身份证件、护照、病历、保险理赔文件或其他敏感资料。",
     emailLabel: "通过邮箱联系",
     privacy: "查看隐私政策",
+    terms: "查看服务条款",
     back: "返回首页",
     domains: [
       ["教育规划", "/zh/education#consultation"],
@@ -26,6 +27,7 @@ const copy = {
     body: "Before the formal intake endpoint is opened, you can review a service area or contact the public mailbox. Please do not send passports, identity documents, medical records, insurance claim files or other sensitive material by email or through a public page.",
     emailLabel: "Contact by email",
     privacy: "Read the privacy policy",
+    terms: "Read the terms of service",
     back: "Back to home",
     domains: [
       ["Education planning", "/en/education#consultation"],
@@ -58,6 +60,7 @@ export function ConsultationPreparation({ locale }: { locale: Locale }) {
           </div>
           <nav aria-label={locale === "zh" ? "咨询相关链接" : "Consultation links"} style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem", marginTop: "2rem" }}>
             <Link href={`/${locale}/privacy`}>{text.privacy}</Link>
+            <Link href={`/${locale}/terms`}>{text.terms}</Link>
             <Link href={`/${locale}`}>{text.back}</Link>
           </nav>
         </div>
