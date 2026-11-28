@@ -42,6 +42,11 @@ test("legal pages and footer links are bilingual, substantive and remain noindex
   for (const phrase of ["180天", "24个月", "30天", "15个工作日", "180 days", "24 months", "30 days", "15 business days", "nova@phoenixnova.com.cn"]) {
     assert.ok(privacy.includes(phrase), "Privacy term missing: " + phrase);
   }
+  assert.ok(privacy.includes("个人信息的处理主体为凤启环球信息科技（深圳）有限公司"), "Founder-approved Chinese controller must be fixed");
+  assert.ok(privacy.includes("confirmed personal information handler"), "English policy must reflect the Founder-approved controller");
+  assert.ok(privacy.includes("经确认的隐私及咨询联系邮箱：nova@phoenixnova.com.cn"), "Founder-approved contact mailbox must be fixed");
+  assert.ok(privacy.includes("mailbox delivery") || privacy.includes("邮箱收件"), "Mailbox operations must still be verified before launch");
+  assert.doesNotMatch(privacy, /拟由凤启环球信息科技（深圳）有限公司|Proposed responsible organisation/i, "Controller is no longer provisional");
   for (const phrase of ["收费", "退款", "未成年人", "AI", "知识产权", "Terms of Service", "refunds", "intellectual property"]) {
     assert.ok(terms.toLowerCase().includes(phrase.toLowerCase()), "Terms topic missing: " + phrase);
   }
