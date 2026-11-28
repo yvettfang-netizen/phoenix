@@ -101,11 +101,11 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   const followUpInput = { adviser: vars.advisorPrincipal, next: "IN_PROGRESS", followUpEvent: id(160) };
   const followUp = (fields = {}) => invoke("conversion", `SELECT ${followUpCommand};`,
     { ...followUpInput, ...fields }, "conversion");
-  const conversionAudit = (action, decision) => query(`SELECT count(*)
+  const conversionAudit = (action, decision, event = vars.event) => query(`SELECT count(*)
     FROM audit.access_events
     WHERE resource_kind='IDENTITY_CRM_CONVERSION' AND action=:'action'
       AND resource_id=:'event'::uuid AND decision=:'decision';`,
-  { ...vars, action, decision });
+  { ...vars, action, decision, event });
   const readSummary = `SELECT row_to_json(summary)::text
     FROM identity.fetch_journey_crm_summary(:'event'::uuid, :'consent'::uuid, :'clientLink'::uuid) summary;`;
   assert.equal(query(readSummary, vars, "reporting"), "", "an unbound reporting login has no case access");
@@ -147,8 +147,10 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(book({ event: vars.educationEvent }), "", "the conversion boundary rejects an education need");
   assert.equal(book({ advisorPrincipal: id(42) }), "", "the conversion boundary rejects an unbound adviser owner");
   assert.equal(book(), vars.consultation);
-  assert.ok(Number(conversionAudit("BOOK", "DENY")) >= 6,
-    "all denied booking scopes are recorded as conversion audit events");
+  assert.equal(conversionAudit("BOOK", "DENY"), "4",
+    "denied bookings against the linked need retain its audit scope");
+  assert.equal(conversionAudit("BOOK", "DENY", id(69)), "1");
+  assert.equal(conversionAudit("BOOK", "DENY", vars.educationEvent), "1");
   assert.equal(conversionAudit("BOOK", "ALLOW"), "1");
   assert.deepEqual(readCrmSummary(), {
     domain: "IDENTITY", topic: "RENEWAL", horizon: "WITHIN_90_DAYS",
@@ -239,7 +241,7 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(followUp({ next: "COMPLETED", followUpEvent: id(163) }), "f",
     "withdrawn consent denies later consultation follow-up");
   assert.equal(makeDeal(), "", "withdrawn consent denies later deal creation");
-  assert.ok(Number(conversionAudit("BOOK", "DENY")) >= 7);
+  assert.equal(conversionAudit("BOOK", "DENY"), "6");
   assert.ok(Number(conversionAudit("FOLLOW_UP", "DENY")) >= 5);
   assert.ok(Number(conversionAudit("OPEN_DEAL", "DENY")) >= 2);
   assert.equal(query(`SELECT count(*) FROM identity.journey_crm_service_links
