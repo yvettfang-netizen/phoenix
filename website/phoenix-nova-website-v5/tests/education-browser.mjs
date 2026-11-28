@@ -157,7 +157,7 @@ async function assertServiceDetails(route) {
     const href=`/${locale}/education/${slug}`;
     const card=page.locator(`#education-services a[href="${href}"]`);
     assert.equal(await card.count(),1);
-    assert.doesNotMatch(await card.innerText(),/19,800|100,000|98,000|198,000|398,000/);
+    assert.doesNotMatch(await card.innerText(),/19,800|100,000|138,000|198,000|398,000/);
     await card.focus();await page.keyboard.press("Enter");
     await page.waitForURL(`**${href}`);
     assert.ok(await page.getByTestId(marker).isVisible());
