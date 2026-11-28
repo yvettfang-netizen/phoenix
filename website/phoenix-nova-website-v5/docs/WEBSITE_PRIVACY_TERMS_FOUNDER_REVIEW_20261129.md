@@ -56,6 +56,33 @@
 - 网站主站的 V5 classic、V3 standard 与 compact 三套 Footer 已加入隐私及条款链接；咨询准备页也同时提供两份文件。
 - PR #102 和 PR #118 的合并依赖已登记到对应 PR 讨论区；发布前必须在统一候选 HEAD 上做端到端验收。
 
+## 5B. PR #102 × PR #114 实际契约审查（2026-11-29）
+
+已逐文件复核 PR #102 的 `lib/website-consultation-intake.ts`、`lib/website-privacy-policy.mjs`、`app/[locale]/privacy/page.tsx`、`scripts/official-launch-preflight.mjs`：
+
+1. **隐私页面实现冲突：HOLD。** #102 通过 `WEBSITE_PRIVACY_APPROVED=true`、`WEBSITE_PRIVACY_VERSION=website-consultation.v1` 及中英文环境变量正文动态呈现 `/privacy`，未获批准返回 404；#114 则提供完整的静态候选正文与可读目录，且以 noindex 保持审阅状态。两者不能在同一路由并存。建议统一为一份获批准的双语内容与版本，并保持接收端的独立发布门禁，禁止出现“页面展示一版、接收同意另一版”。
+2. **接收门禁冲突：HOLD。** #102 的 `receiverConfig` 在使用内建 `/privacy` 时要求 `websitePrivacyPolicy(env)` 已批准；其接收体写入 `consentVersion: website-consultation.v1`。未来采用 #114 页面时，必须保留等价的政策版本／内容一致性验证，而非删除校验以求上线。
+3. **发布预检状态不同：HOLD。** #102 的 `official-launch-preflight.mjs` 要求 `/consultation` 包含真实 email input 和隐私链接；#114 的咨询准备页刻意没有可提交表单。应区分 **法律页面／准备模式** 与 **正式咨询接收模式** 两种预检；前者不应因为没有表单而被误判为失败，后者则不得用准备页假冒接收验收。
+4. **CRM 与隐私数据：HOLD。** #102 的合成数据库／员工验收不等于正式员工 SSO、多组织授权、正式保留策略、恢复后删除重放或生产托管验收。正式接收继续关闭。
+5. **#118 Footer 交叉修改：HOLD。** 需在同一集成候选 HEAD 验证 About、Contact、Privacy、Terms 四种链接、两种语言和三种 Footer 样式；不能因 Git 合并无冲突就认定页面无回归。
+
+## 5C. 当前可核验验收矩阵
+
+| 验收项 | 结论 | 证据／未完成条件 |
+| --- | --- | --- |
+| 处理主体、隐私邮箱的 Founder 决策 | **PASS（决策层）** | 2026-11-29 用户明确确认，双语文案及测试已锁定；邮箱收件能力另验 |
+| 双语隐私政策 13 章、双语条款 14 章 | **PASS（源码）** | `public-privacy-page.tsx`、`public-terms-page.tsx` |
+| 中文／英文路由与 noindex 元数据 | **PASS（源码）** | `app/[locale]/privacy/page.tsx`、`app/[locale]/terms/page.tsx` |
+| V3、compact、classic Footer 链接 | **PASS（源码）** | `site-ecosystem-content.tsx`、`v5-site.tsx` |
+| 咨询准备页法律链接及不伪造提交 | **PASS（源码）** | `consultation-preparation.tsx` |
+| GitHub exact-HEAD 构建／回归 | **PENDING** | 等待对应 HEAD 的全部 CI 结论，不能以旧提交的通过替代 |
+| 320／390／1440 浏览器页面、无障碍与语言切换 | **NOT RUN** | 需要正确 V5 Sites 候选环境及实际浏览器回执 |
+| 真实邮箱收发、权利请求与 15 工作日流程 | **NOT RUN** | 邮箱负责人确认收件、工单、核验、闭环 |
+| 180d／24m／30d 保留、撤权与恢复重放 | **NOT RUN（生产）** | 需要正式部署配置与清理／恢复证据 |
+| #102 统一隐私版本及正式 CRM 接收门禁 | **HOLD** | 统一版本、同意文本、接收接口与真实员工 SSO |
+| #118 Contact 与法律 Footer 集成 | **HOLD** | 统一候选 HEAD 的路由及视觉回归 |
+| 法律审核、生效日、正式发布及索引 | **HOLD** | 法务、Founder 发布许可与回滚证据 |
+
 ## 6. 验收
 
 - 精确 HEAD 网站 TypeScript / build / CI。
