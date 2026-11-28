@@ -43,9 +43,9 @@ done
 psql_synthetic -d postgres -c 'ALTER DATABASE phoenix_canonical_dev RENAME TO phoenix_identity_journey_synthetic_ci'
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/storage.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/renewal.sql"
+psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/../service-workbench/0038_service_project_workbench.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/station-authorization.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-intake.sql"
-psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/../service-workbench/0038_service_project_workbench.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/crm-chain.sql"
 psql_synthetic -q -d phoenix_identity_journey_synthetic_ci < "$candidate/service-renewal.sql"
 psql_synthetic -d phoenix_identity_journey_synthetic_ci < "$candidate/residence.sql"
