@@ -216,35 +216,63 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=old_pending AND claim_token=past_token)
   THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_COLLISION_NOT_ATOMIC'; END IF;
 
-  IF identity.apply_journey_service_renewal(decision,updated,recipient,
-      ARRAY[365,7,1]::smallint[],ARRAY[already_late,new_due,new_later],workbench_revision-1,review_stale_event)
-    IS NOT NULL
-  THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_STALE_WORKBENCH_ACCEPTED'; END IF;
-  IF EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
-    OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=review_stale_event)
-    OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=old_pending AND claim_token=past_token)
-  THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_STALE_WORKBENCH_MUTATED'; END IF;
+  -- The stale-workbench and positive bridge are deliberately run by the
+  -- isolated renewal LOGIN in verify-timeline.mjs.  Bootstrap only seeds
+  -- evidence and performs the fixture's negative/rollback probes.
+  PERFORM auth.clear_context();
+END
+$test$;
+-- Persist into the disposable database so HTTP and Chromium read the result.
+COMMIT;
 
-  bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,
-    ARRAY[365,7,1]::smallint[],ARRAY[already_late,new_due,new_later],workbench_revision,review_event);
-  IF bridge_result IS DISTINCT FROM updated THEN RAISE EXCEPTION 'RENEWAL_NOT_APPLIED'; END IF;
-  -- The original input can be retried without producing a second task event.
-  IF identity.apply_journey_service_renewal(decision,updated,recipient,
-      ARRAY[365,7,1]::smallint[],ARRAY[already_late,new_due,new_later],workbench_revision,review_event)
-    IS DISTINCT FROM updated
-    OR identity.apply_journey_service_renewal(decision,updated,recipient,
-      ARRAY[365,7,1]::smallint[],ARRAY[already_late,new_due,new_later],workbench_revision,review_replay_event)
-    IS DISTINCT FROM updated
-  THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_REPLAY_INVALID'; END IF;
-  IF identity.apply_journey_renewal(decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
-    OR identity.apply_journey_renewal(stale_decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
-    OR (SELECT count(*) FROM identity.journey_station_reminders WHERE date_revision_id = updated) <> 2
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id = updated
-      AND target_on = expected_target AND supersedes_id = prior AND official_fact_id = decision AND verified_by = advisor_principal)
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id = old_pending AND state = 'CANCELED'
-      AND claim_token IS NULL AND retry_not_before IS NULL)
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_notices WHERE reminder_id = old_delivered AND published_at = past_receipt)
+-- RENEWAL_COMMITTED_CHECKS
+-- The final checks run after the dedicated transaction, with no privileged
+-- context.  They observe only the committed result and preserve the old
+-- receipt/next-cycle assertions from the original fixture.
+BEGIN;
+DO $verify_stage$
+DECLARE
+  base constant text := '01910000-0000-7000-8100-0000000000';
+  home uuid := (base || '01')::uuid;
+  subject uuid := (base || '02')::uuid;
+  recipient uuid := (base || '03')::uuid;
+  journey_case uuid := (base || '05')::uuid;
+  prior uuid := (base || '49')::uuid;
+  updated uuid := (base || '50')::uuid;
+  decision uuid := (base || '51')::uuid;
+  spare uuid := (base || '60')::uuid;
+  stale_decision uuid := (base || '54')::uuid;
+  old_delivered uuid := (base || '09')::uuid;
+  old_pending uuid := (base || '56')::uuid;
+  new_due uuid := (base || '57')::uuid;
+  new_later uuid := (base || '58')::uuid;
+  already_late uuid := (base || '59')::uuid;
+  review_task uuid := '01910000-0000-7000-8100-000000000115';
+  review_project uuid;
+  advisor_principal uuid := (base || '41')::uuid;
+  original_target date;
+  past_token uuid;
+  past_receipt timestamptz;
+BEGIN
+  SELECT target_on INTO STRICT original_target FROM identity.journey_date_revisions
+    WHERE date_revision_id=prior;
+  SELECT claim_token INTO STRICT past_token FROM identity.journey_station_reminders
+    WHERE reminder_id=old_pending;
+  SELECT published_at INTO STRICT past_receipt FROM identity.journey_station_notices
+    WHERE reminder_id=old_delivered;
+  SELECT service_project_id INTO STRICT review_project FROM service.tasks WHERE task_id=review_task;
+  IF identity.apply_journey_renewal(decision,(base || '60')::uuid,recipient,
+      ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
+    OR identity.apply_journey_renewal(stale_decision,(base || '60')::uuid,recipient,
+      ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
+    OR (SELECT count(*) FROM identity.journey_station_reminders WHERE date_revision_id=updated) <> 2
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated
+      AND target_on = (clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date + 7
+      AND supersedes_id = prior AND official_fact_id = decision AND verified_by = advisor_principal)
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id = old_pending
+      AND state = 'CANCELED' AND claim_token IS NULL AND retry_not_before IS NULL)
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_notices WHERE reminder_id = old_delivered
+      AND published_at = past_receipt)
     OR (SELECT count(*) FROM service.workbench_events WHERE service_project_id=review_project
       AND command_kind='TASK_STATUS' AND result->>'toStatus'='COMPLETED') <> 1
     OR (SELECT count(*) FROM service.task_events WHERE task_id=review_task
@@ -252,11 +280,10 @@ BEGIN
       AND reason_code='IDENTITY_RENEWAL_RESULT_VERIFIED') <> 1
     OR identity.publish_journey_station_notice(old_pending,recipient,prior,past_token) <> 'CANCELED'
   THEN RAISE EXCEPTION 'RENEWAL_HISTORY_OR_REPLAY_INVALID'; END IF;
-  IF (SELECT count(*) FROM audit.access_events a WHERE a.resource_id = updated AND a.resource_kind = 'IDENTITY_JOURNEY_RENEWAL'
+  IF (SELECT count(*) FROM audit.access_events a WHERE a.resource_id = updated
+      AND a.resource_kind = 'IDENTITY_JOURNEY_RENEWAL'
       AND a.principal_id = advisor_principal AND a.family_id = home AND a.decision = 'ALLOW') <> 1
   THEN RAISE EXCEPTION 'RENEWAL_AUDIT_MISSING_OR_DUPLICATE'; END IF;
-
-  PERFORM auth.clear_context();
   IF NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders
       WHERE reminder_id = new_due AND date_revision_id=updated AND state='PENDING'
         AND claim_token IS NULL AND retry_not_before IS NULL)
@@ -266,6 +293,5 @@ BEGIN
   THEN RAISE EXCEPTION 'RENEWAL_NEXT_CYCLE_NOT_DELIVERABLE'; END IF;
   RAISE NOTICE 'PASS same-family verified renewal, Workbench completion, rollback, old receipt and next-cycle reminders % %', new_due, new_later;
 END
-$test$;
--- Persist into the disposable database so HTTP and Chromium read the result.
+$verify_stage$;
 COMMIT;

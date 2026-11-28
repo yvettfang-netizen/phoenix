@@ -53,7 +53,7 @@ AS $fn$
 DECLARE
   evidence identity.journey_renewal_attestations%ROWTYPE;
   previous identity.journey_date_revisions%ROWTYPE;
-  target_case identity.cases%ROWTYPE;
+  target_case record;
   reviewed_document uuid;
   document_retention timestamptz;
   assignment_until timestamptz;
@@ -81,7 +81,8 @@ BEGIN
     OR previous.verification IS DISTINCT FROM 'VERIFIED' OR evidence.verified_target_on <= previous.target_on
   THEN RETURN NULL; END IF;
 
-  SELECT * INTO target_case FROM identity.cases WHERE identity_case_id = previous.identity_case_id
+  SELECT identity_case_id, family_id, subject_person_id INTO target_case FROM identity.cases
+    WHERE identity_case_id = previous.identity_case_id
     AND family_id = auth.current_family_id() FOR SHARE;
   IF NOT FOUND THEN RETURN NULL; END IF;
   PERFORM 1 FROM auth.principals p WHERE p.principal_id = evidence.verified_by AND p.principal_kind = 'ADVISOR'

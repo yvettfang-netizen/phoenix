@@ -34,6 +34,16 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     service: { principal: id(73), person: "", channel: "INTERNAL", login: "app" },
     operations: { principal: id(74), person: "", channel: "INTERNAL", login: "app" },
     advisor: { principal: vars.advisorPrincipal, person: vars.advisorPerson, channel: "ADVISOR", login: "workbench" },
+    // Renewal is a deliberately separate LOGIN.  It receives the same
+    // trusted Advisor context as Workbench, but only the typed renewal
+    // adapters; it is never used as the generic task writer.
+    renewal: { principal: vars.advisorPrincipal, person: vars.advisorPerson, channel: "ADVISOR", login: "renewal" },
+    advisorWrongFamily: {
+      principal: vars.advisorPrincipal, person: vars.advisorPerson, channel: "ADVISOR", familyId: vars.otherFamily, login: "renewal",
+    },
+    advisorWrongPerson: {
+      principal: vars.advisorPrincipal, person: vars.actor, channel: "ADVISOR", login: "renewal",
+    },
     family: { principal: recipient.principalId, person: vars.actor, channel: "FAMILY", login: "workbench" },
   };
   function invoke(name, command, fields = {}, login = contexts[name].login) {
@@ -82,6 +92,46 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   "conversion cannot call generic CRM transitions or underlying adapters");
   assert.equal(query(`SELECT NOT has_table_privilege(current_user,
       'identity.journey_crm_service_links','SELECT,INSERT,UPDATE,DELETE');`, {}, "conversion"), "t");
+
+  // Gate 7 is a typed boundary.  The disposable renewal LOGIN may execute
+  // only the two service adapters; it must not inherit the raw evidence
+  // writer, generic Workbench writer, or arbitrary identity rows.
+  assert.equal(query(`SELECT has_function_privilege(current_user,
+      'identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid)', 'EXECUTE')
+    AND has_function_privilege(current_user,
+      'identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)', 'EXECUTE')
+    AND NOT has_function_privilege(current_user,
+      (SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='service' AND p.proname='workbench_command'
+         AND oidvectortypes(p.proargtypes)='uuid, text, jsonb, text, uuid'), 'EXECUTE')
+    AND NOT has_table_privilege(current_user,'identity.journey_renewal_attestations','SELECT,INSERT,UPDATE,DELETE')
+    AND NOT has_table_privilege(current_user,'identity.journey_date_revisions','SELECT,INSERT,UPDATE,DELETE');`, {}, "renewal"), "t",
+  "renewal LOGIN has only typed adapters");
+  assert.equal(query(`SELECT NOT (rolsuper OR rolinherit IS FALSE OR rolbypassrls)
+    FROM pg_roles WHERE rolname=current_user;`, {}, "renewal"), "t");
+  assert.throws(() => query("SET ROLE phoenix_identity_journey_renewal_executor;", {}, "renewal"),
+    error => String(error.stderr ?? error.message).includes("permission denied"));
+
+  const renewalTaskCommand = `SELECT identity.create_journey_renewal_review_task(
+      :'project'::uuid, :'task'::uuid, :'revision'::integer, :'title'::text, :'eventId'::uuid);`;
+  const renewalAclFields = {
+    project: vars.project, task: id(117), revision: 1, title: "Synthetic renewal ACL probe", eventId: id(118),
+  };
+  // Unbound and mis-bound contexts are exercised through the real renewal
+  // LOGIN.  Empty/deny output is accepted because the adapter intentionally
+  // fails closed before it can create a row.
+  const unboundRenewal = query(renewalTaskCommand, renewalAclFields, "renewal");
+  assert.ok(unboundRenewal === "" || JSON.parse(unboundRenewal).status === "DENY");
+  const denyResult = output => output ? JSON.parse(output) : { status: "DENY" };
+  assert.throws(() => invoke("advisorWrongFamily", renewalTaskCommand, renewalAclFields, "renewal"),
+    error => String(error.stderr ?? error.message).includes("CONTEXT_ADVISOR_ASSIGNMENT_INVALID"),
+  "an out-of-family Advisor context is rejected by the binder");
+  assert.notEqual(denyResult(invoke("family", renewalTaskCommand, renewalAclFields, "renewal")).status, "ALLOW");
+  assert.throws(() => invoke("advisorWrongPerson", renewalTaskCommand, renewalAclFields, "renewal"),
+    error => /CONTEXT_|ADVISOR|actor|person/i.test(String(error.stderr ?? error.message)),
+  "a mismatched Advisor actor is rejected by context redemption");
 
   // The adapter is the only permitted bridge from the accepted identity need
   // to CRM.  All negative cases must return NULL before any consultation or
@@ -305,7 +355,11 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
       ? `SELECT identity.create_journey_renewal_review_task(:'project'::uuid, :'task'::uuid,
           :'revision'::integer, :'title'::text, :'eventId'::uuid);`
       : "SELECT service.workbench_command(:'project'::uuid,'TASK_CREATE',:'body'::jsonb,:'key',:'eventId'::uuid);";
-    const login = isReview ? "bootstrap" : "workbench";
+    // The typed result-review task must be created through the disposable
+    // renewal LOGIN, with the same Advisor context that the later bridge
+    // uses.  Bootstrap is reserved for fixture evidence and postcondition
+    // inspection; it must never stand in for this service boundary.
+    const login = isReview ? "renewal" : "workbench";
     assert.equal(JSON.parse(invoke("advisor", command, args, login)).status, "ALLOW", action.key);
     if (index === 0 || isReview) {
       assert.equal(JSON.parse(invoke("advisor", command, args, login)).replayed, true);

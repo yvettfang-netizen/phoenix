@@ -29,7 +29,7 @@ assert.equal(execFileSync("docker", ["inspect", "--format",
 { encoding: "utf8" }).trim(), "none/synthetic");
 
 function query(sql, variables = {}, role = "bootstrap", restored = false) {
-  assert.ok(["bootstrap", "app", "binder", "workbench", "intake", "reporting", "conversion"].includes(role));
+  assert.ok(["bootstrap", "app", "binder", "workbench", "intake", "reporting", "conversion", "renewal"].includes(role));
   const args = Object.entries(variables).flatMap(([key, value]) => ["-v", `${key}=${value}`]);
   const login = role === "bootstrap" ? "phoenix_bootstrap" : `identity_journey_fixture_${role}`;
   const passfile = restored

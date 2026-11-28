@@ -105,6 +105,12 @@ WITH s AS MATERIALIZED (
     ('workbench_apply_renewal',has_function_privilege('phoenix_canonical_service_workbench','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
     ('workbench_create_renewal_review',has_function_privilege('phoenix_canonical_service_workbench','identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid)','EXECUTE')),
     ('workbench_apply_service_renewal',has_function_privilege('phoenix_canonical_service_workbench','identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)','EXECUTE')),
+    ('renewal_executor_membership',pg_has_role('identity_journey_fixture_renewal','phoenix_identity_journey_renewal_executor','MEMBER')),
+    ('renewal_executor_override',(SELECT rolcanlogin OR rolsuper OR rolbypassrls FROM pg_roles
+      WHERE rolname='phoenix_identity_journey_renewal_executor')),
+    ('renewal_raw_revision_access',has_table_privilege('identity_journey_fixture_renewal','identity.journey_date_revisions','SELECT,INSERT,UPDATE,DELETE')),
+    ('renewal_raw_apply',has_function_privilege('identity_journey_fixture_renewal','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
+    ('renewal_missing_apply',NOT has_function_privilege('identity_journey_fixture_renewal','identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)','EXECUTE')),
     ('app_schedule_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),
     ('app_create_journey_deal',has_function_privilege('phoenix_canonical_app','identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)','EXECUTE')),
     ('app_book_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.book_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),

@@ -90,14 +90,17 @@ export async function verifyRenewalRecovery({ container, query, restoredQuery, r
       "SELECT auth.redeem_context_ticket(:'expiredTicket'::uuid, :'principalId'::uuid);", scope, "app",
     ), error => String(error.stderr).includes("CONTEXT_TICKET_INVALID_OR_ALREADY_USED"));
     assert.equal(nativeWithdrawal(restoredQuery), "f|f");
+    const reviewRevision = restoredQuery(`SELECT revision-1 FROM service.workbench_settings
+      WHERE service_project_id=:'project'::uuid;`, { project: id(80) });
+    assert.match(reviewRevision, /^\d+$/);
     assert.equal(withContext(restoredQuery, {
       principal: id(41), person: id(40), channel: "ADVISOR",
-      decision: id(51), revision: id(50), project: id(80), event: id(151),
+      decision: id(51), revision: id(50), reviewRevision, event: id(151),
       late: id(59), nextLater: id(58),
     }, `SELECT identity.apply_journey_service_renewal(
       :'decision'::uuid, :'revision'::uuid, :'principalId'::uuid, ARRAY[365,7,1]::smallint[],
-      ARRAY[:'late'::uuid, :'nextNotice'::uuid, :'nextLater'::uuid], w.revision-1, :'event'::uuid
-    ) IS NULL FROM service.workbench_settings w WHERE w.service_project_id=:'project'::uuid;`, "bootstrap"), "t");
+      ARRAY[:'late'::uuid, :'nextNotice'::uuid, :'nextLater'::uuid], :'reviewRevision'::integer, :'event'::uuid
+    ) IS NULL;`, "renewal"), "t");
     assert.deepEqual(readRenewalRecoveryState(restoredQuery, recipient), afterWithdrawal);
     console.log("PASS Identity Journey physical recovery, post-backup WAL withdrawal and ticket deletion replay, immutable original and next-cycle receipts");
   } finally {

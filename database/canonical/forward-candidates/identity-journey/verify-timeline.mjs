@@ -3,7 +3,99 @@ import { readFileSync } from "node:fs";
 import { handleIdentityTimeline, identityTimelinePath } from "../../../../website/phoenix-nova-website-v5/lib/identity-journey-timeline.ts";
 
 export async function verifyTimeline({ query, recipient, authConfig, browser, onRenewal }) {
-  query(readFileSync(new URL("./verify-renewal.sql", import.meta.url), "utf8"));
+  const renewalSql = readFileSync(new URL("./verify-renewal.sql", import.meta.url), "utf8");
+  const checksMarker = "-- RENEWAL_COMMITTED_CHECKS";
+  const checks = renewalSql.indexOf(checksMarker);
+  assert.ok(checks > 0, "renewal verification checks are present");
+  const bootstrapFixture = renewalSql.slice(0, checks);
+  const committedChecks = renewalSql.slice(checks + checksMarker.length);
+
+  // Bootstrap is restricted to the disposable evidence fixture.  The
+  // trusted Advisor ticket is issued by the existing binder LOGIN, then
+  // redeemed by the isolated renewal LOGIN for the stale/positive/replay
+  // service bridge.  This keeps the real typed write out of superuser-like
+  // fixture setup while preserving the original committed postconditions.
+  query(bootstrapFixture);
+  const advisorPrincipal = "01910000-0000-7000-8100-000000000041";
+  const advisorPerson = "01910000-0000-7000-8100-000000000040";
+  const reviewTask = "01910000-0000-7000-8100-000000000115";
+  const decision = "01910000-0000-7000-8100-000000000051";
+  const updated = "01910000-0000-7000-8100-000000000050";
+  const oldPending = "01910000-0000-7000-8100-000000000056";
+  const newDue = "01910000-0000-7000-8100-000000000057";
+  const newLater = "01910000-0000-7000-8100-000000000058";
+  const alreadyLate = "01910000-0000-7000-8100-000000000059";
+  const oldDelivered = "01910000-0000-7000-8100-000000000009";
+  const staleEvent = "01910000-0000-7000-8100-000000000153";
+  const reviewEvent = "01910000-0000-7000-8100-000000000151";
+  const replayEvent = "01910000-0000-7000-8100-000000000154";
+  const state = query(`SELECT w.revision::text || '|' || r.claim_token::text
+    FROM service.tasks t
+    JOIN service.workbench_settings w USING (service_project_id)
+    JOIN identity.journey_station_reminders r ON r.reminder_id=:'oldPending'::uuid
+    WHERE t.task_id=:'reviewTask'::uuid AND t.task_status='IN_PROGRESS';`,
+  { reviewTask, oldPending });
+  const [workbenchRevision, pastToken] = state.split("|");
+  assert.match(workbenchRevision ?? "", /^\d+$/);
+  assert.match(pastToken ?? "", /^[0-9a-f-]{36}$/);
+  const oldReceiptBefore = query(`SELECT published_at::text FROM identity.journey_station_notices
+    WHERE reminder_id=:'oldDelivered'::uuid;`, { oldDelivered });
+  const oldLeaseBefore = query(`SELECT state || '|' || coalesce(claim_token::text, '')
+    FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid;`, { oldPending });
+  assert.match(oldReceiptBefore, /^\d{4}-\d{2}-\d{2} /);
+  assert.equal(oldLeaseBefore, `RETRY|${pastToken}`);
+
+  const issueAdvisorTicket = () => {
+    const ticket = query(`SELECT auth.issue_context_ticket(
+        :'advisorPrincipal'::uuid, :'advisorPerson'::uuid, :'familyId'::uuid,
+        'ADVISOR', clock_timestamp()+interval '45 seconds', gen_random_uuid(),
+        :'advisorPrincipal'::uuid);`,
+    { advisorPrincipal, advisorPerson, familyId: recipient.familyId }, "binder");
+    assert.match(ticket, /^[0-9a-f-]{36}$/, "binder issued Advisor ticket");
+    return ticket;
+  };
+  const runRenewalBridge = (event, revision) => {
+    const ticket = issueAdvisorTicket();
+    const output = query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
+      SELECT coalesce(identity.apply_journey_service_renewal(
+        :'decision'::uuid, :'updated'::uuid, :'recipient'::uuid,
+        ARRAY[365,7,1]::smallint[],
+        ARRAY[:'alreadyLate'::uuid, :'newDue'::uuid, :'newLater'::uuid],
+        :'revision'::integer, :'event'::uuid)::text, 'NULL') AS renewal_result \\gset
+      SELECT auth.clear_context();
+      SELECT :'renewal_result';
+      COMMIT;`,
+    { ticket, advisorPrincipal, decision, updated, recipient: recipient.principalId,
+      alreadyLate, newDue, newLater, revision, event }, "renewal");
+    return output.split(/\r?\n/).filter(Boolean).at(-1);
+  };
+  const staleSnapshot = () => query(`SELECT
+      (SELECT count(*) FROM identity.journey_date_revisions WHERE date_revision_id=:'updated'::uuid)
+      || '|' || (SELECT count(*) FROM service.workbench_events WHERE event_id=:'staleEvent'::uuid)
+      || '|' || (SELECT task_status FROM service.tasks WHERE task_id=:'reviewTask'::uuid)
+      || '|' || (SELECT claim_token::text FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid)
+      || '|' || (SELECT published_at::text FROM identity.journey_station_notices WHERE reminder_id=:'oldDelivered'::uuid);`,
+  { updated, staleEvent, reviewTask, oldPending, oldDelivered });
+  const beforeStale = staleSnapshot();
+  assert.ok(beforeStale.includes(pastToken), "the pre-renewal lease is captured");
+  assert.equal(runRenewalBridge(staleEvent, Number(workbenchRevision) - 1), "NULL",
+    "renewal LOGIN rejects a stale Workbench revision");
+  assert.equal(staleSnapshot(), beforeStale,
+    "stale renewal leaves no revision, event, task, or lease mutation");
+  assert.equal(runRenewalBridge(reviewEvent, Number(workbenchRevision)), updated,
+    "renewal LOGIN commits the typed service bridge");
+  assert.equal(runRenewalBridge(reviewEvent, Number(workbenchRevision)), updated,
+    "renewal LOGIN replays the original bridge idempotently");
+  assert.equal(runRenewalBridge(replayEvent, Number(workbenchRevision)), updated,
+    "renewal LOGIN accepts an idempotent replay event without a second result");
+  assert.equal(query(`SELECT published_at::text FROM identity.journey_station_notices
+    WHERE reminder_id=:'oldDelivered'::uuid;`, { oldDelivered }), oldReceiptBefore,
+  "renewal does not rewrite the prior delivery receipt");
+  assert.equal(query(`SELECT state || '|' || coalesce(claim_token::text, '')
+    FROM identity.journey_station_reminders WHERE reminder_id=:'oldPending'::uuid;`, { oldPending }), "CANCELED|",
+  "renewal consumes the captured old lease exactly once");
+  query(committedChecks);
   console.log("PASS same-case and episode renewal, independent station consent, atomic rollback, prior receipt and next-cycle queue");
   await onRenewal();
   assert.equal(query(`SELECT has_function_privilege('phoenix_canonical_app',

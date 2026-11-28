@@ -44,7 +44,7 @@ start_transport() {
     install -d -o postgres -g postgres -m 700 '$root' '$socket'
     cp /tmp/canonical-premerge.pgpass '$source_pass'
     sed 's/:5432:/:5433:/' /tmp/canonical-premerge.pgpass > '$client_pass'
-    for role in app binder workbench; do
+    for role in app binder workbench renewal; do
       if test -s "/tmp/identity-crm-\${role}.pgpass"; then
         sed 's/:5432:/:5433:/' "/tmp/identity-crm-\${role}.pgpass" > "/tmp/identity-recovery-\${role}.pgpass"
       fi
@@ -92,7 +92,7 @@ promote_transport() {
 
 stop_transport() {
   if is_running; then docker exec -u postgres "$c" pg_ctl -D "$data" -m fast -w -t "$limit" stop >/dev/null; fi
-  docker exec "$c" sh -ceu "rm -f -- '$source_pass' '$client_pass' /tmp/identity-recovery-app.pgpass /tmp/identity-recovery-binder.pgpass /tmp/identity-recovery-workbench.pgpass"
+  docker exec "$c" sh -ceu "rm -f -- '$source_pass' '$client_pass' /tmp/identity-recovery-app.pgpass /tmp/identity-recovery-binder.pgpass /tmp/identity-recovery-workbench.pgpass /tmp/identity-recovery-renewal.pgpass"
   printf 'recovery_transport_stopped container=%s\n' "$c"
 }
 
