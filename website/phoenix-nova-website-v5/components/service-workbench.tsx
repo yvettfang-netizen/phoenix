@@ -19,19 +19,19 @@ export function ServiceWorkbench({locale,projectId,synthetic=false}:Props){
  const en=locale==="en",t=(zh:string,english:string)=>en?english:zh,st=(s:string)=>(statuses[s]??[s,s])[en?1:0];
  const [projects,setProjects]=useState<ServiceProjectListItem[]>([]),[data,setData]=useState<WorkbenchSnapshot|null>(null),[catalogue,setCatalogue]=useState<CatalogueItem[]>([]);
  const [error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[tab,setTab]=useState("overview"),[refresh,setRefresh]=useState(0),[filter,setFilter]=useState("ALL");
- const [pending,setPending]=useState<{path:string;body:unknown;key:string}|null>(null),[observedAt,setObservedAt]=useState(0),[renewalReview,setRenewalReview]=useState<WorkbenchRenewalReview|null>(null),[renewalKnownTaskIds,setRenewalKnownTaskIds]=useState<string[]>([]),[renewalPending,setRenewalPending]=useState<{taskId:string;revision:number}|null>(null);const generation=useRef(0);const renewalScope=useRef("");const invalidate=useCallback(()=>{generation.current++},[]);
+ const [pending,setPending]=useState<{path:string;body:unknown;key:string}|null>(null),[observedAt,setObservedAt]=useState(0),[renewalReview,setRenewalReview]=useState<WorkbenchRenewalReview|null>(null),[renewalKnownTaskIds,setRenewalKnownTaskIds]=useState<string[]>([]),[renewalPending,setRenewalPending]=useState<{taskId:string;revision:number}|null>(null);const generation=useRef(0);const renewalScope=useRef("");const renewalRead=useRef(0);const invalidate=useCallback(()=>{generation.current++},[]);
  useEffect(()=>{const select=()=>{const section=window.location.hash.slice(1);if(["overview","tasks","events"].includes(section))setTab(section);};select();window.addEventListener("hashchange",select);return()=>window.removeEventListener("hashchange",select);},[projectId]);
  const describe=(e:unknown)=>{const code=(e as {status?:number}).status;return code===401?t("请先登录授权账户。","Please sign in."):code===403?t("未获得此项目或操作的授权。","Access to this project or action is not authorized."):code===409?t("记录已更新或请求冲突，请刷新核对。","The record changed or this request conflicts. Refresh before continuing."):code===422?t("请核对必填内容、状态及审核前置条件。","Check required fields, status and review prerequisites."):t("服务暂不可用；不展示未核验的旧资料。","Service unavailable. Unverified old data is not displayed.");};
  const load=useCallback(async()=>{
-  const requestGeneration=++generation.current;
+  const requestGeneration=generation.current;
   if(projectId){
-   const snapshot=await api<WorkbenchSnapshot>("projects/"+projectId);
-   const cat=await api<{items:CatalogueItem[]}>("catalogue");
+   const [snapshot,cat]=await Promise.all([api<WorkbenchSnapshot>("projects/"+projectId),api<{items:CatalogueItem[]}>("catalogue")]);
    if(snapshot.schemaVersion!=="service-workbench.v1")throw Error();
    if(requestGeneration!==generation.current)return;
    const project=snapshot.project;
    setData(snapshot);
    setCatalogue(cat.items);
+   const requestRead=++renewalRead.current;
    const scope=[projectId,project.viewerPrincipalId,project.domain,project.status,project.opened,project.staff,project.write].join(":");
    if(renewalScope.current!==scope){
     renewalScope.current=scope;
@@ -39,8 +39,8 @@ export function ServiceWorkbench({locale,projectId,synthetic=false}:Props){
     setRenewalKnownTaskIds([]);
     setRenewalPending(null);
    }
-   let review:WorkbenchRenewalReview|null=null;
    if(project.domain==="IDENTITY"&&project.status==="ACTIVE"&&project.opened&&project.staff&&project.write){
+    let review:WorkbenchRenewalReview|null=null;
     try{
      const candidate=await api<WorkbenchRenewalReview>("projects/"+projectId+"/renewal-review");
      if(candidate.schemaVersion==="workbench-renewal-review.v1"&&candidate.projectId===projectId&&candidate.revision===project.revision&&
@@ -48,12 +48,12 @@ export function ServiceWorkbench({locale,projectId,synthetic=false}:Props){
       review=candidate;
      }
     }catch{/* Renewal readiness is optional for the rest of the Workbench. */}
+    if(requestGeneration!==generation.current||requestRead!==renewalRead.current)return;
+    setRenewalReview(review);
+    if(review)setRenewalKnownTaskIds(review.tasks.map(task=>task.taskId));
+    setRenewalPending(previous=>previous&&review&&previous.revision===review.revision&&
+     review.tasks.some(task=>task.taskId===previous.taskId&&task.ready)?previous:null);
    }
-   if(requestGeneration!==generation.current)return;
-   setRenewalReview(review);
-   if(review)setRenewalKnownTaskIds(review.tasks.map(task=>task.taskId));
-   setRenewalPending(previous=>previous&&review&&previous.revision===review.revision&&
-    review.tasks.some(task=>task.taskId===previous.taskId&&task.ready)?previous:null);
   }else{
    renewalScope.current="";
    setRenewalReview(null);
