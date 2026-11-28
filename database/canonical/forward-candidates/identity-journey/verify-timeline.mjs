@@ -59,6 +59,19 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
     assert.match(ticket, /^[0-9a-f-]{36}$/, "binder issued Advisor ticket");
     return ticket;
   };
+  const withEvidenceConsent = (statement) => {
+    const scope = { familyId: recipient.familyId, familyPrincipal: recipient.principalId,
+      subjectPerson, advisorPerson, documentReadConsent };
+    const ticket = query(`SELECT auth.issue_context_ticket(:'familyPrincipal'::uuid,:'subjectPerson'::uuid,
+      :'familyId'::uuid,'FAMILY',clock_timestamp()+interval '45 seconds',gen_random_uuid(),:'familyPrincipal'::uuid);`,
+    scope, "binder");
+    assert.match(ticket, /^[0-9a-f-]{36}$/);
+    return query(`BEGIN;
+      SELECT auth.redeem_context_ticket(:'ticket'::uuid,:'familyPrincipal'::uuid);
+      ${statement}
+      SELECT auth.clear_context();
+      COMMIT;`, { ...scope, ticket }, "app");
+  };
   const readRenewal = (projectId = project) => {
     const output = query(`BEGIN;
       SELECT auth.redeem_context_ticket(:'ticket'::uuid, :'advisorPrincipal'::uuid);
@@ -150,14 +163,9 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
     "an IDENTITY_CASE grant alone does not expose a ready evidence action");
   assert.deepEqual(recordEvidence(), { status: "DENY" },
     "evidence LOGIN cannot record without independent DOCUMENT_READ consent");
-  query(`INSERT INTO consent.grants(
-      consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,
-      purpose,data_class,status,granted_at,expires_at)
-    VALUES(:'documentReadConsent'::uuid,:'familyId'::uuid,:'subjectPerson'::uuid,
-      :'advisorPerson'::uuid,:'subjectPerson'::uuid,'DOCUMENT_READ','IDENTITY_SENSITIVE',
-      'ACTIVE',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '1 hour');`, {
-    documentReadConsent, familyId: recipient.familyId, subjectPerson, advisorPerson,
-  });
+  assert.equal(withEvidenceConsent(`SELECT consent.create_grant(:'documentReadConsent'::uuid,:'familyId'::uuid,
+    :'advisorPerson'::uuid,:'subjectPerson'::uuid,'DOCUMENT_READ','IDENTITY_SENSITIVE',
+    clock_timestamp()+interval '1 hour');`), "t");
   assert.deepEqual(recordEvidence({ decisionId: "01910000-0000-7000-8100-000000000052" }),
     { status: "DENY" }, "an OFFICIAL_RECEIPT fact cannot be used as renewal evidence");
   assert.deepEqual(recordEvidence({ documentVersion: "01910000-0000-7000-8100-000000000048" }),
@@ -212,6 +220,8 @@ export async function verifyTimeline({ query, recipient, authConfig, browser, re
   { ...recipient, oldPending, pastToken }), "CANCELED", "the original lease cannot publish after renewal");
   query(committedChecks);
   console.log("PASS same-case and episode renewal, independent station consent, atomic rollback, prior receipt and next-cycle queue");
+  assert.equal(withEvidenceConsent(`SELECT consent.withdraw_grant(:'documentReadConsent'::uuid);`), "t",
+    "the synthetic household removes the evidence-reading grant after the renewal handoff");
   await onRenewal();
   assert.equal(query(`SELECT has_function_privilege('phoenix_canonical_app',
     'identity.list_journey_stay_timeline(uuid,uuid,uuid,integer)', 'EXECUTE');`), "f");
