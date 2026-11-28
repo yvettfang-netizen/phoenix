@@ -294,18 +294,42 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
   assert.equal(advisor.team.find(entry => entry.principalId === vars.advisorPrincipal)?.role, "PROJECT_OWNER");
 
   for (const [index, action] of identityRenewalServiceActions.entries()) {
-    const body = { revision: advisor.project.revision + index, id: id(110 + index), subjectId: vars.actor,
+    const task = id(110 + index);
+    const revision = advisor.project.revision + index;
+    const body = { revision, id: task, subjectId: vars.actor,
       title: action.title.zh, priority: "MEDIUM", assignee: vars.advisorPrincipal, audience: action.audience };
-    const args = { body: JSON.stringify(body), key: `synthetic-identity-service-${action.key}`, eventId: id(130 + index) };
-    const command = "SELECT service.workbench_command(:'project'::uuid,'TASK_CREATE',:'body'::jsonb,:'key',:'eventId'::uuid);";
-    assert.equal(JSON.parse(invoke("advisor", command, args)).status, "ALLOW", action.key);
-    if (index === 0) assert.equal(JSON.parse(invoke("advisor", command, args)).replayed, true);
+    const args = { body: JSON.stringify(body), key: `synthetic-identity-service-${action.key}`, eventId: id(130 + index),
+      task, revision, title: action.title.zh };
+    const isReview = action.key === "RESULT_REVIEW";
+    const command = isReview
+      ? `SELECT identity.create_journey_renewal_review_task(:'project'::uuid, :'task'::uuid,
+          :'revision'::integer, :'title'::text, :'eventId'::uuid);`
+      : "SELECT service.workbench_command(:'project'::uuid,'TASK_CREATE',:'body'::jsonb,:'key',:'eventId'::uuid);";
+    const login = isReview ? "bootstrap" : "workbench";
+    assert.equal(JSON.parse(invoke("advisor", command, args, login)).status, "ALLOW", action.key);
+    if (index === 0 || isReview) {
+      assert.equal(JSON.parse(invoke("advisor", command, args, login)).replayed, true);
+    }
   }
   const ownedTasks = snapshot("advisor").data.tasks;
   const familyTasks = snapshot("family").data.tasks;
   assert.equal(ownedTasks.length, 8);
   assert.equal(familyTasks.length, identityRenewalServiceActions.filter(action => action.audience === "CLIENT").length);
   assert.ok(familyTasks.every(task => task.audience === "CLIENT"));
+  // The completion guard is scoped to the marked result-review task. A
+  // routine Workbench action still supports the existing generic service
+  // transition API and does not advance the Workbench revision.
+  const routineIndex = identityRenewalServiceActions.findIndex(action => action.key === "PATH_REVIEW");
+  assert.ok(routineIndex >= 0);
+  const routineTask = id(110 + routineIndex);
+  const routineTransitionEvent = id(164);
+  assert.equal(invoke("service", `SELECT service.transition_task(
+      :'task'::uuid, 'IN_PROGRESS', 'SYNTHETIC_GENERIC_START', :'eventId'::uuid);`,
+  { task: routineTask, eventId: routineTransitionEvent }), "t");
+  assert.equal(invoke("service", `SELECT service.transition_task(
+      :'task'::uuid, 'COMPLETED', 'SYNTHETIC_GENERIC_COMPLETE', :'eventId'::uuid);`,
+  { task: routineTask, eventId: id(167) }), "t");
+  assert.equal(query(`SELECT task_status FROM service.tasks WHERE task_id=:'task'::uuid;`, { task: routineTask }), "COMPLETED");
   assert.equal(query(`SELECT count(*) FROM identity.journey_crm_handoffs receipt
     JOIN crm.lead_events need USING(lead_event_id)
     JOIN identity.journey_crm_service_links origin ON origin.lead_event_id=need.lead_event_id
@@ -346,6 +370,38 @@ export async function verifyServiceChain({ query, recipient, crmFixture }) {
     WHERE task_event_id=:'eventId'::uuid AND task_id=:'task'::uuid
       AND event_kind='STATUS_CHANGED' AND from_status='PENDING' AND to_status='IN_PROGRESS';`,
   { eventId: reviewStartEvent, task: reviewTask }), "1");
+
+  // A generic Workbench writer must not complete the marked review task before
+  // the attestation exists. Use the revision returned after IN_PROGRESS so
+  // this is a same-revision authorization test, not VERSION_CONFLICT.
+  const reviewCurrentRevision = startedSnapshot.project.revision;
+  const genericReviewCompletionEvent = id(165);
+  const genericReviewCompletion = JSON.parse(invoke("advisor", `SELECT service.workbench_command(
+      :'project'::uuid,'TASK_STATUS',:'body'::jsonb,:'key',:'eventId'::uuid);`, {
+    body: JSON.stringify({ revision: reviewCurrentRevision, id: reviewTask, status: "COMPLETED",
+      reason: "IDENTITY_RENEWAL_RESULT_VERIFIED" }),
+    key: "synthetic-renewal-result-review-generic-complete",
+    eventId: genericReviewCompletionEvent,
+  }));
+  assert.equal(genericReviewCompletion.status, "DENY");
+  assert.equal(snapshot("advisor").data.project.revision, reviewCurrentRevision);
+  assert.equal(snapshot("advisor").data.tasks.find(entry => entry.id === reviewTask)?.status, "IN_PROGRESS");
+  assert.equal(query(`SELECT count(*) FROM service.task_events
+    WHERE task_event_id=:'eventId'::uuid AND task_id=:'task'::uuid;`,
+  { eventId: genericReviewCompletionEvent, task: reviewTask }), "0");
+
+  // The other canonical task writer is also denied for the marked review task.
+  // The trigger's SQLSTATE and message are surfaced by the real app login;
+  // the failed transaction must leave the task and event tables unchanged.
+  const nativeReviewCompletionEvent = id(166);
+  assert.throws(() => invoke("service", `SELECT service.transition_task(
+      :'task'::uuid, 'COMPLETED', 'SYNTHETIC_GENERIC_REVIEW_COMPLETION', :'eventId'::uuid);`,
+  { task: reviewTask, eventId: nativeReviewCompletionEvent }),
+  error => String(error.stderr ?? error.message).includes("IDENTITY_RENEWAL_REQUIRES_APPLIED_RESULT"));
+  assert.equal(query(`SELECT task_status FROM service.tasks WHERE task_id=:'task'::uuid;`, { task: reviewTask }), "IN_PROGRESS");
+  assert.equal(query(`SELECT count(*) FROM service.task_events
+    WHERE task_event_id=:'eventId'::uuid AND task_id=:'task'::uuid;`,
+  { eventId: nativeReviewCompletionEvent, task: reviewTask }), "0");
 
   return function verifyRenewalReview() {
     const verifiedRevision = id(50);

@@ -100,8 +100,10 @@ WITH s AS MATERIALIZED (
   ) q
 ), grants AS (
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.name),'[]'::jsonb) value FROM (VALUES
-    ('app_apply_renewal',has_function_privilege('phoenix_canonical_app','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])','EXECUTE')),
-    ('reader_apply_renewal',has_function_privilege('phoenix_canonical_reader','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])','EXECUTE')),
+    ('app_apply_renewal',has_function_privilege('phoenix_canonical_app','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
+    ('reader_apply_renewal',has_function_privilege('phoenix_canonical_reader','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
+    ('workbench_apply_renewal',has_function_privilege('phoenix_canonical_service_workbench','identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)','EXECUTE')),
+    ('workbench_create_renewal_review',has_function_privilege('phoenix_canonical_service_workbench','identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid)','EXECUTE')),
     ('workbench_apply_service_renewal',has_function_privilege('phoenix_canonical_service_workbench','identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)','EXECUTE')),
     ('app_schedule_journey_consultation',has_function_privilege('phoenix_canonical_app','identity.schedule_journey_crm_consultation(uuid,uuid,uuid,uuid,uuid,timestamptz,uuid)','EXECUTE')),
     ('app_create_journey_deal',has_function_privilege('phoenix_canonical_app','identity.create_journey_crm_deal(uuid,uuid,uuid,uuid,text,numeric,text,uuid)','EXECUTE')),

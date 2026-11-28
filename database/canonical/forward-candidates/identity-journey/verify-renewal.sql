@@ -55,8 +55,10 @@ DECLARE
   alternate_review_event uuid := (base || 'a8')::uuid;
 BEGIN
   IF current_database() <> 'phoenix_identity_journey_synthetic_ci' THEN RAISE EXCEPTION 'SYNTHETIC_RENEWAL_FIXTURE_REQUIRED'; END IF;
-  IF has_function_privilege('phoenix_canonical_app', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])', 'EXECUTE')
-    OR has_function_privilege('phoenix_canonical_reader', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])', 'EXECUTE')
+  IF has_function_privilege('phoenix_canonical_app', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)', 'EXECUTE')
+    OR has_function_privilege('phoenix_canonical_reader', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)', 'EXECUTE')
+    OR has_function_privilege('phoenix_canonical_service_workbench', 'identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)', 'EXECUTE')
+    OR has_function_privilege('phoenix_canonical_service_workbench', 'identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid)', 'EXECUTE')
     OR has_function_privilege('phoenix_canonical_app', 'identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)', 'EXECUTE')
     OR has_function_privilege('phoenix_canonical_reader', 'identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)', 'EXECUTE')
     OR has_function_privilege('phoenix_canonical_service_workbench', 'identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)', 'EXECUTE')
@@ -81,7 +83,8 @@ BEGIN
           (wrong_document_decision,prior,other_version,expected_target,advisor_principal,NULL),
           (stale_decision,prior,doc_version,expected_target+30,advisor_principal,NULL);
   IF NOT EXISTS (SELECT 1 FROM service.tasks t JOIN service.workbench_task_scope scope USING (task_id)
-    WHERE t.task_id=review_task AND t.task_status='IN_PROGRESS' AND t.assigned_principal_id=advisor_principal
+    WHERE t.task_id=review_task AND t.task_type='IDENTITY_RENEWAL_RESULT_REVIEW'
+      AND t.task_status='IN_PROGRESS' AND t.assigned_principal_id=advisor_principal
       AND scope.audience='STAFF' AND scope.subject_person_id=subject)
   THEN RAISE EXCEPTION 'RENEWAL_RESULT_REVIEW_TASK_NOT_STARTED'; END IF;
   INSERT INTO identity.journey_station_reminders(reminder_id,identity_case_id,episode_id,date_revision_id,
@@ -105,7 +108,7 @@ BEGIN
     purpose,data_class,status,granted_at,expires_at)
     VALUES((base || '61')::uuid,home,subject,advisor_person,subject,'IDENTITY_CASE','IDENTITY_SENSITIVE',
       'ACTIVE',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour');
-  IF identity.apply_journey_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
+  IF identity.apply_journey_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],review_task) IS NOT NULL
     THEN RAISE EXCEPTION 'EXPIRED_RENEWAL_AUTHORITY_ACCEPTED'; END IF;
   IF identity.apply_journey_service_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due],
       workbench_revision,review_expired_event) IS NOT NULL
@@ -182,7 +185,7 @@ BEGIN
         OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=alternate_review_event)
         OR EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
       THEN RAISE EXCEPTION 'RENEWAL_ACCEPTED_OTHER_CASE_OR_EPISODE'; END IF;
-      IF identity.apply_journey_renewal(alternate_decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[])
+      IF identity.apply_journey_renewal(alternate_decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[],alternate_task)
         IS DISTINCT FROM updated
       THEN RAISE EXCEPTION 'ALTERNATE_RENEWAL_FIXTURE_LACKS_INDEPENDENT_AUTHORITY'; END IF;
       RAISE SQLSTATE 'PJT02';
@@ -193,24 +196,14 @@ BEGIN
   IF identity.apply_journey_renewal(spare,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
     OR identity.apply_journey_renewal(invalid_receipt,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
     OR identity.apply_journey_renewal(wrong_document_decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
-    OR identity.apply_journey_renewal(decision,updated,advisor_principal,ARRAY[7]::smallint[],ARRAY[new_due]) IS NOT NULL
+    OR identity.apply_journey_renewal(decision,updated,advisor_principal,ARRAY[7]::smallint[],ARRAY[new_due],review_task) IS NOT NULL
+    OR identity.apply_journey_renewal(decision,updated,NULL,ARRAY[]::smallint[],ARRAY[]::uuid[]) IS NOT NULL
   THEN RAISE EXCEPTION 'RENEWAL_ACCEPTED_UNVERIFIED_OR_WRONG_SCOPE'; END IF;
   IF NOT EXISTS (SELECT 1 FROM identity.list_journey_stay_timeline(home,journey_case,recipient,10)
     WHERE record_id = prior AND is_current AND valid_until = original_target)
   THEN RAISE EXCEPTION 'RENEWAL_TIMELINE_PRIOR_NOT_CURRENT'; END IF;
-  BEGIN
-    PERFORM identity.apply_journey_renewal(decision,updated,recipient,ARRAY[7]::smallint[],ARRAY[old_delivered]);
-    RAISE EXCEPTION 'UNEXPECTED_RENEWAL_REMINDER_COLLISION_SUCCESS';
-  EXCEPTION WHEN unique_violation THEN NULL;
-  END;
-  IF EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id = updated)
-    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id = old_pending AND claim_token = past_token)
-  THEN RAISE EXCEPTION 'RENEWAL_ROLLBACK_LOST_OLD_LEASE'; END IF;
-
-  -- A reminder-id collision must roll back both the attempted supersession
-  -- and the Workbench completion event.  The function may surface the
-  -- canonical unique violation; the nested block keeps this fixture alive so
-  -- the rollback state can be inspected below.
+  -- A reminder-id collision must preserve the old lease and Workbench state.
+  -- Keep the fixture alive if the canonical unique violation reaches it.
   BEGIN
     bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,
       ARRAY[365,7,1]::smallint[],ARRAY[already_late,old_delivered,new_later],workbench_revision,review_collision_event);
@@ -220,6 +213,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
     OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=review_collision_event)
     OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=old_pending AND claim_token=past_token)
   THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_COLLISION_NOT_ATOMIC'; END IF;
 
   IF identity.apply_journey_service_renewal(decision,updated,recipient,
@@ -229,6 +223,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id=updated)
     OR EXISTS (SELECT 1 FROM service.workbench_events WHERE event_id=review_stale_event)
     OR (SELECT task_status FROM service.tasks WHERE task_id=review_task) IS DISTINCT FROM 'IN_PROGRESS'
+    OR NOT EXISTS (SELECT 1 FROM identity.journey_station_reminders WHERE reminder_id=old_pending AND claim_token=past_token)
   THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_STALE_WORKBENCH_MUTATED'; END IF;
 
   bridge_result := identity.apply_journey_service_renewal(decision,updated,recipient,
@@ -242,7 +237,7 @@ BEGIN
       ARRAY[365,7,1]::smallint[],ARRAY[already_late,new_due,new_later],workbench_revision,review_replay_event)
     IS DISTINCT FROM updated
   THEN RAISE EXCEPTION 'RENEWAL_BRIDGE_REPLAY_INVALID'; END IF;
-  IF identity.apply_journey_renewal(decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS DISTINCT FROM updated
+  IF identity.apply_journey_renewal(decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
     OR identity.apply_journey_renewal(stale_decision,spare,recipient,ARRAY[7]::smallint[],ARRAY[already_late]) IS NOT NULL
     OR (SELECT count(*) FROM identity.journey_station_reminders WHERE date_revision_id = updated) <> 2
     OR NOT EXISTS (SELECT 1 FROM identity.journey_date_revisions WHERE date_revision_id = updated

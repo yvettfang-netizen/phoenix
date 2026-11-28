@@ -16,7 +16,8 @@ CREATE TABLE identity.journey_renewal_attestations (
   document_version_id uuid NOT NULL REFERENCES docs.document_versions,
   verified_target_on date NOT NULL CHECK (isfinite(verified_target_on)),
   verified_by uuid NOT NULL REFERENCES auth.principals,
-  verified_at timestamptz NOT NULL DEFAULT clock_timestamp()
+  verified_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  review_task_id uuid UNIQUE REFERENCES service.tasks
 );
 ALTER TABLE identity.journey_renewal_attestations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.journey_renewal_attestations FORCE ROW LEVEL SECURITY;
@@ -40,9 +41,11 @@ CREATE UNIQUE INDEX journey_decision_stay_expiry_once
 
 -- Invoker rights. A reviewed server adapter must first authorize the decision
 -- write and, for nonempty plans, lock a separate notice-purpose authorization.
--- This function checks current Canonical case authority as a second boundary.
+-- The private service bridge supplies the bound review task. Standalone
+-- callers may apply only decisions that are independent of a service task.
 CREATE FUNCTION identity.apply_journey_renewal(
-  p_decision uuid, p_revision uuid, p_recipient uuid, p_offsets smallint[], p_reminder_ids uuid[]
+  p_decision uuid, p_revision uuid, p_recipient uuid, p_offsets smallint[], p_reminder_ids uuid[],
+  p_review_task uuid DEFAULT NULL
 ) RETURNS uuid
 LANGUAGE plpgsql
 SET search_path = pg_catalog
@@ -71,7 +74,8 @@ BEGIN
 
   SELECT * INTO evidence FROM identity.journey_renewal_attestations WHERE decision_id = p_decision FOR SHARE;
   IF NOT FOUND OR evidence.verified_by IS DISTINCT FROM auth.current_principal_id()
-    OR evidence.verified_at > clock_timestamp() THEN RETURN NULL; END IF;
+    OR evidence.verified_at > clock_timestamp()
+    OR evidence.review_task_id IS DISTINCT FROM p_review_task THEN RETURN NULL; END IF;
   SELECT * INTO previous FROM identity.journey_date_revisions WHERE date_revision_id = evidence.prior_revision_id;
   IF previous.date_kind IS DISTINCT FROM 'STAY_EXPIRY' OR previous.date_basis IS DISTINCT FROM 'CASE_APPROVAL'
     OR previous.verification IS DISTINCT FROM 'VERIFIED' OR evidence.verified_target_on <= previous.target_on
@@ -159,6 +163,6 @@ BEGIN
   RETURN p_revision;
 END
 $fn$;
-REVOKE ALL ON FUNCTION identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[])
+REVOKE ALL ON FUNCTION identity.apply_journey_renewal(uuid,uuid,uuid,smallint[],uuid[],uuid)
   FROM PUBLIC, phoenix_canonical_app, phoenix_canonical_reader;
 COMMIT;

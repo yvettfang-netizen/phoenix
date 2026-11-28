@@ -8,10 +8,79 @@ BEGIN
 END
 $guard$;
 
--- The trusted attestation issuer binds the review task before verification.
--- The existing attestation immutability trigger protects that binding.
-ALTER TABLE identity.journey_renewal_attestations
-  ADD COLUMN review_task_id uuid UNIQUE REFERENCES service.tasks;
+-- Create the existing STAFF-visible Workbench action and mark its purpose in
+-- the same transaction, before it can be completed by a generic task writer.
+CREATE FUNCTION identity.create_journey_renewal_review_task(
+  p_project uuid, p_task uuid, p_revision integer, p_title text, p_event uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog
+AS $fn$
+DECLARE
+  subject uuid;
+  result jsonb;
+BEGIN
+  IF auth.current_channel() IS DISTINCT FROM 'ADVISOR' OR auth.write_context_is_live() IS NOT TRUE
+    OR core.is_uuid_v7(p_task) IS NOT TRUE OR core.is_uuid_v7(p_event) IS NOT TRUE
+    OR service.workbench_writer(p_project) IS NOT TRUE
+  THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  SELECT c.subject_person_id INTO subject FROM service.projects p
+    JOIN identity.journey_crm_service_links origin ON origin.deal_id=p.deal_id
+    JOIN crm.consultations c ON c.consultation_id=origin.consultation_id
+      AND c.client_id=p.client_id AND c.family_id=p.family_id
+    WHERE p.service_project_id=p_project AND p.primary_domain='IDENTITY' AND p.family_id=auth.current_family_id();
+  IF NOT FOUND THEN RETURN jsonb_build_object('status','DENY'); END IF;
+
+  result := service.workbench_command(p_project,'TASK_CREATE',jsonb_build_object(
+    'revision',p_revision,'id',p_task,'subjectId',subject,'title',p_title,'priority','MEDIUM',
+    'assignee',auth.current_principal_id(),'audience','STAFF'),
+    'identity-renewal-review-' || encode(sha256(uuid_send(p_task)), 'hex'),p_event);
+  IF result->>'status' = 'ALLOW' THEN
+    IF (result->>'replayed')::boolean THEN
+      PERFORM 1 FROM service.tasks
+        WHERE task_id=p_task AND service_project_id=p_project AND task_type='IDENTITY_RENEWAL_RESULT_REVIEW';
+    ELSE
+      UPDATE service.tasks SET task_type='IDENTITY_RENEWAL_RESULT_REVIEW'
+        WHERE task_id=p_task AND service_project_id=p_project AND task_type='WORKBENCH_ACTION' AND task_status='PENDING';
+    END IF;
+    IF NOT FOUND THEN RAISE EXCEPTION 'IDENTITY_RENEWAL_TASK_NOT_CREATED'; END IF;
+  END IF;
+  RETURN result;
+END
+$fn$;
+
+CREATE FUNCTION identity.guard_journey_renewal_review_completion() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog
+AS $fn$
+DECLARE
+  linked_decision uuid;
+BEGIN
+  SELECT a.decision_id INTO linked_decision FROM identity.journey_renewal_attestations a
+    WHERE a.review_task_id=OLD.task_id;
+  IF OLD.task_type <> 'IDENTITY_RENEWAL_RESULT_REVIEW' AND linked_decision IS NULL THEN RETURN NEW; END IF;
+
+  IF NEW.task_type IS DISTINCT FROM OLD.task_type OR NEW.service_project_id IS DISTINCT FROM OLD.service_project_id THEN
+    RAISE EXCEPTION 'IDENTITY_RENEWAL_TASK_SCOPE_IMMUTABLE' USING ERRCODE='42501';
+  END IF;
+  IF NEW.task_status='COMPLETED' AND OLD.task_status<>'COMPLETED' AND (
+    auth.current_channel() IS DISTINCT FROM 'ADVISOR' OR auth.write_context_is_live() IS NOT TRUE
+    OR NOT EXISTS (
+      SELECT FROM identity.journey_renewal_attestations a
+      JOIN identity.journey_date_revisions r ON r.official_fact_id=a.decision_id
+        AND r.supersedes_id=a.prior_revision_id AND r.date_kind='STAY_EXPIRY'
+        AND r.date_basis='CASE_APPROVAL' AND r.verification='VERIFIED'
+        AND r.target_on=a.verified_target_on AND r.verified_by=a.verified_by
+      JOIN docs.document_versions v ON v.version_id=a.document_version_id AND v.document_id=r.document_id
+      WHERE a.decision_id=linked_decision AND a.verified_by=auth.current_principal_id()
+        AND a.verified_by=OLD.assigned_principal_id
+    )
+  ) THEN RAISE EXCEPTION 'IDENTITY_RENEWAL_REQUIRES_APPLIED_RESULT' USING ERRCODE='42501'; END IF;
+  RETURN NEW;
+END
+$fn$;
+
+CREATE TRIGGER journey_renewal_review_completion BEFORE UPDATE OF task_status,task_type,service_project_id ON service.tasks
+  FOR EACH ROW EXECUTE FUNCTION identity.guard_journey_renewal_review_completion();
 
 -- Invoker rights. The private adapter must hold the result-write authority.
 CREATE FUNCTION identity.apply_journey_service_renewal(
@@ -101,7 +170,8 @@ BEGIN
   SELECT t.task_status INTO review_status
     FROM service.tasks t JOIN service.workbench_task_scope s USING (task_id)
     WHERE t.task_id = review_task AND t.service_project_id = review_project
-      AND t.task_type = 'WORKBENCH_ACTION' AND t.assigned_principal_id = auth.current_principal_id()
+      AND t.task_type IN ('IDENTITY_RENEWAL_RESULT_REVIEW','WORKBENCH_ACTION')
+      AND t.assigned_principal_id = auth.current_principal_id()
       AND s.subject_person_id = renewal_subject AND s.audience = 'STAFF'
       AND t.task_status IN ('IN_PROGRESS','COMPLETED')
     FOR UPDATE OF t FOR SHARE OF s;
@@ -126,25 +196,30 @@ BEGIN
   END IF;
 
   BEGIN
+    -- The guarded Workbench transition observes the verified result created
+    -- in this subtransaction. Any Workbench refusal rolls that write back.
+    applied_revision := identity.apply_journey_renewal(
+      p_decision, p_revision, p_recipient, p_offsets, p_reminder_ids, review_task);
+    IF applied_revision IS DISTINCT FROM coalesce(existing_revision, p_revision)
+      THEN RAISE EXCEPTION USING ERRCODE = 'PJI01'; END IF;
     action_result := service.workbench_command(review_project, 'TASK_STATUS', jsonb_build_object(
       'revision', p_workbench_revision, 'id', review_task, 'status', 'COMPLETED',
       'reason', 'IDENTITY_RENEWAL_RESULT_VERIFIED'
     ), action_key, p_event);
-    IF action_result->>'status' IS DISTINCT FROM 'ALLOW' THEN RETURN NULL; END IF;
-    IF (action_result->>'replayed')::boolean IS DISTINCT FROM (existing_revision IS NOT NULL)
-      THEN RAISE EXCEPTION USING ERRCODE = 'PJI01'; END IF;
-    applied_revision := identity.apply_journey_renewal(p_decision, p_revision, p_recipient, p_offsets, p_reminder_ids);
-    IF applied_revision IS DISTINCT FROM coalesce(existing_revision, p_revision)
+    IF action_result->>'status' IS DISTINCT FROM 'ALLOW'
+      OR (action_result->>'replayed')::boolean IS DISTINCT FROM (existing_revision IS NOT NULL)
       OR (reminder_grant_until IS NOT NULL AND reminder_grant_until <= clock_timestamp())
       THEN RAISE EXCEPTION USING ERRCODE = 'PJI01'; END IF;
     RETURN applied_revision;
   EXCEPTION WHEN SQLSTATE 'PJI01' THEN
-    -- The Workbench record must roll back when the decision or scope fails.
+    -- Both the result write and Workbench completion are atomic.
     RETURN NULL;
   END;
 END
 $fn$;
 
-REVOKE ALL ON FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid)
+REVOKE ALL ON FUNCTION identity.apply_journey_service_renewal(uuid,uuid,uuid,smallint[],uuid[],integer,uuid),
+  identity.create_journey_renewal_review_task(uuid,uuid,integer,text,uuid),
+  identity.guard_journey_renewal_review_completion()
   FROM PUBLIC, phoenix_canonical_app, phoenix_canonical_reader, phoenix_canonical_service_workbench;
 COMMIT;
