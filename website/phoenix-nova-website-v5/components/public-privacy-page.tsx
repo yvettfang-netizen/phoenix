@@ -10,7 +10,7 @@ const copy = {
         id: "privacy-controller",
         heading: "适用范围与个人信息处理主体",
         paragraphs: [
-          "本政策适用于 Phoenix Nova™ 凤启环球公开网站及由网站明确连接的咨询准备功能。拟由凤启环球信息科技（深圳）有限公司作为本网站咨询个人信息的处理主体。Phoenix Nova™ 为品牌名称，并非当然独立于公司主体的个人信息处理者。",
+          "本政策适用于 Phoenix Nova™ 凤启环球公开网站及由网站明确连接的咨询准备功能。本网站咨询个人信息的处理主体为凤启环球信息科技（深圳）有限公司。Phoenix Nova™ 为品牌名称，并非当然独立于公司主体的个人信息处理者。",
           "网站所展示的香港总部、深圳运营及区域联络网络用于介绍服务布局，并不表示所有办公室、合作伙伴或关联机构均可访问您的资料。若您与其他法律主体单独订立服务合同，其个人信息处理安排应由相应主体另行说明。",
           "隐私联系邮箱：nova@phoenixnova.com.cn。您可通过此邮箱询问本政策、提出个人信息权利请求或报告安全问题；请勿在初次邮件中附上证件、病历或其他敏感资料。"
         ]
@@ -115,7 +115,7 @@ const copy = {
         heading: "政策更新与联系我们",
         paragraphs: [
           "我们可能因服务、技术配置或法律要求的变化修订本政策。重大变化将按适用法律通过网站或其他适当方式通知；需要重新同意的事项会依法另行征求同意。正式生效日期及版本将在获得发布批准时确定。",
-          "个人信息处理联系主体（拟定）：凤启环球信息科技（深圳）有限公司；隐私及咨询邮箱：nova@phoenixnova.com.cn。正式上线前仍须确认该邮箱可接收并处理个人信息权利请求，以及实际托管与跨境处理安排。"
+          "个人信息处理主体：凤启环球信息科技（深圳）有限公司；经确认的隐私及咨询联系邮箱：nova@phoenixnova.com.cn。正式上线前仍须完成邮箱收件与权利请求处理流程的实际验收，并核对托管与跨境处理安排。"
         ]
       }
     ]
@@ -128,7 +128,7 @@ const copy = {
         id: "privacy-controller",
         heading: "Scope and responsible organisation",
         paragraphs: [
-          "This policy covers the Phoenix Nova™ public website and consultation preparation features expressly linked from it. 凤启环球信息科技（深圳）有限公司 is the proposed personal information handler for website enquiries. Phoenix Nova™ is a brand, not automatically a separate legal controller.",
+          "This policy covers the Phoenix Nova™ public website and consultation preparation features expressly linked from it. 凤启环球信息科技（深圳）有限公司 is the confirmed personal information handler for website enquiries. Phoenix Nova™ is a brand, not automatically a separate legal controller.",
           "References to our Hong Kong headquarters, Shenzhen operations and regional network describe our service presence. They do not mean every office, partner or related entity can access your information. A separate contracting entity should provide its own relevant notice when applicable.",
           "Privacy contact: nova@phoenixnova.com.cn. You may use this mailbox to ask about this policy, exercise information rights or report security concerns. Do not attach identity documents, medical records or other sensitive files to an initial email."
         ]
@@ -233,7 +233,7 @@ const copy = {
         heading: "Changes and contact",
         paragraphs: [
           "We may update this policy to reflect changes in services, technical configuration or law. Material changes will be notified as required, and renewed consent sought where applicable. The effective date and approved version will be confirmed at formal publication.",
-          "Proposed responsible organisation: 凤启环球信息科技（深圳）有限公司; privacy and enquiry mailbox: nova@phoenixnova.com.cn. The mailbox's ability to handle privacy rights requests, hosting arrangements and any cross-border processing remain subject to verification before launch."
+          "Responsible organisation: 凤启环球信息科技（深圳）有限公司; confirmed privacy and enquiry contact: nova@phoenixnova.com.cn. Live mailbox delivery, privacy request handling, hosting arrangements and any cross-border processing remain subject to verification before launch."
         ]
       }
     ]
