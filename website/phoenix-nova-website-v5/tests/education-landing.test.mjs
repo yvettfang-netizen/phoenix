@@ -51,7 +51,7 @@ function assertEducationStructure(html, locale) {
   assert.doesNotMatch(stages, /19,800|39,980|100,000/, "Information navigation has no service prices");
   const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
   for (const slug of ["hk-admissions","overseas-admissions","academic-support","research-collaboration"]) assert.ok(serviceArea.includes('href="/'+locale+'/education/'+slug+'"'), "Missing service route "+slug);
-  assert.doesNotMatch(serviceArea,/19,800|128,000|198,000|398,000|100,000/, "Service overview is price-free");
+  assert.doesNotMatch(serviceArea,/19,800|98,000|198,000|398,000|100,000/, "Service overview is price-free");
   assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
@@ -177,7 +177,11 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(hk.includes(locale==="zh"?"最多6所院校、12个专业申请项目":"Up to 6 institutions and 12 programme applications"));
     for(const amount of ["39.9","980","19,800"]) assert.ok(fees.includes(amount));
     assert.ok(fees.includes(locale==="zh"?"交付后7天":"seven days after delivery"));
-    for(const [id,amount] of [["100","128,000"],["200","198,000"],["400","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
+    for(const [id,amount] of [["100","98,000"],["200","198,000"],["400","398,000"]]) {assert.equal(testIdCount(academic,"academic-package-"+id),1);assert.ok(academic.includes(amount));}
+    assert.equal(testIdCount(academic,"academic-400-ielts"),1);
+    assert.ok(academic.includes(locale==="zh"?"含200节雅思一对一辅导（两年学习周期内）":"Includes 200 one-to-one IELTS lessons within the two-year study period"));
+    assert.ok(academic.includes(locale==="zh"?"共400节":"400 lessons in total"));
+    assert.doesNotMatch(academic,/128,000/,"Superseded academic launch fee");
     assert.equal(testIdCount(overseas,"canada-school-partners"),1);
     assert.equal(testIdCount(research,"research-collaboration-service"),1);
     for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","postgraduate","doctoral","global"]) {const html=await get(slug);assert.equal(testIdCount(html,"education-stage-pricing"),0,"Knowledge must not expose service packages");}
