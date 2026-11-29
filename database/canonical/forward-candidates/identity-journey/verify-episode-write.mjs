@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { runStationReminderBatch } from "../../../../website/phoenix-nova-website-v5/lib/identity-journey-reminder-worker.ts";
 
-/* Disposable STUDENT -> IANG transition verifier. */
+/* Disposable identity episode transition verifier. */
 export async function verifyEpisodeWrite({ query, recipient, verifyProfile }) {
   const existing = sequence => `01910000-0000-7000-8100-${String(sequence).padStart(12, "0")}`;
   const id = sequence => `01910000-0000-7000-8600-${String(sequence).padStart(12, "0")}`;
@@ -265,14 +265,14 @@ export async function verifyEpisodeWrite({ query, recipient, verifyProfile }) {
       VALUES(:'validDecision'::uuid,:'priorEpisode'::uuid,:'targetCase'::uuid,:'validVersion'::uuid,:'effective'::date,:'newExpiry'::date,:'advisorPrincipal'::uuid);`, {
     validDecision, targetCase, priorEpisode, validVersion, effective, newExpiry, advisorPrincipal,
   });
-  const applyWithReminderAuthority = parameters => {
+  const applyWithReminderAuthority = (parameters, authorizedCase = targetCase) => {
     const { call, values } = applyCall(parameters);
     return inAdvisor(`WITH authorized AS MATERIALIZED (
         SELECT 1 FROM identity_journey_test.transition_reminder_authority
         WHERE identity_case_id=:'targetCase'::uuid AND family_id=:'familyId'::uuid
           AND subject_person_id=:'actor'::uuid AND recipient_principal_id=:'principalId'::uuid
           AND purpose='IDENTITY_REMINDER' AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE
-      ) SELECT COALESCE((SELECT (${call})::text FROM authorized),'null');`, { ...values, targetCase });
+      ) SELECT COALESCE((SELECT (${call})::text FROM authorized),'null');`, { ...values, targetCase: authorizedCase });
   };
   const validParameters = { decision: validDecision, episode: validEpisode, revision: validRevision,
     recipientId: recipient.principalId, offsets: [1], jobs: [newReminder] };
@@ -527,4 +527,88 @@ export async function verifyEpisodeWrite({ query, recipient, verifyProfile }) {
 
   console.log("PASS STUDENT→IANG episode transition, dual-case advisor scope, evidence denial, Family timeline, stage cancellation, independent passport/travel/HKIC queues, immutable receipt, idempotent replay and due notice publication");
   console.log("PASS applied decision without fixed expiry, withdrawal removes status claim, no synthetic expiry or renewal reminder, independent document reminders persist");
+
+  // A change of employer may retain the same scheme label while requiring a
+  // distinct reviewed case. Only that case's verified decision ends the old
+  // episode and supplies the new stay date.
+  const employment = {
+    formerCase: id(8700), nextCase: id(8701),
+    formerCasework: id(8702), nextCasework: id(8703),
+    formerAssignment: id(8704), nextAssignment: id(8705),
+    formerEpisode: id(8706), nextEpisode: id(8707),
+    formerRevision: id(8708), nextRevision: id(8709),
+    reviewRevision: id(8710), oldJob: id(8711), nextJob: id(8712),
+    decision: id(8713), evidence: id(8714), version: id(8715), formerEvidence: id(8716),
+    formerStarted: addDays(today, -60), employmentEffective: effective,
+    formerStay: oldExpiry, nextStay: addDays(today, 120), reviewOn: addDays(today, 14),
+  };
+  query(`
+    INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status) VALUES
+      (:'formerCase'::uuid,:'familyId'::uuid,:'actor'::uuid,'ASMTP','UNDER_REVIEW'),
+      (:'nextCase'::uuid,:'familyId'::uuid,:'actor'::uuid,'ASMTP','UNDER_REVIEW');
+    INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,resource_kind,resource_id) VALUES
+      (:'formerCasework'::uuid,:'familyId'::uuid,:'actor'::uuid,'Synthetic former employment','OPEN','IDENTITY_CASE',:'formerCase'::uuid),
+      (:'nextCasework'::uuid,:'familyId'::uuid,:'actor'::uuid,'Synthetic employment change','OPEN','IDENTITY_CASE',:'nextCase'::uuid);
+    INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until) VALUES
+      (:'formerAssignment'::uuid,:'formerCasework'::uuid,:'advisorPerson'::uuid,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour'),
+      (:'nextAssignment'::uuid,:'nextCasework'::uuid,:'advisorPerson'::uuid,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
+    INSERT INTO identity.journey_episodes(episode_id,identity_case_id,started_on,recorded_by)
+      VALUES (:'formerEpisode'::uuid,:'formerCase'::uuid,:'formerStarted'::date,:'principalId'::uuid);
+    INSERT INTO docs.documents(document_id,family_id,subject_person_id,data_class,document_kind,retention_until)
+      VALUES (:'evidence'::uuid,:'familyId'::uuid,:'actor'::uuid,'IDENTITY_SENSITIVE','HK_IDENTITY_TRANSITION_DECISION',clock_timestamp()+interval '1 day'),
+        (:'formerEvidence'::uuid,:'familyId'::uuid,:'actor'::uuid,'IDENTITY_SENSITIVE','HK_ENTRY_PERMIT',clock_timestamp()+interval '1 day');
+    INSERT INTO docs.document_versions(version_id,document_id,version_no,content_sha256,storage_key,size_bytes)
+      VALUES (:'version'::uuid,:'evidence'::uuid,1,repeat('e',64),'synthetic/employment-change-decision',1);
+    INSERT INTO identity.journey_date_revisions(date_revision_id,identity_case_id,episode_id,date_kind,date_basis,
+        target_on,verification,document_id,verified_by,recorded_by) VALUES
+      (:'formerRevision'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,'STAY_EXPIRY','CASE_APPROVAL',
+        :'formerStay'::date,'VERIFIED',:'formerEvidence'::uuid,:'advisorPrincipal'::uuid,:'advisorPrincipal'::uuid),
+      (:'reviewRevision'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,'EMPLOYMENT_REVIEW','INTERNAL',
+        :'reviewOn'::date,'REPORTED',NULL,NULL,:'principalId'::uuid);
+    INSERT INTO identity.journey_station_reminders(reminder_id,identity_case_id,episode_id,date_revision_id,
+        date_kind,target_on,offset_days,recipient_principal_id,state)
+      VALUES (:'oldJob'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,:'reviewRevision'::uuid,
+        'EMPLOYMENT_REVIEW',:'reviewOn'::date,7,:'principalId'::uuid,'PENDING');
+    INSERT INTO identity_journey_test.transition_reminder_authority
+      (identity_case_id,family_id,subject_person_id,recipient_principal_id,purpose,expires_at)
+      VALUES (:'nextCase'::uuid,:'familyId'::uuid,:'actor'::uuid,:'principalId'::uuid,'IDENTITY_REMINDER',clock_timestamp()+interval '1 day');`, {
+    ...recipient, actor, advisorPerson, advisorPrincipal, ...employment,
+  });
+
+  const change = {
+    decision: employment.decision, episode: employment.nextEpisode, revision: employment.nextRevision,
+    recipientId: recipient.principalId, offsets: [30], jobs: [employment.nextJob],
+  };
+  assert.equal(applyWithReminderAuthority(change, employment.nextCase), "null", "the internal employment review is not an official decision");
+  assert.equal(query(`SELECT ended_before IS NULL FROM identity.journey_episodes
+    WHERE episode_id=:'formerEpisode'::uuid;`, employment), "t");
+  query(`
+    INSERT INTO identity.external_facts(fact_id,identity_case_id,fact_kind,source_name,external_reference,observed_at)
+      VALUES (:'decision'::uuid,:'nextCase'::uuid,'DECISION','Synthetic employment change','asmtp-employment-change-approved',clock_timestamp());
+    INSERT INTO identity.journey_transition_attestations
+      (decision_id,prior_episode_id,target_case_id,document_version_id,effective_on,verified_target_on,verified_by)
+      VALUES (:'decision'::uuid,:'formerEpisode'::uuid,:'nextCase'::uuid,:'version'::uuid,
+        :'employmentEffective'::date,:'nextStay'::date,:'advisorPrincipal'::uuid);`, { ...employment, advisorPrincipal });
+  const replacement = applyCall(change);
+  assert.equal(inAdvisor(`SAVEPOINT revoked_assignment;
+    UPDATE casework.advisor_assignments SET revoked_at=clock_timestamp() WHERE assignment_id=:'nextAssignment'::uuid;
+    SELECT (${replacement.call}) IS NULL;
+    ROLLBACK TO SAVEPOINT revoked_assignment;`, { ...replacement.values, nextAssignment: employment.nextAssignment }), "t");
+  assert.equal(applyWithReminderAuthority(change, employment.nextCase), employment.nextEpisode);
+  assert.equal(applyWithReminderAuthority(change, employment.nextCase), employment.nextEpisode);
+
+  const employmentProfile = JSON.parse(inFamily(`SELECT coalesce(identity.read_journey_member_profile(
+    :'actor'::uuid,NULL,ARRAY[:'formerCase'::uuid,:'nextCase'::uuid])::text,'null');`, employment));
+  assert.deepEqual(employmentProfile.episodes.map(({path, endedBefore, milestones}) => {
+    const stay = milestones.find(({kind}) => kind === "STAY_EXPIRY");
+    return [path, endedBefore, stay?.on, stay?.current];
+  }), [
+    ["ASMTP", null, employment.nextStay, true],
+    ["ASMTP", employment.employmentEffective, employment.formerStay, false],
+  ]);
+  assert.ok(employmentProfile.episodes[1].milestones.some(row => row.kind === "EMPLOYMENT_REVIEW" &&
+    row.basis === "INTERNAL" && row.verification === "REPORTED" && !row.current));
+  assert.equal(query(`SELECT string_agg(state,',' ORDER BY reminder_id)
+    FROM identity.journey_station_reminders WHERE reminder_id IN (:'oldJob'::uuid,:'nextJob'::uuid);`, employment), "CANCELED,PENDING");
+  console.log("PASS GATE 9 ASMTP employer change: reported review cannot change stay; target decision and dual case scope preserve history and replace reminders");
 }
