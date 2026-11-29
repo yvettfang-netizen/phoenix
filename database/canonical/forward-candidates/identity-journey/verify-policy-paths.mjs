@@ -242,6 +242,54 @@ export async function verifyIdentityPolicyPaths({ query }) {
       COMMIT;`, { ...values, principal, person, family });
     return JSON.parse(output.split(/\r?\n/).map(line => line.trim()).filter(Boolean).at(-1));
   }
+
+  // Exercise each admitted path through the same Canonical case, immutable
+  // evidence and family projection used for the broader journeys. No fixture
+  // dates are derived from a scheme's advertised duration.
+  for (const [index, path] of ["TTPS_B", "TTPS_C", "QMAS", "ASMTP"].entries()) {
+    const fixtureId = slot => `01910000-0000-7200-8500-${String((index + 1) * 100 + slot).padStart(12, "0")}`;
+    const [family, person, principal, membership, identityCase, episode, document, visaDocument, verified, visaIssued] =
+      Array.from({ length: 10 }, (_, slot) => fixtureId(slot + 1));
+    const expected = `2031-04-${String(12 + index).padStart(2, "0")}`;
+    assert.equal(identityPathways[path].candidateOnly, true);
+    query(`
+      INSERT INTO core.families(family_id,display_name) VALUES (:'family'::uuid,'Synthetic pathway family');
+      INSERT INTO core.people(person_id,display_name) VALUES (:'person'::uuid,'Synthetic pathway subject');
+      INSERT INTO auth.principals(principal_id,person_id,principal_kind,status)
+        VALUES (:'principal'::uuid,:'person'::uuid,'FAMILY','ACTIVE');
+      INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from)
+        VALUES (:'membership'::uuid,:'family'::uuid,:'person'::uuid,'PRIMARY',clock_timestamp()-interval '1 day');
+      INSERT INTO identity.cases(identity_case_id,family_id,subject_person_id,case_kind,status)
+        VALUES (:'identityCase'::uuid,:'family'::uuid,:'person'::uuid,:'path','UNDER_REVIEW');
+      INSERT INTO identity.journey_episodes(episode_id,identity_case_id,started_on,recorded_by)
+        VALUES (:'episode'::uuid,:'identityCase'::uuid,DATE '2024-04-01',:'principal'::uuid);
+      INSERT INTO docs.documents(document_id,family_id,subject_person_id,data_class,document_kind,retention_until)
+        VALUES (:'document'::uuid,:'family'::uuid,:'person'::uuid,'IDENTITY_SENSITIVE','SYNTHETIC_PATH_APPROVAL',clock_timestamp()+interval '1 day'),
+               (:'visaDocument'::uuid,:'family'::uuid,:'person'::uuid,'IDENTITY_SENSITIVE','SYNTHETIC_ENTRY_PERMIT',clock_timestamp()+interval '1 day');
+      INSERT INTO identity.journey_date_revisions(date_revision_id,identity_case_id,episode_id,date_kind,date_basis,
+          target_on,verification,document_id,verified_by,recorded_by)
+        VALUES (:'verified'::uuid,:'identityCase'::uuid,:'episode'::uuid,'STAY_EXPIRY','CASE_APPROVAL',
+          :'expected'::date,'VERIFIED',:'document'::uuid,:'principal'::uuid,:'principal'::uuid),
+        (:'visaIssued'::uuid,:'identityCase'::uuid,:'episode'::uuid,'VISA_ISSUED','CASE_APPROVAL',
+          DATE '2024-03-02','VERIFIED',:'visaDocument'::uuid,:'principal'::uuid,:'principal'::uuid);
+    `, { family, person, principal, membership, identityCase, episode, document, visaDocument, verified, visaIssued, expected, path });
+    const readCase = `SELECT coalesce(identity.read_journey_member_profile(
+      :'subject'::uuid,NULL,ARRAY[:'identityCase'::uuid]),'null'::jsonb);`;
+    const readSelf = () => inFamily({ principal, person, family }, readCase, { subject: person, identityCase });
+    const self = readSelf();
+    assert.equal(self.episodes.length, 1, path);
+    assert.equal(self.episodes[0].path, path);
+    const approvedStay = { kind: "STAY_EXPIRY", basis: "CASE_APPROVAL", on: expected, verification: "VERIFIED", current: true };
+    assert.deepEqual(self.episodes[0].milestones, [approvedStay,
+      { kind: "VISA_ISSUED", basis: "CASE_APPROVAL", on: "2024-03-02", verification: "VERIFIED", current: true },
+    ], `${path}: the case supplies the two independent verified dates`);
+    query(`UPDATE docs.documents SET withdrawn_at=clock_timestamp() WHERE document_id=:'visaDocument'::uuid;`, { visaDocument });
+    assert.deepEqual(readSelf().episodes[0].milestones, [approvedStay], `${path}: withdrawn evidence is hidden without changing the permitted stay`);
+    assert.equal(inFamily({ principal: investorPrincipal, person: investorPerson, family: investorFamily },
+      readCase, { subject: person, identityCase }), null, `${path}: cross-family access must fail`);
+  }
+  console.log("PASS GATE 9 TTPS B/C, QMAS and ASMTP separate Canonical cases, verified dates, withdrawn evidence and cross-family denial");
+
   const investorContext = { principal: investorPrincipal, person: investorPerson, family: investorFamily };
   const investorProfile = inFamily(investorContext, `SELECT identity.read_journey_member_profile(
     :'person'::uuid,NULL,ARRAY[:'newCase'::uuid,:'legacyCase'::uuid]);`, { newCase, legacyCase });

@@ -2,7 +2,7 @@
 
 ## Review baseline
 
-- Family identity and reminder candidates: #120 at `29f3a1b4f8c5bfe1888522582d3967ca41571b74`.
+- Family identity and reminder candidates: #120 at `6f4ab35fb8ce1ade4bfc183588c88a3fba0fdac1`. The update adds self-service employment review for supported ASMTP and GEP cases, and archives the connected synthetic renewal and Founder scope evidence on PG16 and PG17.
 - Family login and authorization regression: #106 at `2a869990dad0053c730bb99ac8558c17f5d2bc05`.
 - Academic Studio, ASKWISE, and P1 read-only Workbench: #111 at `8f1364a4121b074ebf1af5659f50ed9c81a2d187`.
 - Same-case CRM verification: #119 at `fd0e1090253a1e2e36f156e7b0e6085cd165ad6d`, stacked on #74 at `aabf55a200c53d36b4928eef3f933c0f2273849d`.
@@ -23,7 +23,7 @@ The independent application routes retain their backing Canonical APIs. The sign
 
 ## Review and rollout gates
 
-- In CI, `family-os-v3-bilingual-browser` records review layout and route-scope checks against the built Worker. The separate PG16/17 and synthetic Chromium jobs exercise the authorized candidate flows. These environments contain synthetic fixtures.
-- Actual #107/#115 Core identity sessions, lawful IDENTITY test scope, Founder organization authority, private Ops commercial source and reminders remain independent preconditions of real joint acceptance. The existing EDUCATION synthetic approval remains in force within its documented scope.
+- In CI, `family-os-v3-bilingual-browser` records review layout and route-scope checks against the built Worker. PG16/17 identity jobs archive `identity-renewal-lineage-pg16` and `identity-renewal-lineage-pg17` against the exact source under test. These artifacts describe one connected case in each isolated synthetic database.
+- [Founder approved](https://github.com/yvettfang-netizen/phoenix/issues/115#issuecomment-7250303707) synthetic IDENTITY testing, in-app reminders, minimal Founder organization and Agent scope, and read-only non-production Operations verification. EDUCATION keeps its existing approval. [The latest environment receipt](https://github.com/yvettfang-netizen/phoenix/issues/115#issuecomment-7250417521) verifies the running #74 build and ledger. For joint acceptance of #122, #107/#115 still need the actual runtime binding, independent trusted family and staff sessions, Operations source and reminder receipts, and issued Founder/Agent scope.
 - Meta #6 references a separate Sites source. The Windows workerd crash stays open. Reproduce the rebuilt V70 source in a Linux runner that already has authorization to read that source and locked dependencies before marking native Meta PASS.
 - Prepare rollback around the verified deployed artifacts, website Sites V31 and Meta Sites V70. Preserve their archive and runtime binding fingerprints. Keep real sessions, schedules and provisioned scopes unchanged until the corresponding private acceptance and independent release approval. Verify compatibility with the frozen ledger and replay of revocations before any application rollback.

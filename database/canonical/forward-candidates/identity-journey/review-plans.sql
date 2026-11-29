@@ -10,16 +10,16 @@ END
 $guard$;
 
 ALTER TABLE identity.journey_date_revisions
-  ADD CHECK (date_kind NOT IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION') OR (
+  ADD CHECK (date_kind NOT IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION','EMPLOYMENT_REVIEW') OR (
     date_basis='INTERNAL' AND verification='REPORTED' AND official_fact_id IS NULL AND document_id IS NULL
   ));
 CREATE TRIGGER journey_review_plan_update_immutable BEFORE UPDATE ON identity.journey_date_revisions
   FOR EACH ROW WHEN (
-    OLD.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION')
-    OR NEW.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION')
+    OLD.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION','EMPLOYMENT_REVIEW')
+    OR NEW.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION','EMPLOYMENT_REVIEW')
   ) EXECUTE FUNCTION identity.reject_journey_evidence_rewrite();
 CREATE TRIGGER journey_review_plan_delete_immutable BEFORE DELETE ON identity.journey_date_revisions
-  FOR EACH ROW WHEN (OLD.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION'))
+  FOR EACH ROW WHEN (OLD.date_kind IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION','EMPLOYMENT_REVIEW'))
   EXECUTE FUNCTION identity.reject_journey_evidence_rewrite();
 
 -- The trusted adapter must bind a live session and hold a case-bound
@@ -40,7 +40,7 @@ DECLARE
 BEGIN
   IF auth.current_channel() IS DISTINCT FROM 'FAMILY' OR auth.write_context_is_live() IS NOT TRUE
     OR core.is_uuid_v7(p_revision) IS NOT TRUE OR p_kind IS NULL
-    OR p_kind NOT IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION')
+    OR p_kind NOT IN ('INVESTMENT_REVIEW','PERMANENT_RESIDENCE_PREPARATION','EMPLOYMENT_REVIEW')
     OR p_target IS NULL OR p_target NOT BETWEEN DATE '1900-01-01' AND DATE '9999-12-31'
     OR p_offsets IS NULL OR p_job_ids IS NULL
     OR coalesce(array_ndims(p_offsets),1) <> 1 OR coalesce(array_ndims(p_job_ids),1) <> 1
@@ -58,6 +58,7 @@ BEGIN
       AND c.subject_person_id=auth.current_actor_person_id() AND c.status <> 'CLOSED'
       AND e.ended_before IS NULL AND e.started_on <= (clock_timestamp() AT TIME ZONE 'Asia/Hong_Kong')::date
       AND (p_kind <> 'INVESTMENT_REVIEW' OR c.case_kind IN ('NEW_CIES','LEGACY_CIES'))
+      AND (p_kind <> 'EMPLOYMENT_REVIEW' OR c.case_kind IN ('ASMTP','GEP'))
     FOR UPDATE OF e;
   IF NOT FOUND OR auth.write_context_is_live() IS NOT TRUE THEN RETURN NULL; END IF;
 

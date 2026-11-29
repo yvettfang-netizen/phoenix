@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hkCivilDate } from "@/lib/identity-journey";
+import { isIdentityInternalOnlyMilestoneKind } from "@/lib/identity-journey-profile-contract";
 import {
   identityReviewPlanningPath,
   identityReviewPlanOffsets,
@@ -13,11 +14,6 @@ import { identityPathways } from "@/lib/identity-journey-policy";
 type Locale = "zh" | "en";
 type LoadState = "loading" | "ready" | "empty" | "denied" | "unavailable" | "stale";
 type Notice = "saved" | "stale" | "transport" | null;
-
-const allowedKinds = new Set<IdentityReviewPlanOption["kind"]>([
-  "INVESTMENT_REVIEW",
-  "PERMANENT_RESIDENCE_PREPARATION",
-]);
 
 function text(locale: Locale, zh: string, en: string) {
   return locale === "en" ? en : zh;
@@ -37,7 +33,7 @@ function validOffset(value: unknown): value is IdentityReviewPlanOffset {
 
 function parseOption(value: unknown): IdentityReviewPlanOption | null {
   if (!isRecord(value) || typeof value.ref !== "string" || !value.ref
-    || !allowedKinds.has(value.kind as IdentityReviewPlanOption["kind"])
+    || typeof value.kind !== "string" || !isIdentityInternalOnlyMilestoneKind(value.kind)
     || (value.path !== null && typeof value.path !== "string")
     || !validDate(value.startedOn)
     || (value.currentOn !== null && !validDate(value.currentOn))
@@ -46,7 +42,7 @@ function parseOption(value: unknown): IdentityReviewPlanOption | null {
   if (offsets.length !== value.offsets.length) return null;
   return {
     ref: value.ref,
-    kind: value.kind as IdentityReviewPlanOption["kind"],
+    kind: value.kind,
     path: value.path as string | null,
     startedOn: value.startedOn,
     currentOn: value.currentOn as string | null,
@@ -64,6 +60,7 @@ function randomRequestRef() {
 }
 
 function kindLabel(kind: IdentityReviewPlanOption["kind"], locale: Locale) {
+  if (kind === "EMPLOYMENT_REVIEW") return text(locale, "雇佣条件复核", "Employment review");
   return kind === "INVESTMENT_REVIEW"
     ? text(locale, "投资相关资料复核", "Investment-related review")
     : text(locale, "永久居民相关资料准备", "Permanent residence preparation");

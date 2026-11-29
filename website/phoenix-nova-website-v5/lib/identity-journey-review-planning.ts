@@ -55,6 +55,7 @@ function privateOptions(input: unknown): { options: IdentityReviewPlanOption[] }
       if (typeof ref !== "string" || !planRefPattern.test(ref) || seen.has(ref) ||
         typeof kind !== "string" || !isIdentityInternalOnlyMilestoneKind(kind) ||
         (kind === "INVESTMENT_REVIEW" && safePath !== "NEW_CIES" && safePath !== "LEGACY_CIES") ||
+        (kind === "EMPLOYMENT_REVIEW" && safePath !== "ASMTP" && safePath !== "GEP") ||
         !isIdentityCivilDate(startedOn) || (currentOn !== null && !isIdentityCivilDate(currentOn)) ||
         acceptedOffsets === null) throw new Error("Invalid review plan");
       seen.add(ref);
