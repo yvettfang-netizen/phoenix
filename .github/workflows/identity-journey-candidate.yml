@@ -68,7 +68,15 @@ jobs:
       - run: bash database/canonical/forward-candidates/identity-journey/verify.sh '${{ matrix.pg }}'
         env:
           IDENTITY_BROWSER_EVIDENCE_DIR: ${{ matrix.pg == '17' && format('{0}/identity-inbox-evidence', runner.temp) || '' }}
+          IDENTITY_LINEAGE_EVIDENCE_DIR: ${{ runner.temp }}/identity-renewal-lineage
+          IDENTITY_LINEAGE_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
           PLAYWRIGHT_MODULE: ${{ matrix.pg == '17' && format('{0}/identity-journey-browser/node_modules/playwright', runner.temp) || '' }}
+      - name: Upload connected synthetic renewal lineage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: identity-renewal-lineage-pg${{ matrix.pg }}
+          path: ${{ runner.temp }}/identity-renewal-lineage/renewal-lineage.json
+          if-no-files-found: error
       - name: Save synthetic inbox desktop and mobile evidence
         if: matrix.pg == '17' && always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

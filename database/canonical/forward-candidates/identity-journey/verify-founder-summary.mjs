@@ -268,6 +268,8 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
   let hasData = true;
   let badProvider = false;
   let useOtherCase = false;
+  let excludeRenewedCase = false;
+  let lastPreparedRequestId;
   const audits = [];
   const provider = {
     async bind() {
@@ -275,15 +277,19 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
       return {
         ...approved,
         async assertCurrent() { return !revoked; },
-        async recordAudit(_, phase) { audits.push(phase); },
+        async recordAudit(requestId, phase) {
+          audits.push(phase);
+          if (phase === "PREPARED") lastPreparedRequestId = requestId;
+        },
         async readAggregates(k) {
           const consultations = useOtherCase ? consultationAllowlist.map(entry => entry.lead_event_id === firstConsultation.event
             ? { ...entry, case_id: otherCase } : entry) : consultationAllowlist;
           const data = JSON.parse(query(`SELECT identity.founder_renewal_metrics(:'organization'::uuid,
             ARRAY(SELECT case_id FROM identity_journey_test.founder_case_scope
-              WHERE organization_id=:'organization'::uuid AND :'hasData'::boolean),
+              WHERE organization_id=:'organization'::uuid AND :'hasData'::boolean
+                AND (NOT :'excludeRenewedCase'::boolean OR case_id<>:'renewedCase'::uuid)),
             :'consultations'::jsonb, :'projects'::jsonb, :'k'::integer);`,
-          { organization, hasData, k, consultations: JSON.stringify(consultations),
+          { organization, hasData, excludeRenewedCase, renewedCase: recipient.caseId, k, consultations: JSON.stringify(consultations),
             projects: JSON.stringify(founderProjectAllowlist()) }));
           if (badProvider) data.metrics.verifiedRenewalDates = 1;
           return { ...data, internalCaseIds: [recipient.caseId], leadIds: [crmFixture.lead] };
@@ -321,6 +327,17 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
     renewalServicesCompleted: null, verifiedRenewalDates: null, serviceExceptions: null,
   });
   assert.deepEqual(audits, ["ATTEMPT", "PREPARED"]);
+  const requestId = lastPreparedRequestId;
+  assert.match(requestId, /^[0-9a-f-]{36}$/);
+  excludeRenewedCase = true;
+  const withoutRenewedCase = await read();
+  assert.equal(withoutRenewedCase.status, 200);
+  const { metrics: withoutRenewedMetrics } = await withoutRenewedCase.json();
+  assert.equal(withoutRenewedMetrics.dueWithin90Days, null);
+  assert.equal(withoutRenewedMetrics.renewalServicesInProgress, null);
+  assert.equal(withoutRenewedMetrics.authorizedRenewalConsultations, data.metrics.authorizedRenewalConsultations,
+    "the withdrawn consultation must not contribute a current lead");
+  excludeRenewedCase = false;
   includeHealthMixed = false;
   const withoutMixedDomain = await read();
   assert.equal(withoutMixedDomain.status, 200);
@@ -377,4 +394,7 @@ export async function verifyFounderSummary({ query, recipient, crmFixture }) {
       'phoenix_identity_journey_crm_read','phoenix_identity_journey_crm_conversion'
     ]::name[]) role_name;`), "t");
   console.log("PASS scoped Founder summary: renewal consent, exact case and project, active/completed/exception counts, HEALTH exclusion and small household suppression");
+  return { requestId, matchedCaseId: recipient.caseId, aggregateScopeCheck: "PASS",
+    dueWithin90Days: data.metrics.dueWithin90Days, renewalServicesInProgress: data.metrics.renewalServicesInProgress,
+    verifiedRenewalDates: data.metrics.verifiedRenewalDates };
 }

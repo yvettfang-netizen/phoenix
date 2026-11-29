@@ -21,6 +21,7 @@ import { verifyReviewPlanningHttp } from "./verify-review-planning-http.mjs";
 import { verifyOfficialTravel } from "./verify-official-travel.mjs";
 import { verifyIdentityMemberProfile } from "./verify-member-profile.mjs";
 import { verifyRenewalRecovery } from "./verify-recovery.mjs";
+import { verifyRenewalLineage } from "./verify-renewal-lineage.mjs";
 
 const container = process.argv[2];
 assert.match(container ?? "", /^[0-9a-f]{64}$/);
@@ -412,6 +413,8 @@ const timeline = await verifyTimeline({
     assert.equal(beforeAuthorization.deferred, 1);
     verifyReceipt(0, nextNotice);
     setRenewalNoticeAuthorization(true);
+    const authorization = activeStationAuthorizationId;
+    assert.match(authorization, /^[0-9a-f-]{36}$/);
     query(`UPDATE identity.journey_station_reminders SET retry_not_before = clock_timestamp() - interval '1 second'
       WHERE reminder_id = :'nextNotice'::uuid AND date_revision_id = :'nextRevision'::uuid AND state = 'RETRY';`,
     { ...recipient, nextNotice, nextRevision });
@@ -434,7 +437,8 @@ const timeline = await verifyTimeline({
     }
     assert.equal((await get()).status, 403);
     console.log("PASS same renewal through authorized Worker, next-cycle Family inbox and first-read receipt");
-    await verifyFounderSummary({ query, recipient, crmFixture });
+    const founder = await verifyFounderSummary({ query, recipient, crmFixture });
+    await verifyRenewalLineage({ query, recipient, crmFixture, nextNotice, nextRevision, authorization, founder });
   },
 });
 await verifyResidence({ query, recipient, authConfig, browser: residenceBrowser });
