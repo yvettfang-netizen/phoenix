@@ -562,18 +562,22 @@ export async function verifyEpisodeWrite({ query, recipient, verifyProfile }) {
     INSERT INTO identity.journey_date_revisions(date_revision_id,identity_case_id,episode_id,date_kind,date_basis,
         target_on,verification,document_id,verified_by,recorded_by) VALUES
       (:'formerRevision'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,'STAY_EXPIRY','CASE_APPROVAL',
-        :'formerStay'::date,'VERIFIED',:'formerEvidence'::uuid,:'advisorPrincipal'::uuid,:'advisorPrincipal'::uuid),
-      (:'reviewRevision'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,'EMPLOYMENT_REVIEW','INTERNAL',
-        :'reviewOn'::date,'REPORTED',NULL,NULL,:'principalId'::uuid);
-    INSERT INTO identity.journey_station_reminders(reminder_id,identity_case_id,episode_id,date_revision_id,
-        date_kind,target_on,offset_days,recipient_principal_id,state)
-      VALUES (:'oldJob'::uuid,:'formerCase'::uuid,:'formerEpisode'::uuid,:'reviewRevision'::uuid,
-        'EMPLOYMENT_REVIEW',:'reviewOn'::date,7,:'principalId'::uuid,'PENDING');
+        :'formerStay'::date,'VERIFIED',:'formerEvidence'::uuid,:'advisorPrincipal'::uuid,:'advisorPrincipal'::uuid);
     INSERT INTO identity_journey_test.transition_reminder_authority
       (identity_case_id,family_id,subject_person_id,recipient_principal_id,purpose,expires_at)
       VALUES (:'nextCase'::uuid,:'familyId'::uuid,:'actor'::uuid,:'principalId'::uuid,'IDENTITY_REMINDER',clock_timestamp()+interval '1 day');`, {
     ...recipient, actor, advisorPerson, advisorPrincipal, ...employment,
   });
+
+  const saveEmploymentPlan = `SELECT coalesce(identity.save_journey_review_plan(
+    :'planCase'::uuid,:'planEpisode'::uuid,:'reviewRevision'::uuid,NULL,'EMPLOYMENT_REVIEW',
+    :'reviewOn'::date,ARRAY[7]::smallint[],ARRAY[:'oldJob'::uuid])::text,'null');`;
+  assert.equal(inFamily(saveEmploymentPlan, { ...employment, planCase: targetCase, planEpisode: validEpisode }), "null",
+    "an IANG case does not accept an employment-review plan");
+  const selfPlan = { ...employment, planCase: employment.formerCase, planEpisode: employment.formerEpisode };
+  assert.equal(inAdvisor(saveEmploymentPlan, selfPlan), "null", "an adviser cannot submit a self planning date");
+  assert.equal(inFamily(saveEmploymentPlan, selfPlan), employment.reviewRevision);
+  assert.equal(inFamily(saveEmploymentPlan, selfPlan), employment.reviewRevision);
 
   const change = {
     decision: employment.decision, episode: employment.nextEpisode, revision: employment.nextRevision,
@@ -610,5 +614,6 @@ export async function verifyEpisodeWrite({ query, recipient, verifyProfile }) {
     row.basis === "INTERNAL" && row.verification === "REPORTED" && !row.current));
   assert.equal(query(`SELECT string_agg(state,',' ORDER BY reminder_id)
     FROM identity.journey_station_reminders WHERE reminder_id IN (:'oldJob'::uuid,:'nextJob'::uuid);`, employment), "CANCELED,PENDING");
+  assert.equal(inFamily(saveEmploymentPlan, selfPlan), "null", "closed employment stages cannot accept plans");
   console.log("PASS GATE 9 ASMTP employer change: reported review cannot change stay; target decision and dual case scope preserve history and replace reminders");
 }

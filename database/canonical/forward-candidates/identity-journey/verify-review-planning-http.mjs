@@ -349,6 +349,17 @@ export async function verifyReviewPlanningHttp({ query, recipient, authConfig, b
   assert.deepEqual(publicList.options[0].offsets, [1]);
   assert.equal(publicList.options[0].ref, initialPlanRef);
   assert.equal(publicList.options[0].currentOn, initialOn);
+  for (const [path, expectedStatus] of [["ASMTP", 200], ["GEP", 200], ["IANG", 503]]) {
+    const employmentOption = { ...publicList.options[0], kind: "EMPLOYMENT_REVIEW", path };
+    const provider = { async resolveSelf() {
+      return { async assertCurrent() { return true; }, async listAuthorized() { return [employmentOption]; } };
+    } };
+    const response = await planningRequest(listBody(), { env: {
+      ...planningEnv, FAMILY_IDENTITY_REVIEW_PLANNING_PROVIDER: provider,
+    } });
+    assert.equal(response.status, expectedStatus, path);
+    if (response.ok) assert.deepEqual((await json(response)).options, [employmentOption]);
+  }
   const serializedList = JSON.stringify(publicList);
   for (const internalId of [journeyCase, episode, currentRevision, id(8502), id(8510), apiRevision,
     browserRevision, recipient.familyId]) {

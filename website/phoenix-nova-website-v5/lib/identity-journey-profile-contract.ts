@@ -39,7 +39,7 @@ export function parseIdentitySponsorship(
 }
 
 export const identityInternalOnlyMilestoneKinds = [
-  "INVESTMENT_REVIEW", "PERMANENT_RESIDENCE_PREPARATION",
+  "INVESTMENT_REVIEW", "PERMANENT_RESIDENCE_PREPARATION", "EMPLOYMENT_REVIEW",
 ] as const;
 export type IdentityInternalOnlyMilestoneKind = typeof identityInternalOnlyMilestoneKinds[number];
 
