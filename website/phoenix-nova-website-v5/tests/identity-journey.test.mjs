@@ -219,3 +219,16 @@ test("verified sources do not finalize professional review or terminate transiti
   assert.match(legacy.historicalScopeZh, /过渡/);
   assert.ok(Object.values(identityPolicyRules).every(rule => rule.professionalReviewState === "PENDING"));
 });
+
+test("ASMTP employment-change guidance keeps notification separate from prior approval", () => {
+  const change = identityPolicyRules["IDP-ASMTP-EMPLOYMENT-CHANGE"];
+  assert.ok(identityPathways.ASMTP.policyRuleIds.includes(change.ruleId));
+  assert.ok(!identityPathways.ASMTP_TP.policyRuleIds.includes(change.ruleId));
+  assert.match(change.conditionsZh[0], /先获入境处批准/);
+  assert.match(change.conditionsZh[1], /已获批仅受逗留期限限制.*通知/);
+  assert.equal(change.officialSourceRevisionDate, "2026-03-01");
+  assert.equal(change.effectiveFrom, null);
+  assert.equal(change.effectiveTo, null);
+  assert.equal(change.professionalReviewState, "PENDING");
+  assert.equal(change.automationGuardrail, "NO_AUTOMATIC_DECISION");
+});

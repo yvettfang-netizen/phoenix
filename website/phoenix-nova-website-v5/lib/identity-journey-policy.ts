@@ -19,6 +19,7 @@ export const identityPolicySources = {
   qmas:
     "https://www.immd.gov.hk/eng/services/visas/quality_migrant_admission_scheme.html",
   asmtp: "https://www.immd.gov.hk/eng/services/visas/ASMTP.html",
+  asmtpFaq: "https://www.immd.gov.hk/eng/faq/admission-scheme-mainland-talents-professionals.html",
   gep: "https://www.immd.gov.hk/eng/services/visas/GEP.html",
   student: "https://www.immd.gov.hk/eng/services/visas/study.html",
   studentGuidebook: "https://www.immd.gov.hk/pdforms/ID%28E%29996.pdf",
@@ -134,8 +135,8 @@ export const identityPathways = {
     labelEn: "Admission Scheme for Mainland Talents and Professionals",
     category: "admission",
     candidateOnly: true,
-    policyRuleIds: ["IDP-ASMTP", reminderGuardRule],
-    sourceUrls: [identityPolicySources.asmtp],
+    policyRuleIds: ["IDP-ASMTP", "IDP-ASMTP-EMPLOYMENT-CHANGE", reminderGuardRule],
+    sourceUrls: [identityPolicySources.asmtp, identityPolicySources.asmtpFaq],
   },
   GEP: {
     key: "GEP",
@@ -311,7 +312,7 @@ export type IdentityPolicyProfessionalReviewState =
 
 /** Stable schema version for this candidate registry (not an official policy version). */
 export const IDENTITY_POLICY_REGISTRY_VERSION =
-  "identity-policy-registry-v1.1.0" as const;
+  "identity-policy-registry-v1.2.0" as const;
 
 export type IdentityPolicyRule = Readonly<{
   ruleId: string;
@@ -330,7 +331,7 @@ export type IdentityPolicyRule = Readonly<{
   reviewedState: IdentityPolicyReviewedState;
   /** Source review is not professional/legal approval. */
   professionalReviewState: IdentityPolicyProfessionalReviewState;
-  sourceCheckedOn: typeof IDENTITY_POLICY_AS_OF;
+  sourceCheckedOn: string;
   effectiveFrom: string | null;
   effectiveTo: string | null;
   conditionsZh: readonly string[];
@@ -434,6 +435,34 @@ export const identityPolicyRules = {
     conditionsEn: ["Entry and extension conditions must be taken from the current ImmD page and the case documents."],
     humanReviewConditionZh: caseReviewZh,
     humanReviewConditionEn: caseReviewEn,
+    automationGuardrail: "NO_AUTOMATIC_DECISION",
+  }),
+  "IDP-ASMTP-EMPLOYMENT-CHANGE": rule({
+    ruleId: "IDP-ASMTP-EMPLOYMENT-CHANGE",
+    titleZh: "专才转换工作：核对获批逗留条件",
+    titleEn: "ASMTP change of employment: review granted conditions",
+    pathwayKeys: ["ASMTP"],
+    sourceUrls: [identityPolicySources.asmtp, identityPolicySources.asmtpFaq],
+    sourceVerified: true,
+    reviewedState: "OFFICIAL_SOURCE_REVIEWED",
+    sourceCheckedOn: "2026-11-29",
+    officialSourceRevisionDate: "2026-03-01",
+    effectiveFrom: null,
+    effectiveTo: null,
+    conditionsZh: [
+      "逗留条件限制工作范围时，转换工作须先获入境处批准。",
+      "已获批仅受逗留期限限制的顶尖专业人士，可在获准逗留期间通过入境处网上系统通知转职。",
+      "家序雇佣复核日期仅用于内部安排。逗留期限以经核验的个案文件为准。",
+    ],
+    conditionsEn: [
+      "Where the conditions of stay restrict employment, obtain ImmD approval before changing jobs.",
+      "Top-tier professionals already granted time-limited stay without other conditions notify ImmD online if they change jobs during that permitted stay.",
+      "The Family OS employment review date is for planning. The limit of stay comes from verified case evidence.",
+    ],
+    historicalScopeZh: "FAQ 页面的更新日期不代表政策生效日。历史个案须核对当时的获批条件和适用政策。",
+    historicalScopeEn: "The FAQ's revision date does not establish the policy's effective date. Verify the granted conditions and policy version for historical cases.",
+    humanReviewConditionZh: "由具权人员核对实际获批逗留条件，并分别核验转职批准决定或通知证据。不得根据薪资、服务年限或内部提醒推定个案已获顶尖资格或新期限。",
+    humanReviewConditionEn: "An authorized reviewer checks the granted conditions and verifies the approval decision or notification evidence as applicable. Do not infer top-tier status or a new limit of stay from salary, time in employment or an internal reminder.",
     automationGuardrail: "NO_AUTOMATIC_DECISION",
   }),
   "IDP-GEP": rule({
