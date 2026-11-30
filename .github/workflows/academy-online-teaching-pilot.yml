@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   synthetic-teaching:
+    name: Synthetic teaching PG${{ matrix.pg }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:

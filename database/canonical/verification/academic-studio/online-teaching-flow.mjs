@@ -34,7 +34,7 @@ async function loadRuntime() {
 
 /** Exercise the private Academy HTTP adapter with real Core/Canonical queries.
  * The session source here is a synthetic fixture, not an IdP or UI test. */
-export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, refs}) {
+export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, refs, revokeTeacher, revokeGuardian}) {
   const {suggestFeedback,readFamilyLearning} = await loadRuntime();
   const screenshots = await prepareTeachingScreenshots();
   const server = createServer((req, res) => { void handle(req, res); });
@@ -179,6 +179,17 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.equal(familyProjection.students[0]?.courses[0]?.feedback?.summary,summary);
     assert(!JSON.stringify(familyProjection).includes(request.answer.response));
     await screenshots?.capture({origin,tokens,slotId:slot.id,summary});
+    await revokeTeacher();
+    await call('student','/lessons/join?id='+slot.id,403);
+    assert.deepEqual((await call('student','/lessons/student-calendar?'+calendar,200)).lessons,[]);
+    await call('teacher','/attempts/detail?attemptId='+attempt.attemptId,403);
+    await revokeGuardian();
+    await call('guardian',summaryRoute,403);
+    const revokedProjection = await fetch(origin+'/api/family-learning',{
+      headers:{cookie:'academy_fixture='+tokens.guardian},
+    });
+    assert.equal(revokedProjection.status,403);
+    assert(!(await revokedProjection.text()).includes(summary));
     sessions.delete(tokens.guardian);
     await call('guardian',summaryRoute,401);
     console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');

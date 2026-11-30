@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -58,7 +58,14 @@ export async function openNativeFixture({bin, root, version, password}) {
   const start=(directory=data)=>{
     assert.equal(started,false);
     activeData=checkedDirectory(directory);
-    control('-l',path.join(owned,'postgres.log'),'-o','-h 127.0.0.1 -p '+port,'start');
+    const log=path.join(owned,'postgres.log');
+    try {
+      control('-l',log,'-o','-h 127.0.0.1 -p '+port,'start');
+    } catch (error) {
+      const startup=existsSync(log) ? readFileSync(log,'utf8').split(/\r?\n/)
+        .filter(line=>/\bFATAL:/.test(line)).slice(-1)[0]?.replaceAll(password,'[REDACTED]') : '';
+      throw new Error(startup ? 'Disposable PostgreSQL startup failed: '+startup : String(error),{cause:error});
+    }
     started=true;
   };
   const stop=()=>{
@@ -72,6 +79,7 @@ export async function openNativeFixture({bin, root, version, password}) {
     const target=path.join(owned,label);
     assert(!existsSync(target));
     cpSync(checkedDirectory(activeData),target,{recursive:true,errorOnExist:true,force:false});
+    if(process.platform!=='win32') chmodSync(checkedDirectory(target),0o700);
     return target;
   };
   const sql=(input,allowFailure=false,database='phoenix_canonical_dev')=>

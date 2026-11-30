@@ -108,7 +108,12 @@ try {
   const evidence = await verifyOnlineTeachingFlow({appPool,binderPool,actors:{
     teacher:actor(11,1,'STAFF'),student:actor(12,2,'STUDENT'),
     guardian:actor(13,3,'FAMILY',id(100)),otherStudent:actor(14,4,'STUDENT'),
-  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55)}});
+  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55)},
+    revokeTeacher: () => query(`UPDATE learning.teacher_assignment SET status='REVOKED',revoked_at=clock_timestamp()
+      WHERE assignment_id='${id(54)}';`),
+    revokeGuardian: () => query(`UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp()
+      WHERE consent_id='${id(42)}';`),
+  });
 
   await Promise.all([appPool.end(),binderPool.end()]);
   appPool=binderPool=undefined;

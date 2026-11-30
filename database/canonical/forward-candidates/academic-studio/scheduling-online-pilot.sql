@@ -588,6 +588,14 @@ BEGIN
     AND st.person_id=auth.current_actor_person_id()
     AND learning.can_read_sensitive(sp.family_id,sp.student_person_id,s.class_id)
     AND EXISTS (
+      SELECT 1 FROM learning.teacher_assignment a
+      JOIN learning.teacher t ON t.teacher_person_id=a.teacher_person_id AND t.status='ACTIVE'
+      WHERE a.class_id=s.class_id AND a.teacher_person_id=s.teacher_person_id
+        AND a.role='LEAD' AND a.status='ACTIVE' AND a.revoked_at IS NULL
+        AND a.valid_from<=clock_timestamp() AND a.valid_until>clock_timestamp()
+        AND a.valid_from<=s.starts_at AND a.valid_until>=s.ends_at
+    )
+    AND EXISTS (
       SELECT 1 FROM core.family_memberships sm
       WHERE sm.family_id=sp.family_id
         AND sm.person_id=sp.student_person_id
