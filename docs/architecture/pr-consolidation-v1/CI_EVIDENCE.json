@@ -1,0 +1,28 @@
+{
+  "snapshotDate": "2026-12-01",
+  "repository": "yvettfang-netizen/phoenix",
+  "documentationBranchBase": "aabf55a200c53d36b4928eef3f933c0f2273849d",
+  "documentationBranch": "codex/pr-consolidation-v1",
+  "candidateHeads": {
+    "57": "fb2f49cdc55ba57ec43e5c08ab561ee7bbe0f683",
+    "58": "a0123c7f39292274962b72b73c06828b85770599",
+    "60": "f37db4e39d2b5018a45098f440ed27dbd6c694f7 (PR body fixed SHA is stale; current metadata must be rechecked)",
+    "74": "aabf55a200c53d36b4928eef3f933c0f2273849d",
+    "113": "177e64ca2026a881b95f2076b835ecdc47c8616b",
+    "114": "58a3e750cff7a24195852f32c0e35c799c532073",
+    "118": "8e691bc50d4d8a413f2b5150164e25270cc6d7a1",
+    "122": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "125": "68e620fc0d27072264ec96dedbdef34feba11c9e"
+  },
+  "checks": {
+    "74": {"reportedInPRBody": "30/30 at a prior candidate SHA; review still HOLD", "currentStatusAPI": "No status rows returned; Actions checks not independently enumerated", "decision": "NOT VERIFIED FOR CURRENT HEAD"},
+    "122": {"reportedInPRBody": "32/32 at ec3eb247", "currentStatusAPI": "No status rows returned; Actions checks not independently enumerated", "decision": "NOT VERIFIED FOR SYNCHRONIZED HEAD"},
+    "57": {"reportedInPRBody": "local/browser/PG evidence, plus local full-site failures", "decision": "historical evidence only"},
+    "58": {"reportedInPRBody": "20/20 at a0123c7; 10 recovery scenarios HOLD", "decision": "exact head reported; combined target not verified"},
+    "60": {"reportedInPRBody": "24/24 at historical f37db4e; real activation HOLD", "decision": "exact current metadata/head CI must be fetched"},
+    "113": {"reportedInPRBody": "isolated PG16 checks; no exact combined #74 CI", "decision": "not integrated"},
+    "114": {"reportedInPRBody": "source tests added; runtime/browser not claimed", "decision": "not verified"},
+    "118": {"reportedInPRBody": "exact-head CI and Founder visual review pending", "decision": "not verified"}
+  },
+  "productionRelease": "HOLD"
+}
