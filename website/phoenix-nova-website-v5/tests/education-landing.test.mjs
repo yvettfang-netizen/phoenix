@@ -75,7 +75,7 @@ function assertEducationFooter(html, locale) {
   const footer = html.slice(footerStart, html.indexOf("</footer>", footerStart) + "</footer>".length);
   assert.equal((footer.match(/<details\b/gi) ?? []).length, 5, `${locale}: Footer must retain five groups`);
   for (const label of locale === "zh"
-    ? ["凤启学苑", "ASKWISE", "学苑约课管理系统", "学员入口", "导师入口", "教育与学习平台"]
+    ? ["启明堂", "ASKWISE", "学苑约课管理系统", "学员入口", "导师入口", "教育与学习平台"]
     : ["Phoenix Academy", "ASKWISE", "Academy booking platform", "Student entry", "Tutor entry", "Education & learning"]) {
     assert.ok(footer.includes(label.replaceAll("&", "&amp;")), `${locale}: Footer label ${label} is missing`);
   }

@@ -228,7 +228,7 @@ async function assertFooter(route, locale) {
   }
   const footerText = await footer.innerText();
   for (const text of locale === "zh"
-    ? ["凤启学苑", "ASKWISE", "学苑约课管理系统", "教育与学习平台"]
+    ? ["启明堂", "ASKWISE", "学苑约课管理系统", "教育与学习平台"]
     : ["Phoenix Academy", "ASKWISE", "Academy booking platform", "Education & learning"]) assert.ok(footerText.includes(text), `${route}: Footer label ${text} is missing`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#academy"]`).count(), 1, `${route}: Academy footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#askwise"]`).count(), 1, `${route}: ASKWISE footer link changed`);

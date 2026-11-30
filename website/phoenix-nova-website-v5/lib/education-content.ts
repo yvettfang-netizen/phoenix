@@ -14,4 +14,4 @@ export const educationValues: readonly { icon: "globe" | "book" | "users" | "gem
 ];
 export const compassPresentation: readonly EducationCopy[] = [["学生背景与学业情况", "Student & academic context"], ["升学目标与教育方向", "Education goals & pathways"], ["学习能力与课程需求", "Learning & course needs"], ["家庭教育及长期成长需求", "Family & long-term growth"]];
 export const learningSteps: readonly EducationCopy[] = [["理解知识", "Understand"], ["完成任务", "Complete a task"], ["提交作业", "Submit work"], ["AI 反馈", "AI feedback"], ["发现问题", "Identify gaps"], ["再次练习", "Practise again"], ["验证掌握", "Verify mastery"]];
-export const educationConsultationOptions = [["planning", "教育规划咨询", "Education planning"], ["hong-kong", "香港升学咨询", "Hong Kong admissions"], ["global", "全球升学咨询", "Global admissions"], ["academic", "学术提升咨询", "Academic development"], ["academy", "凤启学苑课程了解", "Phoenix Academy courses"]] as const;
+export const educationConsultationOptions = [["planning", "教育规划咨询", "Education planning"], ["hong-kong", "香港升学咨询", "Hong Kong admissions"], ["global", "全球升学咨询", "Global admissions"], ["academic", "学术提升咨询", "Academic development"], ["academy", "启明堂课程了解", "Phoenix Academy courses"]] as const;

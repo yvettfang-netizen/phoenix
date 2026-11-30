@@ -11,10 +11,12 @@ import { centerV2Enabled, centerDemoEnabled } from "@/lib/family-center-v2";
 import { sessionFamilyPreviewEnabled } from "@/lib/canonical-family-projection";
 import {workbenchEnabled} from "@/lib/service-workbench-bff";
 import {customerBridgeEnabled} from "@/lib/customer-canonical-bridge";
+import {familyP1Auth, familyP1Enabled} from "@/lib/family-p1-session";
 
 function NewCenter({locale,account=false}:{locale:"zh"|"en";account?:boolean}) {
   const values=env as unknown as Record<string,unknown>;
   return <FamilyCenterV2 locale={locale} account={account} workbench={account?customerBridgeEnabled(values,process.env.NODE_ENV):workbenchEnabled(values,process.env.NODE_ENV)}
+    learning={account && familyP1Enabled(values,process.env.NODE_ENV) && familyP1Auth(values)!==null}
     demo={centerDemoEnabled(values,process.env.NODE_ENV,account)}
     canonical={!account && sessionFamilyPreviewEnabled(values,process.env.NODE_ENV)}
     personalized={values.FAMILY_CENTER_PERSONALIZATION_ENABLED==="true"}
@@ -24,14 +26,16 @@ function NewCenter({locale,account=false}:{locale:"zh"|"en";account?:boolean}) {
 export const metadata={title:"凤启家序 | Family OS",robots:{index:false,follow:false,nocache:true}};
 export const dynamic="force-dynamic";
 async function ProtectedCenter({locale}:{locale:"zh"|"en"}) {
-  const config=customerAuthConfig();
+  const values=env as unknown as Record<string,unknown>;
+  const p1=familyP1Enabled(values,process.env.NODE_ENV);
+  const config=p1?familyP1Auth(values):customerAuthConfig();
   if(!config)return <><SiteHeader locale={locale} page="family-center"/><CustomerAccount locale={locale}/></>;
   let user;
-  try {user=await readCustomerSession(new Request(`${config.origin}/api/customer-auth/session`,{headers:await headers()}),config);}
+  try {user=await readCustomerSession(new Request(`${config.origin}/api/customer-auth/session`,{headers:await headers()}),config,p1?{touch:false}:undefined);}
   catch {return <><SiteHeader locale={locale} page="family-center"/><CustomerAccount locale={locale}/></>;}
   if(!user)redirect(`/${locale}/account`);
   // A verified account does not own the synthetic family shown in the UI preview.
-  if(centerV2Enabled(env as unknown as Record<string,unknown>))return <><NewCenter locale={locale} account/><CustomerAccount locale={locale} familyView/></>;
+  if(centerV2Enabled(values))return <><NewCenter locale={locale} account/><CustomerAccount locale={locale} familyView/></>;
   return <><SiteHeader locale={locale} page="family-center"/><CustomerAccount locale={locale} familyView/></>;
 }
 export default async function FamilyCenterPage({params}:{params:Promise<{locale:string}>}) {

@@ -11,7 +11,7 @@ export const directoryGroups: readonly { title: Label; items: readonly Directory
     { label: ["Health｜健康与医疗", "Health"], path: "/health" },
   ] },
   { title: ["教育与学习平台", "Education & learning"], items: [
-    { label: ["凤启学苑 Phoenix Academy", "Phoenix Academy"], path: "/education#academy", status: ["产品介绍", "Product introduction"] },
+    { label: ["启明堂 Phoenix Academy", "Phoenix Academy"], path: "/education#academy", status: ["产品介绍", "Product introduction"] },
     { label: ["ASKWISE｜问思", "ASKWISE"], path: "/education#askwise", status: ["产品介绍", "Product introduction"] },
     { label: ["学苑约课管理系统", "Academy booking platform"], path: "/education#academy-booking", status: ["能力预览", "Capability preview"] },
     { label: ["学员入口", "Student entry"] },
