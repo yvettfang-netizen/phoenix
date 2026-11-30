@@ -141,7 +141,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
       versionId,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
     });
     const otherAssignment = await call('teacher','/assignments/publish',201,{
-      versionId,classId:refs.classId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
+      versionId,classId:refs.otherClassId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
     });
     const studentList = await call('student','/assignments',200);
     assert.equal(studentList.assignments.find(item => item.id === assignment.assignmentId)?.question,task.prompt);
@@ -179,7 +179,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const hintAttempt = {assignmentId:hinted.assignmentId,versionId:hintVersion,
       requestId:academyRecordId(),answer:{response:'不会。'}};
     const otherHinted = await call('teacher','/assignments/publish',201,{
-      versionId:hintVersion,classId:refs.classId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
+      versionId:hintVersion,classId:refs.otherClassId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
     });
     const otherHintList = await call('otherStudent','/assignments',200);
     assert(otherHintList.assignments.some(item=>item.id===otherHinted.assignmentId));

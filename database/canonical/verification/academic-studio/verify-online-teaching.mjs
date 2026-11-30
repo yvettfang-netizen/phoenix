@@ -92,15 +92,17 @@ try {
     INSERT INTO learning.course_version(course_version_id,course_id,version_no,effective_from,status,created_by_principal_id) VALUES
       ('${id(52)}','${id(51)}',1,clock_timestamp()-interval '1 day','ACTIVE','${id(11)}');
     INSERT INTO learning.class(class_id,course_version_id,class_code,capacity,status,starts_on,ends_on,created_by_principal_id) VALUES
-      ('${id(53)}','${id(52)}','YEAR8-PILOT-ONE',2,'OPEN',current_date-1,current_date+7,'${id(11)}');
+      ('${id(53)}','${id(52)}','YEAR8-PILOT-ONE',1,'OPEN',current_date-1,current_date+7,'${id(11)}'),
+      ('${id(57)}','${id(52)}','YEAR8-PILOT-TWO',1,'OPEN',current_date-1,current_date+7,'${id(11)}');
     INSERT INTO learning.teacher_assignment(assignment_id,class_id,teacher_person_id,role,valid_from,valid_until,created_by_principal_id) VALUES
-      ('${id(54)}','${id(53)}','${id(1)}','LEAD',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day','${id(11)}');
+      ('${id(54)}','${id(53)}','${id(1)}','LEAD',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day','${id(11)}'),
+      ('${id(58)}','${id(57)}','${id(1)}','LEAD',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day','${id(11)}');
     INSERT INTO learning.enrollment(enrollment_id,family_id,student_person_id,course_version_id,status,created_by_principal_id) VALUES
       ('${id(55)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE','${id(11)}'),
       ('${id(56)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE','${id(11)}');
     INSERT INTO learning.enrollment_class(enrollment_id,class_id,family_id,student_person_id,course_version_id,status) VALUES
       ('${id(55)}','${id(53)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE'),
-      ('${id(56)}','${id(53)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE');
+      ('${id(56)}','${id(57)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE');
   `);
   const connection = {host:'127.0.0.1', port:native.port,database:'phoenix_canonical_dev',
     max:1, connectionTimeoutMillis:8000, statement_timeout:15000};
@@ -111,7 +113,7 @@ try {
   const evidence = await verifyOnlineTeachingFlow({appPool,binderPool,actors:{
     teacher:actor(11,1,'STAFF'),student:actor(12,2,'STUDENT'),
     guardian:actor(13,3,'FAMILY',id(100)),otherStudent:actor(14,4,'STUDENT'),
-  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55),otherEnrollmentId:id(56)},
+  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55),otherClassId:id(57),otherEnrollmentId:id(56)},
     revokeTeacher: () => query(`UPDATE learning.teacher_assignment SET status='REVOKED',revoked_at=clock_timestamp()
       WHERE assignment_id='${id(54)}';`),
     revokeGuardian: () => query(`UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp()

@@ -36,6 +36,8 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 
 本机（2026-12-01，修复候选工作树）已执行：网站 `npm run typecheck` PASS；直接调用本地 ESLint CLI PASS（0 errors、2 warnings）；直接调用 `vinext.cmd build` PASS。`npm run lint/build` 的 bash wrapper 在此 Windows sandbox 因 Git Bash `NtCreateDirectoryObject` 权限错误无法启动，故以同一项目 ESLint/Vinext CLI 直接验证；此结果不能替代 Linux CI。五个相关 `.mjs` 均通过 `node --check`，`git diff --check` PASS。PR #125 最新修复 SHA 的 GitHub CI 与浏览器截图待该 SHA 生成后核验。
 
+精确 Head `347a853b2cb4dd5c218d23514a835040a68f4943` 首轮 PG16/17 HTTP 流程失败在排课初始化：为加强双学生隔离而把两个 enrolment 放进同一 1:1 线上教学班，导致排课 API 正确返回冲突。夹具已调整为两名学生各自在独立班级，之后再验证彼此不能读取或提交对方作业；线上排课班级仍只有原单名学生。修订后将再次推送同一 PR 并重新检查完整 CI。
+
 网站工作区使用现有开发环境门控 `FAMILY_P1_ENABLED`、`ACADEMY_PILOT_ENABLED` 和 `CANONICAL_CUSTOMER_AUTH_ENABLED`。受控验收环境应为同源 loopback 设置 `CUSTOMER_AUTH_ORIGIN`，由 Core 身份负责人提供 `CANONICAL_CUSTOMER_AUTH_PROVIDER`。应用负责人再绑定 `ACADEMY_PILOT_PROVIDER` 和 `FAMILY_LEARNING_PROVIDER`，每次请求依据当前 Core 会话重新解析 Principal。Identity Journey 的时间线、通知和委托另有按用途隔离的 Provider。当前页面仅在这些条件通过时开放。
 
 ## 备份、保全与降级
