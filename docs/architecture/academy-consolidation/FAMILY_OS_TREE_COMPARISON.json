@@ -1,0 +1,937 @@
+[
+  {
+    "pr": 106,
+    "head": "2a869990dad0053c730bb99ac8558c17f5d2bc05",
+    "candidate": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "entries": [
+      {
+        "path": "database/canonical/verification/p1/browser.mjs",
+        "source": "67fc983fd2121ee314df8e8d84f3fdb88e183435",
+        "candidate": "352aeef9224eaa73d17f16a15095aaa07fae0dab",
+        "status": "CHANGED"
+      },
+      {
+        "path": "docs/architecture/family-os-v2-unification-20261123/REAL_ACTIVATION_GATE.md",
+        "source": "6a47f1d3cd9ca019e050088231bf8d50eb6e43cc",
+        "candidate": "6a47f1d3cd9ca019e050088231bf8d50eb6e43cc",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/family-runtime-readiness.ts",
+        "source": "0f7d305b1567787f30d36093f4440552a3a973a4",
+        "candidate": "0f7d305b1567787f30d36093f4440552a3a973a4",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/family-runtime-readiness.test.mjs",
+        "source": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+        "candidate": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+        "status": "MATCH"
+      }
+    ]
+  },
+  {
+    "pr": 111,
+    "head": "8f1364a4121b074ebf1af5659f50ed9c81a2d187",
+    "candidate": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "entries": [
+      {
+        "path": "database/canonical/verification/p1/acceptance.mjs",
+        "source": "190b37b98479032c8fdeeee4d1c8072699fe58b7",
+        "candidate": "190b37b98479032c8fdeeee4d1c8072699fe58b7",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/[locale]/family-center/entry/page.tsx",
+        "source": "beee38c8431151aef164be4261f227345ba09660",
+        "candidate": "beee38c8431151aef164be4261f227345ba09660",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/[locale]/family-center/page.tsx",
+        "source": "7e0462347ce87e7dfef308ff210ddba4c4ee4029",
+        "candidate": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/[locale]/my-services/[projectId]/page.tsx",
+        "source": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+        "candidate": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/[locale]/my-services/page.tsx",
+        "source": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+        "candidate": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-learning/route.ts",
+        "source": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+        "candidate": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/summary/route.ts",
+        "source": "1b4dd759706896f0dfe7a529b253b8244f433b05",
+        "candidate": "1b4dd759706896f0dfe7a529b253b8244f433b05",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/service-workbench/[...path]/route.ts",
+        "source": "db129c9bd2b6ccaf6f5ca590f7059e7e9f56ce43",
+        "candidate": "db129c9bd2b6ccaf6f5ca590f7059e7e9f56ce43",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-center-v2.css",
+        "source": "6147b520f952e1d1be85f95214c374c8acf0a73e",
+        "candidate": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-center-v2.tsx",
+        "source": "8444a917492fcaaa5c79c9c52c6f74746dad9786",
+        "candidate": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-learning-p1.tsx",
+        "source": "6808ff030f61f8ef17ed74364f08e57cd7149cce",
+        "candidate": "6808ff030f61f8ef17ed74364f08e57cd7149cce",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/service-workbench.tsx",
+        "source": "ec778460ab91c18557ca94786c75fba8dba69904",
+        "candidate": "e5a482d227f6f73ad56677bd414b3f2e735e1542",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/docs/FAMILY_OS_P1_ACCEPTANCE.md",
+        "source": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+        "candidate": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/family-learning.ts",
+        "source": "6a36d0aafa980471eb134a5bba47639282038f7c",
+        "candidate": "6a36d0aafa980471eb134a5bba47639282038f7c",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/family-p1-session.ts",
+        "source": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+        "candidate": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/service-workbench-bff.ts",
+        "source": "3022a9fc229258bbb0db8798f43ee57b873766f7",
+        "candidate": "1b8495c436e080e07af734a8794b32c0b2557030",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/customer-auth-worker.test.mjs",
+        "source": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+        "candidate": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/family-learning-p1.test.mjs",
+        "source": "b24f0a5c3d40fabdf0eaf5c65db196e6517d5c66",
+        "candidate": "b24f0a5c3d40fabdf0eaf5c65db196e6517d5c66",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/rendered-html.test.mjs",
+        "source": "19ec7ae8b00e44e10c2c7a05189e9574a09b1d99",
+        "candidate": "eb8de892f7dd4e399373f169209b9aeb7ec602f7",
+        "status": "CHANGED"
+      }
+    ]
+  },
+  {
+    "pr": 120,
+    "head": "e5d60b7c3a47e36e8827be60db349ca6e1fc4c34",
+    "candidate": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "entries": [
+      {
+        "path": ".github/workflows/identity-journey-candidate.yml",
+        "source": "f8885687e2166daaccfd4684ced0a2070485981e",
+        "candidate": "f8885687e2166daaccfd4684ced0a2070485981e",
+        "status": "MATCH"
+      },
+      {
+        "path": "Phoenix Compass/education compass/server/src/services/identity-renewal-workbench.ts",
+        "source": "db9c3a0e26539a1521ccb0397ddd01a9b15a142d",
+        "candidate": "db9c3a0e26539a1521ccb0397ddd01a9b15a142d",
+        "status": "MATCH"
+      },
+      {
+        "path": "Phoenix Compass/education compass/server/src/services/service-workbench.ts",
+        "source": "625044dadea71b4ba78a85d9ff111f7d07e5eada",
+        "candidate": "625044dadea71b4ba78a85d9ff111f7d07e5eada",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/adult-delegation.sql",
+        "source": "1aa8381ae95d2307ab5eba40b3ac18b01fe2e1bf",
+        "candidate": "1aa8381ae95d2307ab5eba40b3ac18b01fe2e1bf",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/consultation.test.mjs",
+        "source": "c0dc04cfaa11a1ca982e9c188cbec2accd1370e8",
+        "candidate": "c0dc04cfaa11a1ca982e9c188cbec2accd1370e8",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/crm-access.sql",
+        "source": "23256ded4236f7d11c869ee1e90c4d9e82f0326c",
+        "candidate": "23256ded4236f7d11c869ee1e90c4d9e82f0326c",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/crm-chain.sql",
+        "source": "85587367c41bfdb54f1e426445f5b6d21355872c",
+        "candidate": "85587367c41bfdb54f1e426445f5b6d21355872c",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/crm-conversion-access.sql",
+        "source": "8c09d5fc6f5877f9d0011f58a96be7a54a084b17",
+        "candidate": "8c09d5fc6f5877f9d0011f58a96be7a54a084b17",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/crm-intake.sql",
+        "source": "96ef047193ab3f16703705d0776f6556eeb17b04",
+        "candidate": "96ef047193ab3f16703705d0776f6556eeb17b04",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/crm-renewal-follow-up.sql",
+        "source": "dc5627e0631ad68e8151bd72848f86e35a575727",
+        "candidate": "dc5627e0631ad68e8151bd72848f86e35a575727",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/document-dates.sql",
+        "source": "4a82441b2e144448b52b50cff35a6ba5a63ffbc8",
+        "candidate": "4a82441b2e144448b52b50cff35a6ba5a63ffbc8",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/episode-transition.sql",
+        "source": "05a6c00e4cc8bb194d568c54f7dfc41d2249915c",
+        "candidate": "05a6c00e4cc8bb194d568c54f7dfc41d2249915c",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/founder-summary.sql",
+        "source": "246174b26e2fb336cefdf30fef14f93c6e349107",
+        "candidate": "246174b26e2fb336cefdf30fef14f93c6e349107",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/member-profile.sql",
+        "source": "1947a7a4316cf5a09b41e6b6092a074b44bd9827",
+        "candidate": "1947a7a4316cf5a09b41e6b6092a074b44bd9827",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/member-residence.sql",
+        "source": "b924d91b8f3a40620fe399ca10a3a894e334eace",
+        "candidate": "b924d91b8f3a40620fe399ca10a3a894e334eace",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/official-travel.sql",
+        "source": "7e44f40227ca9fce9401814a6c17444079c24247",
+        "candidate": "7e44f40227ca9fce9401814a6c17444079c24247",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/register-native-typescript.mjs",
+        "source": "4899f7a4b7b785c4306c2a5c5b8ec2da277637f3",
+        "candidate": "4899f7a4b7b785c4306c2a5c5b8ec2da277637f3",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/renewal-access.sql",
+        "source": "022aee7c0721bb599018512bd5f18a4982a50d81",
+        "candidate": "022aee7c0721bb599018512bd5f18a4982a50d81",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/renewal.sql",
+        "source": "47b1d957098460fb6628a8c8fd4f750f12e4ce85",
+        "candidate": "47b1d957098460fb6628a8c8fd4f750f12e4ce85",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/residence.sql",
+        "source": "43a09df80e963b4dc564017a3c2bf9557e90afa8",
+        "candidate": "43a09df80e963b4dc564017a3c2bf9557e90afa8",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/review-plans.sql",
+        "source": "d3b91d52093ec2136529fd240cf5c9030ff7021c",
+        "candidate": "d3b91d52093ec2136529fd240cf5c9030ff7021c",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/service-renewal.sql",
+        "source": "ad297128f59383bc595ef577290428c9302ed7dc",
+        "candidate": "ad297128f59383bc595ef577290428c9302ed7dc",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/sponsorship.sql",
+        "source": "d26cc2466c5a5d19520ee7d3f746094e891645b4",
+        "candidate": "d26cc2466c5a5d19520ee7d3f746094e891645b4",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/station-authorization.sql",
+        "source": "fde7a3357edda55ee1634c166567a030fc4eb0e1",
+        "candidate": "fde7a3357edda55ee1634c166567a030fc4eb0e1",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/storage.sql",
+        "source": "22114795598e1fc387f8a9fbd69a0129aa911fb0",
+        "candidate": "22114795598e1fc387f8a9fbd69a0129aa911fb0",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/timeline.sql",
+        "source": "6e3af30d0262a5836556c7ab5d1239668b1eb633",
+        "candidate": "6e3af30d0262a5836556c7ab5d1239668b1eb633",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-browser.mjs",
+        "source": "93399db5a0b98e65610ddf4a7c6f66f2e091de8a",
+        "candidate": "70288ad3e92e60138abac4418d0692cad4eb5bf9",
+        "status": "CHANGED"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-crm-fixture.sql",
+        "source": "59e8d28050b1116b599ec11612c890864e5570e4",
+        "candidate": "59e8d28050b1116b599ec11612c890864e5570e4",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-crm.mjs",
+        "source": "c2d5e4d1c0e8a797a952c40896b2c6fac3d14fd1",
+        "candidate": "c2d5e4d1c0e8a797a952c40896b2c6fac3d14fd1",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-delegation-management.mjs",
+        "source": "733024ab11ea9c8d432bd7cc809b97c70eed64f4",
+        "candidate": "733024ab11ea9c8d432bd7cc809b97c70eed64f4",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-delegation.mjs",
+        "source": "43e97121baa6f8da73dd672e39ea78557ebde44f",
+        "candidate": "43e97121baa6f8da73dd672e39ea78557ebde44f",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-document-dates.mjs",
+        "source": "d8ada125b90a5217a67ea6128be691eddb7f5979",
+        "candidate": "d8ada125b90a5217a67ea6128be691eddb7f5979",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-episode-transition.sql",
+        "source": "c09815e0ae1ba4d213873e429e3d91a8bc1dcbd3",
+        "candidate": "c09815e0ae1ba4d213873e429e3d91a8bc1dcbd3",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-episode-write.mjs",
+        "source": "63f678914f38227b9d23c85bd4e191ea185bb505",
+        "candidate": "63f678914f38227b9d23c85bd4e191ea185bb505",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-founder-summary.mjs",
+        "source": "4200f985bdabfe5c652c66720f6896b8ea758f9d",
+        "candidate": "4200f985bdabfe5c652c66720f6896b8ea758f9d",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-member-profile.mjs",
+        "source": "4c6de794939e592442bb57d2fb04ef8952262b1e",
+        "candidate": "4c6de794939e592442bb57d2fb04ef8952262b1e",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-member-residence.mjs",
+        "source": "998c91c4033e7c264a42f183e91a50d117367856",
+        "candidate": "998c91c4033e7c264a42f183e91a50d117367856",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-official-travel.mjs",
+        "source": "946e599310a0d8dcd25f5940ab1c75f17a548b05",
+        "candidate": "946e599310a0d8dcd25f5940ab1c75f17a548b05",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-policy-paths.mjs",
+        "source": "ad115b4ccad4da7393fe62596914b6146aa598b9",
+        "candidate": "ad115b4ccad4da7393fe62596914b6146aa598b9",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-recovery-state.mjs",
+        "source": "3f0b8dd6c42f8ee35c97a45ab9090f8f73d98a17",
+        "candidate": "3f0b8dd6c42f8ee35c97a45ab9090f8f73d98a17",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-recovery-transport.sh",
+        "source": "466a3545247f4403bd77d82a474e1767ed9a1dc1",
+        "candidate": "466a3545247f4403bd77d82a474e1767ed9a1dc1",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-recovery.mjs",
+        "source": "5842c6dd1e39a386251c368e9ecb6510021ee736",
+        "candidate": "5842c6dd1e39a386251c368e9ecb6510021ee736",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-renewal-guards.sql",
+        "source": "1aff2d44dc8c0c3048372ba27196152be8aafccf",
+        "candidate": "1aff2d44dc8c0c3048372ba27196152be8aafccf",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-renewal-lineage.mjs",
+        "source": "d47d1015ceb55cfd30833b85dc881e18dead886f",
+        "candidate": "d47d1015ceb55cfd30833b85dc881e18dead886f",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-renewal.sql",
+        "source": "75b6ebccc9ad936e8158c6a8cb9c068b9cbbd1ad",
+        "candidate": "75b6ebccc9ad936e8158c6a8cb9c068b9cbbd1ad",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-residence.mjs",
+        "source": "6ce687fe98eb53424a2cc619cb5dc16756743455",
+        "candidate": "6ce687fe98eb53424a2cc619cb5dc16756743455",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-review-planning-http.mjs",
+        "source": "4b841a073687fa9286012240e4987b9bd6cdf543",
+        "candidate": "4b841a073687fa9286012240e4987b9bd6cdf543",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-review-plans.mjs",
+        "source": "cbb47df032906c53577bae02cbe0d1d2a7f0315e",
+        "candidate": "cbb47df032906c53577bae02cbe0d1d2a7f0315e",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-service-chain.mjs",
+        "source": "faac20b4390171d0efdf178dce8383d84bed2384",
+        "candidate": "faac20b4390171d0efdf178dce8383d84bed2384",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-sponsorship.mjs",
+        "source": "aec30ba15f0646228f4c07b11e7f5ebbb6ad8149",
+        "candidate": "aec30ba15f0646228f4c07b11e7f5ebbb6ad8149",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-station-authorization.sql",
+        "source": "0939abaff5703931a94aae6133f8d38352d9bd1b",
+        "candidate": "0939abaff5703931a94aae6133f8d38352d9bd1b",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-station-consent.mjs",
+        "source": "fb7e80fc89b303eb7242079eccf80486a72c49e0",
+        "candidate": "fb7e80fc89b303eb7242079eccf80486a72c49e0",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-station-schedule.mjs",
+        "source": "ffdf06dcb5ec4f0aae382a6610058cf2d2ae30b3",
+        "candidate": "ffdf06dcb5ec4f0aae382a6610058cf2d2ae30b3",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-timeline.mjs",
+        "source": "301246df10071a2f42b8d1cafdc90b5434e103a2",
+        "candidate": "301246df10071a2f42b8d1cafdc90b5434e103a2",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-worker-fixture.sql",
+        "source": "fa28442ddde011126247d87724e8001ff190d58c",
+        "candidate": "fa28442ddde011126247d87724e8001ff190d58c",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify-worker.mjs",
+        "source": "cd354b77c5d025de66fde60d58847cd39e5f9f84",
+        "candidate": "cd354b77c5d025de66fde60d58847cd39e5f9f84",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify.sh",
+        "source": "c8e25ebccea862c82075968c8cb8f7950d3cb7e2",
+        "candidate": "c8e25ebccea862c82075968c8cb8f7950d3cb7e2",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/verify.sql",
+        "source": "b56fb9f5000705f7e43b53c24f7d944f33faefd9",
+        "candidate": "b56fb9f5000705f7e43b53c24f7d944f33faefd9",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/identity-journey/workbench-renewal.test.mjs",
+        "source": "bbf9c0185e62669350fd843c9016aa694e2b1c79",
+        "candidate": "bbf9c0185e62669350fd843c9016aa694e2b1c79",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/verification/family-projection-e2e.mjs",
+        "source": "7e818284ecd2e721512785ea859322165265539e",
+        "candidate": "7e818284ecd2e721512785ea859322165265539e",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/verification/v0038/browser.mjs",
+        "source": "e30dc56201b9d13d7cb98a2417a4db3d98161a08",
+        "candidate": "e30dc56201b9d13d7cb98a2417a4db3d98161a08",
+        "status": "MATCH"
+      },
+      {
+        "path": "docs/architecture/family-os-identity-journey-v2/GATE_EVIDENCE.md",
+        "source": "e5d77ecedef00739d4763b90562afd6e127655da",
+        "candidate": "e5d77ecedef00739d4763b90562afd6e127655da",
+        "status": "MATCH"
+      },
+      {
+        "path": "docs/architecture/family-os-identity-journey-v2/POLICY_SOURCES.md",
+        "source": "8ac60adb273372cd3f882daa4e1b266ac0da26b2",
+        "candidate": "62da99b9af04c9edff38b889e7875414bf9f0724",
+        "status": "CHANGED"
+      },
+      {
+        "path": "docs/architecture/family-os-identity-journey-v2/README.md",
+        "source": "70d2a9fb12b64cedd4da1b050f2569b853f2a30a",
+        "candidate": "70d2a9fb12b64cedd4da1b050f2569b853f2a30a",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/[locale]/family-center/page.tsx",
+        "source": "b3a6f2da6207a13bf0503e3b1cc3e78b934e18c4",
+        "candidate": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-consultation/route.ts",
+        "source": "52186441590caf3298abc6d557d7fc21a93fe3d6",
+        "candidate": "52186441590caf3298abc6d557d7fc21a93fe3d6",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-delegations/route.ts",
+        "source": "ec7ec6062eb7feba82d9bc6dcf13534190b1940a",
+        "candidate": "ec7ec6062eb7feba82d9bc6dcf13534190b1940a",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-member-residence/route.ts",
+        "source": "771423b9c5cd8ae1030e339e42337375eb0bacc9",
+        "candidate": "771423b9c5cd8ae1030e339e42337375eb0bacc9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-notices/route.ts",
+        "source": "68b8bee2cfcf8aa9f2e6a077bc941bef957ec05f",
+        "candidate": "68b8bee2cfcf8aa9f2e6a077bc941bef957ec05f",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-profile/route.ts",
+        "source": "6e9175f468001787b419282ca137c8cc5b423010",
+        "candidate": "6e9175f468001787b419282ca137c8cc5b423010",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-residence/route.ts",
+        "source": "d5426043100293d612a787d290886723943dd9e3",
+        "candidate": "d5426043100293d612a787d290886723943dd9e3",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-review-planning/route.ts",
+        "source": "c9c2a01dd5abe7297f6f0be56db8e9ba36a86108",
+        "candidate": "c9c2a01dd5abe7297f6f0be56db8e9ba36a86108",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-station-consent/route.ts",
+        "source": "d81e916ee6dc3cbb3118b3b140ef1fa44ea88088",
+        "candidate": "d81e916ee6dc3cbb3118b3b140ef1fa44ea88088",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/app/api/family-services/identity-timeline/route.ts",
+        "source": "7fd0089d0bdb6fd32cca003f05f60349717b354d",
+        "candidate": "7fd0089d0bdb6fd32cca003f05f60349717b354d",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-center-v2.css",
+        "source": "a682e9c9c7c7f285c13d468b351b4ffef002e1b5",
+        "candidate": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-center-v2.tsx",
+        "source": "dff370938385744eaadf44ba6191ee4f854134d3",
+        "candidate": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-consultation.tsx",
+        "source": "77c967c91572acc5e0ff6b661546e130f5c68d3f",
+        "candidate": "77c967c91572acc5e0ff6b661546e130f5c68d3f",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-delegations.tsx",
+        "source": "743cb1d9501423dfd06767d088a4c1aaf000deff",
+        "candidate": "743cb1d9501423dfd06767d088a4c1aaf000deff",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-inbox.tsx",
+        "source": "72bd535e0b30969f071a6c65ae03c38e76178a88",
+        "candidate": "72bd535e0b30969f071a6c65ae03c38e76178a88",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-journey.tsx",
+        "source": "c274355283225edb729fca6bc7f962b0a3e2b519",
+        "candidate": "c274355283225edb729fca6bc7f962b0a3e2b519",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-profile.tsx",
+        "source": "f1f76c78e2783a5f85b14a89d66892b24dc5231c",
+        "candidate": "8e622709ca5b67940740feae826f564e80cbb73c",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-residence.tsx",
+        "source": "0bbe7e16fb5442c62c4d35191f7c397eb7dd05cf",
+        "candidate": "0bbe7e16fb5442c62c4d35191f7c397eb7dd05cf",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-review-planning.tsx",
+        "source": "19ee5c73829ad7bcd9aa3fc6875e8424b510a215",
+        "candidate": "19ee5c73829ad7bcd9aa3fc6875e8424b510a215",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-station-consent.tsx",
+        "source": "e4fddfe40c29cbeec9321ece6f9ff71573260561",
+        "candidate": "e4fddfe40c29cbeec9321ece6f9ff71573260561",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/family-identity-timeline.tsx",
+        "source": "aec3ec898ef3d910d183af07c766b6c15f0d0c32",
+        "candidate": "aec3ec898ef3d910d183af07c766b6c15f0d0c32",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/components/service-workbench.tsx",
+        "source": "556c8c49afd57d440a44043c208ad956925817e1",
+        "candidate": "e5a482d227f6f73ad56677bd414b3f2e735e1542",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-consultation.ts",
+        "source": "d4973de8c5c35e5e99e4ddf393303e1285ff0000",
+        "candidate": "d4973de8c5c35e5e99e4ddf393303e1285ff0000",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-delegations-contract.ts",
+        "source": "9c8df81f1929be0841b870fcd9c1a3fc4ace53cb",
+        "candidate": "9c8df81f1929be0841b870fcd9c1a3fc4ace53cb",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-delegations.ts",
+        "source": "60827ef345184206960d1f687eab3c7e8c85098c",
+        "candidate": "60827ef345184206960d1f687eab3c7e8c85098c",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-founder-summary.ts",
+        "source": "c3bac4d6f44ad1f5ea5e0c28367e2a9ecb95b8c0",
+        "candidate": "c3bac4d6f44ad1f5ea5e0c28367e2a9ecb95b8c0",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-inbox.ts",
+        "source": "02b434e5f94e0366b8452801c93e99927970d42b",
+        "candidate": "02b434e5f94e0366b8452801c93e99927970d42b",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-member-residence.ts",
+        "source": "f0ba8991c92be7fb1ba1215c70f9273a5f530a0e",
+        "candidate": "f0ba8991c92be7fb1ba1215c70f9273a5f530a0e",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-policy.ts",
+        "source": "2f41c71e7d09ff678609b6ff31335f734edaeac3",
+        "candidate": "13077adcdbad4593e43646bb8e3dbd4413f812bc",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-profile-contract.ts",
+        "source": "3a8434cb75a041c14057e41e9ce4c2ca51192650",
+        "candidate": "3a8434cb75a041c14057e41e9ce4c2ca51192650",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-profile.ts",
+        "source": "b12e44d2c21be23a1c8b919658eef983edac5db5",
+        "candidate": "b12e44d2c21be23a1c8b919658eef983edac5db5",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-reminder-worker.ts",
+        "source": "f8a7d4e97f05970c2aae2d9d4576236f72d001e0",
+        "candidate": "f8a7d4e97f05970c2aae2d9d4576236f72d001e0",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-request.ts",
+        "source": "c80ec680aec19ecb64c8afe6a3de78cb169464f9",
+        "candidate": "c80ec680aec19ecb64c8afe6a3de78cb169464f9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-residence-contract.ts",
+        "source": "2d5bcf488af86ed0300dc4b5d4dde44129744ac5",
+        "candidate": "2d5bcf488af86ed0300dc4b5d4dde44129744ac5",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-residence.ts",
+        "source": "36bf86a9da94a99f213aecdaf77215d2973a262c",
+        "candidate": "36bf86a9da94a99f213aecdaf77215d2973a262c",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-review-planning-contract.ts",
+        "source": "84691b2e5629cfe87e62dedcad989463a035c885",
+        "candidate": "84691b2e5629cfe87e62dedcad989463a035c885",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-review-planning.ts",
+        "source": "caf0022705b0bb3a1c647cc44babd22e5b17e058",
+        "candidate": "caf0022705b0bb3a1c647cc44babd22e5b17e058",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-service-plan.ts",
+        "source": "6672f6e407b12bdae08b91f1a21a6698523b5396",
+        "candidate": "6672f6e407b12bdae08b91f1a21a6698523b5396",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-station-consent-contract.ts",
+        "source": "0b3e12c59e2ffebda5fbe4d8ab1a4aa8e01289fd",
+        "candidate": "0b3e12c59e2ffebda5fbe4d8ab1a4aa8e01289fd",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-station-consent.ts",
+        "source": "6e41907996de620214e79abc92dafaad39f5567b",
+        "candidate": "6e41907996de620214e79abc92dafaad39f5567b",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-station-schedule.ts",
+        "source": "e0f7dfe093e661f9611d32051251265350b19ae9",
+        "candidate": "e0f7dfe093e661f9611d32051251265350b19ae9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey-timeline.ts",
+        "source": "d99a2e57c7de8b93a1bb0267117e20fab36796c9",
+        "candidate": "d99a2e57c7de8b93a1bb0267117e20fab36796c9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/identity-journey.ts",
+        "source": "aff5db58e046ca8f98273a06a2746e2d49aefe48",
+        "candidate": "aff5db58e046ca8f98273a06a2746e2d49aefe48",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/service-workbench-bff.ts",
+        "source": "363b5dc7833176f5c70926f7f26c4c47e49d45b6",
+        "candidate": "1b8495c436e080e07af734a8794b32c0b2557030",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/lib/service-workbench-contract.ts",
+        "source": "0bcbdeef6e0a436b52f6c861c6e99b7566070088",
+        "candidate": "0bcbdeef6e0a436b52f6c861c6e99b7566070088",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/identity-journey.test.mjs",
+        "source": "e3fe9bef6e148cb78c87251fc7c805e32a489eae",
+        "candidate": "e1c94e9638a95806c13a0c99105705c6f9af86fa",
+        "status": "CHANGED"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/identity-station-scheduled.test.mjs",
+        "source": "b35b05f160be9f2065827cac184b41597344cb1d",
+        "candidate": "b35b05f160be9f2065827cac184b41597344cb1d",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/service-workbench.test.mjs",
+        "source": "703c886badeed73d8d17e60f5a29a783cd30c7e9",
+        "candidate": "703c886badeed73d8d17e60f5a29a783cd30c7e9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/tests/worker-fixture.mjs",
+        "source": "fafbb8af6b81f98cc1140d7b5aafff70a0a12fb9",
+        "candidate": "fafbb8af6b81f98cc1140d7b5aafff70a0a12fb9",
+        "status": "MATCH"
+      },
+      {
+        "path": "website/phoenix-nova-website-v5/worker/index.ts",
+        "source": "0a42fb569339a2ecb10a6cd1e039de77f9806da8",
+        "candidate": "b4fa373dd00f29140a1171d2cbaee645638c55b0",
+        "status": "CHANGED"
+      }
+    ]
+  },
+  {
+    "pr": 123,
+    "head": "6cd2e84f7bd3f0feb5b077c43f659063de573612",
+    "candidate": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "entries": [
+      {
+        "path": "database/canonical/forward-candidates/service-workbench/advisor-read-audit-request-id/forward.sql",
+        "source": "3c3c0ed1a42a09203531e95ff3f9d1e30866b844",
+        "candidate": "3c3c0ed1a42a09203531e95ff3f9d1e30866b844",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/service-workbench/advisor-read-audit-request-id/manifest.json",
+        "source": "822e3519374aaae9d5aa2501786f972f77645a20",
+        "candidate": "822e3519374aaae9d5aa2501786f972f77645a20",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/forward-candidates/service-workbench/advisor-read-audit-request-id/rollback.sql",
+        "source": "fb1f3897c4521ac34de8536f13c0b40827d97751",
+        "candidate": "fb1f3897c4521ac34de8536f13c0b40827d97751",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/verification/v0038/acceptance.mjs",
+        "source": "ae936df3ab5e6d032ca387a9064d06c1d0f04698",
+        "candidate": "ae936df3ab5e6d032ca387a9064d06c1d0f04698",
+        "status": "MATCH"
+      },
+      {
+        "path": "database/canonical/verification/v0038/advisor-read-audit.mjs",
+        "source": "93efcc627e31c15a8e4f5a92195739032f21d329",
+        "candidate": "93efcc627e31c15a8e4f5a92195739032f21d329",
+        "status": "MATCH"
+      }
+    ]
+  },
+  {
+    "pr": 124,
+    "head": "7f8b5234b8c18e502d31fe183e008a569c725cbf",
+    "candidate": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+    "entries": [
+      {
+        "path": ".github/workflows/service-project-workbench.yml",
+        "source": "8ff7911d8803ad85fde564f3ca0494a1514805ab",
+        "candidate": "8ff7911d8803ad85fde564f3ca0494a1514805ab",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/.gitattributes",
+        "source": "fcadb2cf97913f58a2523f535336e725c6b59d1f",
+        "candidate": "fcadb2cf97913f58a2523f535336e725c6b59d1f",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/README.md",
+        "source": "35b13a0933d4b25be9ed5f1de035316b118b05ef",
+        "candidate": "35b13a0933d4b25be9ed5f1de035316b118b05ef",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/SHA256SUMS",
+        "source": "29fc8c3babefc368f3576620c695cd0712c3fdd8",
+        "candidate": "29fc8c3babefc368f3576620c695cd0712c3fdd8",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/education-runtime.mjs",
+        "source": "b1e661728d7bf457c33f59dcfe173ced1f1c9e57",
+        "candidate": "b1e661728d7bf457c33f59dcfe173ced1f1c9e57",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/native-workbench-reader.mjs",
+        "source": "85613b760508acd2fde445a69f4293c7ed5b8941",
+        "candidate": "85613b760508acd2fde445a69f4293c7ed5b8941",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/test/education-adviser-expiry.test.mjs",
+        "source": "9c0b0bd038a52055444f517c2ec49330b8278996",
+        "candidate": "9c0b0bd038a52055444f517c2ec49330b8278996",
+        "status": "MATCH"
+      },
+      {
+        "path": "ops/phoenix-native-staging/education-adviser-expiry/test/fake-pg.mjs",
+        "source": "443dae769c67c3ce538682924b106f0c1bafb3be",
+        "candidate": "443dae769c67c3ce538682924b106f0c1bafb3be",
+        "status": "MATCH"
+      }
+    ]
+  }
+]

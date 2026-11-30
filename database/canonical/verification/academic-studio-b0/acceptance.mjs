@@ -84,6 +84,10 @@ try{
   check(sql("SELECT delivery_mode||':'||delivery_status FROM learning.schedule_slot WHERE slot_id='01910000-0000-7000-8000-000000000406'")==='ONSITE:FINALIZED','single session finalized');
   check(sql("SELECT count(*) FROM learning.schedule_slot_event WHERE slot_id='01910000-0000-7000-8000-000000000406'")==='3','immutable mode/booking/finalization events');
   check(sql("UPDATE learning.schedule_slot_event SET reason_code='FORGED'",true),'event history UPDATE refused');
+  check(sql("INSERT INTO learning.schedule_slot(slot_id,class_id,teacher_person_id,starts_at,ends_at,created_by_principal_id) "+
+    "SELECT '01910000-0000-7000-8000-000000000507',class_id,teacher_person_id,starts_at,ends_at,created_by_principal_id "+
+    "FROM learning.schedule_slot WHERE slot_id='01910000-0000-7000-8000-000000000406'",true),
+    'existing Canonical teacher exclusion rejects same-teacher overlap');
   sql("INSERT INTO learning.schedule_slot(slot_id,class_id,teacher_person_id,starts_at,ends_at,created_by_principal_id) SELECT '01910000-0000-7000-8000-000000000505',class_id,'01910000-0000-7000-8000-000000000004',starts_at,ends_at,'01910000-0000-7000-8000-000000000104' FROM learning.schedule_slot WHERE slot_id='01910000-0000-7000-8000-000000000406';");
   check(sql("UPDATE learning.schedule_slot SET room_id='01910000-0000-7000-8000-000000000407' WHERE slot_id='01910000-0000-7000-8000-000000000505'",true),'same physical room cannot have overlapping slots');
   check(sql("INSERT INTO learning.schedule_slot_participant(participant_id,slot_id,class_id,enrollment_id,family_id,student_person_id,participation_mode,starts_at,ends_at,set_by_principal_id) SELECT '01910000-0000-7000-8000-000000000506',s.slot_id,s.class_id,'01910000-0000-7000-8000-000000000405','01910000-0000-7000-8000-000000000100','01910000-0000-7000-8000-000000000002','ONLINE',s.starts_at,s.ends_at,'01910000-0000-7000-8000-000000000104' FROM learning.schedule_slot s WHERE s.slot_id='01910000-0000-7000-8000-000000000505'",true),'student collision in overlapping slots rejected');
