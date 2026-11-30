@@ -1,0 +1,60 @@
+{
+  "dataClassification": "SYNTHETIC_ONLY",
+  "courseTitle": "Year 8 Admissions Preparation",
+  "teacherPersona": "Sophia",
+  "studentPersona": "Coco",
+  "lessonFrequencyPerWeek": 4,
+  "lessonDurationMinutes": 90,
+  "independentPracticeMinutes": 30,
+  "assessmentTarget": "2027-01-11",
+  "exerciseVersion": 1,
+  "exercises": [
+    {
+      "code": "READ-WHY-HOW-EVIDENCE",
+      "prompt": "At noon the courtyard was still hot. Lina moved the class thermometer into the shade and waited five minutes. She wrote that the new reading was four degrees lower. Why did she wait? How did her method help? Quote the detail that supports your answer.",
+      "reviewNotes": "Separate the reason, method and quoted evidence. Waiting plausibly lets the thermometer adjust. Accept other justified interpretations."
+    },
+    {
+      "code": "SPEAK-EXPLAIN-EXTEND",
+      "prompt": "Your class has time for one activity on Friday: a map challenge or a short play. Choose one, give a reason, then explain how you would include a classmate who is new.",
+      "reviewNotes": "Listen for a complete choice, a relevant reason and an explicit inclusion plan. Accuracy of understanding precedes fluency comments."
+    },
+    {
+      "code": "WRITE-REVISION",
+      "prompt": "Yesterday Mia and Ben starts a science poster. He found two pictures and she add a title. Rewrite this in consistent tense and make clear which person does each action.",
+      "reviewNotes": "Accept a coherent past-tense rewrite that identifies Ben and Mia and uses complete clauses."
+    },
+    {
+      "code": "MATH-RATIO-UNIT",
+      "prompt": "A recipe for two students needs 250 mL of juice. How much juice is needed for six students at the same rate? Show your steps and give the answer in mL.",
+      "reviewNotes": "Check 6 ÷ 2 = 3 and 250 × 3 = 750 mL. Review the reasoning independently of the final fields.",
+      "rubric": {
+        "kind": "reviewed-number",
+        "expectedValue": 750,
+        "expectedUnit": "mL",
+        "retryPrompt": "Check the scale factor and use the unit requested in your final answer."
+      }
+    },
+    {
+      "code": "REASON-VERBAL",
+      "prompt": "A hinge helps a door turn. Which tool helps a sheet of paper stay in one place on a noticeboard: a pin, a ruler, or an eraser? Explain the connection.",
+      "reviewNotes": "A pin holds the sheet. Look for an explanation of the object and its function."
+    },
+    {
+      "code": "REASON-QUANTITATIVE",
+      "prompt": "Start with 3. Add 2, then double the result. Repeat that pair of instructions one more time. What do you get?",
+      "reviewNotes": "The intermediate values are 5, 10, 12 and 24."
+    },
+    {
+      "code": "REASON-NONVERBAL",
+      "prompt": "Pattern A shows ○▲, then ▲○, then ○▲. Which comes next: ○○, ▲▲, or ▲○? Explain the rule.",
+      "reviewNotes": "The two shapes swap positions each time."
+    },
+    {
+      "code": "REASON-SPATIAL",
+      "prompt": "The marks on a square card are a star in the top-left and a dot in the bottom-left. Turn the card clockwise by a quarter turn. Where does each mark go?",
+      "reviewNotes": "The star goes to the top-right and the dot to the top-left."
+    }
+  ],
+  "assessmentLimitation": "Original reasoning practice. Record completion and teacher observations only. It yields no official CAT4 scores or norms."
+}

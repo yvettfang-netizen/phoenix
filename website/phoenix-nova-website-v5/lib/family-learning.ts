@@ -11,6 +11,7 @@ export type LearningCourse = {
   teacherArrangement: PublishedTeacherArrangement | null;
   practiceTitle: string | null;
   status: 'ASSIGNED' | 'SUBMITTED' | 'REVIEWED';
+  feedback?: {summary: string; nextPractice: string | null};
 };
 export type LearningSubject = {ref: string; name: string; plan: PublishedStudyPlan | null; courses: LearningCourse[]};
 export type FamilyLearning = {role: 'STUDENT' | 'PARENT'; students: LearningSubject[]};
@@ -21,7 +22,7 @@ export type FamilyLearning = {role: 'STUDENT' | 'PARENT'; students: LearningSubj
 export interface FamilyLearningProvider {
   resolve(identity: {customerId: string; sessionHash: string}): Promise<{
     readAssignedProgress(): Promise<unknown>;
-    assertCurrent(): Promise<void>;
+    assertCurrent(): Promise<void | boolean>;
   } | null>;
 }
 
@@ -43,6 +44,14 @@ function publishedTeacher(raw: unknown): PublishedTeacherArrangement | null {
   return {teacherName: raw.teacherName, meeting: raw.meeting, delivery: raw.delivery};
 }
 
+function publishedFeedback(raw: unknown): LearningCourse['feedback'] {
+  const copy = (value: unknown): value is string =>
+    typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
+  if (!record(raw) || raw.publication !== 'PUBLISHED' || !copy(raw.summary) ||
+      !(raw.nextPractice === null || copy(raw.nextPractice))) return undefined;
+  return {summary: raw.summary, nextPractice: raw.nextPractice};
+}
+
 export function projectFamilyLearning(raw: unknown): FamilyLearning | null {
   if (!record(raw) || (raw.role !== 'STUDENT' && raw.role !== 'PARENT') || !Array.isArray(raw.students) ||
       raw.students.length > 20 || (raw.role === 'STUDENT' && raw.students.length > 1)) return null;
@@ -55,8 +64,9 @@ export function projectFamilyLearning(raw: unknown): FamilyLearning | null {
     for (const course of student.courses) {
       if (!record(course) || !label(course.title) || !(course.practiceTitle === null || label(course.practiceTitle)) ||
           (course.status !== 'ASSIGNED' && course.status !== 'SUBMITTED' && course.status !== 'REVIEWED')) return null;
+      const feedback = course.status === 'REVIEWED' ? publishedFeedback(course.feedback) : undefined;
       courses.push({title: course.title, teacherArrangement: publishedTeacher(course.teacherArrangement),
-        practiceTitle: course.practiceTitle, status: course.status});
+        practiceTitle: course.practiceTitle, status: course.status, ...(feedback ? {feedback} : {})});
     }
     students.push({ref: student.ref, name: student.name, plan: publishedPlan(student.plan), courses});
   }
@@ -76,12 +86,12 @@ export async function readFamilyLearning(request: Request, auth: AuthConfig | nu
     if (!provider) return failure(503);
     const scope = await provider.resolve({customerId: session.id, sessionHash: session.token_hash});
     if (!scope) return failure(403);
-    await scope.assertCurrent();
+    if (await scope.assertCurrent() === false) return failure(403);
     const result = projectFamilyLearning(await scope.readAssignedProgress());
     if (!result) return failure(503);
     const current = await readCustomerSession(request, auth, {touch: false});
     if (!current || current.id !== session.id || current.token_hash !== session.token_hash) return failure(401);
-    await scope.assertCurrent();
+    if (await scope.assertCurrent() === false) return failure(403);
     if (current.valid_until <= Date.now()) return failure(401);
     return Response.json(result, {headers});
   } catch {

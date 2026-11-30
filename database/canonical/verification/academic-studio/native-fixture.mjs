@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -46,14 +46,33 @@ export async function openNativeFixture({bin, root, version, password}) {
   const driver=process.env.ACADEMY_PG_DRIVER_MANIFEST ??
     path.join(root,'Phoenix Compass/education compass/server/package.json');
   const script=fileURLToPath(new URL('./native-sql.mjs',import.meta.url));
-  const control=(...args)=>run(exe('pg_ctl'),['-D',data,'-w',...args],{quiet:true});
+  function checkedDirectory(directory) {
+    assert.equal(realpathSync(owned),owned);
+    const target=realpathSync(directory);
+    assert.equal(path.dirname(target),owned);
+    return target;
+  }
+  let activeData=data;
+  const control=(...args)=>run(exe('pg_ctl'),['-D',checkedDirectory(activeData),'-w',...args],{quiet:true});
   let started=false;
+  const start=(directory=data)=>{
+    assert.equal(started,false);
+    activeData=checkedDirectory(directory);
+    control('-l',path.join(owned,'postgres.log'),'-o','-h 127.0.0.1 -p '+port,'start');
+    started=true;
+  };
   const stop=()=>{
     if(!started)return;
-    assert.equal(realpathSync(owned),owned);
-    assert.equal(path.dirname(realpathSync(data)),owned);
     control('-m','fast','stop');
     started=false;
+  };
+  const snapshot=label=>{
+    assert.equal(started,false);
+    assert.match(label,/^[a-z][a-z0-9-]{1,60}$/);
+    const target=path.join(owned,label);
+    assert(!existsSync(target));
+    cpSync(checkedDirectory(activeData),target,{recursive:true,errorOnExist:true,force:false});
+    return target;
   };
   const sql=(input,allowFailure=false,database='phoenix_canonical_dev')=>
     run(process.execPath,[script,String(port),database,driver],{input,allowFailure});
@@ -78,11 +97,10 @@ export async function openNativeFixture({bin, root, version, password}) {
     } finally {
       unlinkSync(pwfile);
     }
-    control('-l',path.join(owned,'postgres.log'),'-o','-h 127.0.0.1 -p '+port,'start');
-    started=true;
+    start();
     assert.equal(sql('SHOW listen_addresses;',false,'postgres').stdout.trim(),'127.0.0.1');
     sql('CREATE DATABASE phoenix_canonical_dev;',false,'postgres');
-    return {port, owned, actualVersion, sql, installFormal, stop};
+    return {port, owned, actualVersion, sql, installFormal, start, stop, snapshot};
   } catch(error) {
     stop();
     throw error;

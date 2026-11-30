@@ -1,0 +1,41 @@
+# 启明堂 × ASKWISE 教学试点验收
+
+Draft PR [#125](https://github.com/yvettfang-netizen/phoenix/pull/125) · `RELEASE HOLD`
+
+本报告适用于现有整合分支的教学增量。基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d` 的 32 项 GitHub 检查是历史证据。教学增量的 SHA、各项结果和截图以 [当前 PR 检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 的同一提交记录为准。
+
+## 合成试点
+
+Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 分钟课堂，独立练习 30 分钟，评估目标日为 2027-01-11。试点文件包含原创英语阅读、口语、写作、数学比例与单位，以及四类推理练习。推理练习只产生完成记录和教师观察，不出具官方 CAT4 标准分。
+
+本轮实际受验链路为：教师设置时段和排课 → 同一名册内的学生查看日历和取得会议链接 → 教师保存并审核题目版本、按名册发布 → 学生读取题面、独立提交 → ASKWISE 按已审核的比例与单位规则生成明确标记的建议 → 教师保存和发布正式反馈 → 家序向获授权的监护人返回已发布摘要。覆盖独立的数据库连接角色、跨学生拒绝、版本冲突、重复提交回放、撤权和不返回原始答案或内部建议。合成会话由测试工具提供，数据库查询、授权函数、HTTP 处理和数据落盘实际执行。
+
+腾讯会议链接按已限制的 HTTPS 域名接收。本轮所用链接属于合成场景。入课授权测试验证链接发放与时间窗口，实际腾讯会议接通和在线出勤待独立验收。
+
+## Gate 与负责人
+
+| Gate | 当前候选证据 | 未通过事项和负责人 |
+| --- | --- | --- |
+| A 身份与权限 | Package A 在隔离 PG16/17 验证角色作用域、实时撤权及连接池清理。网站接回时间线、通知、资料和委托的现有 handlers，保留私有 Provider 门控。 | BLOCKED。Core 身份负责人需接入受控登录、会话签发和撤销。Family OS 负责人需执行同一版本全量页面回归。Identity Journey 负责人需接入时间线数据、提醒调度与投递回执、委托持久化。 |
+| B 排课 | 延用 B0 的冲突约束。新增教师可用时间、90 分钟一对一线上排课、师生日历、入课、改期取消和出勤。 | BLOCKED。Academic Studio 负责人需完成受控 Provider 和授课场景验收。腾讯会议真实可达性、师生实会和出勤以受控环境记录为准。 |
+| C 作业 | Canonical 保存版本、分派、原作答、ASKWISE 建议、正式评阅和发布事件；家序以监护授权读取最小摘要。既有 ASKWISE 引擎及模拟接驳接口继续保留。 | BLOCKED。ASKWISE 负责人需补独立的学生 Hint／Retry 事件及实时接线，完成教师按名册选人和按工作队列找作答。当前新题支持审阅过的数值／单位规则和教师复核。没有 LLM 语义批改证据。 |
+| D Coco Year 8 | 合成比例题从排课接口贯通到家长摘要。浏览器证据使用真实页面组件和隔离 Canonical 数据。 | BLOCKED。教学负责人需在真实 Core 非生产会话下执行整节课并观察学习表现。其它训练方向当前是原创练习样例。 |
+| E 安全与回滚 | 在拥有的 loopback 集群练习冷备、将应用切回前置副本、恢复带新增学生作答、教师发布及建议记录的候选副本。正式迁移账本全程 37。 | BLOCKED。数据库负责人需确认经批准环境中的备份权限、独立保全、切回演练和恢复目标。变更窗口、记录前移和恢复审批由 Founder 决定。 |
+
+## 验证入口
+
+- Node `24.19.0`。隔离 PG `16.16` 和 `17.12`。
+- Academy 组合、HTTP 和冷恢复：`node database/canonical/verification/academic-studio/verify-online-teaching.mjs 16`，再以 `17` 执行。设置 `ACADEMY_NATIVE_PG_BIN` 为匹配的 PostgreSQL 二进制目录。脚本自行创建 loopback 集群，不接受已有数据目录。
+- Core 授权：`node database/canonical/verification/academic-studio/package-a-authorization.mjs 16`，再以 `17` 执行。
+- ASKWISE 工程：`npm test`、`npm run typecheck`。网站：`npm run typecheck`、`npm run lint`、`npm run build`；Family Learning、授权和 Identity 定向回归见现有测试路径。
+- PostgreSQL、教学 HTTP 和浏览器截图归档见 GitHub 检查 **Academy online teaching pilot**。浏览器的绑定是合成环境，截图保留此证据范围。
+
+## 备份、保全与降级
+
+验收使用两份不同阶段的副本。带新增记录的候选数据库先停止写入并生成冷备，恢复到独立位置校验作答、建议和发布记录。随后用试点前的副本演练应用回退，再恢复带记录的候选副本并核对记录仍然存在。正式迁移账本在两种副本中均保持原指纹。
+
+需要在受控环境回滚时，先停止试点写入和入课凭据发放，再保全包含全部新增记录的一致副本。旧版本从批准的前置副本恢复，试点页面保持关闭。候选副本按现有数据访问规则保管。恢复试点前，先在隔离环境演练可审计的增量迁移；不得把恢复的旧副本与带新增记录的候选副本混写。此验收仅适用于隔离冷恢复，正式环境的前移脚本、保留期限、RPO/RTO 和停写窗口仍待批准。
+
+## 旧 PR
+
+保留现有 [退役建议](PR_CLOSURE_RECOMMENDATIONS.md)。#89、#91 和 #93 仅在 #125 的单一替代实现完成全部相应门禁后提交 Founder 决定。#106、#111、#120、#122 仍需组合功能与权限证明。本轮可执行关闭清单为空。

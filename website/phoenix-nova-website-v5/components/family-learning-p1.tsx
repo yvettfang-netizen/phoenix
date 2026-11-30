@@ -102,7 +102,14 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
     </div> : <div className="fc-learning-grid">
       <section><h3>{t('练习进度', 'Practice progress')}</h3>
         {selected?.courses.map((course, index) => course.practiceTitle &&
-          <div key={index}><p>{course.practiceTitle}</p><small>{statuses[course.status]}</small></div>)}
+          <div key={index}>
+            <p>{course.practiceTitle}</p><small>{statuses[course.status]}</small>
+            {course.feedback && <div className="fc-learning-arrangement">
+              <strong>{t('老师反馈', 'Teacher feedback')}</strong>
+              <p>{course.feedback.summary}</p>
+              {course.feedback.nextPractice && <p>{t('建议复练：', 'Suggested practice: ')}{course.feedback.nextPractice}</p>}
+            </div>}
+          </div>)}
         {selected && !selected.courses.some(course => course.practiceTitle) && <p>{t('暂无已分派练习。', 'No practice has been assigned.')}</p>}
       </section>
     </div>}

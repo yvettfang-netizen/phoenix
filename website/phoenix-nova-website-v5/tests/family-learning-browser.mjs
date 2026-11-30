@@ -32,7 +32,9 @@ const beta=synthetic('b','Civics','Separate facts and claims');
 function synthetic(ref,title,practiceTitle) {
   return {ref:'stu_'+ref.repeat(32), name:'Synthetic '+ref.toUpperCase(),
     courses:[{title,practiceTitle,status:'REVIEWED',answer:'PRIVATE ORIGINAL ANSWER',
-      teacherArrangement:{publication:'DRAFT',teacherName:'DRAFT TEACHER'}}]};
+      teacherArrangement:{publication:'DRAFT',teacherName:'DRAFT TEACHER'},
+      feedback:{publication:'PUBLISHED',summary:`Teacher summary for ${title}.`,
+        nextPractice:'Try one follow-up exercise.',modelSuggestion:'PRIVATE ENGINE SUGGESTION'}}]};
 }
 let outage=false, revoked=false;
 const auth={
@@ -96,7 +98,9 @@ try {
   assert.equal(await guardian.getByText('DRAFT TEACHER').count(),0);
   await guardian.getByRole('button',{name:'ASKWISE practice'}).click();
   await guardian.getByText('Separate facts and claims').waitFor();
+  await guardian.getByText('Teacher summary for Civics.').waitFor();
   assert.equal(await guardian.getByText('PRIVATE ORIGINAL ANSWER').count(),0);
+  assert.equal(await guardian.getByText('PRIVATE ENGINE SUGGESTION').count(),0);
   checks.push('Guardian sees only published course and practice projections for selected student');
 
   const student=await open('student',{width:390,height:844});
@@ -104,6 +108,7 @@ try {
   assert.equal(await student.getByRole('combobox').count(),0);
   await student.getByRole('button',{name:'ASKWISE practice'}).click();
   await student.getByText('Check the denominator').waitFor();
+  await student.getByText('Teacher summary for Algebra.').waitFor();
   assert.equal(await student.getByText('Separate facts and claims').count(),0);
   checks.push('Phone-width student view displays the self projection and no child chooser');
 

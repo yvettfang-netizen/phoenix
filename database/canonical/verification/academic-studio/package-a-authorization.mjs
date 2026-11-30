@@ -7,6 +7,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {withCanonicalAcademyContext} from '../../forward-candidates/academic-studio/runtime/safe-context-pool.mjs';
+import {createAcademyRequestScope} from '../../forward-candidates/academic-studio/runtime/academy-request.mjs';
+import {createAcademyHandler} from '../../forward-candidates/academic-studio/runtime/academy-http.mjs';
 import {openNativeFixture} from './native-fixture.mjs';
 
 const version=process.argv[2];
@@ -601,6 +603,48 @@ INSERT INTO learning.stage_report(report_id,enrollment_id,family_id,student_pers
     'ACTIVE_STUDENT_SELF_CARD_ALLOWED');
   assert.equal((await app.query('SELECT core.can_read_subject_basics($1::uuid) AS allowed',[id(3)])).rows[0].allowed,true,
     'ACTIVE_STUDENT_SELF_BASICS_ALLOWED');
+  const requestPool = new Pool({
+    host: '127.0.0.1', port: db.port, database: 'phoenix_canonical_dev',
+    user: 'academy_a1_app', password: appPassword, max: 1,
+  });
+  try {
+    const request = new Request('http://127.0.0.1/academy/learning');
+    let session = {
+      principalId: id(903), personId: id(3), channel: 'STUDENT', familyId: null,
+      sessionId: 'synthetic-self-card-session', expiresAt: Date.now() + 30_000,
+    };
+    const scoped = createAcademyRequestScope({
+      appPool: requestPool, binderPool: binder, resolveSession: async () => session,
+    });
+    const readCard = async client => (await client.query(
+      'SELECT count(*)::int AS n FROM learning.read_published_card($1::uuid)', [id(3212)],
+    )).rows[0].n;
+    const handler = createAcademyHandler({
+      origin: 'http://127.0.0.1', scope: scoped, operations: {
+        '/academy/learning': {
+          method: 'GET', validate: input => Object.keys(input).length === 0,
+          execute: async client => ({status: 200, body: {publishedCount: await readCard(client)}}),
+        },
+      },
+    });
+    const scopedRead = await handler(request);
+    assert.equal(scopedRead.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(await scopedRead.json(), {publishedCount: 1});
+    assert.equal((await handler(new Request(request, {headers: {origin: 'https://other.invalid'}}))).status, 403);
+    // Simulate the trusted provider withdrawing a session while a read is in
+    // flight. The DB read itself runs on a real app LOGIN with a Core ticket.
+    const revoked = await scoped(request, async client => {
+      const result = await readCard(client);
+      session = null;
+      return result;
+    }, {read: true});
+    assert.deepEqual(revoked, {ok: false, code: 'AUTH_REQUIRED'});
+    assert.equal((await handler(request)).status, 401);
+    assert.equal((await requestPool.query('SELECT auth.current_principal_id() AS id')).rows[0].id, null);
+    console.log('PASS PG'+version+' request scope binds Core ticket, rechecks session and clears pooled context');
+  } finally {
+    await requestPool.end();
+  }
   sql(db,"UPDATE auth.principals SET status='DISABLED' WHERE principal_id='"+id(903)+"';");
   assert.equal((await app.query('SELECT auth.current_channel() AS channel')).rows[0].channel,'STUDENT',
     'STALE_STUDENT_CONTEXT_REMAINS_BOUND_FOR_NEGATIVE_TEST');

@@ -37,6 +37,22 @@ test('only published study plans and teacher arrangements enter the family view'
   assert.equal(project().plan, null);
 });
 
+test('family projection exposes published teacher feedback only after review', () => {
+  const child = student('a');
+  const [course] = child.courses;
+  const project = () => projectFamilyLearning({role: 'PARENT', students: [child]}).students[0].courses[0];
+  course.feedback = {publication: 'PUBLISHED', summary: 'Explain your units.', nextPractice: 'Try a unit conversion.',
+    originalAnswer: 'Private response', modelSuggestion: 'Internal suggestion'};
+  assert.equal(project().feedback, undefined);
+  course.status = 'REVIEWED';
+  assert.deepEqual(project().feedback, {summary: 'Explain your units.', nextPractice: 'Try a unit conversion.'});
+  course.feedback.publication = 'DRAFT';
+  assert.equal(project().feedback, undefined);
+  course.feedback.publication = 'PUBLISHED';
+  course.feedback.summary = '';
+  assert.equal(project().feedback, undefined);
+});
+
 test('server scoping receives the verified identity and rejects direct subject overrides', async () => {
   const provider = {async resolve({customerId, sessionHash}) {
     assert.equal(sessionHash, `synthetic-${customerId}`);

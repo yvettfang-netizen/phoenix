@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
+import {registerHooks} from 'node:module';
+import {createAcademyPilotProvider} from '../../forward-candidates/academic-studio/runtime/academy-provider.mjs';
+import {createAcademyFamilyLearningProvider} from '../../forward-candidates/academic-studio/runtime/academy-family-learning.mjs';
+import {academyRecordId} from '../../forward-candidates/academic-studio/runtime/academy-scheduling.mjs';
+import {prepareTeachingScreenshots} from './teaching-screenshots.mjs';
+
+const pilot = JSON.parse(readFileSync(new URL('./year8-pilot.json', import.meta.url), 'utf8'));
+const engine = new URL('../../../../askwise/askwise-learning-engine/src/lib/engine/', import.meta.url);
+const webLib = new URL('../../../../website/phoenix-nova-website-v5/lib/', import.meta.url);
+
+async function loadRuntime() {
+  // Native type stripping for the actual engine used by the ASKWISE app.
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if ((context.parentURL?.startsWith(engine.href) || context.parentURL?.startsWith(webLib.href)) &&
+          /^\.\/[a-z0-9-]+$/.test(specifier)) {
+        return next(specifier+'.ts', context);
+      }
+      return next(specifier, context);
+    },
+  });
+  try {
+    const {suggestTeacherFeedback:suggestFeedback} = await import(new URL('teacher-feedback.ts', engine));
+    const {readFamilyLearning} = await import(new URL('family-learning.ts', webLib));
+    return {suggestFeedback,readFamilyLearning};
+  } finally {
+    hook.deregister();
+  }
+}
+
+/** Exercise the private Academy HTTP adapter with real Core/Canonical queries.
+ * The session source here is a synthetic fixture, not an IdP or UI test. */
+export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, refs}) {
+  const {suggestFeedback,readFamilyLearning} = await loadRuntime();
+  const screenshots = await prepareTeachingScreenshots();
+  const server = createServer((req, res) => { void handle(req, res); });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const origin = 'http://127.0.0.1:'+server.address().port;
+  const sessions = new Map();
+  const sessionLifetime = 300_000;
+  const tokens = Object.fromEntries(Object.entries(actors).map(([name, template]) => {
+    const token = randomBytes(32).toString('base64url');
+    sessions.set(token, {name, scope: {...template, sessionId: academyRecordId(), expiresAt: Date.now()+sessionLifetime}});
+    return [name, token];
+  }));
+  const options = {origin, appPool, binderPool, suggestFeedback,
+    resolveBoundSession: async identity => {
+      const bound = sessions.get(identity.sessionHash);
+      return bound?.name === identity.customerId ? bound.scope : null;
+    }};
+  const provider = createAcademyPilotProvider(options);
+  const guardian = createAcademyFamilyLearningProvider(options);
+  const auth = {origin, recordAccess: async () => {}, async verifySession(request) {
+    const token = tokenOf(request.headers.get('cookie'));
+    const bound = sessions.get(token);
+    return bound ? {id:bound.name,username:bound.name,token_hash:token,
+      created_at:bound.scope.expiresAt-sessionLifetime,valid_until:bound.scope.expiresAt} : null;
+  }};
+  const tokenOf = cookie => /^academy_fixture=([\w-]+)$/.exec(cookie ?? '')?.[1];
+
+  async function handle(req, res) {
+    try {
+      const token = tokenOf(req.headers.cookie);
+      const session = sessions.get(token);
+      if (!session) {
+        res.writeHead(401, {'Cache-Control': 'private, no-store'}).end();
+        return;
+      }
+      if (screenshots?.serve(req,res)) return;
+      const request = new Request(origin+req.url, {
+        method: req.method,
+        headers: req.headers,
+        ...(req.method === 'POST' ? {body: req, duplex: 'half'} : {}),
+      });
+      const result = req.url === '/api/family-learning' ? await readFamilyLearning(request,auth,guardian) :
+        await provider.handle(request, {customerId: session.name, sessionHash: token});
+      res.writeHead(result.status, Object.fromEntries(result.headers));
+      res.end(Buffer.from(await result.arrayBuffer()));
+    } catch {
+      res.writeHead(500).end();
+    }
+  }
+
+  async function call(actor, endpoint, status, body) {
+    const headers = {cookie: 'academy_fixture='+tokens[actor]};
+    if (body) Object.assign(headers, {origin, 'content-type': 'application/json'});
+    const response = await fetch(origin+'/api/academy'+endpoint, {
+      headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
+    });
+    assert.equal(response.status, status, actor+' '+endpoint);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    return status === 401 ? null : response.json();
+  }
+
+  try {
+    const task = pilot.exercises.find(item => item.code === 'MATH-RATIO-UNIT');
+    const startsAt = new Date(Date.now()+10*60_000).toISOString();
+    const meetingUrl = 'https://meeting.tencent.com/dm/synthetic-fixture';
+    const lessonInput = {
+      classId: refs.classId, startsAt, timezone: 'Asia/Hong_Kong', meetingUrl,
+    };
+    await call('teacher','/lessons/create',409,lessonInput);
+    await call('teacher','/lessons/availability',200,{
+      from:startsAt,until:new Date(Date.parse(startsAt)+3*60*60_000).toISOString(),
+    });
+    const slot = await call('teacher','/lessons/create',201,lessonInput);
+    const calendar = new URLSearchParams({
+      from: new Date(Date.now()-60_000).toISOString(), until: new Date(Date.now()+86_400_000).toISOString(),
+    });
+    const lessons = (await call('teacher','/lessons/calendar?'+calendar,200)).lessons;
+    const scheduled = lessons.find(lesson => lesson.id === slot.id);
+    assert(scheduled);
+    assert.equal((Date.parse(scheduled.endsAt)-Date.parse(scheduled.startsAt))/60_000,90);
+    const studentCalendar = await call('student','/lessons/student-calendar?'+calendar,200);
+    assert(studentCalendar.lessons.some(lesson => lesson.id === slot.id));
+    assert(!JSON.stringify(studentCalendar).includes(meetingUrl));
+    assert.deepEqual((await call('otherStudent','/lessons/student-calendar?'+calendar,200)).lessons,[]);
+    const join = await call('student','/lessons/join?id='+slot.id,200);
+    assert.equal(join.joinUrl,meetingUrl);
+    await call('guardian','/lessons/join?id='+slot.id,403);
+    console.log('PASS synthetic Teacher HTTP schedules 90 minutes; Student receives scoped join link');
+
+    const exerciseId = academyRecordId();
+    const versionId = academyRecordId();
+    const exercise = {
+      exerciseId,versionId,courseVersionId:refs.courseVersionId,key:task.code,title:'Ratio and units',
+      version:pilot.exerciseVersion,prompt:task.prompt,rubric:task.rubric,
+    };
+    await call('teacher','/exercises/create',201,exercise);
+    assert.equal((await call('teacher','/exercises/create',200,exercise)).versionId,versionId);
+    await call('teacher','/exercises/create',409,{...exercise,title:'A different title'});
+    await call('teacher','/exercises/review',201,{versionId,requestId:academyRecordId(),note:task.reviewNotes});
+    const assignment = await call('teacher','/assignments/publish',201,{
+      versionId,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
+    });
+    const studentList = await call('student','/assignments',200);
+    assert.equal(studentList.assignments.find(item => item.id === assignment.assignmentId)?.question,task.prompt);
+    assert(!JSON.stringify(studentList).includes('expectedValue'));
+    assert.deepEqual((await call('otherStudent','/assignments',200)).assignments,[]);
+    const request = {assignmentId: assignment.assignmentId,versionId,requestId:academyRecordId(),
+      answer:{response:'6 ÷ 2 = 3. 250 × 3 = 750 L.',finalValue:750,finalUnit:'L'}};
+    await call('otherStudent','/assignments/submit',403,request);
+    await call('student','/assignments/submit',409,{...request,versionId:academyRecordId()});
+    const attempt = await call('student','/assignments/submit',201,request);
+    const repeated = await call('student','/assignments/submit',200,request);
+    assert.equal(repeated.attemptId,attempt.attemptId);
+    assert.equal(repeated.replayed,true);
+    await call('student','/assignments/submit',409,{...request,answer:{response:'A different response.'}});
+
+    const suggestionRequest = {attemptId:attempt.attemptId,requestId:academyRecordId()};
+    await call('guardian','/attempts/suggest',403,suggestionRequest);
+    const proposal = await call('teacher','/attempts/suggest',201,suggestionRequest);
+    assert.equal(proposal.suggestion.source,'REVIEWED_RUBRIC');
+    assert.deepEqual(proposal.suggestion.observations,{value:'MATCH',unit:'CHECK'});
+    assert.equal(proposal.suggestion.publishable,false);
+
+    const summary = 'The scale factor is sound. Recheck the unit requested in the question.';
+    const review = await call('teacher','/attempts/review',201,{
+      attemptId:attempt.attemptId,versionId,requestId:academyRecordId(),decision:'NEEDS_REVISION',summary,
+    });
+    const summaryRoute = '/reviews/summary?reviewId='+review.reviewId;
+    await call('guardian',summaryRoute,403);
+    await call('teacher','/reviews/publish',201,{reviewId:review.reviewId,requestId:academyRecordId()});
+    const official = await call('guardian',summaryRoute,200);
+    assert.equal(official.summary,summary);
+    assert(!JSON.stringify(official).includes(request.answer.response));
+    assert(!Object.hasOwn(official,'suggestion'));
+    await call('otherStudent',summaryRoute,403);
+    const family = await fetch(origin+'/api/family-learning',{headers:{cookie:'academy_fixture='+tokens.guardian}});
+    assert.equal(family.status,200);
+    const familyProjection = await family.json();
+    assert.equal(familyProjection.students[0]?.courses[0]?.feedback?.summary,summary);
+    assert(!JSON.stringify(familyProjection).includes(request.answer.response));
+    await screenshots?.capture({origin,tokens,slotId:slot.id,summary});
+    sessions.delete(tokens.guardian);
+    await call('guardian',summaryRoute,401);
+    console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');
+    return {attemptId: attempt.attemptId, reviewId: review.reviewId, slotId: slot.id,
+      suggestionId: proposal.suggestionId};
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}

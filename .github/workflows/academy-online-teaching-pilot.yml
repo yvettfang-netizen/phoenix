@@ -1,0 +1,68 @@
+name: Academy online teaching pilot
+on:
+  pull_request:
+    paths:
+      - 'database/canonical/forward-candidates/academic-studio/**'
+      - 'database/canonical/verification/academic-studio*/**'
+      - 'askwise/askwise-learning-engine/src/lib/engine/**'
+      - 'website/phoenix-nova-website-v5/app/api/academy/**'
+      - '.github/workflows/academy-online-teaching-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: academy-online-teaching-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-teaching:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg: '16'
+            archive: '16.16.0-beta.19'
+            digest: '99xFwRl+/dokUUBDjUC42CKUrWU+o9iJlbk4U7/S0RJ3fN3I2g3Dmcj1SBgKllrgvFXPRboqMB+SsApm6/W9EQ=='
+          - pg: '17'
+            archive: '17.12.0-beta.19'
+            digest: '8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.19.0'
+      - name: Install the existing PostgreSQL driver
+        working-directory: Phoenix Compass/education compass/server
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare the pinned disposable PostgreSQL toolchain
+        env:
+          PG_ARCHIVE: ${{ matrix.archive }}
+          PG_ARCHIVE_DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          tools_dir="$RUNNER_TEMP/embedded-postgres"
+          mkdir -p "$tools_dir"
+          archive=$(npm pack --ignore-scripts "@embedded-postgres/linux-x64@$PG_ARCHIVE" --pack-destination "$tools_dir" --silent)
+          test "$(openssl dgst -sha512 -binary "$tools_dir/$archive" | base64 -w0)" = "$PG_ARCHIVE_DIGEST"
+          tar -xzf "$tools_dir/$archive" -C "$tools_dir"
+          node "$tools_dir/package/scripts/hydrate-symlinks.js"
+          "$tools_dir/package/native/bin/postgres" --version
+          echo "ACADEMY_NATIVE_PG_BIN=$tools_dir/package/native/bin" >> "$GITHUB_ENV"
+      - name: Install existing workspace assets and browser test dependencies
+        if: matrix.pg == '17'
+        run: |
+          npm ci --prefix website/phoenix-nova-website-v5 --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/academy-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/academy-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "ACADEMY_PLAYWRIGHT_MODULE=$RUNNER_TEMP/academy-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Synthetic Academy HTTP and cold recovery
+        run: node database/canonical/verification/academic-studio/verify-online-teaching.mjs '${{ matrix.pg }}'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.pg == '17'
+        with:
+          name: academy-teaching-synthetic-browser-${{ github.event.pull_request.head.sha }}
+          path: out/academy-consolidation/teaching-screenshots/17/*.png
+          if-no-files-found: error
