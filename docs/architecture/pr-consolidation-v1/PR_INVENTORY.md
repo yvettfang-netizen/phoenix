@@ -6,7 +6,7 @@ Snapshot collected 2026-12-01 from GitHub PR metadata and changed-file APIs. Thi
 |---|---|---|---|---|---|
 | #57 | OPEN, Draft | codex/canonical-combined-bff-20261105 | `fb2f49cdc55ba57ec43e5c08ab561ee7bbe0f683` | mergeable | Family Center V2 UI and fixtures; 14 paths |
 | #58 | OPEN, Draft | #57 head | `a0123c7f39292274962b72b73c06828b85770599` | mergeable | R01–R14 drills; 4 PASS in synthetic scope, 10 HOLD; 14 paths |
-| #60 | OPEN, Draft | P0 #59 head | current API head differs from body’s fixed SHA | not mergeable | Family OS service dashboard P1; 23 paths; real activation HOLD |
+| #60 | OPEN, Draft | P0 #59 head | `f37db4e39d2b5018a45098f440ed27dbd6c694f7` | not mergeable | Family OS service dashboard P1; 23 paths; real activation HOLD |
 | #74 | OPEN, Draft | main | `aabf55a200c53d36b4928eef3f933c0f2273849d` | mergeable | Education & CRM candidate; 161 paths; prior review says HOLD pending deployment-isolation and final CI evidence |
 | #113 | OPEN, Draft | #102 head `89a64630ac8a40dcbe72dedfd4bb8650304c2a04` | `177e64ca2026a881b95f2076b835ecdc47c8616b` | not mergeable | Three consultation email-visibility files |
 | #114 | OPEN, Draft | main | `58a3e750cff7a24195852f32c0e35c799c532073` | mergeable | Legal/consultation pages; 15 paths; Founder/legal/production controls HOLD |
