@@ -32,6 +32,7 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 - ASKWISE 工程：`npm test`、`npm run typecheck`。网站：`npm run typecheck`、`npm run lint`、`npm run build`；Family Learning、授权和 Identity 定向回归见现有测试路径。
 - PostgreSQL、教学 HTTP 和浏览器截图归档见 GitHub 检查 **Academy online teaching pilot**。浏览器的绑定是合成环境，截图保留此证据范围。
 - 教师工作区从 `GET /api/academy/teacher/workspace` 读取最多 100 条授权名册及最多 100 条待反馈作答。作答正文须经单独的授权详情请求取得。接口排除无授课关系和已撤权的班级，拒绝学生和家长请求。当前试点按上限展示，后续扩大名册前需验证分页需求。
+- PR #125 Head `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 的 `Academy online teaching pilot` 在 PG16/PG17 均为 GitHub Actions SUCCESS；该 HEAD 的 `Website PR checks` 因 Family OS 已升级 V3 而仍有三个过期呈现断言失败。本次修复更新这些断言并增加六个 Identity 子页浏览器验证；修复后最终 HEAD 的完整 CI 结果待核验。
 
 本轮候选预期由同一 PG16/17 job 分别运行 `academic-studio-online/acceptance.mjs <16|17>`、`academic-studio-assignments/verify-native.mjs <16|17>`、HTTP 与冷恢复测试。PR 更新后检查项未完成前，这些只表示工作流配置，不表示测试已通过。
 

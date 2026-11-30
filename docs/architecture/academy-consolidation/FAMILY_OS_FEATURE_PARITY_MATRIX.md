@@ -1,6 +1,6 @@
 # 凤启家序功能保留矩阵
 
-审查对象最初为 #122 `ec3eb247f4d864e947ff5f215ef6371f9d0f109b`，相对 #106、#111、#120；2026-12-01 对 PR #125 最新基线 `6f651737f0c612b2b5118d5bcb2643714aefeb29` 发现 V3 壳和身份页面依赖有回退。本候选正在从 #122 恢复对应 UI/路由/依赖，并恢复 P1 浏览器断言。此轮修复的精确 SHA 与结果以 PR #125 新 HEAD 的 CI 为准。逐文件 Git blob 对照见 [FAMILY_OS_TREE_COMPARISON.json](FAMILY_OS_TREE_COMPARISON.json)。
+审查对象最初为 #122 `ec3eb247f4d864e947ff5f215ef6371f9d0f109b`，相对 #106、#111、#120；2026-12-01 对 PR #125 的 `6f651737f0c612b2b5118d5bcb2643714aefeb29` 发现 V3 壳和身份页面依赖有回退。修复候选已恢复对应 UI/路由/依赖和 P1 安全浏览器断言。已检查的 PR Head `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 的全站失败证明若干旧断言仍锁定 V2 内容/类名，现已改为 V3 七入口及实际页面文案；本次回归修复后的最终 Head 尚待 GitHub 完整 CI。逐文件 Git blob 对照见 [FAMILY_OS_TREE_COMPARISON.json](FAMILY_OS_TREE_COMPARISON.json)。
 
 | 功能 | 来源 | 状态 | 证据和待验收 |
 | --- | --- | --- | --- |
@@ -23,5 +23,6 @@ Git 已确认 #106 和 #111 是 #122 的祖先。#120 head 非祖先，逐文件
 - 已从 #122 恢复 `family-center-v2` 的 V3 壳、路由、Identity Journey 子组件/依赖，以及 `database/canonical/verification/p1/browser.mjs` 七入口及隔离断言。
 - 保留 #125 的 Academy/ASKWISE 测试，并加强为两个分别已授权学生之间的作业读取/提交隔离；冷恢复计数纳入独立重试 attempt。
 - Family OS 仍为合成浏览器与隔离 Canonical 数据证据；真实 Core/Provider 登录绑定和当前运行时入口尚未证明，因此整体发布状态继续 BLOCKED。
+- 新版 V3 UI 的安全测试新增 Identity 页面六个子视图按钮检查；旧源码断言现按真实 V3 容器和入口更新，安全行为断言仍保留。`37e5fb3` 的三条网站测试失败对应这些旧断言；本次修复后最终 HEAD 的完整 CI 尚待结果。
 
 Linux 工作流和现场合成证据分别记录在 [PR_EVIDENCE.json](PR_EVIDENCE.json) 与 #115。当前统一候选已完成学习组件合成浏览器检查，完整运行时回归仍是合并门禁。#122 包含 #74 祖先，统一候选按照对照后的直接依赖移植。
