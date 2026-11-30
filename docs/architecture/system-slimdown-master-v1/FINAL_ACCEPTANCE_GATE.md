@@ -46,3 +46,10 @@
 - #114 精确 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b`，基于当前 main；在此快照 9/11 Actions 成功、2 项运行中，PR 保持 Draft。#118 的 8 个变更路径均包含在 #114；4 个路径相同内容、4 个为 #114 合并版本，须等 #114 exact-head CI 完成后再收口 #118。
 - #105 旧 PR 基于隔离的旧 BFF base，不可直接承载当前 main 修改；保持原分支，当前安全池/transport 截止与取消清理仍需 V7 对照并另建 main-based isolation candidate。状态：`VERIFY_ON_V7`。
 - #125 merge 属于外部操作；本执行未合并 PR、未部署 production、未安装正式迁移、未改 DNS/服务配置。
+
+## 执行结果增补（2026-12-01，最终刷新）
+
+- 最新 main 仍为 `6cc96bcbee365baa8ac1e1950349338003cb8b86`；OPEN PR 数刷新为 56。
+- #114 精确 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b` 的 Actions 已全部 11/11 成功；PR 仍为 Draft，未合并、未部署。
+- #118 已依照路径和合并内容核对关闭，状态 CLOSED / NOT MERGED；原 head/branch 保留。
+- 当前退出条件仍未全部满足：#60 的能力差额、#105 的 V7 对照与 main-based isolated security candidate、候选 PR 的 Founder/视觉/生产前 gate，以及成本/代码删除的可复测基线仍待处理。

@@ -14,17 +14,17 @@
 ## Live repository baseline
 
 - Latest `main`: `6cc96bcbee365baa8ac1e1950349338003cb8b86`, the merge commit for #125. #125 was merged externally, not by this execution.
-- Open PR count: 57 at refresh time.
+- Open PR count: 56 at final refresh on 2026-12-01.
 - #74: `db779da55fbd236c3c93eda6523427616b893c13`, exact-head 13/13 Actions success.
 - #122: `20caaaf93dacd72d37d8e3e98312a978ba6df17d`, exact-head 14/14 Actions success; remains Draft on preserved #74 base.
-- #114: `43ecf9d873727e8a6e2bc898647cc2c25621141b`, based on refreshed main, mergeable=true. At this snapshot 9/11 Actions succeeded and two were still running: Health Compass V5 validation and Canonical 0037 public ID/read audit. Remains Draft.
+- #114: `43ecf9d873727e8a6e2bc898647cc2c25621141b`, based on refreshed main, mergeable=true. Exact-head Actions completed 11/11 successfully, including Health Compass V5 validation and Canonical 0037 public ID/read audit. Remains Draft.
 - #126 remains the existing Draft documentation PR; this receipt and the source pack updates are added there; no new governance platform or PR is created by the docs update.
 
 ## Historical PR dispositions recorded
 
 - Closed unmerged: #57, #58, #113, #120, #123, #124. Source refs retained.
 - Still open: #60 unique Dashboard capability; #105 legacy-base security source; #114 current public-pages candidate; #118 pending #114 exact-head CI; #122 candidate.
-- #118 path review: all eight source paths appear in #114 changed paths; four contents are identical and four are integrated in #114's merged versions. No closure until #114 exact-head CI succeeds.
+- #118 path review: all eight source paths appear in #114 changed paths; four contents are identical and four are integrated in #114's merged versions. #118 is now closed unmerged after #114 exact-head CI passed 11/11; source head/branch retained.
 
 ## Security P0 and remaining gates
 
@@ -44,3 +44,8 @@
 - No PR merged by this execution; #125 merge was external.
 - No production change, deploy, DNS change, service shutdown, formal migration installation, release or real-family data use.
 - #114/#122/#126 remain Draft; exact CI and review gates remain independent from production/release authorization.
+
+
+## Final refresh
+
+#118 is CLOSED / NOT MERGED based on #114 exact-head 11/11 success. Current open PR count is 56. #114 remains Draft and all release/production gates remain separate and HOLD.
