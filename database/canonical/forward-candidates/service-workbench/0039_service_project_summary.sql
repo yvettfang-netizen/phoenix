@@ -76,7 +76,7 @@ BEGIN
     RETURN jsonb_build_object('status','INVALID');
   END IF;
 
-  v_expires_at := v_as_of + interval '60 seconds';
+  v_expires_at := v_as_of + interval '2 seconds';
 
   WITH authorized AS (
     SELECT
@@ -136,28 +136,10 @@ BEGIN
         ORDER BY m.target_at NULLS LAST,m.project_milestone_id
         LIMIT 1
       ), 'null'::jsonb) END AS next_milestone,
-      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE (
-        SELECT count(*)::integer
-        FROM service.tasks t
-        JOIN service.workbench_task_scope s USING (task_id)
-        WHERE t.service_project_id=a.service_project_id
-          AND t.created_at<=v_as_of
-          AND s.audience='CLIENT'
-          AND t.task_status NOT IN ('COMPLETED','CANCELLED')
-          AND service.workbench_subject(a.service_project_id,s.subject_person_id)
-      ) END AS customer_todo_count,
-      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE (
-        SELECT count(*)::integer
-        FROM service.tasks t
-        JOIN service.workbench_task_scope s USING (task_id)
-        WHERE t.service_project_id=a.service_project_id
-          AND t.created_at<=v_as_of
-          AND s.audience='CLIENT'
-          AND t.task_status NOT IN ('COMPLETED','CANCELLED')
-          AND t.due_at IS NOT NULL
-          AND t.due_at<v_as_of
-          AND service.workbench_subject(a.service_project_id,s.subject_person_id)
-      ) END AS overdue_count,
+      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE task_counts.customer_todo_count END AS customer_todo_count,
+      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE task_counts.self_todo_count END AS self_todo_count,
+      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE task_counts.authorized_child_todo_count END AS authorized_child_todo_count,
+      CASE WHEN a.primary_domain='HEALTH' THEN 0 ELSE task_counts.overdue_count END AS overdue_count,
       CASE WHEN a.primary_domain='HEALTH' THEN NULL ELSE (
         SELECT concat_ws(
           ' ',
@@ -175,6 +157,20 @@ BEGIN
         LIMIT 1
       ) END AS latest_progress
     FROM authorized a
+    LEFT JOIN LATERAL (
+      SELECT
+        count(*)::integer AS customer_todo_count,
+        count(*) FILTER (WHERE s.subject_person_id=auth.current_actor_person_id())::integer AS self_todo_count,
+        count(*) FILTER (WHERE s.subject_person_id<>auth.current_actor_person_id())::integer AS authorized_child_todo_count,
+        count(*) FILTER (WHERE t.due_at IS NOT NULL AND t.due_at<v_as_of)::integer AS overdue_count
+      FROM service.tasks t
+      JOIN service.workbench_task_scope s USING (task_id)
+      WHERE t.service_project_id=a.service_project_id
+        AND t.created_at<=v_as_of
+        AND s.audience='CLIENT'
+        AND t.task_status NOT IN ('COMPLETED','CANCELLED')
+        AND service.workbench_subject(a.service_project_id,s.subject_person_id)
+    ) task_counts ON true
     WHERE a.adviser_rank=1
     ORDER BY a.updated_at DESC,a.service_project_id DESC
     LIMIT p_limit+1
@@ -188,13 +184,15 @@ BEGIN
   SELECT
     coalesce(jsonb_agg(jsonb_build_object(
       'service_project_id',m.service_project_id,
-      'name',m.project_name,
+      'name',CASE WHEN m.primary_domain='HEALTH' THEN 'HEALTH_SERVICE' ELSE m.project_name END,
       'compass',m.primary_domain,
       'status',m.project_status,
-      'current_stage',m.current_stage,
-      'adviser',m.adviser_name,
+      'current_stage',CASE WHEN m.primary_domain='HEALTH' THEN NULL ELSE m.current_stage END,
+      'adviser',CASE WHEN m.primary_domain='HEALTH' THEN NULL ELSE m.adviser_name END,
       'next_milestone',m.next_milestone,
       'customer_todo_count',m.customer_todo_count,
+      'self_todo_count',m.self_todo_count,
+      'authorized_child_todo_count',m.authorized_child_todo_count,
       'overdue_count',m.overdue_count,
       'latest_progress',nullif(m.latest_progress,''),
       'detail_href','/en/my-services/'||m.service_project_id::text

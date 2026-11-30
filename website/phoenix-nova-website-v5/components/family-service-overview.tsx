@@ -17,6 +17,8 @@ type SummaryProject = {
   adviser: string | null;
   next_milestone: NextMilestone | null;
   customer_todo_count: number;
+  self_todo_count: number;
+  authorized_child_todo_count: number;
   overdue_count: number;
   latest_progress: string | null;
   detail_href: string | null;
@@ -70,7 +72,7 @@ export function normalizeFamilyServiceSummary(value: unknown): SummaryPayload | 
   const asOf = Date.parse(String(raw.as_of));
   const expires = Date.parse(String(raw.expires_at));
   const now = Date.now();
-  if (!Number.isFinite(asOf) || !Number.isFinite(expires) || asOf > now + 5000 || expires <= now || expires <= asOf || expires - asOf > 60000 || now - asOf > 60000) return null;
+  if (!Number.isFinite(asOf) || !Number.isFinite(expires) || asOf > now + 5000 || expires <= now || expires <= asOf || expires - asOf > 2000 || now - asOf > 2000) return null;
   const projects: SummaryProject[] = projectsRaw.map(project => ({
       service_project_id: String(project.service_project_id),
       name: project.name as string,
@@ -80,6 +82,8 @@ export function normalizeFamilyServiceSummary(value: unknown): SummaryPayload | 
       adviser: project.adviser as string | null,
       next_milestone: project.next_milestone as NextMilestone | null,
       customer_todo_count: project.customer_todo_count as number,
+      self_todo_count: project.self_todo_count as number,
+      authorized_child_todo_count: project.authorized_child_todo_count as number,
       overdue_count: project.overdue_count as number,
       latest_progress: project.latest_progress as string | null,
       detail_href: project.detail_href as string | null,
@@ -137,18 +141,28 @@ function Copy({ locale, zh, en }: { locale: Locale; zh: string; en: string }) {
   return <>{locale === "zh" ? zh : en}</>;
 }
 
+function projectName(project: SummaryProject, locale: Locale) {
+  return project.compass === "HEALTH" ? (locale === "zh" ? "健康服务" : "Health service") : project.name;
+}
+
+function taskOwnershipText(project: SummaryProject, locale: Locale) {
+  return locale === "zh"
+    ? `本人 ${project.self_todo_count} 项 · 获授权子女 ${project.authorized_child_todo_count} 项`
+    : `Me ${project.self_todo_count} · Authorized child ${project.authorized_child_todo_count}`;
+}
+
 function ProjectCard({ locale, project, history = false }: { locale: Locale; project: SummaryProject; history?: boolean }) {
   const status = project.status.toUpperCase();
   return <article className={`fso-card fso-status-${status.toLowerCase()}${history ? " fso-history-card" : ""}`}>
     <Link className="fso-card-link" href={hrefFor(locale, project)}>
       <div className="fso-card-heading"><span className="fso-compass"><Compass size={15} />{compassLabel(project.compass, locale)}</span><span className="fso-status">{label(project.status, locale)}</span></div>
-      <h3>{project.name}</h3>
+      <h3>{projectName(project, locale)}</h3>
       {project.current_stage && <p className="fso-stage">{stageLabel(project.current_stage, locale)}</p>}
       <div className="fso-card-meta">
         {project.adviser && <span><UserRound size={14} /><Copy locale={locale} zh={`负责顾问：${project.adviser}`} en={`Adviser: ${project.adviser}`} /></span>}
         {project.next_milestone && <span><CalendarClock size={14} /><Copy locale={locale} zh={`下一节点：${milestoneText(project.next_milestone, locale)}`} en={`Next milestone: ${milestoneText(project.next_milestone, locale)}`} /></span>}
       </div>
-      <div className="fso-card-footer"><span>{project.customer_todo_count > 0 ? <><b>{project.customer_todo_count}</b> <Copy locale={locale} zh="项待办" en="to do" /></> : <Copy locale={locale} zh="暂无待办" en="No pending tasks" />}{project.overdue_count > 0 && <em><CircleAlert size={13} />{project.overdue_count} <Copy locale={locale} zh="逾期" en="overdue" /></em>}</span><ArrowRight size={17} /></div>
+      <div className="fso-card-footer"><span>{project.customer_todo_count > 0 ? <><b>{taskOwnershipText(project, locale)}</b> <Copy locale={locale} zh="项待办" en="to do" /></> : <Copy locale={locale} zh="暂无待办" en="No pending tasks" />}{project.overdue_count > 0 && <em><CircleAlert size={13} />{project.overdue_count} <Copy locale={locale} zh="逾期" en="overdue" /></em>}</span><ArrowRight size={17} /></div>
     </Link>
     {project.latest_progress && <p className="fso-progress"><CheckCircle2 size={14} /><span>{progressText(project.latest_progress, locale)}</span></p>}
   </article>;
@@ -254,14 +268,14 @@ export function FamilyServiceOverview({ locale }: { locale: Locale }) {
     {state === "stale" && <div className="fso-state fso-stale" role="status"><strong>{t("服务资料需要刷新。", "Service information needs a refresh.")}</strong><span>{t("资料已过期或页面离开焦点，请刷新后继续。", "This information is out of date. Refresh to continue.")}</span><button type="button" onClick={() => void load()}>{t("刷新", "Refresh")}</button></div>}
     {state === "empty" && <div className="fso-empty"><Compass size={30} /><h3>{t("目前没有可显示的服务项目", "There are no service projects to show yet")}</h3><p>{t("你可以先了解适合家庭的支持。", "Explore support for your family.")}</p><Link href={`/${locale}/education#consultation`}>{t("探索服务与咨询", "Explore services") }<ArrowRight size={16} /></Link></div>}
     {state === "ready" && <>
-        <section className="fso-priority"><div><span className="fso-section-label">{t("我的下一步", "My next steps")}</span><h3>{next.length ? t("从这些事项开始", "Start with these items") : t("暂无下一步事项", "No next steps to show")}</h3></div>{next.length > 0 && <div className="fso-next-list">{next.map(project => <Link key={project.service_project_id} href={hrefFor(locale, project) + (project.customer_todo_count > 0 ? "#tasks" : "")}><span>{project.customer_todo_count > 0 ? t("查看项目待办", "Review project tasks") : milestoneText(project.next_milestone, locale)}</span><small>{project.customer_todo_count} {t("项待办", "to do")}{project.overdue_count ? ` · ${project.overdue_count} ${t("逾期", "overdue")}` : ""}</small><ArrowRight size={15} /></Link>)}</div>}</section>
+        <section className="fso-priority"><div><span className="fso-section-label">{t("我的下一步", "My next steps")}</span><h3>{next.length ? t("从这些事项开始", "Start with these items") : t("暂无下一步事项", "No next steps to show")}</h3></div>{next.length > 0 && <div className="fso-next-list">{next.map(project => <Link key={project.service_project_id} href={hrefFor(locale, project) + (project.customer_todo_count > 0 ? "#tasks" : "")}><span>{project.customer_todo_count > 0 ? t("查看项目待办", "Review project tasks") : milestoneText(project.next_milestone, locale)}</span><small>{taskOwnershipText(project, locale)}{project.overdue_count ? ` · ${project.overdue_count} ${t("逾期", "overdue")}` : ""}</small><ArrowRight size={15} /></Link>)}</div>}</section>
       <div className="fso-grid">{current.length > 0 && <section className="fso-block fso-services"><div className="fso-block-heading"><h3>{t("我的服务项目", "My service projects")}</h3><span>{current.length}</span></div><div className="fso-cards">{current.map(project => <ProjectCard key={project.service_project_id} locale={locale} project={project} />)}</div></section>}
-        <section className="fso-block"><div className="fso-block-heading"><h3>{t("最新进展", "Latest progress")}</h3></div>{progress.length ? <div className="fso-progress-list">{progress.map(project => <Link key={project.service_project_id} href={hrefFor(locale, project)+"#events"}><strong>{project.name}</strong><span>{progressText(project.latest_progress as string, locale)}</span><ArrowRight size={15} /></Link>)}</div> : <p className="fso-muted">{t("暂无可显示的客户可见进展。", "No client-visible progress is available yet.")}</p>}</section>
+        <section className="fso-block"><div className="fso-block-heading"><h3>{t("最新进展", "Latest progress")}</h3></div>{progress.length ? <div className="fso-progress-list">{progress.map(project => <Link key={project.service_project_id} href={hrefFor(locale, project)+"#events"}><strong>{projectName(project, locale)}</strong><span>{progressText(project.latest_progress as string, locale)}</span><ArrowRight size={15} /></Link>)}</div> : <p className="fso-muted">{t("暂无可显示的客户可见进展。", "No client-visible progress is available yet.")}</p>}</section>
         <section className="fso-block"><div className="fso-block-heading"><h3>{t("我的家庭 Compass", "My family Compasses")}</h3></div>{compasses.length ? <div className="fso-compass-list">{compasses.map(compass => <div key={compass}><Compass size={18} /><strong>{compassLabel(compass, locale)}</strong><span>{current.filter(project => project.compass === compass).length} {t("个项目", "projects")}</span></div>)}</div> : <p className="fso-muted">{t("暂时没有 Compass 项目。", "No Compass projects yet.")}</p>}</section>
       </div>
       {history.length > 0 && <section className="fso-block fso-history"><div className="fso-block-heading"><h3>{t("历史服务", "Service history")}</h3><span>{history.length}</span></div><div className="fso-cards">{history.map(project => <ProjectCard key={project.service_project_id} locale={locale} project={project} history />)}</div></section>}
       {nextCursor && <button className="fso-load-more" type="button" onClick={() => void load(nextCursor, true)}>{t("加载更多项目", "Load more projects")}<ArrowRight size={15} /></button>}
-      {expiresAt && <p className="fso-asof">{t("授权摘要有效至", "Authorized summary valid until")} {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(expiresAt)}</p>}
+      {expiresAt && <p className="fso-asof">{t("授权摘要有效至", "Authorized summary valid until")} {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }).format(expiresAt)}</p>}
     </>}
   </section>;
 }
