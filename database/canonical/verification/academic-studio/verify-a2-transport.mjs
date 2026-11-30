@@ -131,9 +131,16 @@ async function testDeadline() {
     scope:async()=>new Promise(()=>{}),
     operations:{'/slow':{method:'GET',validate:()=>true,execute:()=>null}},
   });
-  const response=await handler(new Request(origin+'/slow',{headers:{origin}}));
-  assert.equal(response.status,504);
-  assert.equal((await response.json()).error,'REQUEST_DEADLINE_EXCEEDED');
+  // AbortSignal.timeout uses an unref'd timer; keep this unit process alive
+  // until the production-equivalent 2500ms deadline fires.
+  const keepAlive=setTimeout(()=>{},3_000);
+  try {
+    const response=await handler(new Request(origin+'/slow',{headers:{origin}}));
+    assert.equal(response.status,504);
+    assert.equal((await response.json()).error,'REQUEST_DEADLINE_EXCEEDED');
+  } finally {
+    clearTimeout(keepAlive);
+  }
 }
 
 function scopeClient() {
