@@ -114,7 +114,7 @@ try {
     page.on("request", request => {
       const url = new URL(request.url());
       const legalPrefetch = url.origin === localOrigin && request.method() === "GET" &&
-        ["/zh/privacy", "/zh/terms", "/en/privacy", "/en/terms"].includes(url.pathname) && url.searchParams.has("_rsc");
+        ["/zh/privacy", "/zh/terms", "/en/privacy", "/en/terms", "/zh/contact", "/en/contact"].includes(url.pathname) && url.searchParams.has("_rsc");
       if (!legalPrefetch) requests.push({ url: request.url(), method: request.method() });
     });
     await page.locator("#health-service").selectOption({ index: 1 });
