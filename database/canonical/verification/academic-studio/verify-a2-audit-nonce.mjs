@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {mkdtempSync,writeFileSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -192,18 +192,18 @@ try {
   await app.query('SET ROLE phoenix_canonical_app');
   await binder.query('SET ROLE phoenix_canonical_context_binder');
 
-  const allowNonce=randomUUID();
-  await bind(id(901),id(1),id(100),'FAMILY',allowNonce);
+  const allowRequestId=randomUUID();
+  await bind(id(901),id(1),id(100),'FAMILY',allowRequestId);
   const allowed=await app.query('SELECT * FROM learning.read_published_card($1::uuid)',[id(3206)]);
   assert.equal(allowed.rowCount,1,'GUARDIAN_READ_MUST_BE_ALLOWED');
-  assert.deepEqual(auditRows(db),[allowNonce+'|ALLOW|1'],'ALLOW_AUDIT_MUST_CARRY_SERVER_REQUEST_NONCE');
+  assert.deepEqual(auditRows(db),[allowRequestId+'|ALLOW|1'],'ALLOW_AUDIT_MUST_CARRY_SERVER_REQUEST_NONCE');
   assert.equal(one(db,'SELECT count(*) FROM canonical_migrations.applied'),'37');
 
-  const denyNonce=randomUUID();
-  await bind(id(903),id(3),id(100),'FAMILY',denyNonce);
+  const denyRequestId=randomUUID();
+  await bind(id(903),id(3),id(100),'FAMILY',denyRequestId);
   const denied=await app.query('SELECT * FROM learning.read_published_card($1::uuid)',[id(3206)]);
   assert.equal(denied.rowCount,0,'UNRELATED_FAMILY_MEMBER_READ_MUST_BE_DENIED');
-  assert.deepEqual(auditRows(db),[allowNonce+'|ALLOW|1',denyNonce+'|DENY|1'],
+  assert.deepEqual(auditRows(db),[allowRequestId+'|ALLOW|1',denyRequestId+'|DENY|1'],
     'DENY_AUDIT_MUST_CARRY_THE_SAME_SERVER_REQUEST_NONCE');
   assert.equal(one(db,'SELECT count(*) FROM canonical_migrations.applied'),'37');
   console.log('PASS disposable PG'+version+' audit nonce allow/deny; formal ledger=37; candidate default-off guard');
