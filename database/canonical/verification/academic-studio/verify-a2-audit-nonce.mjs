@@ -155,7 +155,7 @@ function auditRows(db) {
 FROM audit.access_events
 WHERE resource_kind='LEARNING_AFTER_CLASS_CARD' AND resource_id='${id(3206)}'
 GROUP BY request_nonce,decision
-ORDER BY min(occurred_at),min(attempt_id);`).split('\n').filter(Boolean);
+ORDER BY min(occurred_at),request_nonce::text,decision;`).split('\n').filter(Boolean);
 }
 
 const formalFiles=readdirSync(migrationPath).filter(name=>/^\d{4}_.*\.sql$/.test(name));
