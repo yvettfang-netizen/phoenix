@@ -237,6 +237,7 @@ async function main(){
  check('client B scoped service updates and assistant cannot read client A')
  await view.context.close()
 
+ fixture.db.sql("INSERT INTO service.project_milestones(project_milestone_id,service_project_id,milestone_code,milestone_title,status,created_by_principal_id) VALUES('"+fixture.id(8312)+"','"+fixture.project(312)+"','SYN_P1_BROWSER_312','Synthetic client C next milestone','PENDING','"+fixture.id(900)+"')")
  view=await pageFor('client-c','zh',1440)
  await view.page.getByRole('heading',{name:'Synthetic HK Masters 312',exact:true}).waitFor()
  await view.page.getByRole('heading',{name:'Synthetic Identity Planning 318',exact:true}).waitFor()
@@ -255,7 +256,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
  const clientCGuidance=await view.page.locator('.fsv-guidance').innerText()
- assert.match(clientCGuidance,/Synthetic HK Masters 312|Synthetic Identity Planning 318/,
+ assert.match(clientCGuidance,/Synthetic HK Masters 312/,
    'client C assistant guidance is grounded in its authorized projects')
  assert.doesNotMatch(clientCGuidance,/Synthetic Identity Hong Kong 319/,
    'client C assistant cannot reveal client B project data')
