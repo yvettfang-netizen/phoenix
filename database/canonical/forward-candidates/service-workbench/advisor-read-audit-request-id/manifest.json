@@ -1,0 +1,9 @@
+{
+  "status": "INDEPENDENT DEVELOPMENT CANDIDATE",
+  "canonicalBaseline": "0037",
+  "requires": "Service Project Workbench candidate",
+  "files": {
+    "forward.sql": "ceadf52e4338b3ce029c35aecc87753975033aa752673aaf8ac559678de9da7d",
+    "rollback.sql": "ea3bea849434b55cbff2e11242a3145f7f62a2f1bd2f5835ce3cf5f00003cb9e"
+  }
+}
