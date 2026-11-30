@@ -83,7 +83,7 @@ function assertEducationFooter(html, locale) {
   assert.match(footer, new RegExp(`href=["']/${locale}/education#askwise["']`, "i"), `${locale}: ASKWISE footer link must target Education`);
   assert.match(footer, new RegExp(`href=["']/${locale}/education#academy-booking["']`, "i"), `${locale}: booking capability link must target Education`);
   assert.match(footer, new RegExp(`href=["']/${locale}/education#consultation["']`, "i"), `${locale}: contact link must keep Education consultation context`);
-  assert.doesNotMatch(footer, /启明堂|Qiming Learning/i, `${locale}: retired Qiming label remains in Footer`);
+  assert.doesNotMatch(footer, /凤启学苑|凤启学院|Qiming Learning/i, `${locale}: a retired Academy label remains in Footer`);
   assert.doesNotMatch(footer, /href=["'][^"']*(?:admin|dashboard|student|tutor)[^"']*["']/i, `${locale}: Footer must not expose admin/student/tutor routes`);
 }
 

@@ -15,4 +15,6 @@
 
 代码核验起点为 `d95c9b49428c15501d7860a19bf3a4f05a5c1e4a`。本地证据保存在隔离工作树的 `out/academy-consolidation/`，包括两版本授权、排课、评估、恢复、网站及 ASKWISE 输出。Draft 的最终 SHA 以 GitHub Head 和 CI 回执为准。PR #122 及独立教学分支的证据分别保留。
 
+首次 Draft Head `e928fcb6e92d030f90009646d3f2f795a2ac3510` 的网站检查定位到 Education 与 Identity 的页脚合同仍禁止「启明堂」。因此更新断言，明确要求官方名称和教育公开入口，继续拒绝旧名称及内部入口。Linux CI 复跑记录在同一 Draft。代码按模块移植，过程中未出现 Git 未合并文件。
+
 **DRAFT / RELEASE HOLD**

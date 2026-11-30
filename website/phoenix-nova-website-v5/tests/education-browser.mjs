@@ -234,7 +234,7 @@ async function assertFooter(route, locale) {
   assert.equal(await footer.locator(`a[href="/${locale}/education#askwise"]`).count(), 1, `${route}: ASKWISE footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#academy-booking"]`).count(), 1, `${route}: booking footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#consultation"]`).count(), 1, `${route}: contact footer link lost Education context`);
-  assert.doesNotMatch(footerText, /启明堂|Qiming Learning/i, `${route}: retired Qiming label remains`);
+  assert.doesNotMatch(footerText, /凤启学苑|凤启学院|Qiming Learning/i, `${route}: a retired Academy label remains`);
   assert.equal(await footer.locator('a[href*="admin"],a[href*="dashboard"],a[href*="student"],a[href*="tutor"]').count(), 0, `${route}: Footer exposes an admin/student/tutor route`);
 }
 
