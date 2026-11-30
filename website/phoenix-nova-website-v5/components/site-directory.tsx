@@ -10,7 +10,7 @@ import { WEALTH_ORIGIN } from "@/lib/wealth-routing";
 export function SiteDirectory({ locale, consultationPath = "/identity#consultation", localized = false, mainOrigin }: { locale: Locale; consultationPath?: string; localized?: boolean; mainOrigin?: string }) {
   const labelFor = (label: readonly [string, string]) => {
     if (!localized || locale !== "zh") return directoryText(label, locale);
-    return label[0].replace("凤启罗盘 Phoenix Compass", "凤启罗盘").replace("Education｜", "").replace("Identity｜", "").replace("Wealth｜", "").replace("Health｜", "").replace(" Phoenix Academy", "").replace(" Family OS", "");
+    return label[0].replace("凤启罗盘 Phoenix Compass", "凤启罗盘").replace("Education｜", "").replace("Identity｜", "").replace("Wealth｜", "").replace("Health｜", "").replace("｜Nova Hall", "").replace(" Family OS", "");
   };
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
