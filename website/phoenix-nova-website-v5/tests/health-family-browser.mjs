@@ -113,6 +113,7 @@ try {
     const localOrigin = new URL(page.url()).origin;
     page.on("request", request => {
       const url = new URL(request.url());
+      // Same-origin Next.js RSC navigation prefetches are not consultation submissions.
       const legalPrefetch = url.origin === localOrigin && request.method() === "GET" &&
         ["/zh/privacy", "/zh/terms", "/en/privacy", "/en/terms", "/zh/contact", "/en/contact"].includes(url.pathname) && url.searchParams.has("_rsc");
       if (!legalPrefetch) requests.push({ url: request.url(), method: request.method() });
