@@ -11,6 +11,19 @@ const response = (status, body, requestId) => Response.json(body, {
   headers: requestId ? {...headers, 'X-Request-ID': requestId} : headers,
 });
 const failure = (status, code, requestId) => response(status, {error: code}, requestId);
+
+async function untilAbort(work, signal) {
+  signal.throwIfAborted();
+  let rejectAbort;
+  const cancelled = new Promise((_, reject) => { rejectAbort = reject; });
+  const onAbort = () => rejectAbort(signal.reason);
+  signal.addEventListener('abort', onAbort, {once: true});
+  try {
+    return await Promise.race([work(), cancelled]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 async function readJson(request, signal) {
@@ -85,8 +98,11 @@ export function createAcademyHandler({origin, scope, operations}) {
       signal.throwIfAborted();
       if (!object(input) || !operation.validate(input)) return fail(400, 'INVALID_REQUEST');
 
-      const result = await scope(request, (client, channel) => operation.execute(client, input, channel),
-        {read: operation.method === 'GET', signal, requestId});
+      const result = await untilAbort(
+        () => scope(request, (client, channel) => operation.execute(client, input, channel),
+          {read: operation.method === 'GET', signal, requestId}),
+        signal,
+      );
       signal.throwIfAborted();
       if (!result.ok) return fail(401, 'AUTH_REQUIRED');
       const {status, body} = result.value;
