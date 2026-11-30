@@ -15,6 +15,7 @@ const localizedErrors: Record<string, [string,string]> = {
   AUTH_REQUIRED: ["请重新登录后继续。", "Sign in again to continue."],
   ASSIGNMENT_VERSION_CONFLICT: ["作业版本已变化，请刷新后核对。", "Refresh to check the current assignment version."],
   ASSIGNMENT_CHANGE_CONFLICT: ["记录与本次请求冲突，请核对后重试。", "This request conflicts with a saved record. Check it before retrying."],
+  ASSIGNMENT_HINT_UNAVAILABLE: ["本题请等教师复核。", "This assignment uses teacher review."],
 };
 
 async function academy<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -40,6 +41,9 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   const [attempt, setAttempt] = useState<{attemptId:string;versionId:string;answer:{response?:string}}>();
   const [suggestion, setSuggestion] = useState<{source:string;nextPractice?:string|null}>();
   const [pendingIds,setPendingIds] = useState(() => new Map<string,string>());
+  const [studentAttempt,setStudentAttempt] = useState("");
+  const [submissionLane,setSubmissionLane] = useState("initial");
+  const [hint,setHint] = useState<{level:number;hint:string|null}>();
   const [refreshVersion,setRefreshVersion] = useState(0);
   useEffect(() => {
     if (workspace !== "student") return;
@@ -87,10 +91,12 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   return <section className="v3-section" aria-label={wording("ASKWISE 作业", "ASKWISE assignments")} style={{maxWidth:1024,margin:"2rem auto",padding:"0 1.25rem"}}>
     <h2>{wording("ASKWISE 作业", "ASKWISE assignments")}</h2>
     {workspace === "student" ? <>
-      <button type="button" onClick={() => {setAssignments([]);setRefreshVersion(value => value+1);}}>{wording("刷新作业", "Refresh assignments")}</button>
+      <button type="button" disabled={saving} onClick={() => {setAssignments([]);setRefreshVersion(value => value+1);}}>{wording("刷新作业", "Refresh assignments")}</button>
       <label>
         {wording("已发布作业", "Published work")}
-        <select value={selected} onChange={event => {setSelected(event.target.value);setResult("");}}>
+        <select value={selected} disabled={saving} onChange={event => {
+          setSelected(event.target.value);setResult("");setStudentAttempt("");setSubmissionLane("initial");setHint(undefined);
+        }}>
           <option value="">{wording("选择作业", "Choose an assignment")}</option>
           {assignments.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
@@ -101,7 +107,11 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         const answer = {response:field(form,"answer"), ...(value && unit ? {finalValue:Number(value),finalUnit:unit} : {})};
         if (!!value !== !!unit) throw new Error("ANSWER_FIELDS_REQUIRED");
         const payload = {assignmentId:task.id,versionId:task.versionId,answer};
-        const outcome = await academy<{attemptId:string}>("/assignments/submit", {...payload,requestId:request("submit",payload)});
+        const outcome = await academy<{attemptId:string}>("/assignments/submit", {
+          ...payload,requestId:request("submit:"+submissionLane,payload),
+        });
+        setStudentAttempt(outcome.attemptId);
+        setHint(undefined);
         setResult(wording("作答已提交：", "Submitted with attempt reference ")+outcome.attemptId);
       })}>
         <h3>{task.title}</h3>
@@ -109,18 +119,28 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         <label>{wording("你的独立作答", "Your independent response")}<textarea name="answer" required maxLength={5000}/></label>
         <label>{wording("最终数值（适用时）", "Final number, if applicable")}<input name="finalValue" type="number" step="any"/></label>
         <label>{wording("单位（适用时）", "Unit, if applicable")}<input name="finalUnit" maxLength={50}/></label>
-        <button disabled={saving}>{wording("提交作答", "Submit response")}</button>
+        <button disabled={saving}>{submissionLane === "initial"
+          ? wording("提交作答", "Submit response") : wording("提交重试", "Submit revision")}</button>
       </form>}
+      {task && studentAttempt && <form onSubmit={handle(async () => {
+        const current = await academy<{level:number;hint:string|null}>("/attempts/hint",{attemptId:studentAttempt});
+        setHint(current);
+        if (current.level > 0) setSubmissionLane(studentAttempt);
+      })}><button disabled={saving}>{wording("请求提示", "Request a hint")}</button></form>}
+      {hint && <p role="status">{hint.hint ?? wording("目前无提示，请等待教师复核。", "No hint is available. Wait for teacher review.")}</p>}
     </> : <>
       <form onSubmit={handle(async (form,request) => {
         const expected = field(form,"expectedValue");
         const expectedUnit = field(form,"expectedUnit").trim();
         const retryPrompt = field(form,"retryPrompt").trim();
+        const historical = field(form,"historical");
         const numeric = !!(expected || expectedUnit || retryPrompt);
+        if (historical && numeric) throw new Error("RUBRIC_CHOICE_REQUIRED");
         if (numeric && (!expected || !expectedUnit || !retryPrompt || !Number.isFinite(Number(expected)))) {
           throw new Error("RUBRIC_FIELDS_REQUIRED");
         }
         const rubric = numeric ? {kind:"reviewed-number",expectedValue:Number(expected),expectedUnit,retryPrompt}
+          : historical ? {kind:"historical-topic",exercise:historical}
           : {kind:"teacher-review"};
         const payload = {courseVersionId:field(form,"courseVersionId"),key:field(form,"key"),
           title:field(form,"title"),prompt:field(form,"question"),version:1,rubric};
@@ -135,6 +155,13 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         <label>{wording("题目标识", "Exercise key")}<input name="key" required maxLength={200}/></label>
         <label>{wording("标题", "Title")}<input name="title" required maxLength={300}/></label>
         <label>{wording("题目", "Question")}<textarea name="question" required maxLength={5000}/></label>
+        <label>{wording("复用 ASKWISE 题型", "Reuse an ASKWISE topic")}
+          <select name="historical">
+            <option value="">{wording("不用已有题型", "None")}</option>
+            <option value="ELLIPSE_VIETA">{wording("数学：椭圆与韦达", "Mathematics: ellipse and Vieta")}</option>
+            <option value="POLITICS_CONCEPT_COMPARISON">{wording("政治：联系与矛盾概念辨析", "Politics: concept comparison")}</option>
+          </select>
+        </label>
         <details><summary>{wording("数值题审核标准（可选）", "Numeric rubric (optional)")}</summary>
           <label>{wording("标准数值", "Expected number")}<input name="expectedValue" type="number" step="any"/></label>
           <label>{wording("标准单位", "Expected unit")}<input name="expectedUnit" maxLength={50}/></label>
@@ -202,6 +229,8 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
     {result && <p role="status">{result}</p>}
     {error && <p role="alert">{messages?.[en ? 1 : 0] ?? (error === "RUBRIC_FIELDS_REQUIRED"
       ? wording("请填写标准数值、单位及复练提示。", "Enter the expected number, unit and practice prompt.")
+      : error === "RUBRIC_CHOICE_REQUIRED"
+      ? wording("请选择已有题型或数值审核标准。", "Choose an existing topic or a numeric rubric.")
       : error === "ANSWER_FIELDS_REQUIRED"
       ? wording("请同时填写数值和单位。", "Enter both the number and unit.")
       : wording("服务暂不可用，请稍后重试。", "The service is unavailable. Try again later."))}</p>}

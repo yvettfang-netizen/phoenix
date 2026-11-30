@@ -23,6 +23,7 @@ const candidates = [
   ['academic_assessment_candidate','assessments-c0.sql'],
   ['academic_scheduling_online_candidate','scheduling-online-pilot.sql'],
   ['academic_askwise_candidate','askwise-assignments.sql'],
+  ['academic_askwise_hints_candidate','askwise-hints.sql'],
 ];
 const query = sql => native.sql(sql).stdout.trim();
 const ledger = () => query("SELECT md5(string_agg(migration_name||sha256,',' ORDER BY migration_name)) FROM canonical_migrations.applied");
@@ -120,13 +121,14 @@ try {
   const counts = () => query(`SELECT (SELECT count(*) FROM academy.askwise_attempt WHERE attempt_id='${evidence.attemptId}')||
     ':'||(SELECT count(*) FROM academy.askwise_review_publication WHERE review_id='${evidence.reviewId}')||
     ':'||(SELECT count(*) FROM learning.schedule_slot WHERE slot_id='${evidence.slotId}')||
-    ':'||(SELECT count(*) FROM academy.askwise_suggestion WHERE suggestion_id='${evidence.suggestionId}');`);
-  assert.equal(counts(),'1:1:1:1');
+    ':'||(SELECT count(*) FROM academy.askwise_suggestion WHERE suggestion_id='${evidence.suggestionId}')||
+    ':'||(SELECT count(*) FROM academy.askwise_hint WHERE assignment_id='${evidence.hintAssignmentId}');`);
+  assert.equal(counts(),'1:1:1:1:2');
   assert.equal(ledger(),fingerprint);
   native.stop();
   const retention = native.snapshot('teaching-records-retained');
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1');
+  assert.equal(counts(),'1:1:1:1:2');
   assert.equal(query('SELECT count(*) FROM auth.session_contexts'),'0');
   assert.equal(ledger(),fingerprint);
   native.stop();
@@ -136,7 +138,7 @@ try {
   assert.equal(ledger(),fingerprint);
   native.stop();
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1');
+  assert.equal(counts(),'1:1:1:1:2');
   console.log('PASS PG'+version+' isolated cold recovery and pre-pilot application rollback retain learning evidence in separately restored candidate copy');
   console.log(JSON.stringify({postgres:native.actualVersion,result:'PASS',scope:'SYNTHETIC_HTTP_AND_COLD_RECOVERY'}));
 } finally {

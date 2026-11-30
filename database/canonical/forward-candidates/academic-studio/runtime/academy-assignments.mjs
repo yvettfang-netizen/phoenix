@@ -81,6 +81,27 @@ export function createAcademyAssignmentOperations(suggestFeedback) { return {
     (client, p) => write(client, 'SELECT * FROM academy.submit_askwise_attempt($1,$2,$3,$4,$5)',
       [academyRecordId(), p.assignmentId, p.versionId, p.requestId, JSON.stringify(p.answer)], ['SUBMITTED'],
       row => ({attemptId: row.attempt_id, assignmentId: row.assignment_id, versionId: row.exercise_version_id}))),
+  '/api/academy/attempts/hint': mutate('STUDENT', ['attemptId'], p => id(p.attemptId),
+    async (client, p) => {
+      if (typeof suggestFeedback !== 'function') return output(503, {error:'ASKWISE_FEEDBACK_UNAVAILABLE'});
+      const basis = (await client.query('SELECT * FROM academy.read_askwise_hint_basis($1)',[p.attemptId])).rows[0];
+      if (!basis) return deny();
+      if (basis.existing_level !== null) {
+        return output(200,{level:basis.existing_level,hint:basis.existing_hint,replayed:true});
+      }
+      const rubric = {kind:'historical-topic',exercise:basis.exercise};
+      if (!validRubric(rubric)) return conflict('ASSIGNMENT_HINT_UNAVAILABLE');
+      const suggestion = suggestFeedback(rubric,{response:basis.response},[],basis.previous_level);
+      if (suggestion.hintLevel === 0) return output(200,{level:0,hint:null,replayed:false});
+      const saved = (await client.query('SELECT * FROM academy.record_askwise_hint($1,$2,$3,$4,$5)',[
+        p.attemptId,p.attemptId,basis.previous_level,suggestion.hintLevel,suggestion.nextPractice,
+      ])).rows[0];
+      if (saved?.outcome === 'CONFLICT') return conflict('ASSIGNMENT_CHANGE_CONFLICT');
+      if (saved?.outcome === 'REPLAY' || saved?.outcome === 'RECORDED') {
+        return output(200,{level:saved.hint_level,hint:saved.hint_text,replayed:saved.outcome==='REPLAY'});
+      }
+      return deny();
+    }),
   '/api/academy/attempts/detail': {
     method: 'GET',
     validate: p => has(p, ['attemptId']) && id(p.attemptId),

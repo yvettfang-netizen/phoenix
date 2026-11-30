@@ -18,7 +18,7 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 | --- | --- | --- |
 | A 身份与权限 | Package A 在隔离 PG16/17 验证角色作用域、实时撤权及连接池清理。网站接回时间线、通知、资料和委托的现有 handlers，保留私有 Provider 门控。 | BLOCKED。Core 身份负责人需接入受控登录、会话签发和撤销。Family OS 负责人需执行同一版本全量页面回归。Identity Journey 负责人需接入时间线数据、提醒调度与投递回执、委托持久化。 |
 | B 排课 | 延用 B0 的冲突约束。新增教师可用时间、90 分钟一对一线上排课、师生日历、入课、改期取消和出勤。 | BLOCKED。Academic Studio 负责人需完成受控 Provider 和授课场景验收。腾讯会议真实可达性、师生实会和出勤以受控环境记录为准。 |
-| C 作业 | Canonical 保存版本、分派、原作答、ASKWISE 建议、正式评阅和发布事件；家序以监护授权读取最小摘要。既有 ASKWISE 引擎及模拟接驳接口继续保留。 | BLOCKED。ASKWISE 负责人需补独立的学生 Hint／Retry 事件及实时接线，完成教师按名册选人和按工作队列找作答。当前新题支持审阅过的数值／单位规则和教师复核。没有 LLM 语义批改证据。 |
+| C 作业 | Canonical 保存版本、分派、原作答、提示、独立重试、ASKWISE 建议、正式评阅和发布事件。历史题型继续使用现有 Hint 0–5。重复提示返回同一记录，新重试才推进。家序以实时监护授权读取正式摘要。 | BLOCKED。ASKWISE 负责人需用批准的身份 Provider 执行学生端 UAT，补齐教师按授权名册选人和按工作队列查找作答。数值题使用审核过的规则，其余新增题型由教师复核。没有 LLM 语义批改证据。 |
 | D Coco Year 8 | 合成比例题从排课接口贯通到家长摘要。浏览器证据使用真实页面组件和隔离 Canonical 数据。 | BLOCKED。教学负责人需在真实 Core 非生产会话下执行整节课并观察学习表现。其它训练方向当前是原创练习样例。 |
 | E 安全与回滚 | 在拥有的 loopback 集群练习冷备、将应用切回前置副本、恢复带新增学生作答、教师发布及建议记录的候选副本。正式迁移账本全程 37。 | BLOCKED。数据库负责人需确认经批准环境中的备份权限、独立保全、切回演练和恢复目标。变更窗口、记录前移和恢复审批由 Founder 决定。 |
 
@@ -30,9 +30,11 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 - ASKWISE 工程：`npm test`、`npm run typecheck`。网站：`npm run typecheck`、`npm run lint`、`npm run build`；Family Learning、授权和 Identity 定向回归见现有测试路径。
 - PostgreSQL、教学 HTTP 和浏览器截图归档见 GitHub 检查 **Academy online teaching pilot**。浏览器的绑定是合成环境，截图保留此证据范围。
 
+网站工作区使用现有开发环境门控 `FAMILY_P1_ENABLED`、`ACADEMY_PILOT_ENABLED` 和 `CANONICAL_CUSTOMER_AUTH_ENABLED`。受控验收环境应为同源 loopback 设置 `CUSTOMER_AUTH_ORIGIN`，由 Core 身份负责人提供 `CANONICAL_CUSTOMER_AUTH_PROVIDER`。应用负责人再绑定 `ACADEMY_PILOT_PROVIDER` 和 `FAMILY_LEARNING_PROVIDER`，每次请求依据当前 Core 会话重新解析 Principal。Identity Journey 的时间线、通知和委托另有按用途隔离的 Provider。当前页面仅在这些条件通过时开放。
+
 ## 备份、保全与降级
 
-验收使用两份不同阶段的副本。带新增记录的候选数据库先停止写入并生成冷备，恢复到独立位置校验作答、建议和发布记录。随后用试点前的副本演练应用回退，再恢复带记录的候选副本并核对记录仍然存在。正式迁移账本在两种副本中均保持原指纹。
+验收使用两份不同阶段的副本。带新增记录的候选数据库先停止写入并生成冷备，恢复到独立位置校验作答、提示、建议和发布记录。随后用试点前的副本演练应用回退，再恢复带记录的候选副本并核对记录仍然存在。正式迁移账本在两种副本中均保持原指纹。
 
 需要在受控环境回滚时，先停止试点写入和入课凭据发放，再保全包含全部新增记录的一致副本。旧版本从批准的前置副本恢复，试点页面保持关闭。候选副本按现有数据访问规则保管。恢复试点前，先在隔离环境演练可审计的增量迁移；不得把恢复的旧副本与带新增记录的候选副本混写。此验收仅适用于隔离冷恢复，正式环境的前移脚本、保留期限、RPO/RTO 和停写窗口仍待批准。
 

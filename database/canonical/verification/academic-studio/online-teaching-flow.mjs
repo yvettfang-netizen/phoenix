@@ -154,6 +154,43 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.equal(repeated.replayed,true);
     await call('student','/assignments/submit',409,{...request,answer:{response:'A different response.'}});
 
+    const hintVersion = academyRecordId();
+    await call('teacher','/exercises/create',201,{
+      exerciseId:academyRecordId(),versionId:hintVersion,courseVersionId:refs.courseVersionId,
+      key:'ELLIPSE-PRACTICE',title:'Ellipse reasoning',version:1,
+      prompt:'A line crosses an ellipse at two points. What algebraic relationship could connect the two intersections?',
+      rubric:{kind:'historical-topic',exercise:'ELLIPSE_VIETA'},
+    });
+    await call('teacher','/exercises/review',201,{
+      versionId:hintVersion,requestId:academyRecordId(),note:'Check the distinction between roots and coordinates.',
+    });
+    const hinted = await call('teacher','/assignments/publish',201,{
+      versionId:hintVersion,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
+    });
+    const hintAttempt = {assignmentId:hinted.assignmentId,versionId:hintVersion,
+      requestId:academyRecordId(),answer:{response:'不会。'}};
+    const first = await call('student','/assignments/submit',201,hintAttempt);
+    const hintRequest = {attemptId:first.attemptId};
+    await call('otherStudent','/attempts/hint',403,hintRequest);
+    const hintOne = await call('student','/attempts/hint',200,hintRequest);
+    assert.equal(hintOne.level,1);
+    assert(hintOne.hint && !hintOne.hint.includes('韦达'));
+    assert.deepEqual(await call('student','/attempts/hint',200,hintRequest),{...hintOne,replayed:true});
+    const retry = await call('student','/assignments/submit',201,{
+      ...hintAttempt,requestId:academyRecordId(),answer:{response:'看到了已知条件，还是不会。'},
+    });
+    assert.notEqual(first.attemptId,retry.attemptId);
+    const hintTwo = await call('student','/attempts/hint',200,{attemptId:retry.attemptId});
+    assert.equal(hintTwo.level,2);
+    assert(hintTwo.hint && !hintTwo.hint.includes('韦达'));
+    await call('student','/attempts/hint',403,hintRequest);
+    const recognized = await call('student','/assignments/submit',201,{
+      ...hintAttempt,requestId:academyRecordId(),answer:{response:'代入直线，得到一元二次方程，再使用韦达关系。'},
+    });
+    assert.deepEqual(await call('student','/attempts/hint',200,{attemptId:recognized.attemptId}),
+      {level:0,hint:null,replayed:false});
+    console.log('PASS persistent Hint 1, replay without escalation, independent retry, Hint 2 and no Hint 0 row');
+
     const suggestionRequest = {attemptId:attempt.attemptId,requestId:academyRecordId()};
     await call('guardian','/attempts/suggest',403,suggestionRequest);
     const proposal = await call('teacher','/attempts/suggest',201,suggestionRequest);
@@ -194,7 +231,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     await call('guardian',summaryRoute,401);
     console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');
     return {attemptId: attempt.attemptId, reviewId: review.reviewId, slotId: slot.id,
-      suggestionId: proposal.suggestionId};
+      suggestionId: proposal.suggestionId, hintAssignmentId:hinted.assignmentId};
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

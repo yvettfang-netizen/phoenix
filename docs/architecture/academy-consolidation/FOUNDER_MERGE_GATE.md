@@ -2,7 +2,7 @@
 
 DRAFT / RELEASE HOLD
 
-[教学试点 Gate A–E](TEACHING_LOOP_GATE_REPORT.md) 记录了后续教学增量、各项负责人和剩余合并条件。真实身份 Provider、Family OS 全量运行时、学生 Hint／Retry 接线与共享环境回滚保全仍待验收。
+[教学试点 Gate A–E](TEACHING_LOOP_GATE_REPORT.md) 记录了后续教学增量、各项负责人和剩余合并条件。真实身份 Provider、Family OS 全量运行时、获授权会话的 ASKWISE UAT 与共享环境回滚保全仍待验收。
 
 合并审查以 Draft 的精确 Head 为准。PG16.16 和 PG17.12 合成验证已覆盖 A/B0/C0 同库、真实数据库角色、RLS、正式账本及合成冷恢复。凤启家序学习组件的授权、跨家庭隔离、故障恢复与撤权已通过浏览器合成检查。
 

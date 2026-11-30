@@ -796,6 +796,15 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Submissions and hint recording share this lock for an assignment, so a
+  -- new attempt cannot overtake a hint being committed for the latest one.
+  PERFORM pg_advisory_xact_lock(hashtextextended('academy.askwise.hint.'||p_assignment_id::text,0));
+  IF NOT EXISTS (SELECT 1 FROM academy.read_askwise_assignment(p_assignment_id)) THEN
+    PERFORM audit.record_write_decision('SUBMIT','ASKWISE_ATTEMPT',p_attempt_id,false,'STUDENT_SCOPE_CHANGED');
+    RETURN QUERY SELECT 'DENIED',p_attempt_id,p_assignment_id,NULL::uuid,
+      NULL::text,NULL::timestamptz,'DENIED';
+    RETURN;
+  END IF;
   v_digest := md5(p_answer_payload::text);
   SELECT * INTO v_existing
     FROM academy.askwise_attempt a
