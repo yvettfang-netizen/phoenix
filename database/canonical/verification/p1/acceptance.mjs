@@ -54,11 +54,14 @@ const validateSummary=value=>{
  assert.ok(typeof data.expires_at==='string'&&Number.isFinite(Date.parse(data.expires_at)))
  assert.ok(data.next_cursor===null||typeof data.next_cursor==='string')
  for(const item of data.projects){
-  assert.deepEqual(Object.keys(item).sort(),['adviser','compass','current_stage','customer_todo_count','detail_href','latest_progress','name','next_milestone','overdue_count','service_project_id','status'].sort())
+  assert.deepEqual(Object.keys(item).sort(),['adviser','authorized_child_todo_count','compass','current_stage','customer_todo_count','detail_href','latest_progress','name','next_milestone','overdue_count','self_todo_count','service_project_id','status'].sort())
   assert.match(item.service_project_id,/^[0-9a-f-]{36}$/)
   assert.ok(typeof item.name==='string'&&item.name.length>0)
   assert.ok(['EDUCATION','IDENTITY','HEALTH','WEALTH'].includes(item.compass))
   assert.ok(Number.isSafeInteger(item.customer_todo_count)&&item.customer_todo_count>=0)
+  assert.ok(Number.isSafeInteger(item.self_todo_count)&&item.self_todo_count>=0)
+  assert.ok(Number.isSafeInteger(item.authorized_child_todo_count)&&item.authorized_child_todo_count>=0)
+  assert.equal(item.customer_todo_count,item.self_todo_count+item.authorized_child_todo_count)
   assert.ok(Number.isSafeInteger(item.overdue_count)&&item.overdue_count>=0&&item.overdue_count<=item.customer_todo_count)
   assert.equal(item.detail_href,'/en/my-services/'+item.service_project_id)
  }
