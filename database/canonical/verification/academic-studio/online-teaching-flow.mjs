@@ -140,10 +140,19 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const assignment = await call('teacher','/assignments/publish',201,{
       versionId,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
     });
+    const otherAssignment = await call('teacher','/assignments/publish',201,{
+      versionId,classId:refs.classId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
+    });
     const studentList = await call('student','/assignments',200);
     assert.equal(studentList.assignments.find(item => item.id === assignment.assignmentId)?.question,task.prompt);
+    assert(!studentList.assignments.some(item => item.id === otherAssignment.assignmentId),
+      'student A cannot read student B assignment');
     assert(!JSON.stringify(studentList).includes('expectedValue'));
-    assert.deepEqual((await call('otherStudent','/assignments',200)).assignments,[]);
+    const otherStudentList = await call('otherStudent','/assignments',200);
+    assert(otherStudentList.assignments.some(item => item.id === otherAssignment.assignmentId),
+      'authorized student B can read their own assignment');
+    assert(!otherStudentList.assignments.some(item => item.id === assignment.assignmentId),
+      'student B cannot read student A assignment');
     const request = {assignmentId: assignment.assignmentId,versionId,requestId:academyRecordId(),
       answer:{response:'6 ÷ 2 = 3. 250 × 3 = 750 L.',finalValue:750,finalUnit:'L'}};
     await call('otherStudent','/assignments/submit',403,request);
@@ -169,6 +178,12 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     });
     const hintAttempt = {assignmentId:hinted.assignmentId,versionId:hintVersion,
       requestId:academyRecordId(),answer:{response:'不会。'}};
+    const otherHinted = await call('teacher','/assignments/publish',201,{
+      versionId:hintVersion,classId:refs.classId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
+    });
+    const otherHintList = await call('otherStudent','/assignments',200);
+    assert(otherHintList.assignments.some(item=>item.id===otherHinted.assignmentId));
+    assert(!otherHintList.assignments.some(item=>item.id===hinted.assignmentId));
     const first = await call('student','/assignments/submit',201,hintAttempt);
     const hintRequest = {attemptId:first.attemptId};
     await call('otherStudent','/attempts/hint',403,hintRequest);
@@ -230,7 +245,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     sessions.delete(tokens.guardian);
     await call('guardian',summaryRoute,401);
     console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');
-    return {attemptId: attempt.attemptId, reviewId: review.reviewId, slotId: slot.id,
+    return {attemptId: attempt.attemptId,retryAttemptId:retry.attemptId,reviewId: review.reviewId,slotId: slot.id,
       suggestionId: proposal.suggestionId, hintAssignmentId:hinted.assignmentId};
   } finally {
     await new Promise(resolve => server.close(resolve));

@@ -9,6 +9,8 @@ import {openNativeFixture} from '../academic-studio/native-fixture.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..');
 const bin=process.env.ACADEMY_NATIVE_PG_BIN;
 assert(bin,'ACADEMY_NATIVE_PG_BIN_REQUIRED');
+const version=process.argv[2]||'17';
+assert(['16','17'].includes(version),'PG16_OR_PG17_NATIVE_FIXTURE_REQUIRED');
 const require=createRequire(process.env.ACADEMY_PG_DRIVER_MANIFEST ??
   path.join(root,'Phoenix Compass/education compass/server/package.json'));
 const {Client}=require('pg');
@@ -41,7 +43,7 @@ async function connect(port,user,secret){
 }
 
 async function main(){
-  const native=await openNativeFixture({bin,root,version:'17',password});
+  const native=await openNativeFixture({bin,root,version,password});
   let app;
   let binder;
   try {

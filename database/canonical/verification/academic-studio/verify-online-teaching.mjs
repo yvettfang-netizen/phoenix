@@ -79,7 +79,7 @@ try {
     INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from) VALUES
       ('${id(21)}','${id(100)}','${id(2)}','MEMBER',clock_timestamp()-interval '1 day'),
       ('${id(22)}','${id(100)}','${id(3)}','PRIMARY',clock_timestamp()-interval '1 day'),
-      ('${id(23)}','${id(101)}','${id(4)}','PRIMARY',clock_timestamp()-interval '1 day');
+      ('${id(23)}','${id(101)}','${id(4)}','MEMBER',clock_timestamp()-interval '1 day');
     INSERT INTO core.guardian_authorities(authority_id,family_id,guardian_person_id,subject_person_id,evidence_level,scope,valid_from,valid_until) VALUES
       ('${id(31)}','${id(100)}','${id(3)}','${id(2)}','VERIFIED','LEARNING',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day');
     INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES
@@ -92,13 +92,15 @@ try {
     INSERT INTO learning.course_version(course_version_id,course_id,version_no,effective_from,status,created_by_principal_id) VALUES
       ('${id(52)}','${id(51)}',1,clock_timestamp()-interval '1 day','ACTIVE','${id(11)}');
     INSERT INTO learning.class(class_id,course_version_id,class_code,capacity,status,starts_on,ends_on,created_by_principal_id) VALUES
-      ('${id(53)}','${id(52)}','YEAR8-PILOT-ONE',1,'OPEN',current_date-1,current_date+7,'${id(11)}');
+      ('${id(53)}','${id(52)}','YEAR8-PILOT-ONE',2,'OPEN',current_date-1,current_date+7,'${id(11)}');
     INSERT INTO learning.teacher_assignment(assignment_id,class_id,teacher_person_id,role,valid_from,valid_until,created_by_principal_id) VALUES
       ('${id(54)}','${id(53)}','${id(1)}','LEAD',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day','${id(11)}');
     INSERT INTO learning.enrollment(enrollment_id,family_id,student_person_id,course_version_id,status,created_by_principal_id) VALUES
-      ('${id(55)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE','${id(11)}');
+      ('${id(55)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE','${id(11)}'),
+      ('${id(56)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE','${id(11)}');
     INSERT INTO learning.enrollment_class(enrollment_id,class_id,family_id,student_person_id,course_version_id,status) VALUES
-      ('${id(55)}','${id(53)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE');
+      ('${id(55)}','${id(53)}','${id(100)}','${id(2)}','${id(52)}','ACTIVE'),
+      ('${id(56)}','${id(53)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE');
   `);
   const connection = {host:'127.0.0.1', port:native.port,database:'phoenix_canonical_dev',
     max:1, connectionTimeoutMillis:8000, statement_timeout:15000};
@@ -109,7 +111,7 @@ try {
   const evidence = await verifyOnlineTeachingFlow({appPool,binderPool,actors:{
     teacher:actor(11,1,'STAFF'),student:actor(12,2,'STUDENT'),
     guardian:actor(13,3,'FAMILY',id(100)),otherStudent:actor(14,4,'STUDENT'),
-  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55)},
+  },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55),otherEnrollmentId:id(56)},
     revokeTeacher: () => query(`UPDATE learning.teacher_assignment SET status='REVOKED',revoked_at=clock_timestamp()
       WHERE assignment_id='${id(54)}';`),
     revokeGuardian: () => query(`UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp()
@@ -119,16 +121,17 @@ try {
   await Promise.all([appPool.end(),binderPool.end()]);
   appPool=binderPool=undefined;
   const counts = () => query(`SELECT (SELECT count(*) FROM academy.askwise_attempt WHERE attempt_id='${evidence.attemptId}')||
+    ':'||(SELECT count(*) FROM academy.askwise_attempt WHERE attempt_id='${evidence.retryAttemptId}')||
     ':'||(SELECT count(*) FROM academy.askwise_review_publication WHERE review_id='${evidence.reviewId}')||
     ':'||(SELECT count(*) FROM learning.schedule_slot WHERE slot_id='${evidence.slotId}')||
     ':'||(SELECT count(*) FROM academy.askwise_suggestion WHERE suggestion_id='${evidence.suggestionId}')||
     ':'||(SELECT count(*) FROM academy.askwise_hint WHERE assignment_id='${evidence.hintAssignmentId}');`);
-  assert.equal(counts(),'1:1:1:1:2');
+  assert.equal(counts(),'1:1:1:1:1:2');
   assert.equal(ledger(),fingerprint);
   native.stop();
   const retention = native.snapshot('teaching-records-retained');
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1:2');
+  assert.equal(counts(),'1:1:1:1:1:2');
   assert.equal(query('SELECT count(*) FROM auth.session_contexts'),'0');
   assert.equal(ledger(),fingerprint);
   native.stop();
@@ -138,7 +141,7 @@ try {
   assert.equal(ledger(),fingerprint);
   native.stop();
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1:2');
+  assert.equal(counts(),'1:1:1:1:1:2');
   console.log('PASS PG'+version+' isolated cold recovery and pre-pilot application rollback retain learning evidence in separately restored candidate copy');
   console.log(JSON.stringify({postgres:native.actualVersion,result:'PASS',scope:'SYNTHETIC_HTTP_AND_COLD_RECOVERY'}));
 } finally {

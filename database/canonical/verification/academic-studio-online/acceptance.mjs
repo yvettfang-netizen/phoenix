@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {openNativeFixture} from '../academic-studio/native-fixture.mjs';
 
 const version=process.argv[2]||'17';
-assert.equal(version,'17','PG17_NATIVE_FIXTURE_REQUIRED');
+assert(['16','17'].includes(version),'PG16_OR_PG17_NATIVE_FIXTURE_REQUIRED');
 assert(process.env.ACADEMY_NATIVE_PG_BIN,'ACADEMY_NATIVE_PG_BIN_REQUIRED');
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..');
@@ -34,7 +34,7 @@ function check(value,message){assert(value,message);console.log('PASS '+message)
 try{
   native=await openNativeFixture({bin:process.env.ACADEMY_NATIVE_PG_BIN,root,version,password});
   console.log('NATIVE '+native.actualVersion+' '+native.owned);
-  check(native.installFormal()===37,'formal 0001-0037 install on fresh PG17 loopback fixture');
+  check(native.installFormal()===37,'formal 0001-0037 install on fresh PG'+version+' loopback fixture');
   const ledger=sql("SELECT md5(string_agg(migration_name||sha256,',' ORDER BY migration_name)) FROM canonical_migrations.applied");
   check(sql('SELECT count(*) FROM canonical_migrations.applied')==='37','formal ledger=37');
 

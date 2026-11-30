@@ -69,10 +69,9 @@ jobs:
       - name: Synthetic Academy HTTP and cold recovery
         run: node database/canonical/verification/academic-studio/verify-online-teaching.mjs '${{ matrix.pg }}'
       - name: Online scheduling and assignment authorization regressions
-        if: matrix.pg == '17'
         run: |
-          node database/canonical/verification/academic-studio-online/acceptance.mjs 17
-          node database/canonical/verification/academic-studio-assignments/verify-native.mjs
+          node database/canonical/verification/academic-studio-online/acceptance.mjs '${{ matrix.pg }}'
+          node database/canonical/verification/academic-studio-assignments/verify-native.mjs '${{ matrix.pg }}'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: matrix.pg == '17'
         with:

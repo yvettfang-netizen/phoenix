@@ -7,12 +7,13 @@ import path from 'node:path'
 import {pathToFileURL,fileURLToPath} from 'node:url'
 import {startP1Fixture} from './fixture.mjs'
 
-const version=process.argv[2]||'16'
+const direct=path.resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)
+const version=(direct&&process.argv[2])||'16'
 assert(['16','17'].includes(version))
 const root=process.cwd()
 const website=path.resolve(root,'website/phoenix-nova-website-v5')
 const output=path.resolve(process.env.P1_EVIDENCE_DIR||('out/p1-family-service/browser-pg'+version))
-mkdirSync(output,{recursive:true})
+if(direct)mkdirSync(output,{recursive:true})
 const record={
  schemaVersion:'phoenix-p1-family-service-browser.v1',
  sourceSha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
@@ -160,23 +161,29 @@ async function main(){
  await noOverflow(view.page,'client-a-en-390')
  await shot(view.page,'client-a-en-390')
  check('client A English Family Service Overview reads real PG summary', {identity:'client-a',locale:'en'})
+ await view.page.setViewportSize({width:1440,height:1100})
 
  const navigation=view.page.getByRole('navigation',{name:'Family OS navigation'})
- assert.equal(await navigation.locator('button,a').count(),6,
-   'P1 unified Family OS retains three existing and three new scoped navigation items')
- await navigation.getByRole('button',{name:/Access & Guardianship/}).click()
+ assert.equal(await navigation.locator('button,a').count(),7,
+   'V3 exposes seven destinations without changing P1 authorization')
+ await navigation.getByRole('button',{name:'Account & Consent',exact:true}).click()
  await view.page.locator('[data-family-unified-panel="access"]').waitFor()
  await view.page.getByText('Live consent management is not available',{exact:false}).waitFor()
- await navigation.getByRole('button',{name:/Service Updates/}).click()
+ await navigation.getByRole('button',{name:'Notifications & To-dos',exact:true}).click()
  await view.page.locator('[data-family-unified-panel="updates"]').waitFor()
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.getByText('Synthetic Identity Hong Kong 319',{exact:false}).count(),0,
    'P1 unified service updates cannot disclose other family records')
- await navigation.getByRole('button',{name:/Family Assistant/}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
  await view.page.locator('[data-family-unified-panel="assistant"]').waitFor()
  await view.page.locator('.fsv-source').waitFor()
- await view.page.getByRole('button',{name:/Summarize my next step/}).click()
+ await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
  await view.page.locator('.fsv-guidance').waitFor()
+ const firstGuidance=await view.page.locator('.fsv-guidance').innerText()
+ assert.match(firstGuidance,/Synthetic HK Masters 31[01]/,
+   'authorized guidance must derive from client A actual project summary')
+ assert.doesNotMatch(firstGuidance,/Synthetic Identity Hong Kong 319/,
+   'assistant must not reveal client B data')
  await navigation.getByRole('button',{name:/Overview/}).click()
  await view.page.locator('[data-family-service-overview]').waitFor()
  check('unified Family Service tabs reuse the authorized P1 session with no cross-family data')
@@ -212,6 +219,18 @@ async function main(){
  assert.equal(await view.page.getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).count(),0)
  await noOverflow(view.page,'identity-en-1440');await shot(view.page,'identity-en-1440')
  check('client B Identity view contains only its authorized Identity project')
+ const identityNav=view.page.getByRole('navigation',{name:'Family OS navigation'})
+ await identityNav.getByRole('button',{name:'Notifications & To-dos',exact:true}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
+   'client B notifications cannot reveal client A')
+ await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ await view.page.getByRole('button',{name:/Summarize my next step/}).click()
+ const identityGuidance=await view.page.locator('.fsv-guidance').innerText()
+ assert.doesNotMatch(identityGuidance,/Synthetic HK Masters 31[01]/,
+   'client B assistant cannot reveal family A')
+ check('client B scoped service updates and assistant cannot read client A')
  await view.context.close()
 
  view=await pageFor('client-c','zh',1440)
@@ -223,6 +242,20 @@ async function main(){
  await view.page.setViewportSize({width:390,height:1100})
  await noOverflow(view.page,'client-c-zh-390');await shot(view.page,'client-c-zh-390')
  check('client C Chinese view contains multiple authorized project cards')
+ const familyCNav=view.page.getByRole('navigation',{name:'移动导航'})
+ await familyCNav.getByRole('button',{name:'待办',exact:true}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic Identity Hong Kong 319'}).count(),0,
+   'client C notifications cannot reveal another family Identity service')
+ await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
+ const clientCGuidance=await view.page.locator('.fsv-guidance').innerText()
+ assert.match(clientCGuidance,/Synthetic HK Masters 312|Synthetic Identity Planning 318/,
+   'client C assistant guidance is grounded in its authorized projects')
+ assert.doesNotMatch(clientCGuidance,/Synthetic Identity Hong Kong 319/,
+   'client C assistant cannot reveal client B project data')
+ check('client C localized notifications and assistant stay scoped')
  await view.context.close()
 
  const cancelRead=await fixture.rt.call('manager','projects/'+fixture.project(312))
@@ -271,6 +304,26 @@ async function main(){
  await view.page.getByRole('heading',{name:'Synthetic HK Masters 311',exact:true}).waitFor()
  const revokedDetail=await fixture.call('client-a','projects/'+fixture.project(310))
  assert.equal(revokedDetail.status,403)
+ const revokedNav=view.page.getByRole('navigation',{name:'Family OS navigation'})
+ await revokedNav.getByRole('button',{name:'Notifications & To-dos',exact:true}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
+   'after DB grant revocation, notification panel must not show revoked project')
+ await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ await view.page.getByRole('button',{name:/Summarize my next step/}).click()
+ const postRevokeGuidance=await view.page.locator('.fsv-guidance').innerText()
+ assert.doesNotMatch(postRevokeGuidance,/Synthetic HK Masters 310/,
+   'after grant revocation, assistant must not mention revoked project')
+ check('new unified panels refuse revoked project on next authorized read')
+ fixture.identity.sessions.delete(fixture.accounts['client-a'].sessionHash)
+ await view.page.getByRole('button',{name:/Recheck authorization/}).click()
+ await view.page.getByText('This account is not authorized',{exact:false}).waitFor()
+ assert.equal(await view.page.locator('.fsv-entry').count(),0,
+   'revoked login cannot retain tasks')
+ assert.equal(await view.page.locator('.fsv-guidance').count(),0,
+   'revoked login cannot retain assistant guidance')
+ check('expired Canonical login clears existing assistant projection and fails closed')
  await noOverflow(view.page,'revoked-en-1440')
  check('revoked project disappears and the UI does not retain stale progress')
  await view.context.close()
@@ -281,7 +334,7 @@ async function main(){
  console.log('PASS P1 isolated browser component harness on PG'+version)
 }
 
-if(path.resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)){
+if(direct){
 try{await main()}
 catch(error){
  record.status='FAIL'
