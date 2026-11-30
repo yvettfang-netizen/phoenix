@@ -4,7 +4,7 @@ DRAFT / RELEASE HOLD
 
 [教学试点 Gate A–E](TEACHING_LOOP_GATE_REPORT.md) 记录了后续教学增量、各项负责人和剩余合并条件。真实身份 Provider、Family OS 全量运行时、获授权会话的 ASKWISE UAT 与共享环境回滚保全仍待验收。
 
-合并审查以 Draft 的精确 Head 为准。修复起点为 `6f651737f0c612b2b5118d5bcb2643714aefeb29`。已核对远端 `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 的教学扩展：PG16/PG17 教学试点为 SUCCESS；同一 Head 的网站检查仍因三条 V2 断言未匹配 V3 页面失败。本次修复已将断言对齐到 V3 七入口与实际呈现，并增加身份六子视图浏览器检查；必须等待最终修复 HEAD 完整 CI 与工件后才能记录全量结果。合成环境证据仍不能替代真实 Core/Provider 验收。
+合并审查以 Draft 的精确 Head 为准。修复起点为 `6f651737f0c612b2b5118d5bcb2643714aefeb29`。已核对远端 `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 的教学扩展：PG16/PG17 教学试点为 SUCCESS。后续候选网站回归和教学 PG16/17 已通过，但 Family Service P1 PG16 浏览器测试在中文移动端用英文按钮标签定位助理失败；该断言现已支持中文标签，须等待修复后的最终 HEAD 全量 CI 与工件。合成环境证据仍不能替代真实 Core/Provider 验收。
 
 合并前仍需收齐下列证据。
 

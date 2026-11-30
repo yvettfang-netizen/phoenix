@@ -178,7 +178,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.getByText('Synthetic Identity Hong Kong 319',{exact:false}).count(),0,
    'P1 unified service updates cannot disclose other family records')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('[data-family-unified-panel="assistant"]').waitFor()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
@@ -228,7 +228,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
    'client B notifications cannot reveal client A')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/Summarize my next step/}).click()
  const identityGuidance=await view.page.locator('.fsv-guidance').innerText()
@@ -251,7 +251,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic Identity Hong Kong 319'}).count(),0,
    'client C notifications cannot reveal another family Identity service')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
  const clientCGuidance=await view.page.locator('.fsv-guidance').innerText()
@@ -313,7 +313,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
    'after DB grant revocation, notification panel must not show revoked project')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/Summarize my next step/}).click()
  const postRevokeGuidance=await view.page.locator('.fsv-guidance').innerText()
