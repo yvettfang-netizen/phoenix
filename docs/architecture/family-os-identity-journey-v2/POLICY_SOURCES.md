@@ -2,7 +2,7 @@
 
 ## Candidate policy source register
 
-**As-of date:** 2026-11-28
+**As-of date:** 2026-11-29
 **Status:** candidate / read-only source registry
 **Owner:** Phoenix Nova Family OS Identity Journey
 **Canonical enum status:** pending Canonical PostgreSQL audit
@@ -21,7 +21,8 @@ documents.
 
 ## 1. Source review boundary
 
-- Sources were checked on 2026-11-28 and are all official Hong Kong Immigration
+- Original sources were checked on 2026-11-28; the ASMTP employment-change
+  FAQ was checked on 2026-11-29. Sources are official Hong Kong Immigration
   Department pages or documents unless explicitly marked as product
   governance.
 - A page being marked `OFFICIAL_SOURCE_REVIEWED` means that the source was
@@ -30,7 +31,7 @@ documents.
   carries `professionalReviewState: PENDING`; source review is not legal,
   immigration or professional approval.
 - `registryVersion` is the stable schema snapshot identifier
-  `identity-policy-registry-v1.1.0`; it is not an official policy version.
+  `identity-policy-registry-v1.2.0`; it is not an official policy version.
 - `officialSourceRevisionDate` is null when the official source does not expose
   a revision date in this review. It is distinct from `sourceCheckedOn`, which
   records when this registry was checked.
@@ -55,7 +56,7 @@ documents.
 | Admission schemes overview | [Admission Schemes for Talent, Professionals and Entrepreneurs](https://www.immd.gov.hk/eng/useful_information/admission-schemes-talents-professionals-entrepreneurs.html) | Cross-scheme navigation and policy context | `OFFICIAL_SOURCE_REVIEWED` |
 | TTPS | [Top Talent Pass Scheme](https://www.immd.gov.hk/eng/services/visas/TTPS.html), [TTPS FAQ](https://www.immd.gov.hk/eng/faq/TTPS.html), [TTPS guidebook](https://www.immd.gov.hk/pdforms/ID%28E%291026.pdf) | TTPS_A, TTPS_B, TTPS_C | `OFFICIAL_SOURCE_REVIEWED` |
 | QMAS | [Quality Migrant Admission Scheme](https://www.immd.gov.hk/eng/services/visas/quality_migrant_admission_scheme.html) | QMAS | `OFFICIAL_SOURCE_REVIEWED` |
-| ASMTP | [Admission Scheme for Mainland Talents and Professionals](https://www.immd.gov.hk/eng/services/visas/ASMTP.html) | ASMTP | `OFFICIAL_SOURCE_REVIEWED` |
+| ASMTP | [Admission Scheme for Mainland Talents and Professionals](https://www.immd.gov.hk/eng/services/visas/ASMTP.html), [employment change FAQ, Q29](https://www.immd.gov.hk/eng/faq/admission-scheme-mainland-talents-professionals.html) | ASMTP; prior approval where employment is restricted, and online notification for verified time-only top-tier stay | `OFFICIAL_SOURCE_REVIEWED` |
 | GEP | [General Employment Policy](https://www.immd.gov.hk/eng/services/visas/GEP.html) | GEP and related dependant context | `OFFICIAL_SOURCE_REVIEWED` |
 | Study | [Students](https://www.immd.gov.hk/eng/services/visas/study.html), [Guidebook for Entry for Study in Hong Kong (ID(E) 996)](https://www.immd.gov.hk/pdforms/ID%28E%29996.pdf) | STUDENT; qualifying school/programme, acceptance, sponsor/guardian and financial-support scope reviewed; case terms still require review | `OFFICIAL_SOURCE_REVIEWED` |
 | IANG | [Immigration Arrangements for Non-local Graduates](https://www.immd.gov.hk/eng/services/visas/IANG.html) | IANG | `OFFICIAL_SOURCE_REVIEWED` |
@@ -114,10 +115,9 @@ historical facts.
 
 Each exported rule carries:
 
-- `registryVersion: identity-policy-registry-v1.1.0`, the stable snapshot
+- `registryVersion: identity-policy-registry-v1.2.0`, the stable snapshot
   version of this candidate registry;
-- `sourceCheckedOn: 2026-11-28`, the date this implementation checked the
-  official URL; and
+- `sourceCheckedOn`, the date the applicable source was checked; and
 - `officialSourceRevisionDate` and `officialPolicyVersion`, which remain
   `null` unless the official source itself exposes a revision/version value.
 - `professionalReviewState`, which is currently `PENDING` for every rule and
