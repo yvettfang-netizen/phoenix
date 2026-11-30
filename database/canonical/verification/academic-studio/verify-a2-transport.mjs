@@ -294,4 +294,3 @@ await testScopeCarriesRequestNonce();
 await testLateBinderTicketIsNotRedeemed();
 testCandidateGuardAndLedger();
 console.log('PASS A2 transport fixture (matrix label '+version+') abort/deadline/late-lease/error-discard/request-nonce/default-off guard');
-

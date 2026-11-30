@@ -138,4 +138,3 @@ export function createAcademyHandler({origin, scope, operations}) {
     }
   };
 }
-

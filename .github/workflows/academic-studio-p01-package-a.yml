@@ -44,4 +44,3 @@ jobs:
         run: node database/canonical/verification/academic-studio/verify-a2-transport.mjs ${{ matrix.version }}
       - name: Verify request nonce audit boundary on disposable PostgreSQL
         run: node database/canonical/verification/academic-studio/verify-a2-audit-nonce.mjs ${{ matrix.version }}
-
