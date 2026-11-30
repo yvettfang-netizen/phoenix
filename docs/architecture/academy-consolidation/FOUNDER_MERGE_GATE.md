@@ -4,11 +4,11 @@ DRAFT / RELEASE HOLD
 
 [教学试点 Gate A–E](TEACHING_LOOP_GATE_REPORT.md) 记录了后续教学增量、各项负责人和剩余合并条件。真实身份 Provider、Family OS 全量运行时、获授权会话的 ASKWISE UAT 与共享环境回滚保全仍待验收。
 
-合并审查以 Draft 的精确 Head 为准。修复起点为 `6f651737f0c612b2b5118d5bcb2643714aefeb29`。已核对远端 `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 的教学扩展：PG16/PG17 教学试点为 SUCCESS。后续候选网站回归、教学 PG16/17 通过；Family Service P1 下一轮已通过中英文按钮定位，但 Client C 的已授权项目没有待办/里程碑，测试要求正向内容与实际空摘要不符。现已在隔离浏览器夹具中添加一个仅属于 Client C 授权项目的待办节点；新最终 HEAD 全量 CI 与工件仍待验证。合成环境证据仍不能替代真实 Core/Provider 验收。
+合并审查以 Draft 的精确 Head 为准。功能候选 `64790927138946787cea28db39a6152f7f6f979f` 的全部 GitHub 检查已通过：包括 Family Service P1 PG16/17 浏览器、Family OS V3 七入口/五个手机快捷入口回归、教学 PG16/17、网站、Education、Health 与其他相关检查。P1 测试夹具为 Client C 自己的授权项目增加了独立待办节点；助手正向内容可核验，同时保留跨家庭数据拒绝。完整检查结果见 [PR #125 checks](https://github.com/yvettfang-netizen/phoenix/pull/125/checks)，P1 截图与审计工件见 [PG16/17 P1](https://github.com/yvettfang-netizen/phoenix/actions/runs/46484942053) 及 [V3 Canonical 审计](https://github.com/yvettfang-netizen/phoenix/actions/runs/46484941933)。所有这些均为隔离合成环境，不能替代真实 Core/Provider 验收。
 
 合并前仍需收齐下列证据。
 
-- PR 更新后的精确最终 Head 的 GitHub 全量 CI、Family OS V3 七入口/六子视图/通知/Assistant/撤权浏览器回归及教学 PG16/17 工件。
+- 真实 Core/Provider 登录和会话签发、已授权生产等价环境的 Family OS 全链路、Identity 提醒调度与真实投递验收；合成 PG16/17 CI 证据已通过但不能代替该项。
 - Family OS V3 的部署级权限等价验证，以及 Identity Journey 的提醒、时间线和委托授权对照。
 - 独立教学作业与 ASKWISE 的受控接线，以及使用 Canonical 会话的全链路证据。
 - 含新增记录的回滚与保全方案、评估读写授权和排课的后续操作。
