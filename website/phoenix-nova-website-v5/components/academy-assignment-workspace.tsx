@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useState, type FormEvent} from "react";
+import styles from "./academy-online-workspace.module.css";
 
 type Assignment = {id: string; versionId: string; version: number; title: string; question?: string};
 type RosterEntry = {classId: string; classLabel: string; courseVersionId: string; enrollmentId: string; studentName: string};
@@ -113,7 +114,7 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   const task = assignments.find(item => item.id === selected);
   const messages = localizedErrors[error];
 
-  return <section className="v3-section" aria-label={wording("ASKWISE 作业", "ASKWISE assignments")} style={{maxWidth:1024,margin:"2rem auto",padding:"0 1.25rem"}}>
+  return <section className={styles.assignments} aria-label={wording("ASKWISE 作业", "ASKWISE assignments")}>
     <h2>{wording("ASKWISE 作业", "ASKWISE assignments")}</h2>
     {workspace === "student" ? <>
       <button type="button" disabled={saving} onClick={() => {setAssignments([]);setRefreshVersion(value => value+1);}}>{wording("刷新作业", "Refresh assignments")}</button>

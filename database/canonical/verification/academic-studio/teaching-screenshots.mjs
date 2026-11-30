@@ -155,6 +155,12 @@ export async function prepareTeachingScreenshots() {
                 await zhPage.getByText(actor === 'teacher' ? '启明堂｜教师工作区' : '启明堂｜学生工作区', {exact:true}).first().waitFor();
                 await zhPage.close();
               }
+              if (size === 'mobile') {
+                const geometry = await page.evaluate(() => ({
+                  viewport:document.documentElement.clientWidth, content:document.documentElement.scrollWidth,
+                }));
+                assert(geometry.content<=geometry.viewport,`${actor} workspace must fit a 390px viewport`);
+              }
               await page.screenshot({path:path.join(directory,`${actor}-${size}.png`),fullPage:true,animations:'disabled'});
             } finally {
               await context.close();
@@ -169,9 +175,10 @@ export async function prepareTeachingScreenshots() {
         const marker = randomUUID().replaceAll('-','').slice(0,12);
         const exerciseTitle = `Browser synthetic numeric ${marker}`;
         const exerciseKey = `BROWSER-${marker}`;
-        const browserQuestion = `Synthetic original numeric question ${marker}: calculate 12 x 3.`;
-        const browserResponse = `Synthetic browser response ${marker}: 36 units.`;
-        const browserSummary = `Synthetic browser official summary ${marker}.`;
+        const browserQuestion = `Synthetic original numeric question ${marker}: three bags each hold twelve beads. How many beads are there?`;
+        const browserResponse = `Synthetic browser response ${marker}: 36 bags.`;
+        const browserSummary = `Synthetic browser official summary ${marker}: correct quantity; check which object the question asks you to count.`;
+        const practicePrompt = 'Name the object you counted in your final answer.';
 
         async function withDesktopActor(actor, callback) {
           const context = await browser.newContext({viewport:{width:1440,height:1000}});
@@ -202,8 +209,8 @@ export async function prepareTeachingScreenshots() {
           await createForm.getByLabel('Question').fill(browserQuestion);
           await createForm.locator('summary').filter({hasText:'Numeric rubric (optional)'}).click();
           await createForm.getByLabel('Expected number').fill('36');
-          await createForm.getByLabel('Expected unit').fill('units');
-          await createForm.getByLabel('Practice prompt').fill('Explain the multiplication before retrying.');
+          await createForm.getByLabel('Expected unit').fill('beads');
+          await createForm.getByLabel('Practice prompt').fill(practicePrompt);
           await createForm.getByRole('button',{name:'Save draft',exact:true}).click();
           await page.getByText('Exercise version saved.',{exact:true}).waitFor();
 
@@ -228,7 +235,7 @@ export async function prepareTeachingScreenshots() {
           const responseForm = page.locator('form').filter({hasText:'Your independent response'}).first();
           await responseForm.getByLabel('Your independent response').fill(browserResponse);
           await responseForm.getByLabel('Final number, if applicable').fill('36');
-          await responseForm.getByLabel('Unit, if applicable').fill('units');
+          await responseForm.getByLabel('Unit, if applicable').fill('bags');
           await responseForm.getByRole('button',{name:'Submit response',exact:true}).click();
           const submitted = page.getByRole('status').filter({hasText:'Submitted with attempt reference'}).first();
           await submitted.waitFor();
@@ -251,7 +258,7 @@ export async function prepareTeachingScreenshots() {
           await page.getByRole('button',{name:'Load response',exact:true}).click();
           await page.getByText(browserResponse,{exact:true}).waitFor();
           await page.getByRole('button',{name:'Generate ASKWISE suggestion',exact:true}).click();
-          await page.getByText('Suggestion for teacher review.',{exact:false}).waitFor();
+          await page.getByText(`Suggestion for teacher review. ${practicePrompt}`,{exact:true}).waitFor();
 
           const reviewForm = page.locator('form').filter({hasText:'Review an attempt'}).first();
           await reviewForm.getByLabel('Decision').selectOption('NEEDS_REVISION');
@@ -269,6 +276,8 @@ export async function prepareTeachingScreenshots() {
           await page.getByText(browserSummary,{exact:true}).waitFor();
           assert.equal(await page.getByText(browserResponse,{exact:true}).count(),0,
             'guardian browser projection must not expose the raw answer');
+          assert.equal(await page.getByText(practicePrompt,{exact:false}).count(),0,
+            'guardian browser projection must not expose the internal suggestion');
         });
 
         console.log('PASS synthetic browser evidence: one desktop teacher/student/teacher/guardian ASKWISE transaction; five screenshot scope preserved');
