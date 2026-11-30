@@ -71,6 +71,13 @@ jobs:
           P1_EVIDENCE_DIR: ${{ runner.temp }}/p1-family-service/browser-pg${{ matrix.pg }}
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/p1-browser/node_modules/playwright
         run: node --import ./website/phoenix-nova-website-v5/tests/register-typescript.mjs database/canonical/verification/p1/browser.mjs '${{ matrix.pg }}'
+      - name: Family Learning UI and projection with synthetic scoped sessions
+        timeout-minutes: 5
+        working-directory: website/phoenix-nova-website-v5
+        env:
+          FAMILY_LEARNING_EVIDENCE_DIR: ${{ runner.temp }}/p1-family-service/family-learning-pg${{ matrix.pg }}
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/p1-browser/node_modules/playwright
+        run: node --import ./tests/register-typescript.mjs tests/family-learning-browser.mjs
       - name: Upload P1 synthetic evidence and explicit staging block
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -79,4 +86,5 @@ jobs:
           path: |
             ${{ runner.temp }}/p1-family-service/pg${{ matrix.pg }}/**
             ${{ runner.temp }}/p1-family-service/browser-pg${{ matrix.pg }}/**
+            ${{ runner.temp }}/p1-family-service/family-learning-pg${{ matrix.pg }}/**
           if-no-files-found: warn
