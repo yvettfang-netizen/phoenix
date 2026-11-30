@@ -110,7 +110,13 @@ try {
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => scrollTo(0, 0));
     const requests = [];
-    page.on("request", request => requests.push(request.url()));
+    const localOrigin = new URL(page.url()).origin;
+    page.on("request", request => {
+      const url = new URL(request.url());
+      const legalPrefetch = url.origin === localOrigin && request.method() === "GET" &&
+        ["/zh/privacy", "/zh/terms", "/en/privacy", "/en/terms"].includes(url.pathname) && url.searchParams.has("_rsc");
+      if (!legalPrefetch) requests.push({ url: request.url(), method: request.method() });
+    });
     await page.locator("#health-service").selectOption({ index: 1 });
     await page.locator('#family-consultation button[type="submit"]').click();
     const status = await page.getByTestId("health-consultation-status").innerText();
