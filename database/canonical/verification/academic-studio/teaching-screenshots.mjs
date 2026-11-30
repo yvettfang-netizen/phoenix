@@ -52,7 +52,7 @@ export async function prepareTeachingScreenshots() {
       res.end(file[0]);
       return true;
     },
-    async capture({origin,tokens,slotId,summary}) {
+    async capture({origin,tokens,slotId,summary,attemptId}) {
       const browser = await chromium.launch({
         headless:true, ...(process.env.ACADEMY_CHROME ? {executablePath:process.env.ACADEMY_CHROME} : {}),
       });
@@ -67,6 +67,14 @@ export async function prepareTeachingScreenshots() {
               await page.goto(origin+'/__pilot/'+actor);
               if (actor === 'teacher') {
                 await page.getByText(slotId,{exact:false}).first().waitFor();
+                const roster = page.getByLabel('Authorized roster');
+                const student = roster.locator('option').filter({hasText:'Synthetic Coco'});
+                await student.waitFor({state:'attached'});
+                assert.equal(await student.count(),1);
+                await roster.selectOption(await student.getAttribute('value'));
+                await page.getByLabel('Attempts awaiting feedback').selectOption(attemptId);
+                await page.getByRole('button',{name:'Load response'}).click();
+                await page.getByText('代入直线，得到一元二次方程，再使用韦达关系。',{exact:true}).waitFor();
               } else if (actor === 'student') {
                 await page.getByRole('textbox',{name:'Lesson reference'}).fill(slotId);
                 await page.getByRole('button',{name:'Check authorisation and join'}).click();

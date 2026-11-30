@@ -24,6 +24,7 @@ const candidates = [
   ['academic_scheduling_online_candidate','scheduling-online-pilot.sql'],
   ['academic_askwise_candidate','askwise-assignments.sql'],
   ['academic_askwise_hints_candidate','askwise-hints.sql'],
+  ['academic_askwise_teacher_workspace_candidate','askwise-teacher-workspace.sql'],
 ];
 const query = sql => native.sql(sql).stdout.trim();
 const ledger = () => query("SELECT md5(string_agg(migration_name||sha256,',' ORDER BY migration_name)) FROM canonical_migrations.applied");
@@ -69,24 +70,31 @@ try {
     GRANT phoenix_canonical_context_binder TO academy_pilot_binder WITH INHERIT FALSE,SET TRUE;
     INSERT INTO core.people(person_id,display_name) VALUES
       ('${id(1)}','Synthetic Sophia'), ('${id(2)}','Synthetic Coco'),
-      ('${id(3)}','Synthetic guardian'), ('${id(4)}','Synthetic other student');
+      ('${id(3)}','Synthetic guardian'), ('${id(4)}','Synthetic other student'),
+      ('${id(5)}','Synthetic other teacher'), ('${id(6)}','Synthetic other guardian');
     INSERT INTO core.student_profiles(person_id) VALUES ('${id(2)}'),('${id(4)}');
     INSERT INTO integration.public_ids(entity_kind,public_id,canonical_id) VALUES
       ('STUDENT_PROFILE','stu_${id(2).replaceAll('-','')}','${id(2)}');
     INSERT INTO auth.principals(principal_id,person_id,principal_kind,status) VALUES
       ('${id(11)}','${id(1)}','TEACHER','ACTIVE'), ('${id(12)}','${id(2)}','FAMILY','ACTIVE'),
-      ('${id(13)}','${id(3)}','FAMILY','ACTIVE'), ('${id(14)}','${id(4)}','FAMILY','ACTIVE');
+      ('${id(13)}','${id(3)}','FAMILY','ACTIVE'), ('${id(14)}','${id(4)}','FAMILY','ACTIVE'),
+      ('${id(15)}','${id(5)}','TEACHER','ACTIVE');
     INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from) VALUES
       ('${id(21)}','${id(100)}','${id(2)}','MEMBER',clock_timestamp()-interval '1 day'),
       ('${id(22)}','${id(100)}','${id(3)}','PRIMARY',clock_timestamp()-interval '1 day'),
-      ('${id(23)}','${id(101)}','${id(4)}','MEMBER',clock_timestamp()-interval '1 day');
+      ('${id(23)}','${id(101)}','${id(4)}','MEMBER',clock_timestamp()-interval '1 day'),
+      ('${id(24)}','${id(101)}','${id(6)}','PRIMARY',clock_timestamp()-interval '1 day');
     INSERT INTO core.guardian_authorities(authority_id,family_id,guardian_person_id,subject_person_id,evidence_level,scope,valid_from,valid_until) VALUES
-      ('${id(31)}','${id(100)}','${id(3)}','${id(2)}','VERIFIED','LEARNING',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day');
+      ('${id(31)}','${id(100)}','${id(3)}','${id(2)}','VERIFIED','LEARNING',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day'),
+      ('${id(32)}','${id(101)}','${id(6)}','${id(4)}','VERIFIED','LEARNING',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day');
     INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES
       ('${id(41)}','${id(100)}','${id(3)}','${id(1)}','${id(2)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day'),
       ('${id(42)}','${id(100)}','${id(3)}','${id(3)}','${id(2)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day'),
-      ('${id(43)}','${id(100)}','${id(3)}','${id(2)}','${id(2)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day');
-    INSERT INTO learning.teacher(teacher_person_id,created_by_principal_id) VALUES ('${id(1)}','${id(11)}');
+      ('${id(43)}','${id(100)}','${id(3)}','${id(2)}','${id(2)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day'),
+      ('${id(44)}','${id(101)}','${id(6)}','${id(1)}','${id(4)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day'),
+      ('${id(45)}','${id(101)}','${id(6)}','${id(4)}','${id(4)}','LEARNING_RECORD','LEARNING','ACTIVE',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day');
+    INSERT INTO learning.teacher(teacher_person_id,created_by_principal_id) VALUES
+      ('${id(1)}','${id(11)}'), ('${id(5)}','${id(11)}');
     INSERT INTO learning.course(course_id,course_code,title,status,created_by_principal_id) VALUES
       ('${id(51)}','YEAR8-PILOT','Year 8 Admissions Preparation','PUBLISHED','${id(11)}');
     INSERT INTO learning.course_version(course_version_id,course_id,version_no,effective_from,status,created_by_principal_id) VALUES
@@ -113,6 +121,7 @@ try {
   const evidence = await verifyOnlineTeachingFlow({appPool,binderPool,actors:{
     teacher:actor(11,1,'STAFF'),student:actor(12,2,'STUDENT'),
     guardian:actor(13,3,'FAMILY',id(100)),otherStudent:actor(14,4,'STUDENT'),
+    otherTeacher:actor(15,5,'STAFF'),
   },refs:{courseVersionId:id(52),classId:id(53),enrollmentId:id(55),otherClassId:id(57),otherEnrollmentId:id(56)},
     revokeTeacher: () => query(`UPDATE learning.teacher_assignment SET status='REVOKED',revoked_at=clock_timestamp()
       WHERE assignment_id='${id(54)}';`),

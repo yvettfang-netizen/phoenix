@@ -19,8 +19,8 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 | Gate | 当前候选证据 | 未通过事项和负责人 |
 | --- | --- | --- |
 | A 身份与权限 | Package A 在隔离 PG16/17 验证角色作用域、实时撤权及连接池清理。网站接回时间线、通知、资料和委托的现有 handlers，保留私有 Provider 门控。 | BLOCKED。Core 身份负责人需接入受控登录、会话签发和撤销。Family OS 负责人需执行同一版本全量页面回归。Identity Journey 负责人需接入时间线数据、提醒调度与投递回执、委托持久化。 |
-| B 排课 | 延用 B0 的冲突约束。新增教师可用时间、90 分钟线上排课、师生日历、入课、改期、取消和出勤；验收脚本改为由 PG16 与 PG17 各自执行。 | BLOCKED。修复后 PG16/17 CI 待完成。Academic Studio 负责人需完成受控 Provider 和授课场景验收。会议真实可达性、师生实会和出勤以受控环境记录为准。 |
-| C 作业 | Canonical 保存版本、分派、原作答、提示、独立重试、ASKWISE 建议、正式评阅和发布事件。冷恢复断言显式包含首轮及重试 attempt；HTTP 流程用两个各自已授权学生验证作业相互隔离。 | BLOCKED。修复后 PG16/17 CI 待完成。ASKWISE 负责人需用批准的身份 Provider 执行学生端 UAT，补齐教师按授权名册选人和按工作队列查找作答。没有 LLM 语义批改证据。 |
+| B 排课 | 延用 B0 的冲突约束。新增教师可用时间、90 分钟一对一线上排课、师生日历、入课、改期、取消和出勤。PG16 与 PG17 分别执行验收。 | BLOCKED。Academic Studio 负责人需在受控环境验证腾讯会议真实可达性、师生实会和出勤。 |
+| C 作业 | Canonical 保存版本、分派、原作答、提示、独立重试、ASKWISE 建议、正式评阅和发布事件。历史题型继续使用 Hint 0–5。冷恢复核对首轮及重试，HTTP 测试验证已授权的两名学生相互隔离。教师可从授权名册选人，并从待反馈队列读取每份作业的最新提交。家序依据实时监护授权返回正式摘要。 | BLOCKED。ASKWISE 负责人需用批准的身份 Provider 执行教师端与学生端 UAT。数值题使用审核过的规则，其余新增题型由教师复核。没有 LLM 语义批改证据。 |
 | D Coco Year 8 | 合成比例题从排课接口贯通到家长摘要。浏览器证据使用真实页面组件和隔离 Canonical 数据。 | BLOCKED。教学负责人需在真实 Core 非生产会话下执行整节课并观察学习表现。其它训练方向当前是原创练习样例。 |
 | E 安全与回滚 | 在拥有的 loopback 集群练习冷备、将应用切回前置副本、恢复带新增学生作答、教师发布及建议记录的候选副本。正式迁移账本全程 37。 | BLOCKED。数据库负责人需确认经批准环境中的备份权限、独立保全、切回演练和恢复目标。变更窗口、记录前移和恢复审批由 Founder 决定。 |
 
@@ -31,6 +31,7 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 - Core 授权：`node database/canonical/verification/academic-studio/package-a-authorization.mjs 16`，再以 `17` 执行。
 - ASKWISE 工程：`npm test`、`npm run typecheck`。网站：`npm run typecheck`、`npm run lint`、`npm run build`；Family Learning、授权和 Identity 定向回归见现有测试路径。
 - PostgreSQL、教学 HTTP 和浏览器截图归档见 GitHub 检查 **Academy online teaching pilot**。浏览器的绑定是合成环境，截图保留此证据范围。
+- 教师工作区从 `GET /api/academy/teacher/workspace` 读取最多 100 条授权名册及最多 100 条待反馈作答。作答正文须经单独的授权详情请求取得。接口排除无授课关系和已撤权的班级，拒绝学生和家长请求。当前试点按上限展示，后续扩大名册前需验证分页需求。
 
 本轮候选预期由同一 PG16/17 job 分别运行 `academic-studio-online/acceptance.mjs <16|17>`、`academic-studio-assignments/verify-native.mjs <16|17>`、HTTP 与冷恢复测试。PR 更新后检查项未完成前，这些只表示工作流配置，不表示测试已通过。
 

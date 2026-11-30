@@ -3,6 +3,9 @@
 import {useEffect, useState, type FormEvent} from "react";
 
 type Assignment = {id: string; versionId: string; version: number; title: string; question?: string};
+type RosterEntry = {classId: string; classLabel: string; courseVersionId: string; enrollmentId: string; studentName: string};
+type PendingWork = {attemptId: string; exerciseTitle: string; courseTitle: string; studentName: string; submittedAt: string};
+type TeacherWorkspace = {roster: RosterEntry[]; work: PendingWork[]};
 type Locale = "zh" | "en";
 const uuid7 = () => {
   const time = Date.now().toString(16).padStart(12, "0");
@@ -37,6 +40,9 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState("");
   const [version, setVersion] = useState("");
+  const [versionCourse, setVersionCourse] = useState("");
+  const [teacher, setTeacher] = useState<TeacherWorkspace>();
+  const [rosterKey, setRosterKey] = useState("");
   const [review, setReview] = useState("");
   const [attempt, setAttempt] = useState<{attemptId:string;versionId:string;answer:{response?:string}}>();
   const [suggestion, setSuggestion] = useState<{source:string;nextPractice?:string|null}>();
@@ -45,6 +51,24 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   const [submissionLane,setSubmissionLane] = useState("initial");
   const [hint,setHint] = useState<{level:number;hint:string|null}>();
   const [refreshVersion,setRefreshVersion] = useState(0);
+  const rosterTarget = teacher?.roster.find(item => `${item.classId}:${item.enrollmentId}` === rosterKey);
+  useEffect(() => {
+    if (workspace !== "teacher") return;
+    const controller = new AbortController();
+    void academy<TeacherWorkspace>("/teacher/workspace", undefined, controller.signal)
+      .then(output => {
+        if (!controller.signal.aborted) setTeacher(output);
+      })
+      .catch(cause => {
+        if (controller.signal.aborted) return;
+        setTeacher(undefined);
+        setAttempt(undefined);
+        setSuggestion(undefined);
+        setReview("");
+        setError(cause instanceof Error ? cause.message : "ACADEMY_UNAVAILABLE");
+      });
+    return () => controller.abort();
+  }, [refreshVersion,workspace]);
   useEffect(() => {
     if (workspace !== "student") return;
     const controller = new AbortController();
@@ -129,7 +153,22 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
       })}><button disabled={saving}>{wording("请求提示", "Request a hint")}</button></form>}
       {hint && <p role="status">{hint.hint ?? wording("目前无提示，请等待教师复核。", "No hint is available. Wait for teacher review.")}</p>}
     </> : <>
+      <button type="button" onClick={() => {
+        setTeacher(undefined);setAttempt(undefined);setReview("");setSuggestion(undefined);setError("");
+        setRefreshVersion(value => value+1);
+      }} disabled={saving}>{wording("刷新教师工作区", "Refresh teacher workspace")}</button>
+      <label>{wording("授权名册", "Authorized roster")}
+        <select value={rosterKey} disabled={saving || !teacher} onChange={event => setRosterKey(event.target.value)}>
+          <option value="">{wording("选择班级和学生", "Choose a class and student")}</option>
+          {teacher?.roster.map(item => {
+            const key = `${item.classId}:${item.enrollmentId}`;
+            return <option key={key} value={key}>{item.classLabel} · {item.studentName}</option>;
+          })}
+        </select>
+      </label>
+      {teacher?.roster.length === 0 && <p>{wording("当前没有可分派的学生。", "No students are available for assignment.")}</p>}
       <form onSubmit={handle(async (form,request) => {
+        if (!rosterTarget) throw new Error("ASSIGNMENT_ACCESS_DENIED");
         const expected = field(form,"expectedValue");
         const expectedUnit = field(form,"expectedUnit").trim();
         const retryPrompt = field(form,"retryPrompt").trim();
@@ -142,16 +181,16 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         const rubric = numeric ? {kind:"reviewed-number",expectedValue:Number(expected),expectedUnit,retryPrompt}
           : historical ? {kind:"historical-topic",exercise:historical}
           : {kind:"teacher-review"};
-        const payload = {courseVersionId:field(form,"courseVersionId"),key:field(form,"key"),
+        const payload = {courseVersionId:rosterTarget.courseVersionId,key:field(form,"key"),
           title:field(form,"title"),prompt:field(form,"question"),version:1,rubric};
         const draft = await academy<{versionId:string}>("/exercises/create",{
           ...payload,exerciseId:request("exercise",payload),versionId:request("version",payload),
         });
         setVersion(draft.versionId);
+        setVersionCourse(rosterTarget.courseVersionId);
         setResult(wording("题目版本已保存。", "Exercise version saved."));
       })}>
         <h3>{wording("创建题目", "Create an exercise")}</h3>
-        <label>{wording("课程版本编号", "Course version reference")}<input name="courseVersionId" required/></label>
         <label>{wording("题目标识", "Exercise key")}<input name="key" required maxLength={200}/></label>
         <label>{wording("标题", "Title")}<input name="title" required maxLength={300}/></label>
         <label>{wording("题目", "Question")}<textarea name="question" required maxLength={5000}/></label>
@@ -167,24 +206,24 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
           <label>{wording("标准单位", "Expected unit")}<input name="expectedUnit" maxLength={50}/></label>
           <label>{wording("复练提示", "Practice prompt")}<input name="retryPrompt" maxLength={400}/></label>
         </details>
-        <button disabled={saving}>{wording("保存草稿", "Save draft")}</button>
+        <button disabled={saving || !rosterTarget}>{wording("保存草稿", "Save draft")}</button>
       </form>
       <form onSubmit={handle(async (form,request) => {
-        const versionId = field(form,"versionId");
+        if (!rosterTarget || !version || versionCourse !== rosterTarget.courseVersionId) throw new Error("ASSIGNMENT_ACCESS_DENIED");
+        const versionId = version;
         const note = field(form,"note");
         await academy("/exercises/review",{versionId,note,requestId:request("check",{versionId,note})});
-        const payload = {versionId,classId:field(form,"classId"),enrollmentId:field(form,"enrollmentId")};
+        const payload = {versionId,classId:rosterTarget.classId,enrollmentId:rosterTarget.enrollmentId};
         const published = await academy<{assignmentId:string}>("/assignments/publish",{
           ...payload,requestId:request("assign",payload),
         });
         setResult(wording("作业已发布：", "Published assignment ")+published.assignmentId);
       })}>
         <h3>{wording("审核并分派", "Review and assign")}</h3>
-        <label>{wording("题目版本编号", "Exercise version reference")}<input name="versionId" value={version} onChange={event => setVersion(event.target.value)} required/></label>
-        <label>{wording("班级编号", "Class reference")}<input name="classId" required/></label>
-        <label>{wording("学生名册编号", "Student enrollment reference")}<input name="enrollmentId" required/></label>
         <label>{wording("答案审核记录", "Answer review notes")}<textarea name="note" required maxLength={2000}/></label>
-        <button disabled={saving}>{wording("确认审核并发布", "Confirm review and publish")}</button>
+        <button disabled={saving || !version || !rosterTarget || versionCourse !== rosterTarget.courseVersionId}>
+          {wording("确认审核并发布", "Confirm review and publish")}
+        </button>
       </form>
       <form onSubmit={handle(async form => {
         setAttempt(undefined);
@@ -194,8 +233,15 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         setAttempt(await academy(`/attempts/detail?attemptId=${encodeURIComponent(id)}`));
       })}>
         <h3>{wording("读取学生作答", "Read the student's response")}</h3>
-        <label>{wording("作答编号", "Attempt reference")}<input name="attemptId" required/></label>
-        <button disabled={saving}>{wording("读取作答", "Load response")}</button>
+        <label>{wording("待反馈作答", "Attempts awaiting feedback")}
+          <select name="attemptId" required defaultValue="" disabled={saving || !teacher?.work.length}>
+            <option value="">{wording("选择作答", "Choose a response")}</option>
+            {teacher?.work.map(item => <option key={item.attemptId} value={item.attemptId}>
+              {item.studentName} · {item.exerciseTitle} · {item.courseTitle}
+            </option>)}
+          </select>
+        </label>
+        <button disabled={saving || !teacher?.work.length}>{wording("读取作答", "Load response")}</button>
       </form>
       {attempt && <>
         <p>{attempt.answer.response}</p>
@@ -223,6 +269,10 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
       </form></>}
       {review && <form onSubmit={handle(async (_form,request) => {
         await academy("/reviews/publish",{reviewId:review,requestId:request("publish",{review})});
+        setAttempt(undefined);
+        setReview("");
+        setSuggestion(undefined);
+        setRefreshVersion(value => value+1);
         setResult(wording("教师反馈已发布。", "Teacher feedback published."));
       })}><button disabled={saving}>{wording("发布正式反馈", "Publish official feedback")}</button></form>}
     </>}

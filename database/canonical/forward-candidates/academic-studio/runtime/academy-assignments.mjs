@@ -41,6 +41,25 @@ const assignment = row => ({
 });
 
 export function createAcademyAssignmentOperations(suggestFeedback) { return {
+  '/api/academy/teacher/workspace': {
+    method: 'GET',
+    validate: p => has(p, []),
+    async execute(client, _input, channel) {
+      if (channel !== 'STAFF') return deny();
+      const roster = await client.query('SELECT * FROM academy.list_askwise_teacher_roster()');
+      const work = await client.query('SELECT * FROM academy.list_askwise_teacher_work()');
+      return output(200, {
+        roster: roster.rows.map(row => ({
+          classId: row.class_id, classLabel: row.class_label, courseVersionId: row.course_version_id,
+          enrollmentId: row.enrollment_id, studentName: row.student_name,
+        })),
+        work: work.rows.map(row => ({
+          attemptId: row.attempt_id, courseTitle: row.course_title, exerciseTitle: row.exercise_title,
+          studentName: row.student_name, submittedAt: row.submitted_at,
+        })),
+      });
+    },
+  },
   '/api/academy/assignments': {
     method: 'GET',
     validate: p => has(p, []),

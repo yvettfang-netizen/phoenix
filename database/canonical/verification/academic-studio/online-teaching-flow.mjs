@@ -100,6 +100,17 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
   }
 
   try {
+    const initialWorkspace = await call('teacher','/teacher/workspace',200);
+    assert.deepEqual(initialWorkspace.roster.map(item => item.enrollmentId),[refs.enrollmentId,refs.otherEnrollmentId]);
+    const [target] = initialWorkspace.roster;
+    assert.equal(target.studentName,'Synthetic Coco');
+    assert.equal(target.classId,refs.classId);
+    assert.equal(target.enrollmentId,refs.enrollmentId);
+    assert.equal(target.courseVersionId,refs.courseVersionId);
+    assert.deepEqual(initialWorkspace.work,[]);
+    await call('guardian','/teacher/workspace',403);
+    await call('student','/teacher/workspace',403);
+    assert.deepEqual(await call('otherTeacher','/teacher/workspace',200),{roster:[],work:[]});
     const task = pilot.exercises.find(item => item.code === 'MATH-RATIO-UNIT');
     const startsAt = new Date(Date.now()+10*60_000).toISOString();
     const meetingUrl = 'https://meeting.tencent.com/dm/synthetic-fixture';
@@ -158,6 +169,10 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     await call('otherStudent','/assignments/submit',403,request);
     await call('student','/assignments/submit',409,{...request,versionId:academyRecordId()});
     const attempt = await call('student','/assignments/submit',201,request);
+    const pending = await call('teacher','/teacher/workspace',200);
+    assert.deepEqual(pending.work.map(item => item.attemptId),[attempt.attemptId]);
+    assert(!JSON.stringify(pending).includes(request.answer.response));
+    assert.deepEqual(await call('otherTeacher','/teacher/workspace',200),{roster:[],work:[]});
     const repeated = await call('student','/assignments/submit',200,request);
     assert.equal(repeated.attemptId,attempt.attemptId);
     assert.equal(repeated.replayed,true);
@@ -220,6 +235,8 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const summaryRoute = '/reviews/summary?reviewId='+review.reviewId;
     await call('guardian',summaryRoute,403);
     await call('teacher','/reviews/publish',201,{reviewId:review.reviewId,requestId:academyRecordId()});
+    const afterPublication = await call('teacher','/teacher/workspace',200);
+    assert.deepEqual(afterPublication.work.map(item => item.attemptId),[recognized.attemptId]);
     const official = await call('guardian',summaryRoute,200);
     assert.equal(official.summary,summary);
     assert(!JSON.stringify(official).includes(request.answer.response));
@@ -230,11 +247,15 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const familyProjection = await family.json();
     assert.equal(familyProjection.students[0]?.courses[0]?.feedback?.summary,summary);
     assert(!JSON.stringify(familyProjection).includes(request.answer.response));
-    await screenshots?.capture({origin,tokens,slotId:slot.id,summary});
+    await screenshots?.capture({origin,tokens,slotId:slot.id,summary,attemptId:recognized.attemptId});
     await revokeTeacher();
     await call('student','/lessons/join?id='+slot.id,403);
     assert.deepEqual((await call('student','/lessons/student-calendar?'+calendar,200)).lessons,[]);
     await call('teacher','/attempts/detail?attemptId='+attempt.attemptId,403);
+    const afterRevocation = await call('teacher','/teacher/workspace',200);
+    assert.deepEqual(afterRevocation.roster.map(item => item.enrollmentId),[refs.otherEnrollmentId]);
+    assert.deepEqual(afterRevocation.work,[]);
+    console.log('PASS teacher roster and latest unpublished queue, scoped before and after assignment revocation');
     await revokeGuardian();
     await call('guardian',summaryRoute,403);
     const revokedProjection = await fetch(origin+'/api/family-learning',{
