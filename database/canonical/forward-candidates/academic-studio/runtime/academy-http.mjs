@@ -1,14 +1,20 @@
+import {randomUUID} from 'node:crypto';
+
 const headers = {
   'Cache-Control': 'private, no-store',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'Vary': 'Cookie',
 };
-const response = (status, body) => Response.json(body, {status, headers});
-const failure = (status, code) => response(status, {error: code});
+const response = (status, body, requestId) => Response.json(body, {
+  status,
+  headers: requestId ? {...headers, 'X-Request-ID': requestId} : headers,
+});
+const failure = (status, code, requestId) => response(status, {error: code}, requestId);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-async function readJson(request) {
+async function readJson(request, signal) {
+  signal?.throwIfAborted();
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder('utf-8', {fatal: true});
@@ -16,7 +22,9 @@ async function readJson(request) {
   let bytes = 0;
   try {
     while (true) {
+      signal?.throwIfAborted();
       const {value, done} = await reader.read();
+      signal?.throwIfAborted();
       if (done) return JSON.parse(text + decoder.decode());
       bytes += value.byteLength;
       if (bytes > 16_384) {
@@ -25,7 +33,11 @@ async function readJson(request) {
       }
       text += decoder.decode(value, {stream: true});
     }
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) {
+      try { await reader.cancel(signal.reason); } catch {}
+      throw error;
+    }
     return null;
   } finally {
     reader.releaseLock();
@@ -38,40 +50,51 @@ export function createAcademyHandler({origin, scope, operations}) {
   const routes = new Map(Object.entries(operations));
 
   return async function handleAcademy(request) {
-    const url = new URL(request.url);
-    const browserOrigin = request.headers.get('origin');
-    if (url.origin !== trustedOrigin || (browserOrigin && browserOrigin !== trustedOrigin) ||
-      request.headers.get('sec-fetch-site') === 'cross-site') {
-      return failure(403, 'ORIGIN_DENIED');
-    }
-
-    const operation = routes.get(url.pathname);
-    if (!operation) return failure(404, 'NOT_FOUND');
-    if (request.method !== operation.method) return failure(405, 'METHOD_NOT_ALLOWED');
-
-    let input;
-    if (request.method === 'GET') {
-      if (new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length) {
-        return failure(400, 'INVALID_REQUEST');
-      }
-      input = Object.fromEntries(url.searchParams);
-    } else {
-      if (browserOrigin !== trustedOrigin) return failure(403, 'ORIGIN_DENIED');
-      if (url.search || request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
-        return failure(400, 'INVALID_REQUEST');
-      }
-      input = await readJson(request);
-    }
-    if (!object(input) || !operation.validate(input)) return failure(400, 'INVALID_REQUEST');
+    const requestId = randomUUID();
+    const clientSignal = request.signal ?? new AbortController().signal;
+    const deadline = AbortSignal.timeout(2500);
+    const signal = AbortSignal.any([clientSignal, deadline]);
+    const fail = (status, code) => failure(status, code, requestId);
 
     try {
+      signal.throwIfAborted();
+      const url = new URL(request.url);
+      const browserOrigin = request.headers.get('origin');
+      if (url.origin !== trustedOrigin || (browserOrigin && browserOrigin !== trustedOrigin) ||
+        request.headers.get('sec-fetch-site') === 'cross-site') {
+        return fail(403, 'ORIGIN_DENIED');
+      }
+
+      const operation = routes.get(url.pathname);
+      if (!operation) return fail(404, 'NOT_FOUND');
+      if (request.method !== operation.method) return fail(405, 'METHOD_NOT_ALLOWED');
+
+      let input;
+      if (request.method === 'GET') {
+        if (new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length) {
+          return fail(400, 'INVALID_REQUEST');
+        }
+        input = Object.fromEntries(url.searchParams);
+      } else {
+        if (browserOrigin !== trustedOrigin) return fail(403, 'ORIGIN_DENIED');
+        if (url.search || request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+          return fail(400, 'INVALID_REQUEST');
+        }
+        input = await readJson(request, signal);
+      }
+      signal.throwIfAborted();
+      if (!object(input) || !operation.validate(input)) return fail(400, 'INVALID_REQUEST');
+
       const result = await scope(request, (client, channel) => operation.execute(client, input, channel),
-        {read: operation.method === 'GET'});
-      if (!result.ok) return failure(401, 'AUTH_REQUIRED');
+        {read: operation.method === 'GET', signal, requestId});
+      signal.throwIfAborted();
+      if (!result.ok) return fail(401, 'AUTH_REQUIRED');
       const {status, body} = result.value;
-      return response(status, body);
-    } catch {
-      return failure(503, 'ACADEMY_UNAVAILABLE');
+      return response(status, body, requestId);
+    } catch (error) {
+      if (deadline.aborted) return fail(504, 'REQUEST_DEADLINE_EXCEEDED');
+      if (clientSignal.aborted) return fail(499, 'CLIENT_CANCELLED');
+      return fail(503, 'ACADEMY_UNAVAILABLE');
     }
   };
 }

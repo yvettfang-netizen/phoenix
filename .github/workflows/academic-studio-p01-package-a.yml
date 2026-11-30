@@ -40,3 +40,5 @@ jobs:
         run: node database/canonical/verification/academic-studio/package-a-smoke.mjs ${{ matrix.version }}
       - name: Verify Founder bootstrap and grant lifecycle using separate LOGINs
         run: node database/canonical/verification/academic-studio/package-a-authorization.mjs ${{ matrix.version }}
+      - name: Verify interrupted leases, request nonce propagation and candidate guard
+        run: node database/canonical/verification/academic-studio/verify-a2-transport.mjs ${{ matrix.version }}
