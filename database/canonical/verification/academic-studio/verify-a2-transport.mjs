@@ -130,6 +130,58 @@ async function testHandlerRequestIdAndAbort() {
   assert.deepEqual(await aborted.json(),{error:'CLIENT_CANCELLED'});
 }
 
+async function testStalledBodyAbortAndDeadline() {
+  const origin='http://127.0.0.1:39875';
+  let scoped=false;
+  const handler=createAcademyHandler({
+    origin,
+    scope:async()=>{scoped=true;return {ok:true,value:{status:200,body:{ok:true}}};},
+    operations:{
+      '/slow-body-deadline':{method:'POST',validate:()=>true,execute:()=>null},
+      '/slow-body-abort':{method:'POST',validate:()=>true,execute:()=>null},
+    },
+  });
+
+  const deadlineState={};
+  const deadlineBody=new ReadableStream({
+    cancel(reason){deadlineState.reason=reason;},
+  });
+  const deadlineKeepAlive=setTimeout(()=>{},3_000);
+  try {
+    const response=await handler(new Request(origin+'/slow-body-deadline',{
+      method:'POST',
+      headers:{origin,'content-type':'application/json'},
+      body:deadlineBody,
+      duplex:'half',
+    }));
+    assert.equal(response.status,504,'stalled body must honor the request deadline');
+    assert.equal((await response.json()).error,'REQUEST_DEADLINE_EXCEEDED');
+    assert(deadlineState.reason,'deadline must cancel the stalled body reader');
+  } finally {
+    clearTimeout(deadlineKeepAlive);
+  }
+
+  const abortState={};
+  const controller=new AbortController();
+  const abortBody=new ReadableStream({
+    cancel(reason){abortState.reason=reason;},
+  });
+  const pending=handler(new Request(origin+'/slow-body-abort',{
+    method:'POST',
+    headers:{origin,'content-type':'application/json'},
+    body:abortBody,
+    duplex:'half',
+    signal:controller.signal,
+  }));
+  await new Promise(resolve=>setTimeout(resolve,20));
+  controller.abort(new Error('STALL_CLIENT_ABORT'));
+  const response=await pending;
+  assert.equal(response.status,499,'client abort must cancel the stalled body reader');
+  assert.deepEqual(await response.json(),{error:'CLIENT_CANCELLED'});
+  assert(abortState.reason,'client abort must invoke reader.cancel');
+  assert.equal(scoped,false,'stalled body must abort before scope execution');
+}
+
 async function testDeadline() {
   const origin='http://127.0.0.1:39872';
   const handler=createAcademyHandler({
@@ -236,8 +288,10 @@ await testLateCheckoutIsDiscarded();
 await testAsyncClientErrorIsDiscarded();
 await testNormalScrubAndRelease();
 await testHandlerRequestIdAndAbort();
+await testStalledBodyAbortAndDeadline();
 await testDeadline();
 await testScopeCarriesRequestNonce();
 await testLateBinderTicketIsNotRedeemed();
 testCandidateGuardAndLedger();
-console.log('PASS PG'+version+' A2 transport abort/deadline/late-lease/error-discard/request-nonce/default-off guard');
+console.log('PASS A2 transport fixture (matrix label '+version+') abort/deadline/late-lease/error-discard/request-nonce/default-off guard');
+

@@ -33,26 +33,50 @@ async function readJson(request, signal) {
   const decoder = new TextDecoder('utf-8', {fatal: true});
   let text = '';
   let bytes = 0;
+  let cancelPromise;
+  const cancelReader = reason => {
+    if (!cancelPromise) {
+      cancelPromise = Promise.resolve().then(() => reader.cancel(reason)).catch(() => {});
+    }
+    return cancelPromise;
+  };
+  const readChunk = async () => {
+    if (!signal) return reader.read();
+    signal.throwIfAborted();
+    let rejectAbort;
+    const cancelled = new Promise((_, reject) => { rejectAbort = reject; });
+    const onAbort = () => {
+      void cancelReader(signal.reason);
+      rejectAbort(signal.reason);
+    };
+    signal.addEventListener('abort', onAbort, {once: true});
+    try {
+      return await Promise.race([reader.read(), cancelled]);
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+  };
   try {
     while (true) {
       signal?.throwIfAborted();
-      const {value, done} = await reader.read();
+      const {value, done} = await readChunk();
       signal?.throwIfAborted();
       if (done) return JSON.parse(text + decoder.decode());
       bytes += value.byteLength;
       if (bytes > 16_384) {
-        await reader.cancel();
+        await cancelReader();
         return null;
       }
       text += decoder.decode(value, {stream: true});
     }
   } catch (error) {
     if (signal?.aborted) {
-      try { await reader.cancel(signal.reason); } catch {}
+      await cancelReader(signal.reason);
       throw error;
     }
     return null;
   } finally {
+    if (cancelPromise) await cancelPromise;
     reader.releaseLock();
   }
 }
@@ -114,3 +138,4 @@ export function createAcademyHandler({origin, scope, operations}) {
     }
   };
 }
+
