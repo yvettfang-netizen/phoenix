@@ -228,13 +228,13 @@ async function assertFooter(route, locale) {
   }
   const footerText = await footer.innerText();
   for (const text of locale === "zh"
-    ? ["启明堂", "ASKWISE", "学苑约课管理系统", "教育与学习平台"]
-    : ["Phoenix Academy", "ASKWISE", "Academy booking platform", "Education & learning"]) assert.ok(footerText.includes(text), `${route}: Footer label ${text} is missing`);
+    ? ["启明堂", "ASKWISE", "启明堂约课", "教育与学习平台"]
+    : ["Nova Hall", "ASKWISE", "Nova Hall booking", "Education & learning"]) assert.ok(footerText.includes(text), `${route}: Footer label ${text} is missing`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#academy"]`).count(), 1, `${route}: Academy footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#askwise"]`).count(), 1, `${route}: ASKWISE footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#academy-booking"]`).count(), 1, `${route}: booking footer link changed`);
   assert.equal(await footer.locator(`a[href="/${locale}/education#consultation"]`).count(), 1, `${route}: contact footer link lost Education context`);
-  assert.doesNotMatch(footerText, /凤启学苑|凤启学院|Qiming Learning/i, `${route}: a retired Academy label remains`);
+  assert.doesNotMatch(footerText, /凤启学苑|凤启学院|Qiming Learning|(?:Nova|Phoenix) Academy/i, `${route}: a retired education brand remains`);
   assert.equal(await footer.locator('a[href*="admin"],a[href*="dashboard"],a[href*="student"],a[href*="tutor"]').count(), 0, `${route}: Footer exposes an admin/student/tutor route`);
 }
 
@@ -250,6 +250,8 @@ try {
       assert.equal(await page.getByTestId("education-value").count(), 5);
       assert.equal(await page.getByTestId("learning-step").count(), 7);
       for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "family-growth", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
+      assert.equal(await page.locator("#academy-title").innerText(), locale === "zh" ? "启明堂" : "Nova Hall");
+      assert.doesNotMatch(await page.locator("#academy").innerText(), /(?:Nova|Phoenix) Academy/i);
       assert.equal(await page.locator("header .is-active[aria-current=\"page\"]").first().innerText(), locale === "zh" ? "教育" : "Education", `/${locale}/education: active Header label changed`);
       assert.equal(await page.locator("header .locale-switch").getAttribute("href"), `/${locale === "zh" ? "en" : "zh"}/education`, `/${locale}/education: locale switch changed route`);
       assert.equal(await page.locator("form,input[type=file],input[type=email]").count(), 0, `/${locale}/education: unexpected native submission/sensitive field`);

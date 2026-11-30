@@ -16,7 +16,8 @@ const component=await build({
   stdin:{loader:'tsx', resolveDir:website, contents:[
     "import {createRoot} from 'react-dom/client';",
     "import {FamilyLearningP1} from './components/family-learning-p1';",
-    "createRoot(document.getElementById('root')).render(<FamilyLearningP1 locale='en'/>);",
+    "const locale = new URLSearchParams(window.location.search).get('locale') === 'zh' ? 'zh' : 'en';",
+    "createRoot(document.getElementById('root')).render(<FamilyLearningP1 locale={locale}/>);",
   ].join('\n')},
   bundle:true, write:false, platform:'browser', jsx:'automatic',
   plugins:[{name:'isolated-router-stub',setup(build){
@@ -83,15 +84,21 @@ const checks=[];
 try {
   browser=await chromium.launch({headless:true,...(process.env.FAMILY_LEARNING_CHROMIUM?
     {executablePath:process.env.FAMILY_LEARNING_CHROMIUM}:{})});
-  async function open(identity,viewport){
+  async function open(identity,viewport,locale='en'){
     const context=await browser.newContext({viewport});
     if(identity)await context.addCookies([{name:'family_test',value:identity,url:auth.origin,httpOnly:true}]);
     const page=await context.newPage();
-    await page.goto(auth.origin);
+    await page.goto(auth.origin+'/?locale='+locale);
     return page;
   }
   const guardian=await open('guardian',{width:1440,height:900});
-  await guardian.getByRole('button',{name:'Phoenix Academy'}).waitFor();
+  await guardian.getByRole('button',{name:'Nova Hall',exact:true}).waitFor();
+  assert.doesNotMatch(await guardian.locator('.fc-learning-nav').innerText(), /(?:Nova|Phoenix) Academy/i);
+  const guardianZh=await open('guardian',{width:390,height:844},'zh');
+  await guardianZh.getByRole('button',{name:'启明堂',exact:true}).waitFor();
+  assert.equal(await guardianZh.getByRole('button',{name:'Nova Hall',exact:true}).count(),0);
+  await guardianZh.context().close();
+  checks.push('Family Learning shows Nova Hall in English and 启明堂 in Chinese');
   const children=guardian.getByRole('combobox',{name:'Choose a student'});
   await children.selectOption(beta.ref);
   await guardian.getByText('Teacher arrangement pending publication.').waitFor();

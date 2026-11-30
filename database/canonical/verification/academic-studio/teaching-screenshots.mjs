@@ -19,10 +19,12 @@ export async function prepareTeachingScreenshots() {
       import {AcademyOnlineWorkspace} from './components/academy-online-workspace';
       import {AcademyAssignmentWorkspace} from './components/academy-assignment-workspace';
       import {FamilyLearningP1} from './components/family-learning-p1';
-      const workspace = location.pathname.split('/').at(-1);
+      const segments = location.pathname.split('/').filter(Boolean);
+      const locale = segments[1] === 'zh' ? 'zh' : 'en';
+      const workspace = segments.at(-1);
       createRoot(document.getElementById('root')).render(workspace === 'guardian' ?
-        <FamilyLearningP1 locale="en"/> :
-        <><AcademyOnlineWorkspace locale="en" workspace={workspace}/><AcademyAssignmentWorkspace locale="en" workspace={workspace}/></>);
+        <FamilyLearningP1 locale={locale}/> :
+        <><AcademyOnlineWorkspace locale={locale} workspace={workspace}/><AcademyAssignmentWorkspace locale={locale} workspace={workspace}/></>);
     `},
     bundle:true, format:'iife', jsx:'automatic', outdir:'dist', write:false,
     entryNames:'preview',
@@ -46,7 +48,7 @@ export async function prepareTeachingScreenshots() {
       const file = req.url === '/__pilot/preview.js' ? [js,'text/javascript'] :
         req.url === '/__pilot/preview.css' ? [css,'text/css'] :
         req.url === '/brand/official/v3/phoenix-nova-bilingual-b@2x.png' ? [logo,'image/png'] :
-        /^\/__pilot\/(teacher|student|guardian)$/.test(req.url) ? [page,'text/html; charset=utf-8'] : null;
+        /^\/__pilot\/(?:zh\/)?(teacher|student|guardian)$/.test(req.url) ? [page,'text/html; charset=utf-8'] : null;
       if (!file) return false;
       res.writeHead(200,{'Content-Type':file[1],'Cache-Control':'private, no-store'});
       res.end(file[0]);
@@ -65,6 +67,11 @@ export async function prepareTeachingScreenshots() {
               await context.addCookies([{name:'academy_fixture',value:tokens[actor],url:origin,httpOnly:true}]);
               const page = await context.newPage();
               await page.goto(origin+'/__pilot/'+actor);
+              if (actor !== 'guardian') {
+                await page.getByText('PHOENIX NOVA™', {exact:true}).first().waitFor();
+                await page.getByRole('heading', {name:'Nova Hall online classroom', exact:true}).waitFor();
+                await page.getByText(actor === 'teacher' ? 'Nova Hall | Teacher Workspace' : 'Nova Hall | Student Workspace', {exact:true}).first().waitFor();
+              }
               if (actor === 'teacher') {
                 await page.getByText(slotId,{exact:false}).first().waitFor();
                 const roster = page.getByLabel('Authorized roster');
@@ -86,6 +93,14 @@ export async function prepareTeachingScreenshots() {
                 await page.getByRole('button',{name:'ASKWISE practice'}).click();
                 await page.getByText(summary,{exact:true}).waitFor();
                 assert.equal(await page.getByText('750 L.',{exact:false}).count(),0);
+              }
+              if (actor !== 'guardian' && size === 'desktop') {
+                const zhPage = await context.newPage();
+                await zhPage.goto(origin+'/__pilot/zh/'+actor);
+                await zhPage.getByRole('heading', {name:'启明堂线上课堂', exact:true}).waitFor();
+                await zhPage.getByText('PHOENIX NOVA™', {exact:true}).first().waitFor();
+                await zhPage.getByText(actor === 'teacher' ? '启明堂｜教师工作区' : '启明堂｜学生工作区', {exact:true}).first().waitFor();
+                await zhPage.close();
               }
               await page.screenshot({path:path.join(directory,`${actor}-${size}.png`),fullPage:true,animations:'disabled'});
             } finally {

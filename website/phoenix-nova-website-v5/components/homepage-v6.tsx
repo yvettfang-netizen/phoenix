@@ -274,7 +274,7 @@ export function HomepageV6({ locale }: { locale: Locale }) {
               <div className={styles.learningGrid}>
                 <Link className={`${styles.learningCard} ${styles.learningCardAcademy}`} href={localizedHref(locale, "/education#academy")}>
                   <BookOpen aria-hidden="true" size={30} strokeWidth={1.2} />
-                  <div><span>{copy(locale, ["课程与导师", "PHOENIX ACADEMY™"])}</span><h3>{copy(locale, ["启明堂", "Phoenix Academy"])}</h3><p>{copy(locale, ["课程、导师与持续学习支持。预览／即将开放。", "Courses, mentors and continuous learning support. Preview / Coming Soon."])}</p></div><Arrow />
+                  <div><span>{copy(locale, ["课程与导师", "COURSES & TUTORS"])}</span><h3>{copy(locale, ["启明堂", "Nova Hall"])}</h3><p>{copy(locale, ["课程、导师与持续学习支持。预览／即将开放。", "Courses, mentors and continuous learning support. Preview / Coming Soon."])}</p></div><Arrow />
                 </Link>
                 <Link className={`${styles.learningCard} ${styles.learningCardAskwise}`} href={localizedHref(locale, "/education#askwise")}>
                   <Sparkles aria-hidden="true" size={30} strokeWidth={1.2} />

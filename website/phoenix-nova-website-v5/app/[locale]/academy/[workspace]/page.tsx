@@ -13,14 +13,14 @@ export const dynamic = "force-dynamic";
 
 const copy = {
   zh: {
-    teacherTitle: "启明堂 · 教师排课工作区",
-    studentTitle: "启明堂 · 学生课堂工作区",
+    teacherTitle: "启明堂｜教师工作区",
+    studentTitle: "启明堂｜学生工作区",
     teacherDescription: "在现有凤启家序边界内，管理已获授权班级的线上课堂安排。",
     studentDescription: "使用已获授权的课堂编号进入线上课堂。",
   },
   en: {
-    teacherTitle: "Phoenix Academy · Teacher workspace",
-    studentTitle: "Phoenix Academy · Student workspace",
+    teacherTitle: "Nova Hall | Teacher Workspace",
+    studentTitle: "Nova Hall | Student Workspace",
     teacherDescription: "Manage online lesson arrangements for authorised classes within the existing Family OS boundary.",
     studentDescription: "Use an authorised lesson reference to enter an online class.",
   },

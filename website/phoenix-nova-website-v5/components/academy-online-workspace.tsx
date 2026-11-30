@@ -47,11 +47,13 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 const text = {
   zh: {
-    candidate: "GATE B · 私有非生产候选",
+    candidate: "私有非生产候选",
     title: "启明堂线上课堂",
     lead: "在现有凤启家序的授权边界内，连接教师排课和学生进入课堂。",
     teacher: "教师工作区",
     student: "学生工作区",
+    teacherTitle: "启明堂｜教师工作区",
+    studentTitle: "启明堂｜学生工作区",
     teacherLead: "只显示由服务端授权的班级和课堂；本页面不会创建本地演示记录。",
     studentLead: "先读取当前授权范围内的课堂；如果 scoped 列表不可用，可输入已授权课堂编号。",
     back: "返回教育中心",
@@ -110,7 +112,7 @@ const text = {
     lessonCancelled: "取消请求已被服务端接受。",
     attendanceSaved: "出席记录已被服务端接受。",
     joinLinkReady: "服务端返回了可用的课堂链接。",
-    apiNotConnected: "排课服务尚未接入当前环境。请确认 Gate B provider binding 和授权会话。",
+    apiNotConnected: "启明堂排课暂不可用，请稍后重试。",
     authRequired: "需要有效的授权会话；当前身份未获准访问此工作区。",
     accessDenied: "当前身份或请求来源没有访问权限。",
     changeRejected: "服务端拒绝了这次变更，可能是冲突、过期或课堂状态不允许。",
@@ -124,11 +126,13 @@ const text = {
     endpointCode: "服务端返回代码：",
   },
   en: {
-    candidate: "GATE B · PRIVATE NONPRODUCTION CANDIDATE",
-    title: "Phoenix Academy online classroom",
+    candidate: "PRIVATE NONPRODUCTION CANDIDATE",
+    title: "Nova Hall online classroom",
     lead: "Connect teacher scheduling and student entry within the existing Family OS authorisation boundary.",
     teacher: "Teacher workspace",
     student: "Student workspace",
+    teacherTitle: "Nova Hall | Teacher Workspace",
+    studentTitle: "Nova Hall | Student Workspace",
     teacherLead: "Only server-authorised classes and lessons are shown; this page never creates local demo records.",
     studentLead: "Read lessons in the current authorisation scope first; use an authorised lesson reference if the scoped list is unavailable.",
     back: "Back to education",
@@ -187,7 +191,7 @@ const text = {
     lessonCancelled: "The server accepted the cancellation request.",
     attendanceSaved: "The server accepted the attendance record.",
     joinLinkReady: "The server returned an available classroom link.",
-    apiNotConnected: "The scheduling service is not connected in this environment. Check the Gate B provider binding and authorised session.",
+    apiNotConnected: "Nova Hall scheduling is unavailable. Try again later.",
     authRequired: "A valid authorised session is required; this identity cannot access the workspace.",
     accessDenied: "This identity or request origin is not allowed.",
     changeRejected: "The server rejected this change, possibly because of a conflict, expiry, or lesson state.",
@@ -329,15 +333,15 @@ function ActionState({ locale, busy, error, notice }: { locale: Locale; busy: bo
 
 export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
   const isTeacher = workspace === "teacher";
-  const heading = isTeacher ? t(locale, "teacher") : t(locale, "student");
+  const heading = isTeacher ? t(locale, "teacherTitle") : t(locale, "studentTitle");
 
   return (
     <section className={styles.workspace} aria-labelledby="academy-workspace-title">
       <div className={styles.shell}>
         <div className={styles.topbar}>
           <Link href={`/${locale}/education`} className={styles.workspaceMark} aria-label={locale === "zh" ? "返回凤启教育" : "Back to Phoenix Education"}>
-            <span>PHOENIX ACADEMY™</span>
-            <small>{locale === "zh" ? "启明堂 · Gate B" : "Gate B · Online learning"}</small>
+            <span>PHOENIX NOVA™</span>
+            <small>{locale === "zh" ? "启明堂 · 在线课堂" : "Nova Hall · Online learning"}</small>
           </Link>
           <div className={styles.topbarActions}>
             <Link href={`/${locale}/education`} className={styles.textLink}><ArrowLeft size={15} aria-hidden="true" />{t(locale, "back")}</Link>
@@ -348,7 +352,7 @@ export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
         <header className={styles.hero}>
           <div>
             <p className={styles.eyebrow}>{t(locale, "candidate")}</p>
-            <p className={styles.kicker}>PHOENIX ACADEMY™ · GATE B</p>
+            <p className={styles.kicker}>PHOENIX NOVA™ · {locale === "zh" ? "启明堂" : "NOVA HALL"}</p>
             <h1 id="academy-workspace-title">{t(locale, "title")}</h1>
             <p className={styles.lead}>{t(locale, "lead")}</p>
           </div>

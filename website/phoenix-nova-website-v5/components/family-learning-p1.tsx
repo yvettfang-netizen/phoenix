@@ -70,7 +70,7 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
       </label>}
     <nav className="fc-learning-nav" aria-label={t('学习模块', 'Learning sections')}>
       <button type="button" aria-pressed={section === 'academy'} onClick={() => setSection('academy')}>
-        <BookOpen size={20} aria-hidden="true"/>{t('启明堂', 'Phoenix Academy')}
+        <BookOpen size={20} aria-hidden="true"/>{t('启明堂', 'Nova Hall')}
       </button>
       <button type="button" aria-pressed={section === 'practice'} onClick={() => setSection('practice')}>
         <ClipboardCheck size={20} aria-hidden="true"/>ASKWISE {t('练习', 'practice')}

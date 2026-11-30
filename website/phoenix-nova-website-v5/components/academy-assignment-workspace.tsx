@@ -19,6 +19,7 @@ const localizedErrors: Record<string, [string,string]> = {
   ASSIGNMENT_VERSION_CONFLICT: ["作业版本已变化，请刷新后核对。", "Refresh to check the current assignment version."],
   ASSIGNMENT_CHANGE_CONFLICT: ["记录与本次请求冲突，请核对后重试。", "This request conflicts with a saved record. Check it before retrying."],
   ASSIGNMENT_HINT_UNAVAILABLE: ["本题请等教师复核。", "This assignment uses teacher review."],
+  ACADEMY_UNAVAILABLE: ["启明堂作业暂不可用，请稍后重试。", "Nova Hall assignments are unavailable. Try again later."],
 };
 
 async function academy<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
