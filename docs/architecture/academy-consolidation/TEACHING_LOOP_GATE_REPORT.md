@@ -39,6 +39,10 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 
 精确 Head `347a853b2cb4dd5c218d23514a835040a68f4943` 首轮 PG16/17 HTTP 流程失败在排课初始化：为加强双学生隔离而把两个 enrolment 放进同一 1:1 线上教学班，导致排课 API 正确返回冲突。夹具已调整为两名学生各自在独立班级，之后再验证彼此不能读取或提交对方作业；线上排课班级仍只有原单名学生。修订后将再次推送同一 PR 并重新检查完整 CI。
 
+精确 Head `6c3ec8c2043dc3710eee6a59f05dabff23d41e49` 的 PG16/17 流程在第二学生作业发布时正确拒绝了缺少教师授权的家庭（403）。最新 Head `37e5fb3fc4a425a4b9d23aaf816316cac381acb2` 改为分别为第二家庭建立监护关系和教师名册，并为第二学生提供独立授权；PG16/17 教学工作流现已通过。该结果仍是隔离合成验证，不代表已接通真实 Core/Provider。
+
+该最新 Head 的全站检查还暴露三条已失配的 Family OS V3 断言：服务区域容器、旧 `fc-priority` 类名，以及把证件节点断言放在默认总览首屏。候选将把这些断言改为对应的 V3 七入口导航、Identity 子页入口及安全的未接通状态，并由浏览器检查六个身份子页。最新 Head 全量 CI 尚未完成，不把局部通过视为候选整体 PASS。
+
 网站工作区使用现有开发环境门控 `FAMILY_P1_ENABLED`、`ACADEMY_PILOT_ENABLED` 和 `CANONICAL_CUSTOMER_AUTH_ENABLED`。受控验收环境应为同源 loopback 设置 `CUSTOMER_AUTH_ORIGIN`，由 Core 身份负责人提供 `CANONICAL_CUSTOMER_AUTH_PROVIDER`。应用负责人再绑定 `ACADEMY_PILOT_PROVIDER` 和 `FAMILY_LEARNING_PROVIDER`，每次请求依据当前 Core 会话重新解析 Principal。Identity Journey 的时间线、通知和委托另有按用途隔离的 Provider。当前页面仅在这些条件通过时开放。
 
 ## 备份、保全与降级

@@ -166,6 +166,10 @@ async function main(){
  const navigation=view.page.getByRole('navigation',{name:'Family OS navigation'})
  assert.equal(await navigation.locator('button,a').count(),7,
    'V3 exposes seven destinations without changing P1 authorization')
+   await navigation.getByRole('button',{name:'My Identity',exact:true}).click()
+   for(const label of ['Family identity','Documents','Renewal calendar','Travel records','Seven-year residence','Passports'])
+    await view.page.getByRole('button',{name:label,exact:true}).waitFor()
+   check('V3 My Identity destination exposes all six identity subviews')
  await navigation.getByRole('button',{name:'Account & Consent',exact:true}).click()
  await view.page.locator('[data-family-unified-panel="access"]').waitFor()
  await view.page.getByText('Live consent management is not available',{exact:false}).waitFor()
