@@ -8,53 +8,67 @@
 ## Inputs verified
 
 - Archive present at `D:\\CODEX\\PhoenixNova\\_Artifacts\\PHOENIX_NOVA_SYSTEM_SLIMDOWN_MASTER_V1.zip` and fully extracted to the review directory.
-- 35/35 files read: 15 master files and 20 evidence files. Manifest SHA-256 values matched; 18 JSON and 2 CSV files parsed without errors.
+- 35/35 files read: 15 master files and 20 evidence files. Manifest SHA-256 values matched; 18 JSON and 2 CSV files parsed without errors. Archive SHA-256: `8C669CBFD79827524FF7FBA2DCE61AD3FF085DB88DA5E56F2526CDD922C83DA6`.
 - Pro evidence includes 72 retirement entries, 17 product priorities and 685 SQL dispositions. These are source evidence; live execution state is overlaid in the retirement register.
 
 ## Live repository baseline
 
 - Latest `main`: `6cc96bcbee365baa8ac1e1950349338003cb8b86`, the merge commit for #125. #125 was merged externally, not by this execution.
-- Open PR count: 56 at final refresh on 2026-12-01.
+- Pro 源包记录的 OPEN PR 基线为 67；刷新后为 56（#125 外部合并 1 条、11 条关闭未合并，另有新建的 #127 隔离候选保持 Draft）。
 - #74: `db779da55fbd236c3c93eda6523427616b893c13`, exact-head 13/13 Actions success.
 - #122: `20caaaf93dacd72d37d8e3e98312a978ba6df17d`, exact-head 14/14 Actions success; remains Draft on preserved #74 base.
 - #114: `43ecf9d873727e8a6e2bc898647cc2c25621141b`, based on refreshed main, mergeable=true. Exact-head Actions completed 11/11 successfully, including Health Compass V5 validation and Canonical 0037 public ID/read audit. Remains Draft.
-- #126 remains the existing Draft documentation PR; this receipt and the source pack updates are added there; no new governance platform or PR is created by the docs update.
+- #126 remains the existing Draft documentation PR; at audit input HEAD `5a8c54f8b0b01b460913605ff41396638ca9a320`, exact CI run `46516975477` passed 8/8. Exact checks for the current docs head are tracked on the existing PR #126 checks/body.
 
-## Historical PR dispositions recorded
+## 累计历史 PR 处置
 
-- Closed unmerged: #57, #58, #113, #120, #123, #124. Source refs retained.
-- Still open: #60 unique Dashboard capability; #105 legacy-base security source; #114 current public-pages candidate; #118 pending #114 exact-head CI; #122 candidate.
-- #118 path review: all eight source paths appear in #114 changed paths; four contents are identical and four are integrated in #114's merged versions. #118 is now closed unmerged after #114 exact-head CI passed 11/11; source head/branch retained.
+Pro 源包 OPEN PR 基线为 67；当前为 56：#125 外部合并 1 条、11 条 CLOSED / NOT MERGED，另新增 #127 main-based isolated candidate。11 条来源 SHA/分支均保留；未删除远端 ref。
+
+| PR | 保留的源 HEAD | 技术承接/处置 |
+| --- | --- | --- |
+| #30 | `a84ec8f2d570f55edd7f24369e794e0650db3c2a` | main；27/27资产路径同 blob；历史Logo源保留 |
+| #47 | `6ff02a17926024ddd10c6906391e03aae96984aa` | main / public-ID历史证据；保留准确SQL、测试和审计材料 |
+| #49 | `b93a0ae3247d391f892e7350bb8d435d37731a77` | main / 受控身份证据索引；原报告和来源保留 |
+| #57 | `fb2f49cdc55ba57ec43e5c08ab561ee7bbe0f683` | #60；#60仍保留未被#122替代的Dashboard差异 |
+| #58 | `a0123c7f39292274962b72b73c06828b85770599` | #60；恢复演练源和报告保留，剩余HOLD仍转目标 |
+| #113 | `177e64ca2026a881b95f2076b835ecdc47c8616b` | #74/#122组织与对象范围Staff Views；源分支保留 |
+| #117 | `685aa35201a632428956c0738c6f9396708d7131` | #74；唯一冻结规格与当前 blob ca965a43b3c32bdb40de1f37102b9cd9d0968edc 完全相同；run 45622238973成功 |
+| #118 | `8e691bc50d4d8a413f2b5150164e25270cc6d7a1` | #114；8个路径覆盖（4相同、4合并版本）；11/11 exact-head成功 |
+| #120 | `e5d60b7c3a47e36e8827be60db349ca6e1fc4c34` | #122；保留原身份旅程与源分支 |
+| #123 | `6cd2e84f7bd3f0feb5b077c43f659063de573612` | #122；5/5路径已承接，候选request-ID SQL未进main |
+| #124 | `7f8b5234b8c18e502d31fe183e008a569c725cbf` | #122；8/8路径blob已承接，仍为候选而非生产发布 |
+
+技术承接只表示该历史候选已有已接受的承接点或作为历史证据归档，不表示目标候选已合并、产品已验收、发布获批或生产能力已启用。#60、#105、#114、#122、#126仍保持打开/草稿；#60的Dashboard与#122相比仍缺18个路径且5个路径内容不同，故不关闭#60。
 
 ## Security P0 and remaining gates
 
-- #105 is based on old isolated BFF commit `c226d783370517853b89f9821b49e88994f0bba2`, not latest main; direct retarget/full-branch absorption is unsafe. Keep its original branch as evidence.
+- #105 仍基于旧隔离 BFF `c226d783370517853b89f9821b49e88994f0bba2`；原 PR/分支未改动。已另开 main-based #127（head `f9831bde7b1224a09c5aafbbcc2072d90d94b06d`，base main `6cc96bc…`），避免整分支 retarget。
 - Latest main's Academic Studio pool lacks cancellation-aware checkout/late-connection disposal and transport deadline propagation. The current safe scope requires a main-based isolated candidate adapting Web Request/Response and existing Cookie session contracts; do not transplant raw HTTPS/JWT code.
 - Correlation nonce SQL stays unnumbered, isolated and default-off. Candidate must add abort-before/during checkout, late release(true), asynchronous client error/discard, deadline 504, late ticket non-redemption, clean next-request recovery and audit allow/deny nonce verification on disposable PG16/17, with formal migration ledger unchanged at 37.
-- Status: `VERIFY_ON_V7`; no production execution or formal migration change.
+- V7 manifest 尚未提供：`VERIFY_ON_V7`。独立候选 #127 精确 HEAD `f9831bde7b1224a09c5aafbbcc2072d90d94b06d` 的 7/7 workflows、20/20 jobs 成功。P0.1 run `46522180045` 在隔离 PG16/17 对实际候选审计 SQL 完成 nonce allow/deny，formal ledger=37，candidate default-off；Canonical 0037 run `46522180206` 的 PG16/17 jobs 也通过。只代表合成隔离测试；未合并、未安装正式迁移、未改生产。
 
 ## Cost, deletion and rollback evidence
 
-- Runtime/service retirement count: 0 proven.
-- Code deletion, duplicate-runtime elimination, dependency reduction, CI wall-time savings, cloud/runtime cost reduction: **UNVERIFIED**; no before/after instrumented measurement is supplied by this execution snapshot.
+- Runtime/service retirement count: 0; the old MVP, FamilyHub, ASKWISE Chinese prototype and legacy cockpit have not been retired. Their live consumers, D1 bindings and write traffic are **UNVERIFIED**.
+- Main-code files deleted by this slimdown execution: 0; duplicate-code copies deleted: 0; dependency declarations removed: 0. Runtime, CI wall-time, cloud and maintenance-cost savings remain **UNVERIFIED** because no same-scope before/after measurement exists.
 - Rollback: all closed PR source refs are retained; candidate branches remain unmerged; close the relevant Draft or revert the candidate-only commit through a reviewed PR. No production state changed.
 
 ## Hard boundaries
 
-- No PR merged by this execution; #125 merge was external.
+- No PR merged by this execution; #125 merge was external. Eleven historical PRs were closed without merge; their source refs remain recoverable.
 - No production change, deploy, DNS change, service shutdown, formal migration installation, release or real-family data use.
 - #114/#122/#126 remain Draft; exact CI and review gates remain independent from production/release authorization.
 
 
 ## Final refresh
 
-#118 is CLOSED / NOT MERGED based on #114 exact-head 11/11 success. Current open PR count is 56. #114 remains Draft and all release/production gates remain separate and HOLD.
+Current main is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; current OPEN PR count is 56 (67 source baseline −1 external merge −11 close-only +1 new #127 Draft). #114 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b` remains Draft with 11/11 exact-head Actions success; #118 is CLOSED / NOT MERGED. #117 is CLOSED / NOT MERGED after exact blob parity with #74 and run `45622238973` success. #126 audit-input HEAD `5a8c54f8b0b01b460913605ff41396638ca9a320` had 8/8 Actions success (run `46516975477`); use the current #126 PR checks/body for the exact head created by this update.
 
 ## 第二阶段历史 PR 收敛执行｜2026-12-01
 
 **审计基线：** Phoenix main `6cc96bcbee365baa8ac1e1950349338003cb8b86`（#125 merge commit；#125 branch HEAD `043bfbf88b31a04079ccf23f778c732beeee085e`）。Phoenix Meta #6 HEAD `21855ce8f19a4e5594c986f4e5d70571ce2fe8ab`。本轮 #126 仍是现有 Draft 证据 PR；本次只更新该 PR 分支的退役登记表和本回执，不创建 PR，不修改 main。
 
-- 本轮实际关闭：**0**。主仓库现有 PR 退役建议明确要求 Founder 对关闭另行审批；#89/#91/#93 的历史评论是有条件候选，不构成关闭授权。
+- 第二阶段历史 PR 审计子轮实际关闭：**0**（仅指该子轮）。主仓库现有 PR 退役建议明确要求 Founder 对关闭另行审批；#89/#91/#93 的历史评论是有条件候选，不构成关闭授权。
 - 本轮指定的主仓库候选中，**32 条仍开放**；#118 在本轮开始前已 CLOSED / NOT MERGED，按要求排除、不重复处理。另有 #126 作为既有证据 PR 保持开放。主仓库全量开放数为 **56**，Meta 为 **5**。
 - 退役登记表已刷新 38 行的 Source SHA、Target SHA、能力/独有增量、安全及产品门禁、恢复路径、审批状态。本轮无远端分支删除，所有候选源 SHA 和恢复材料继续保留。
 - #74 当前 head 为 `db779da55fbd236c3c93eda6523427616b893c13`；#122 当前 head 为 `20caaaf93dacd72d37d8e3e98312a978ba6df17d`（PR 正文仍引用旧 `ec3eb247…`）。#74 13/13、#122 14/14、#114 11/11 exact-head Actions 成功；这只证明相应自动化，不代表产品/发布批准。#121 当前 head 的 CI 未验证。
@@ -67,15 +81,22 @@
 
 ### #105 独立安全结论（P0）
 
-当前 main 中的 `database/canonical/forward-candidates/academic-studio/runtime/safe-context-pool.mjs` 仍使用不可取消的 `pool.connect()` Promise，未将请求取消/时限传入连接租约；没有迟到 checkout 的销毁处理，也没有 #105 的 request-nonce audit SQL。#105 HEAD `cf7fab9ab65d30124a632a275f7cf15b42faf8ca` 的三文件候选确实增加 AbortSignal/2.5 秒 deadline、取消与异常连接 discard、迟到连接 `release(true)`、迟到 ticket 不 redeem 及 nonce 审计关联；现有 22 个检查属于候选 SHA，且候选基于隔离旧 BFF base `c226d783370517853b89f9821b49e88994f0bba2`。结论：**保留 #105 作为 P0 安全来源；需在 main 基线上做隔离适配并逐故障验收后再决定整合/退役。** 不直接移植 HTTPS/JWT 测试壳，不编号/安装迁移。
+当前 main 中的 `database/canonical/forward-candidates/academic-studio/runtime/safe-context-pool.mjs` 仍是未收敛状态；修复只在 #127 main-based 候选中，main 本身未修改。#105 HEAD `cf7fab9ab65d30124a632a275f7cf15b42faf8ca` 是旧隔离 BFF 基线上的 P0 来源，原 PR/分支保持不变；候选改动没有迁入旧基线。安全适配在 #127 HEAD `f9831bde7b1224a09c5aafbbcc2072d90d94b06d`，精确 HEAD 7/7 workflows、20/20 jobs 成功。run `46522180045` 的 PG16/PG17 对真实候选 SQL 验证 request nonce allow/deny，正式账本仍 37 且候选 SQL default-off；abort、deadline、late lease、error discard 负向矩阵通过。V7 manifest 尚缺，仍 `VERIFY_ON_V7`；因此 #127 维持 Draft，不合并、不编号/安装迁移。
 
 ### 商业首发影响
 
-本轮仅读审 PR 并更新现有证据分支；未改业务代码、未关闭 PR、未合并、未迁移、未部署、未启用收款/CRM。高端留学 A+B 现金闭环未被本轮变更触及；#102 intake 与 #114 官网内容仍是 Draft/独立发布门禁，不可对外宣称已上线。本轮“56 → 32”目标未强制达成，现有开放数 56，不以关闭数量牺牲独有安全、产品能力或证据。
+第二阶段审计子轮只读审 PR 并更新现有证据分支；该子轮未改业务代码、未关闭PR、未合并、未迁移、未部署、未启用收款/CRM。累计状态见本回执最终刷新。高端留学 A+B 现金闭环未被本轮变更触及；#102 intake 与 #114 官网内容仍是 Draft/独立发布门禁，不可对外宣称已上线。本轮“56 → 32”目标未强制达成，现有开放数 56，不以关闭数量牺牲独有安全、产品能力或证据。
 
-### Founder 待批
+### 剩余具体门禁
 
-1. 对确属重复且已存档候选是否授权逐项关闭（至少明确 #89/#91/#93；其条件与可恢复证据均已写入登记表）。
-2. #84 六屏静态稿是长期保留还是仅归档其视觉决策。
-3. #41 的三文件 Canonical review/scan 治理差异应进入现行主干，还是作为正式延后项记录。
-4. #117 已逐 blob 证明由 #74 承接；是否批准在保留原始 PR/来源的前提下关闭该历史规格 PR。
+- Founder 已正式批准 Option B 与 Pro 的全部战略建议；本回执不再重复请求整体战略批准。各候选仍须满足自己的 exact-head、安全、产品签收与发布门禁。
+- #84 六屏静态视觉稿和 #41 三文件 Canonical review/scan 治理差异仍需决定后续归档/承接方式；两项不阻塞 #105 安全候选。
+- 真实 UAT 范围、生产发布、收费/AI/教学启用与服务/数据库退役仍保持独立授权门禁，本轮未执行。
+
+### Jimson 最小后续动作
+
+1. 在具备授权后提供生产/预发只读运行清单：服务、运行 SHA/制品、配置版本、消费者、监控和回滚点；不提供密钥。
+2. 核验正式员工/组织映射及实际合同/订单/结算权威来源，标明权限持有人。
+3. 旧MVP、FamilyHub、ASKWISE原型和驾驶舱先交付消费者/外链/数据保留证据；在此之前不得停服、删除D1或更改路由。
+
+本轮未向 Jimson 发送消息；以上为现有交接文档中的待办，不是已取得的现场回执。

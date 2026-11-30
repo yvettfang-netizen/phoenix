@@ -35,21 +35,32 @@
 
 ## 本轮状态
 
-只读审查与独立报告完成。未合并、关闭PR、删除分支、写正式DB、改生产配置、停服务、发布或向团队发送消息。GitHub现有74/122/125 checks均已核；本轮只新增105/125模拟取消实验，没有重新运行完整PG/浏览器套件。私有Canonical/腾讯、完整Sites运行源和全面真实产品验收仍按范围保留限制。
+本轮完成基线刷新、11条历史PR未合并关闭及现有 #126 证据台账更新；没有合并PR、删除分支、写正式DB、改生产配置、停服务、发布或向团队发送消息。#74/#122/#114/#125 exact-head Actions 均核为成功；#126审计输入HEAD 5a8c54f的run 46516975477为8/8成功。#127 main-based isolated candidate 的 exact-head checks 已通过；V7 manifest 对照、私有 Canonical/腾讯、完整 Sites 运行源及真实产品验收仍未验证。
 
 ## 执行记录补充（2026-12-01，live GitHub snapshot）
 
 - Founder 已批准 Option B 与 Pro 战略建议；本记录执行 V1.0 授权范围，不代表生产/发布授权。
-- 最新 main：`6cc96bcbee365baa8ac1e1950349338003cb8b86`（#125 已由外部操作合并）。当前 OPEN PR 实测 57 条。
-- #57/#58、#113、#120/#123/#124 已关闭且均未合并，源分支/HEAD 保留；#60 仍开放并保留未被 #122 替代的 Dashboard 能力。
+- 最新 main：`6cc96bcbee365baa8ac1e1950349338003cb8b86`（#125 已由外部操作合并）。当前 OPEN PR 实测 56 条（67 条 Pro 基线 − #125 外部合并 1 条 − 11 条未合并关闭 + 新建 #127 Draft 1 条）。
+- #30/#47/#49/#57/#58/#113/#117/#118/#120/#123/#124 已 CLOSED / NOT MERGED，源分支/HEAD 保留；#60 仍开放并保留未被 #122 替代的 Dashboard 能力。
 - #74 精确 HEAD `db779da55fbd236c3c93eda6523427616b893c13` Actions 13/13 成功；#122 精确 HEAD `20caaaf93dacd72d37d8e3e98312a978ba6df17d` Actions 14/14 成功。#122 PR 正文已校正当前历史候选状态。
-- #114 精确 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b`，基于当前 main；在此快照 9/11 Actions 成功、2 项运行中，PR 保持 Draft。#118 的 8 个变更路径均包含在 #114；4 个路径相同内容、4 个为 #114 合并版本，须等 #114 exact-head CI 完成后再收口 #118。
-- #105 旧 PR 基于隔离的旧 BFF base，不可直接承载当前 main 修改；保持原分支，当前安全池/transport 截止与取消清理仍需 V7 对照并另建 main-based isolation candidate。状态：`VERIFY_ON_V7`。
+- #114 精确 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b`，基于当前 main；精确 HEAD Actions 11/11 成功，PR 保持 Draft。#118 的 8 个变更路径均由 #114 承接（4个相同blob、4个合并版本）；#118 已 CLOSED / NOT MERGED，源 HEAD 保留。
+- #105 原 PR/分支保持不变；main-based 候选已在 #127（`f9831bde7b1224a09c5aafbbcc2072d90d94b06d`）独立完成，7/7 exact-head Actions 通过；V7 manifest 对照仍 `VERIFY_ON_V7`。
 - #125 merge 属于外部操作；本执行未合并 PR、未部署 production、未安装正式迁移、未改 DNS/服务配置。
 
-## 执行结果增补（2026-12-01，最终刷新）
 
-- 最新 main 仍为 `6cc96bcbee365baa8ac1e1950349338003cb8b86`；OPEN PR 数刷新为 56。
-- #114 精确 HEAD `43ecf9d873727e8a6e2bc898647cc2c25621141b` 的 Actions 已全部 11/11 成功；PR 仍为 Draft，未合并、未部署。
-- #118 已依照路径和合并内容核对关闭，状态 CLOSED / NOT MERGED；原 head/branch 保留。
-- 当前退出条件仍未全部满足：#60 的能力差额、#105 的 V7 对照与 main-based isolated security candidate、候选 PR 的 Founder/视觉/生产前 gate，以及成本/代码删除的可复测基线仍待处理。
+
+## 最新执行快照（2026-12-01，实时核验）
+
+- 最新 main：`6cc96bcbee365baa8ac1e1950349338003cb8b86`；当前 OPEN PR 为 56。Pro 基线 67 → 56：#125 外部合并1条；#30/#47/#49/#57/#58/#113/#117/#118/#120/#123/#124 共11条关闭未合并；另新增 #127 Draft 候选1条。历史来源 SHA/分支保留。
+- #74 `db779da55fbd236c3c93eda6523427616b893c13`：13/13 Actions成功；#122 `20caaaf93dacd72d37d8e3e98312a978ba6df17d`：14/14；#114 `43ecf9d873727e8a6e2bc898647cc2c25621141b`：11/11，仍为 Draft；#118已关闭未合并。
+- #117 `685aa35201a632428956c0738c6f9396708d7131` 已关闭未合并：唯一冻结规格文件 blob `ca965a43b3c32bdb40de1f37102b9cd9d0968edc` 与#74当前文件相同，精确源CI run `45622238973`成功，原分支保留。
+- #126修订输入HEAD `5a8c54f8b0b01b460913605ff41396638ca9a320` 的CI run `46516975477`为8/8成功；当前文档HEAD与对应精确CI见既有PR #126 checks/body。#105/#127 的V7对照仍为 `VERIFY_ON_V7`。
+- 本轮主干业务代码删除0、重复代码删除0、依赖声明减少0、运行服务停用0；成本/工时/流量节省 `UNVERIFIED`。四个旧入口的真实消费者/外链/D1写入仍 `UNVERIFIED`。
+- 没有PR合并、生产/配置/DNS变更、正式迁移安装、发布、停服或分支删除。
+
+### 当前未通过项
+
+- #105/#127 的 V7 manifest 对照及产品范围确认；#127 exact-head failure-path/PG16/17 测试已通过。
+- #60 Dashboard独有能力的使用语义/安全/浏览器验收。
+- 真实身份、组织/对象绑定、合同/结算权威、备份恢复、Sites和腾讯实机验收。
+- 四个旧入口的真实消费者迁移与监控替代回执。
