@@ -57,6 +57,7 @@ export function createAcademyRequestScope({appPool, binderPool, resolveSession})
       await client.query('SELECT auth.redeem_context_ticket($1::uuid,$2::uuid)', [
         ticket.rows[0].id, session.principalId,
       ]);
+      requestSignal?.throwIfAborted();
       const bound = await client.query(
         `SELECT auth.current_principal_id()=$1::uuid AND auth.current_actor_person_id()=$2::uuid
           AND auth.current_family_id() IS NOT DISTINCT FROM $3::uuid AND auth.current_channel()=$4::text AS ok`,
@@ -65,6 +66,7 @@ export function createAcademyRequestScope({appPool, binderPool, resolveSession})
       if (bound.rows[0]?.ok !== true ||
           !sameSession(session, await untilAbort(() => resolveSession(request), requestSignal))) return deny();
 
+      requestSignal?.throwIfAborted();
       const value = await operation(client, session.channel, session);
       requestSignal?.throwIfAborted();
       if (read && !sameSession(session, await untilAbort(() => resolveSession(request), requestSignal))) return deny();
