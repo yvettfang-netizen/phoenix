@@ -14,6 +14,10 @@ Snapshot collected 2026-12-01 from GitHub PR metadata and changed-file APIs. Thi
 | #122 | OPEN, Draft | #74 head at `aabf55a200c53d36b4928eef3f933c0f2273849d` | `ec3eb247f4d864e947ff5f215ef6371f9d0f109b` | mergeable | Family OS V3.0; 157 paths; current release gates remain HOLD |
 | #125 | OPEN, Draft | main | `68e620fc0d27072264ec96dedbdef34feba11c9e` | mergeable | Academy × ASKWISE candidate; out of scope for branch edits |
 
+## Exact-head CI snapshot
+
+See `CI_EVIDENCE.json` for per-SHA workflow runs. Snapshot: #57 8/8 success; #58 8/8; #60 10/10; #74 13/13; #113 6/6; #114 10/11 (one failure); #118 7/11 (four failures); #122 14/14; #125 15/15. #126 documentation check was pending when recorded. These are Actions results only, not retirement or release approval.
+
 ## Dependency observations
 
 - #57 is an ancestor of #58; #58 stacks on #57. #60 is a later independent P1 with its own #59 dependency.
