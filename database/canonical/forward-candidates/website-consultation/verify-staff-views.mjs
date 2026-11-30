@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 export async function verifyStaffViews({ db, staff, outside, staffHttp, issuer, staffOrigin, employee,
   dispatcher, serviceOrg, otherOrg, contractId, newLead, otherFamily }) {
   const base = staffOrigin + "/internal/website-consultations";
+  const workbenchPage = await staffHttp(new Request(base + "/workbench", {
+    headers: { authorization: "Bearer synthetic-staff" },
+  }));
+  assert.equal(workbenchPage.status, 200);
+  const workbenchHtml = await workbenchPage.text();
+  assert.match(workbenchHtml, /response.status === 404 && unavailableMessage/);
+  assert.match(workbenchHtml, /当前无法查看邮箱，负责关系、授权或有效期可能已变化/);
   const get = (role, token = "synthetic-dispatcher", headers = {}) => staffHttp(new Request(base + "/views/" + role,
     { headers: { authorization: "Bearer " + token, ...headers } }));
   const view = async (role, token) => {
