@@ -17,4 +17,13 @@
 
 首次 Draft Head `e928fcb6e92d030f90009646d3f2f795a2ac3510` 的网站检查定位到 Education 与 Identity 的页脚合同仍禁止「启明堂」。因此更新断言，明确要求官方名称和教育公开入口，继续拒绝旧名称及内部入口。Linux CI 复跑记录在同一 Draft。代码按模块移植，过程中未出现 Git 未合并文件。
 
+## 2026-12-01 精确 Head 复核
+
+- 修复基线 `64a1dba3de04f6d5f5f2988c748731a90f8f5fe8` 包含 129 条变更路径。与当时 GitHub `main` `6bfbf273659c66c67bbea4c7c817b88a696e7a39` 的共同祖先为 `1fe08a212f633c2419fced0861d2d5c4bf26e1fd`。主干新增四个文档归档提交。正式迁移目录与 Education Compass 在该 Head 和主干之间逐文件一致。
+- 该 Head 的教学 PG16 和 PG17 均通过，包含受控排课、学生分派和独立作答、ASKWISE 建议、教师发布和授权家长摘要。核验范围为合成数据与隔离运行时。见 [教学工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46482241388)。
+- Family Service P1 两版本浏览器在中文移动端读取到正确的无待办状态。原测试需要有据可查的下一步，却只准备了有权限的项目。浏览器夹具加入一条待处理里程碑，由现有 PostgreSQL 投影返回，要求助理同时显示项目与里程碑名称。保留其他客户数据拒绝断言，并在空项目上明确核对空状态。见 [原 P1 失败日志及工件](https://github.com/yvettfang-netizen/phoenix/actions/runs/46482240913)。
+- Canonical 0037 两版本到达家序视觉回归后，旧导航选择器匹配到零个节点。已按 V3 路径核对双语七入口和五个移动快捷入口，保留各宽度、家庭和主体选择、偏好重置、报告对话框及已登录无演示资料检查。更新后的视觉用例已通过本机 Chrome 合成组件验证。见 [原 0037 失败日志及工件](https://github.com/yvettfang-netizen/phoenix/actions/runs/46482241082)。
+
+修复后的 CI 只以 [Draft #125 当前检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 显示的精确 Head 为准。历史 32 项成功仅适用于收敛基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d`。
+
 **DRAFT / RELEASE HOLD**
