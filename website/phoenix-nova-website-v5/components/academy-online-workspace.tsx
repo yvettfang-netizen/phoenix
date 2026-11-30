@@ -33,6 +33,12 @@ type Lesson = {
 };
 
 type CalendarPayload = { lessons?: Lesson[] };
+type SchedulingRosterEntry = {
+  classId: string;
+  classLabel: string;
+  studentName: string;
+  schedulingCandidate: boolean;
+};
 type JoinPayload = { lesson?: Lesson; joinUrl?: string };
 type CreatePayload = { id?: string };
 
@@ -71,8 +77,11 @@ const text = {
     calendar: "线上课堂日历",
     noLessons: "该范围没有返回已授权课堂。",
     noCalendarYet: "选择日期范围后读取服务端排课。",
-    classReference: "已授权班级编号",
-    classReferenceHint: "使用 Core 返回的 class reference，不要填课程名称。",
+    classReference: "已授权学生与班级",
+    classReferenceHint: "从名册选择一对一班级和学生。",
+    chooseClass: "选择学生与班级",
+    noClasses: "当前没有可排课的一对一班级。",
+    readClasses: "重新读取名册",
     startTime: "开始时间",
     meetingUrl: "腾讯会议链接",
     meetingHint: "仅接受服务端允许的 meeting.tencent.com 链接。",
@@ -118,7 +127,7 @@ const text = {
     changeRejected: "服务端拒绝了这次变更，可能是冲突、过期或课堂状态不允许。",
     unavailable: "排课服务暂时不可用，请稍后重试。",
     invalidRange: "日期范围必须先于结束日期，且不能超过 31 天。",
-    invalidClass: "请输入有效的 Core class reference。",
+    invalidClass: "请选择可排课的学生与班级。",
     invalidLesson: "请输入有效的 lesson reference。",
     invalidMeeting: "请输入 https://meeting.tencent.com/ 下的会议链接。",
     invalidStart: "请选择有效的开始时间。",
@@ -150,8 +159,11 @@ const text = {
     calendar: "Online lesson calendar",
     noLessons: "No authorised lessons were returned for this range.",
     noCalendarYet: "Choose a date range, then read the server schedule.",
-    classReference: "Authorised class reference",
-    classReferenceHint: "Use the Core class reference; do not enter a course name.",
+    classReference: "Authorised student and class",
+    classReferenceHint: "Choose a one-to-one class and student from the roster.",
+    chooseClass: "Choose a student and class",
+    noClasses: "No one-to-one classes are available for scheduling.",
+    readClasses: "Reload roster",
     startTime: "Start time",
     meetingUrl: "Tencent Meeting URL",
     meetingHint: "Only meeting.tencent.com links accepted by the server can be used.",
@@ -197,7 +209,7 @@ const text = {
     changeRejected: "The server rejected this change, possibly because of a conflict, expiry, or lesson state.",
     unavailable: "The scheduling service is temporarily unavailable. Please try again later.",
     invalidRange: "The date range must end after it starts and cannot exceed 31 days.",
-    invalidClass: "Enter a valid Core class reference.",
+    invalidClass: "Choose an available student and class.",
     invalidLesson: "Enter a valid lesson reference.",
     invalidMeeting: "Enter a meeting link under https://meeting.tencent.com/.",
     invalidStart: "Choose a valid start time.",
@@ -390,6 +402,9 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState({ classId: "", startsAt: "", meetingUrl: "" });
+  const [roster, setRoster] = useState<SchedulingRosterEntry[]>();
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  const [rosterReload, setRosterReload] = useState(0);
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [rescheduleValue, setRescheduleValue] = useState("");
   const [attendance, setAttendance] = useState<Record<string, Attendance | "">>({});
@@ -417,6 +432,18 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
     setRange(nextRange);
     void loadCalendar(nextRange);
   }, [loadCalendar]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestJson<{roster: SchedulingRosterEntry[]}>(locale, "/api/academy/teacher/workspace", {signal: controller.signal})
+      .then(payload => {
+        if (!controller.signal.aborted) setRoster(payload.roster.filter(row => row.schedulingCandidate));
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setRosterError(friendlyActionError(locale, error));
+      });
+    return () => controller.abort();
+  }, [locale, rosterReload]);
 
   const groupedLessons = useMemo(() => {
     const groups = new Map<string, Lesson[]>();
@@ -470,7 +497,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
 
   const submitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!UUID_V7.test(createForm.classId.trim())) {
+    if (!roster?.some(row => row.classId === createForm.classId)) {
       setActionError(t(locale, "invalidClass"));
       return;
     }
@@ -487,7 +514,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          classId: createForm.classId.trim(),
+          classId: createForm.classId,
           startsAt: localDateTimeStamp(createForm.startsAt),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong",
           meetingUrl: createForm.meetingUrl.trim(),
@@ -577,10 +604,26 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
           <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "teacher")}</p><h2 id="teacher-create-title">{t(locale, "create")}</h2></div><Video size={26} aria-hidden="true" /></div>
           <p className={styles.panelIntro}>{t(locale, "fixedDuration")}</p>
           <form className={styles.form} onSubmit={submitCreate}>
-            <label className={styles.field}><span>{t(locale, "classReference")}</span><input value={createForm.classId} onChange={event => setCreateForm(current => ({ ...current, classId: event.target.value }))} placeholder="019…" autoComplete="off" required aria-describedby="academy-class-reference-hint" /><small id="academy-class-reference-hint">{t(locale, "classReferenceHint")}</small></label>
+            <label className={styles.field}>
+              <span>{t(locale, "classReference")}</span>
+              <select value={createForm.classId} onChange={event => setCreateForm(current => ({ ...current, classId: event.target.value }))}
+                disabled={busy || !roster?.length} required aria-describedby="academy-class-reference-hint">
+                <option value="">{t(locale, "chooseClass")}</option>
+                {roster?.map(row => <option key={row.classId} value={row.classId}>{row.classLabel} · {row.studentName}</option>)}
+              </select>
+              <small id="academy-class-reference-hint">{t(locale, "classReferenceHint")}</small>
+            </label>
+            {roster?.length === 0 && <p className={styles.empty}>{t(locale, "noClasses")}</p>}
+            {rosterError && <p className={styles.error} role="alert">{rosterError}</p>}
+            <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => {
+              setRoster(undefined);
+              setRosterError(null);
+              setCreateForm(current => ({ ...current, classId: "" }));
+              setRosterReload(value => value + 1);
+            }}>{t(locale, "readClasses")}</button>
             <label className={styles.field}><span>{t(locale, "startTime")}</span><input type="datetime-local" value={createForm.startsAt} onChange={event => setCreateForm(current => ({ ...current, startsAt: event.target.value }))} required /></label>
             <label className={styles.field}><span>{t(locale, "meetingUrl")}</span><input type="url" value={createForm.meetingUrl} onChange={event => setCreateForm(current => ({ ...current, meetingUrl: event.target.value }))} placeholder="https://meeting.tencent.com/…" autoComplete="url" required aria-describedby="academy-meeting-hint" /><small id="academy-meeting-hint">{t(locale, "meetingHint")}</small></label>
-            <button className={styles.primaryButton} type="submit" disabled={busy} aria-busy={action === "create"}>{action === "create" ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "creating")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "create")}</>}</button>
+            <button className={styles.primaryButton} type="submit" disabled={busy || !roster?.length} aria-busy={action === "create"}>{action === "create" ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "creating")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "create")}</>}</button>
           </form>
           <ActionState locale={locale} busy={action === "create"} error={actionError} notice={notice} />
         </section>

@@ -57,7 +57,8 @@ RETURNS TABLE(
   class_label text,
   course_version_id uuid,
   enrollment_id uuid,
-  student_name text
+  student_name text,
+  scheduling_candidate boolean
 )
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, auth, core, learning, academy, audit
@@ -93,7 +94,17 @@ BEGIN
     c.class_code AS class_label,
     c.course_version_id,
     e.enrollment_id,
-    person.display_name AS student_name
+    person.display_name AS student_name,
+    (c.capacity=1 AND ta.role='LEAD' AND NOT EXISTS (
+      SELECT 1
+      FROM learning.enrollment_class other_class
+      JOIN learning.enrollment other_enrollment
+        ON other_enrollment.enrollment_id=other_class.enrollment_id
+       AND other_enrollment.status='ACTIVE'
+      WHERE other_class.class_id=c.class_id
+        AND other_class.status='ACTIVE'
+        AND other_class.enrollment_id<>ec.enrollment_id
+    )) AS scheduling_candidate
   FROM learning.teacher_assignment ta
   JOIN learning.class c
     ON c.class_id=ta.class_id

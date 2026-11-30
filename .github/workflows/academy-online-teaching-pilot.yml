@@ -6,6 +6,7 @@ on:
       - 'database/canonical/verification/academic-studio*/**'
       - 'askwise/askwise-learning-engine/src/lib/engine/**'
       - 'website/phoenix-nova-website-v5/app/api/academy/**'
+      - 'website/phoenix-nova-website-v5/lib/academy-pilot-request.ts'
       - '.github/workflows/academy-online-teaching-pilot.yml'
 permissions:
   contents: read

@@ -52,6 +52,7 @@ export function createAcademyAssignmentOperations(suggestFeedback) { return {
         roster: roster.rows.map(row => ({
           classId: row.class_id, classLabel: row.class_label, courseVersionId: row.course_version_id,
           enrollmentId: row.enrollment_id, studentName: row.student_name,
+          schedulingCandidate: row.scheduling_candidate,
         })),
         work: work.rows.map(row => ({
           attemptId: row.attempt_id, courseTitle: row.course_title, exerciseTitle: row.exercise_title,

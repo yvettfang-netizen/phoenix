@@ -26,16 +26,17 @@ async function loadRuntime() {
   try {
     const {suggestTeacherFeedback:suggestFeedback} = await import(new URL('teacher-feedback.ts', engine));
     const {readFamilyLearning} = await import(new URL('family-learning.ts', webLib));
-    return {suggestFeedback,readFamilyLearning};
+    const {handleAcademyPilot} = await import(new URL('academy-pilot-request.ts', webLib));
+    return {suggestFeedback,readFamilyLearning,handleAcademyPilot};
   } finally {
     hook.deregister();
   }
 }
 
-/** Exercise the private Academy HTTP adapter with real Core/Canonical queries.
- * The session source here is a synthetic fixture, not an IdP or UI test. */
+/** Exercise the website's actual request handler and Canonical provider.
+ * The test supplies only synthetic session proofs and fixture records. */
 export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, refs, revokeTeacher, revokeGuardian}) {
-  const {suggestFeedback,readFamilyLearning} = await loadRuntime();
+  const {suggestFeedback,readFamilyLearning,handleAcademyPilot} = await loadRuntime();
   const screenshots = await prepareTeachingScreenshots();
   const server = createServer((req, res) => { void handle(req, res); });
   await new Promise((resolve, reject) => {
@@ -64,23 +65,23 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
       created_at:bound.scope.expiresAt-sessionLifetime,valid_until:bound.scope.expiresAt} : null;
   }};
   const tokenOf = cookie => /^academy_fixture=([\w-]+)$/.exec(cookie ?? '')?.[1];
+  const settings = {
+    FAMILY_P1_ENABLED:'1', ACADEMY_PILOT_ENABLED:'true', CANONICAL_CUSTOMER_AUTH_ENABLED:'1',
+    CUSTOMER_AUTH_ORIGIN:origin, CANONICAL_CUSTOMER_AUTH_PROVIDER:auth, ACADEMY_PILOT_PROVIDER:provider,
+  };
 
   async function handle(req, res) {
     try {
       const token = tokenOf(req.headers.cookie);
       const session = sessions.get(token);
-      if (!session) {
-        res.writeHead(401, {'Cache-Control': 'private, no-store'}).end();
-        return;
-      }
-      if (screenshots?.serve(req,res)) return;
+      if (session && screenshots?.serve(req,res)) return;
       const request = new Request(origin+req.url, {
         method: req.method,
         headers: req.headers,
         ...(req.method === 'POST' ? {body: req, duplex: 'half'} : {}),
       });
       const result = req.url === '/api/family-learning' ? await readFamilyLearning(request,auth,guardian) :
-        await provider.handle(request, {customerId: session.name, sessionHash: token});
+        await handleAcademyPilot(request,settings,'development');
       res.writeHead(result.status, Object.fromEntries(result.headers));
       res.end(Buffer.from(await result.arrayBuffer()));
     } catch {
@@ -100,6 +101,15 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
   }
 
   try {
+    const workspaceUrl = origin+'/api/academy/teacher/workspace';
+    const unbound = await fetch(workspaceUrl);
+    assert.equal(unbound.status,401);
+    assert.deepEqual(await unbound.json(),{error:'AUTH_REQUIRED'});
+    const expired = sessions.get(tokens.otherTeacher);
+    const expiresAt = expired.scope.expiresAt;
+    expired.scope.expiresAt = Date.now()-1;
+    await call('otherTeacher','/teacher/workspace',401);
+    expired.scope.expiresAt = expiresAt;
     const initialWorkspace = await call('teacher','/teacher/workspace',200);
     assert.deepEqual(initialWorkspace.roster.map(item => item.enrollmentId),[refs.enrollmentId,refs.otherEnrollmentId]);
     const [target] = initialWorkspace.roster;
@@ -107,12 +117,13 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.equal(target.classId,refs.classId);
     assert.equal(target.enrollmentId,refs.enrollmentId);
     assert.equal(target.courseVersionId,refs.courseVersionId);
+    assert.equal(target.schedulingCandidate,true);
     assert.deepEqual(initialWorkspace.work,[]);
     await call('guardian','/teacher/workspace',403);
     await call('student','/teacher/workspace',403);
     assert.deepEqual(await call('otherTeacher','/teacher/workspace',200),{roster:[],work:[]});
     const task = pilot.exercises.find(item => item.code === 'MATH-RATIO-UNIT');
-    const startsAt = new Date(Date.now()+10*60_000).toISOString();
+    const startsAt = new Date(Math.ceil((Date.now()+10*60_000)/60_000)*60_000).toISOString();
     const meetingUrl = 'https://meeting.tencent.com/dm/synthetic-fixture';
     const lessonInput = {
       classId: refs.classId, startsAt, timezone: 'Asia/Hong_Kong', meetingUrl,
@@ -121,7 +132,9 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     await call('teacher','/lessons/availability',200,{
       from:startsAt,until:new Date(Date.parse(startsAt)+3*60*60_000).toISOString(),
     });
-    const slot = await call('teacher','/lessons/create',201,lessonInput);
+    const slot = screenshots
+      ? await screenshots.schedule({origin,tokens,startsAt,meetingUrl})
+      : await call('teacher','/lessons/create',201,lessonInput);
     const calendar = new URLSearchParams({
       from: new Date(Date.now()-60_000).toISOString(), until: new Date(Date.now()+86_400_000).toISOString(),
     });
@@ -247,7 +260,8 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const familyProjection = await family.json();
     assert.equal(familyProjection.students[0]?.courses[0]?.feedback?.summary,summary);
     assert(!JSON.stringify(familyProjection).includes(request.answer.response));
-    await screenshots?.capture({origin,tokens,slotId:slot.id,summary,attemptId:recognized.attemptId});
+    const browserEvidence = await screenshots?.capture({origin,tokens,slotId:slot.id,summary,attemptId:recognized.attemptId});
+    if (screenshots) assert(typeof browserEvidence?.browserAttemptId === 'string');
     await revokeTeacher();
     await call('student','/lessons/join?id='+slot.id,403);
     assert.deepEqual((await call('student','/lessons/student-calendar?'+calendar,200)).lessons,[]);
@@ -267,7 +281,8 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     await call('guardian',summaryRoute,401);
     console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');
     return {attemptId: attempt.attemptId,retryAttemptId:retry.attemptId,reviewId: review.reviewId,slotId: slot.id,
-      suggestionId: proposal.suggestionId, hintAssignmentId:hinted.assignmentId};
+      suggestionId: proposal.suggestionId, hintAssignmentId:hinted.assignmentId,
+      browserAttemptId:browserEvidence?.browserAttemptId};
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

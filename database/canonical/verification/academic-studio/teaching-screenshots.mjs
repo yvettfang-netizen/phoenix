@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -54,6 +55,50 @@ export async function prepareTeachingScreenshots() {
       res.end(file[0]);
       return true;
     },
+    async schedule({origin,tokens,startsAt,meetingUrl}) {
+      const browser = await chromium.launch({
+        headless:true, ...(process.env.ACADEMY_CHROME ? {executablePath:process.env.ACADEMY_CHROME} : {}),
+      });
+      const context = await browser.newContext({timezoneId:'UTC',viewport:{width:1440,height:1000}});
+      try {
+        await context.addCookies([{name:'academy_fixture',value:tokens.teacher,url:origin,httpOnly:true}]);
+        const page = await context.newPage();
+        await page.goto(origin+'/__pilot/teacher');
+        await page.getByText('PHOENIX NOVA™',{exact:true}).first().waitFor();
+        await page.getByRole('heading',{name:'Nova Hall online classroom',exact:true}).waitFor();
+        await page.getByText('Nova Hall | Teacher Workspace',{exact:true}).first().waitFor();
+
+        const roster = page.getByRole('combobox',{name:/^Authorised student and class/});
+        const studentClass = roster.getByRole('option',{name:/Synthetic Coco/});
+        await studentClass.waitFor({state:'attached'});
+        assert.equal(await studentClass.count(),1);
+        const classId = await studentClass.getAttribute('value');
+        assert(classId,'the scheduling roster must provide a Canonical class id');
+        await roster.selectOption(classId);
+        await page.getByLabel('Start time',{exact:true}).fill(String(startsAt).slice(0,16));
+        await page.getByLabel(/^Tencent Meeting URL/).fill(meetingUrl);
+
+        const createResponse = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return response.request().method()==='POST'
+            && url.origin===origin
+            && url.pathname==='/api/academy/lessons/create';
+        });
+        const [response] = await Promise.all([
+          createResponse,
+          page.getByRole('button',{name:'Create 90-minute lesson',exact:true}).click(),
+        ]);
+        assert.equal(response.status(),201,'browser lesson creation must return HTTP 201');
+        const payload = await response.json();
+        assert(payload && typeof payload.id==='string','browser lesson creation must return {id}');
+        assert.equal(page.url(),origin+'/__pilot/teacher');
+        assert.equal(context.pages().length,1,'lesson creation must not navigate to an external meeting');
+        return {id:payload.id};
+      } finally {
+        await context.close();
+        await browser.close();
+      }
+    },
     async capture({origin,tokens,slotId,summary,attemptId}) {
       const browser = await chromium.launch({
         headless:true, ...(process.env.ACADEMY_CHROME ? {executablePath:process.env.ACADEMY_CHROME} : {}),
@@ -83,9 +128,17 @@ export async function prepareTeachingScreenshots() {
                 await page.getByRole('button',{name:'Load response'}).click();
                 await page.getByText('代入直线，得到一元二次方程，再使用韦达关系。',{exact:true}).waitFor();
               } else if (actor === 'student') {
-                await page.getByRole('textbox',{name:'Lesson reference'}).fill(slotId);
-                await page.getByRole('button',{name:'Check authorisation and join'}).click();
-                await page.getByRole('link',{name:'Entry authorised'}).waitFor();
+                // The student must select a lesson returned by the real scoped
+                // calendar API. Do not paste a fixture lesson id into the
+                // fallback reference form, and do not follow the meeting link.
+                const calendarLesson = page.locator('article').filter({hasText:slotId}).first();
+                await calendarLesson.waitFor();
+                await calendarLesson.getByRole('button',{name:'Select lesson',exact:true}).click();
+                const meetingLink = calendarLesson.getByRole('link',{name:'Entry authorised',exact:true});
+                await meetingLink.waitFor();
+                assert.equal(await meetingLink.getAttribute('href'),'https://meeting.tencent.com/dm/synthetic-fixture');
+                assert.equal(page.url(),origin+'/__pilot/student');
+                assert.equal(context.pages().length,1,'the browser must not navigate to the external meeting');
                 await page.getByRole('option',{name:'Ratio and units'}).waitFor({state:'attached'});
                 await page.getByLabel('Published work').selectOption({label:'Ratio and units'});
                 await page.getByText('A recipe for two students', {exact:false}).waitFor();
@@ -108,7 +161,118 @@ export async function prepareTeachingScreenshots() {
             }
           }
         }
-        console.log('PASS five screenshots of actual workspace components using real Canonical HTTP records and synthetic session fixtures');
+
+        // Keep the five screenshot capture scope above unchanged. This is one
+        // additional desktop-only synthetic browser transaction, using the
+        // existing teacher/student/guardian components and the same fixture
+        // sessions; it creates no local store or real-world record.
+        const marker = randomUUID().replaceAll('-','').slice(0,12);
+        const exerciseTitle = `Browser synthetic numeric ${marker}`;
+        const exerciseKey = `BROWSER-${marker}`;
+        const browserQuestion = `Synthetic original numeric question ${marker}: calculate 12 x 3.`;
+        const browserResponse = `Synthetic browser response ${marker}: 36 units.`;
+        const browserSummary = `Synthetic browser official summary ${marker}.`;
+
+        async function withDesktopActor(actor, callback) {
+          const context = await browser.newContext({viewport:{width:1440,height:1000}});
+          try {
+            await context.addCookies([{name:'academy_fixture',value:tokens[actor],url:origin,httpOnly:true}]);
+            const page = await context.newPage();
+            await page.goto(origin+'/__pilot/'+actor);
+            return await callback(page);
+          } finally {
+            await context.close();
+          }
+        }
+
+        await withDesktopActor('teacher', async page => {
+          await page.getByText('PHOENIX NOVA™',{exact:true}).first().waitFor();
+          await page.getByRole('heading',{name:'Nova Hall online classroom',exact:true}).waitFor();
+          await page.getByText('Nova Hall | Teacher Workspace',{exact:true}).first().waitFor();
+
+          const roster = page.getByLabel('Authorized roster');
+          const rosterOption = roster.locator('option').filter({hasText:'Synthetic Coco'});
+          await rosterOption.waitFor({state:'attached'});
+          assert.equal(await rosterOption.count(),1);
+          await roster.selectOption(await rosterOption.getAttribute('value'));
+
+          const createForm = page.locator('form').filter({hasText:'Create an exercise'}).first();
+          await createForm.getByLabel('Exercise key').fill(exerciseKey);
+          await createForm.getByLabel('Title').fill(exerciseTitle);
+          await createForm.getByLabel('Question').fill(browserQuestion);
+          await createForm.locator('summary').filter({hasText:'Numeric rubric (optional)'}).click();
+          await createForm.getByLabel('Expected number').fill('36');
+          await createForm.getByLabel('Expected unit').fill('units');
+          await createForm.getByLabel('Practice prompt').fill('Explain the multiplication before retrying.');
+          await createForm.getByRole('button',{name:'Save draft',exact:true}).click();
+          await page.getByText('Exercise version saved.',{exact:true}).waitFor();
+
+          const publishForm = page.locator('form').filter({hasText:'Review and assign'}).first();
+          await publishForm.getByLabel('Answer review notes').fill('Teacher reviewed the numeric rubric and unit.');
+          await publishForm.getByRole('button',{name:'Confirm review and publish',exact:true}).click();
+          await page.getByText(/Published assignment /).waitFor();
+        });
+
+        let browserAttemptId;
+        await withDesktopActor('student', async page => {
+          await page.getByText('PHOENIX NOVA™',{exact:true}).first().waitFor();
+          await page.getByRole('heading',{name:'Nova Hall online classroom',exact:true}).waitFor();
+          await page.getByText('Nova Hall | Student Workspace',{exact:true}).first().waitFor();
+
+          const published = page.getByLabel('Published work');
+          const option = published.locator('option').filter({hasText:exerciseTitle});
+          await option.waitFor({state:'attached'});
+          assert.equal(await option.count(),1);
+          await published.selectOption(await option.getAttribute('value'));
+
+          const responseForm = page.locator('form').filter({hasText:'Your independent response'}).first();
+          await responseForm.getByLabel('Your independent response').fill(browserResponse);
+          await responseForm.getByLabel('Final number, if applicable').fill('36');
+          await responseForm.getByLabel('Unit, if applicable').fill('units');
+          await responseForm.getByRole('button',{name:'Submit response',exact:true}).click();
+          const submitted = page.getByRole('status').filter({hasText:'Submitted with attempt reference'}).first();
+          await submitted.waitFor();
+          const text = await submitted.textContent();
+          browserAttemptId = text?.match(/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+          assert(browserAttemptId,'the synthetic browser submission must return an attempt reference');
+        });
+
+        await withDesktopActor('teacher', async page => {
+          await page.getByText('PHOENIX NOVA™',{exact:true}).first().waitFor();
+          await page.getByRole('heading',{name:'Nova Hall online classroom',exact:true}).waitFor();
+          await page.getByText('Nova Hall | Teacher Workspace',{exact:true}).first().waitFor();
+          await page.getByRole('button',{name:'Refresh teacher workspace',exact:true}).click();
+
+          const queue = page.getByLabel('Attempts awaiting feedback');
+          const queueOption = queue.locator('option').filter({hasText:exerciseTitle});
+          await queueOption.waitFor({state:'attached'});
+          assert.equal(await queueOption.getAttribute('value'),browserAttemptId);
+          await queue.selectOption(browserAttemptId);
+          await page.getByRole('button',{name:'Load response',exact:true}).click();
+          await page.getByText(browserResponse,{exact:true}).waitFor();
+          await page.getByRole('button',{name:'Generate ASKWISE suggestion',exact:true}).click();
+          await page.getByText('Suggestion for teacher review.',{exact:false}).waitFor();
+
+          const reviewForm = page.locator('form').filter({hasText:'Review an attempt'}).first();
+          await reviewForm.getByLabel('Decision').selectOption('NEEDS_REVISION');
+          await reviewForm.getByLabel('Official feedback').fill(browserSummary);
+          await reviewForm.getByRole('button',{name:'Save teacher review',exact:true}).click();
+          await page.getByText('Teacher review saved. Guardian visibility begins after publication.',{exact:true}).waitFor();
+          await page.getByRole('button',{name:'Publish official feedback',exact:true}).click();
+          await page.getByText('Teacher feedback published.',{exact:true}).waitFor();
+        });
+
+        await withDesktopActor('guardian', async page => {
+          const practice = page.getByRole('button',{name:'ASKWISE practice',exact:true});
+          await practice.waitFor();
+          await practice.click();
+          await page.getByText(browserSummary,{exact:true}).waitFor();
+          assert.equal(await page.getByText(browserResponse,{exact:true}).count(),0,
+            'guardian browser projection must not expose the raw answer');
+        });
+
+        console.log('PASS synthetic browser evidence: one desktop teacher/student/teacher/guardian ASKWISE transaction; five screenshot scope preserved');
+        return {browserAttemptId};
       } finally {
         await browser.close();
       }

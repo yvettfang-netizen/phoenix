@@ -137,12 +137,20 @@ try {
     ':'||(SELECT count(*) FROM learning.schedule_slot WHERE slot_id='${evidence.slotId}')||
     ':'||(SELECT count(*) FROM academy.askwise_suggestion WHERE suggestion_id='${evidence.suggestionId}')||
     ':'||(SELECT count(*) FROM academy.askwise_hint WHERE assignment_id='${evidence.hintAssignmentId}');`);
-  assert.equal(counts(),'1:1:1:1:1:2');
+  const assertRetainedRecords = () => {
+    assert.equal(counts(),'1:1:1:1:1:2');
+    if (!evidence.browserAttemptId) return;
+    assert.match(evidence.browserAttemptId,/^[0-9a-f-]{36}$/i);
+    assert.equal(query(`SELECT
+      (SELECT count(*) FROM academy.askwise_attempt WHERE attempt_id='${evidence.browserAttemptId}')||
+      ':'||(SELECT count(*) FROM academy.askwise_review_publication WHERE attempt_id='${evidence.browserAttemptId}');`),'1:1');
+  };
+  assertRetainedRecords();
   assert.equal(ledger(),fingerprint);
   native.stop();
   const retention = native.snapshot('teaching-records-retained');
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1:1:2');
+  assertRetainedRecords();
   assert.equal(query('SELECT count(*) FROM auth.session_contexts'),'0');
   assert.equal(ledger(),fingerprint);
   native.stop();
@@ -152,7 +160,7 @@ try {
   assert.equal(ledger(),fingerprint);
   native.stop();
   native.start(retention);
-  assert.equal(counts(),'1:1:1:1:1:2');
+  assertRetainedRecords();
   console.log('PASS PG'+version+' isolated cold recovery and pre-pilot application rollback retain learning evidence in separately restored candidate copy');
   console.log(JSON.stringify({postgres:native.actualVersion,result:'PASS',scope:'SYNTHETIC_HTTP_AND_COLD_RECOVERY'}));
 } finally {
