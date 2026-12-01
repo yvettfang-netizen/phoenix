@@ -238,3 +238,31 @@ Read-only blob checks used the live refs `main=6cc96bcbee365baa8ac1e195034933800
 | `website/phoenix-nova-website-v5/lib/site-directory.ts` | `8b7a6cdb012cde425118bbca500f456a925bc90a` | `aec9df804f0e84c8e45f024135127c316c53701e` | `aec9df804f0e84c8e45f024135127c316c53701e` |
 
 This establishes an exact integration input, not a merge recommendation. #122's review base remains the older #74 tree `aabf55a200c53d36b4928eef3f933c0f2273849d`; an A+B combined candidate must explicitly resolve these path versions, preserve the selected current brand/site-directory behavior, and rerun the impacted regression on the final combined tree. No code path was changed by this audit.
+
+
+## V1.1 four-week GitHub Actions elapsed-time baseline — 2026-12-01
+
+### Measurement window and coverage
+
+- UTC window: `2026-11-03T02:21:21Z` through `2026-12-01T02:21:21Z` (28 days).
+- GitHub's broad Actions query returned `total_count=2500`, while pages after the first 10 were empty. To avoid that result cap, the window was divided into 31 non-overlapping daily/six-hour ranges; 2026-11-28 was split into four six-hour ranges.
+- All range-reported pages were fetched. The intervals returned 5,237 records and 5,237 unique workflow-run IDs (0 duplicate IDs); every interval's fetched count matched its reported count.
+- All 5,237 runs were completed at collection time: 3,774 success, 330 failure, 1,133 cancelled. Events: 5,236 pull_request and 1 workflow_dispatch. Twenty-seven records reported `run_attempt=2`; this inventory records the returned attempt snapshot and does not separately reconstruct earlier attempt durations.
+
+### Run-level elapsed time
+
+The measure below is each completed workflow run's `updated_at - run_started_at`; workflow runs overlap and some contain parallel jobs.
+
+| Window | Runs | Summed workflow wall time |
+| --- | ---: | ---: |
+| 2026-11-03 02:21Z – 2026-11-10 02:21Z | 697 | 160,276 seconds |
+| 2026-11-10 02:21Z – 2026-11-17 02:21Z | 191 | 42,270 seconds |
+| 2026-11-17 02:21Z – 2026-11-24 02:21Z | 1,410 | 227,119 seconds |
+| 2026-11-24 02:21Z – 2026-12-01 02:21Z | 2,939 | 643,110 seconds |
+| **Total** | **5,237** | **1,072,775 seconds / 297.99 summed run-hours** |
+
+Per-run elapsed median: 143 seconds; p90: 460 seconds; mean: 204.8 seconds. This is a repository-wide Actions control-plane observation, not job-seconds, billable runner minutes, end-to-end human wait, local build duration, or a Tencent Cloud runtime measure. Parallel workflow overlap means summed run-hours are not wall-clock elapsed for a single release.
+
+### Remaining cost evidence
+
+Actual production/staging service count, CPU/RAM/disk, DB connections/storage/resource use, Tencent charges and billing period, weekly manual-maintenance hours, and comparable before/after savings remain `UNVERIFIED`. GitHub Actions data does not close these gaps.
