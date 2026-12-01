@@ -191,3 +191,30 @@ No main merge, formal migration install, deployment, service shutdown, database 
 ### Boundaries
 
 No business code, PR merge, release, production/configuration/DNS change, formal migration install, service shutdown, database deletion, remote source-branch deletion or local working-tree change occurred in this audit. #126 remains the only slimdown evidence PR.
+
+
+## V1.1 verified refresh — 2026-12-01 Asia/Shanghai
+
+This refresh was checked against live GitHub, the existing Jimson handoff, and local archives. It supersedes older count/head snapshots above only where they differ.
+
+### Evidence refreshed
+
+- The supplied Pro archive exists at the authorized path. SHA-256: `8C669CBFD79827524FF7FBA2DCE61AD3FF085DB88DA5E56F2526CDD922C83DA6`. It contains 35 safe entries: 15 master files and 20 evidence files. All 35 were read; all 18 JSON files parsed, and the embedded manifest matches all 34 other entries (0 mismatch / missing / extra).
+- Live `main` is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; the current Open PR search returns 41.
+- #74 is Open/Draft at `db779da55fbd236c3c93eda6523427616b893c13`; exact-head Actions: 13 workflows / 30 jobs successful.
+- #122 is Open/Draft at `20caaaf93dacd72d37d8e3e98312a978ba6df17d`; exact-head Actions: 14 workflows / 32 jobs successful. Its base is the older #74 SHA `aabf55a200c53d36b4928eef3f933c0f2273849d`; individual green CI does not prove a current-main combined release tree.
+- #127 is Open/Draft at `f9831bde7b1224a09c5aafbbcc2072d90d94b06d`; exact-head Actions remain 7 workflows / 20 jobs successful, but runtime compatibility is still `VERIFY_ON_V7`. #105 remains Open/Draft and unchanged at `cf7fab9ab65d30124a632a275f7cf15b42faf8ca`, based on its legacy isolated BFF base `c226d783370517853b89f9821b49e88994f0bba2`.
+- Before this receipt update, #126 was at `b9cf74e960785f734469f774d6b13f2f924f6bf3`; exact-head Actions run `46556706411` completed 8/8 jobs successfully.
+- Historical review confirms 15/17 authorized candidates closed unmerged; #76 and #84 remain Open/Draft for Founder visual/archive decisions. #117/#118 were not reprocessed; all source refs remain. No additional candidate was closed in this refresh.
+
+### A+B release preparation and blockers
+
+- Keep the independent launch scope to Education consultation intake, Dispatcher assignment, Adviser contact and first follow-up. C contracts/payment/Service Project, D teaching and E native-agent execution remain separately gated.
+- #74 and #122 are separate candidate trees, not a combined current-main release candidate. Shared consultation/worker/test paths differ, and five website paths also differ from live main. Preserve the exact candidate sources and run the missing combined-tree regression before any merge or release decision.
+- Commercial Release Master Gate remains `HOLD / NOT READY FOR GO`: G01 source/artifact binding `BLOCKED`; G02–G05 `UNVERIFIED`; G06 product rehearsal `PENDING_PRODUCT`; G07 requires a concrete Founder decision for the exact release.
+- The existing 2026-12-01 Jimson handoff discussion contains one sanitized request comment (2026-12-01 01:19 UTC) and no reply. The locally available `Phoenix-V7-FounderPC-V1.0.zip` is a 2026-09-12 evidence-collection kit with explicitly unverified/historical path templates, not a current V7 runtime manifest; do not use it to clear `VERIFY_ON_V7`.
+- Current V7 runtime manifest and every requested operating-cost measure remain `UNVERIFIED`: live service count; CPU/RAM/disk; DB connections/resource use; Tencent bill and billing period; build/CI elapsed time; weekly manual-maintenance hours. CI job-seconds are not cloud-runtime cost evidence.
+
+### Execution boundary
+
+This refresh changed only this receipt on the existing Draft #126 branch. No business code, PR state, merge, production release/configuration/DNS, formal migration, service shutdown, database deletion, or remote source-branch deletion occurred. The local dirty/behind checkout was left untouched.
