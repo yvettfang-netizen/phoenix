@@ -100,3 +100,31 @@ Current main is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; current OPEN PR coun
 3. 旧MVP、FamilyHub、ASKWISE原型和驾驶舱先交付消费者/外链/数据保留证据；在此之前不得停服、删除D1或更改路由。
 
 本轮未向 Jimson 发送消息；以上为现有交接文档中的待办，不是已取得的现场回执。
+
+## V1.1 execution snapshot — 2026-12-01 Asia/Shanghai
+
+**Authorization:** System Slimdown Execution V1.1. This addendum supersedes the V1.0 live counts below where they conflict; historical source snapshots remain preserved.
+
+### Current GitHub state
+
+- Live `main`: `6cc96bcbee365baa8ac1e1950349338003cb8b86` (#125 merge). The combined commit-status endpoint returned no status records; this is not a CI PASS.
+- The repository's complete Open PR list is **56**. #125 is externally merged; the earlier 11 close-only candidates remain closed unmerged with source refs preserved. #117 and #118 were already closed and were not reprocessed in this turn.
+- #74 is Open/Draft at `db779da55fbd236c3c93eda6523427616b893c13`, exact-head 13 workflows / 30 jobs successful. The PR API still reports base snapshot `1fe08a212f633c2419fced0861d2d5c4bf26e1fd`, while the live `main` ref is `6cc96bc...`; recompare against current `main` before any future merge/release review.
+- #122 is Open/Draft at `20caaaf93dacd72d37d8e3e98312a978ba6df17d`, exact-head 14 workflows / 32 jobs successful. Its PR base snapshot is `aabf55a200c53d36b4928eef3f933c0f2273849d`, while the live #74 branch head is `db779da...`; keep source-tree binding in the release manifest.
+- #114 remains Open/Draft at `43ecf9d873727e8a6e2bc898647cc2c25621141b`, 11 workflows / 26 jobs successful; it remains a distinct public/legal-content candidate.
+- #127 remains Open/Draft at `f9831bde7b1224a09c5aafbbcc2072d90d94b06d`, 7 workflows / 20 jobs successful; its state is still `VERIFY_ON_V7`. #105 remains open and unchanged. These are candidate/CI facts only.
+- Existing #126 head before this V1.1 documentation update was `d07792079e4465742f0d7a913e6da03e204a8589`; its prior exact-head CI run `46524215734` was successful (8/8 jobs). The new documentation commit requires its own exact-head check readback.
+
+### A+B commercial release preparation
+
+- The local Commercial Release Gate archive SHA-256 is `848B16A2E838EC9CDD77D641EF7F600E7DF7B6C54AA7B0877C1FC5B5AF1B7C77`. Its ZIP has 15 entries; all 14 non-manifest files match the embedded size/SHA-256 manifest. The reviewed pack contains five master documents, nine evidence files and the manifest.
+- The gate continues to recommend A+B first: the correct existing Sites V32 source (`3befb040…`) and Tencent artifact/rollback references (`ec657e0a…` / `62097c9d…`) must remain separately bound; the current Tencent host/runtime was not directly verified. #74 is the CRM/intake and staff-workbench candidate; #122 remains a separate Family OS candidate and its private-runtime checks do not inherit from old SHAs.
+- Gate state is unchanged: G01 `BLOCKED`; G02–G05 `UNVERIFIED`; G06 `PENDING_PRODUCT`; G07 `FOUNDER DECISION REQUIRED`. A+B is `HOLD / NOT READY FOR GO`. Option B is strategic approval, not a concrete production release decision.
+- A+B preparation does not depend on closing every historical PR. Real employee SSO/principal/organization mapping, installed DB objects/ACL/RLS, privacy execution, backup/restore, named-operator rehearsal and the exact artifact/environment binding remain outstanding. Contracts, orders, payment and Service Project stay a separate C gate until its own acceptance.
+- A sanitized request for the V7 manifest and runtime-cost evidence was posted as a comment on the existing Jimson handoff page: [2026-12-01 Jimson handoff](https://app.notion.com/p/428c31ee15bb810c92c2ea371b52366c). The request asks for actual runtime SHAs/digests, service inventory, DB/runtime/identity facts and the requested cost measures; no secrets or customer data were requested. No V7 manifest or real-cost receipt has been received in this snapshot.
+
+### Historical review and execution boundary
+
+- Read-only review of the remaining historical candidates found no new item meeting the full close-only criteria. No PR state was changed in this V1.1 turn; security candidates and unique commercial/product evidence remain open.
+- No business-code changes, merge, release, production/configuration/DNS change, formal migration installation, physical service retirement or source-branch deletion was performed. Local checkout changes were left untouched.
+

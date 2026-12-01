@@ -80,3 +80,27 @@
 - 队列：67 → 56（11个关闭未合并、1个外部合并、1个新建的#127候选）；PR数量变化不等于主干代码删除。
 - 主干删除：本执行0个代码文件、0个重复副本、0个依赖声明；运行时/入口停用0。
 - CI运行数可按SHA验证，但没有同范围前后总job-sec、排队时长和账单；节省仍为 `UNVERIFIED`。
+
+## V1.1 measured CI snapshot — 2026-12-01 Asia/Shanghai
+
+This is a live candidate-CI measurement, not a production load or billing report. For each exact-head run set below, every returned job SHA matched the stated commit and all jobs completed successfully. Job seconds are the sum of each job's `completed_at - started_at`; elapsed span is first job start to last job completion across the run set. Parallelism means the two measures are not interchangeable.
+
+| Candidate | Exact HEAD | Workflows / jobs | Job runtime | Elapsed span | Result |
+| --- | --- | ---: | ---: | ---: | --- |
+| #74 Education & CRM | `db779da55fbd236c3c93eda6523427616b893c13` | 13 / 30 | 4,111 job-sec (68.52 job-min) | 534 sec (8.90 min) | 30/30 success |
+| #122 Family OS | `20caaaf93dacd72d37d8e3e98312a978ba6df17d` | 14 / 32 | 4,759 job-sec (79.32 job-min) | 697 sec (11.62 min) | 32/32 success |
+| #114 public/legal pages | `43ecf9d873727e8a6e2bc898647cc2c25621141b` | 11 / 26 | 3,792 job-sec (63.20 job-min) | 487 sec (8.12 min) | 26/26 success |
+| #127 isolated security candidate | `f9831bde7b1224a09c5aafbbcc2072d90d94b06d` | 7 / 20 | 1,961 job-sec (32.68 job-min) | 462 sec (7.70 min) | 20/20 success |
+
+Sources: [#74 checks](https://github.com/yvettfang-netizen/phoenix/pull/74/checks), [#122 checks](https://github.com/yvettfang-netizen/phoenix/pull/122/checks), [#114 checks](https://github.com/yvettfang-netizen/phoenix/pull/114/checks), [#127 checks](https://github.com/yvettfang-netizen/phoenix/pull/127/checks). Prior Pro snapshot recorded #74 at 4,027 job-sec / 645-sec span and #122 at 4,569 job-sec / 498-sec span. These are different run sets and runner/cache conditions are not controlled; the refreshed measurements do not establish CI savings. They are not a monthly CI total or a monetary cost.
+
+| Requested runtime measure | V1.1 result |
+| --- | --- |
+| Actual production/pre-production service count | UNVERIFIED |
+| CPU, memory/RSS, disk and DB connections/resources | UNVERIFIED |
+| Tencent Cloud charges by resource and billing period | UNVERIFIED |
+| Weekly human maintenance hours | UNVERIFIED |
+| Build/CI time | Partially measured above; monthly total, queue time, retries and billed minutes UNVERIFIED |
+
+The existing Notion handoff now has a sanitized request for Jimson's V7 manifest and cost receipt: [2026-12-01 Jimson handoff](https://app.notion.com/p/428c31ee15bb810c92c2ea371b52366c). Until a timestamped real-environment reply arrives, the V7/runtime/cost values above remain unverified; CI is not an environment acceptance substitute.
+
