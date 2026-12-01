@@ -58,3 +58,16 @@ Founder authorized conditional close-only retirement for the 17 PRs listed in th
 - No Nova Hall unified acceptance ledger was found in the connected Notion workspace or repository. #94/#95 therefore remain open; their pending product gates were not marked transferred.
 - Main remains `6cc96bcbee365baa8ac1e1950349338003cb8b86`. Phoenix open PR count after the three closes: 53. #126 remains open Draft. #117/#118/#125 were already closed/merged and were not reprocessed.
 - #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance remain absent. #74/#122 and the high-end study cash path were not changed.
+
+
+## Retirement blocker resolution — 2026-12-01 Asia/Shanghai
+
+This addendum supersedes the earlier conditional-retirement execution note where it listed the following candidates as still open.
+
+- Closed unmerged under Founder Conditional Retirement Authorization V1.0: #2, #5, #11, #39, #42, #80, #81, #83, #85, #87, #94, #95. Every original source branch was read back after closure at its recorded source SHA; no remote branch was deleted.
+- #94/#95 outstanding product, permission, licensing, classroom, migration, restore and release gates are assigned in [NOVA_HALL_ACCEPTANCE_REGISTER.md](NOVA_HALL_ACCEPTANCE_REGISTER.md). Their status remains BLOCKED/HOLD; PR closure is not acceptance.
+- #39 SHA attribution is corrected: current PR HEAD `03f554d796368088a6926daf62e8333b5a0e7e39`; its cited 8/8 CI run `41599519282` was for historical HEAD `04084adc589b2f38cb300906e1de39152b9331f9`. C1–C4 remain BLOCKED with named owners in the existing #126 execution queue. Current migration baseline is 0001–0037.
+- #81 code review found no SQLite store in current ASKWISE mainline; standalone Education `DATABASE_URL` is rejected by current runtime. Three inspected legacy app directories had no `askwise.db`. Full remote/cloud inventory and legacy Education PostgreSQL/API physical retirement remain separate, incomplete Jimson work; no second business DB was restored.
+- #76 and #84 remain Open/Draft pending Founder visual-archive decision. Source and #83 screenshot links are in [FOUNDER_VISUAL_DECISION_CHECKLIST.md](FOUNDER_VISUAL_DECISION_CHECKLIST.md). #76/#84 did not include their own browser screenshots; #83 screenshots are not misattributed to them.
+- #89/#91/#93 remain closed from the prior execution. #117/#118/#125 were not reprocessed. Phoenix Open PR count is 41; Meta remains 5. #126 remains Open/Draft. Main remains `6cc96bcbee365baa8ac1e1950349338003cb8b86`. #127 remains `VERIFY_ON_V7`.
+- No merge to main, migration installation, production deployment, service shutdown, database deletion or remote branch deletion occurred. #74/#122, actual employee login and commercial launch remain independent priorities.
