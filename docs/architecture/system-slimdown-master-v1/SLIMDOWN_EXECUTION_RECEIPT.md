@@ -266,3 +266,12 @@ Per-run elapsed median: 143 seconds; p90: 460 seconds; mean: 204.8 seconds. This
 ### Remaining cost evidence
 
 Actual production/staging service count, CPU/RAM/disk, DB connections/storage/resource use, Tencent charges and billing period, weekly manual-maintenance hours, and comparable before/after savings remain `UNVERIFIED`. GitHub Actions data does not close these gaps.
+
+
+## V1.1 live historical-candidate recheck — 2026-12-01
+
+- Using the existing #126 `PR_RETIREMENT_REGISTER.csv` (73 rows; 20 Phoenix entries currently `OPEN/OPEN_DRAFT`) and live GitHub PR metadata, the remaining open Phoenix Draft candidates were rechecked. Current repository open PR count remains 41.
+- No additional candidate meets both (a) complete current-source absorption with retained evidence/recovery and no unique product/security/document gate, and (b) explicit close authorization.
+- The 15/17 previously authorized candidates remain closed unmerged. #76 and #84 are the only two still open from that set; the Founder receipt leaves both pending a visual/archive decision, so no close action is taken.
+- Reviewed open candidates retain distinct items or gates, including #41 review/scan governance, #60/#63/#66 Family OS/private-workbench deltas, #8/#92/#105 security or identity/Consent work, #102/#116 consultation and staff authorization, #114 legal/policy effective-date and execution, #119 lineage, and #121 pricing/capacity checks. Current PR-specific heads and blockers are preserved in the existing retirement register.
+- #117/#118 were not reprocessed. All source branches and recovery refs remain; no PR state, branch, migration, production resource or local worktree was changed by this review.
