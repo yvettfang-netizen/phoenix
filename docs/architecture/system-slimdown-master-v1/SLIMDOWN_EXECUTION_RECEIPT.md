@@ -128,3 +128,15 @@ Current main is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; current OPEN PR coun
 - Read-only review of the remaining historical candidates found no new item meeting the full close-only criteria. No PR state was changed in this V1.1 turn; security candidates and unique commercial/product evidence remain open.
 - No business-code changes, merge, release, production/configuration/DNS change, formal migration installation, physical service retirement or source-branch deletion was performed. Local checkout changes were left untouched.
 
+
+
+## Founder Conditional Retirement Authorization V1.0 — execution receipt
+
+**Snapshot:** 2026-12-01 Asia/Shanghai. Founder authorized conditional close-only action for the specified 17 historical PRs. The existing retirement register is the record of each source/target SHA, disposition, evidence and blocker.
+
+- **Actually closed, not merged:** #89, #91, #93. Current main/#125 is `6cc96bcbee365baa8ac1e1950349338003cb8b86`. The unified Package A S1/A0 and A1 grant behavior is represented there; original branches and source SHAs remain available. No migration was installed.
+- **Still open from authorized scope:** #2, #5, #11, #39, #42, #80, #81, #83, #85, #87, #76, #84, #94, #95. The register records the per-PR blocking condition. This includes the unverified old SQLite/mock writer dependency (#81), unique/unresolved Academic Studio policy/security design (#83), stale source-reference/evidence repair (#39), unverified visual artifacts (#76/#84), and untransferred delivery/assessment gates (#94/#95).
+- Searches of GitHub and connected Notion found no Nova Hall unified acceptance ledger. The #94/#95 gates were therefore not represented as transferred; they remain open.
+- Phoenix open PR count is **53** (current verified count after closing three from 56). Phoenix Meta remains **5**. #126 remains Open/Draft and is the existing documentation/evidence PR. No new governance PR was created.
+- #117/#118 were already closed and #125 already merged; none was reprocessed. #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance remain pending.
+- No main merge, remote branch deletion, migration install, production deployment, service shutdown, database deletion, or production release occurred. #74/#122 and the high-end study cash path were untouched.
