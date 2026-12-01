@@ -160,3 +160,34 @@ Current main is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; current OPEN PR coun
 - Current Phoenix Open PR count: **41**; Phoenix Meta: **5**. #126 remains Open/Draft. #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance are still pending.
 
 No main merge, formal migration install, deployment, service shutdown, database deletion, or remote branch deletion occurred. #74/#122, employee actual login and commercial launch were not changed. No test was run in this documentation/retirement turn.
+
+## V1.1 live audit — commercial A+B and runtime security — 2026-12-01 Asia/Shanghai
+
+### Current anchors and evidence level
+
+- `main` is still `6cc96bcbee365baa8ac1e1950349338003cb8b86`; comparing the live `main` ref with that SHA returned `identical`. The full Open PR search after the conditional close-only work returned **41**. Fifteen of the 17 authorized historical candidates are CLOSED / NOT MERGED (#2/#5/#11/#39/#42/#80/#81/#83/#85/#87/#89/#91/#93/#94/#95); #76 and #84 remain OPEN / Draft. Source branches/SHAs are retained. No PR state was changed by this V1.1 refresh.
+- #126 remains the existing OPEN / Draft evidence PR. Before this receipt update its current head was `514af09dcb6c0784c2648367373705b509297579`; its exact-head CI was in progress. The new documentation commit must complete its own exact-head checks before any PASS is recorded.
+
+### Goal 02 — independent A+B release preparation
+
+- #74: Open / Draft, live head `db779da55fbd236c3c93eda6523427616b893c13`, 13 workflows / 30 jobs successful. It diverges from current main (86 commits ahead / 5 behind, merge base `1fe08a212f633c2419fced0861d2d5c4bf26e1fd`).
+- #122: Open / Draft, live head `20caaaf93dacd72d37d8e3e98312a978ba6df17d`, 14 workflows / 32 jobs successful. It is based on the older Education branch SHA `aabf55a200c53d36b4928eef3f933c0f2273849d`; compared with current #74 it is 127 commits ahead / 2 behind.
+- #74 and #122 share six changed paths: the consultation workflow, `staff-workbench.mjs`, `verify-local.mjs`, `verify-staff-views.mjs`, website `rendered-html.test.mjs`, and website `worker/index.ts`. The two candidates differ in the consultation validator, Family worker scheduling and Family OS regression assertions. Five more website paths overlap with current main at different blobs: the education route, education landing component, site-directory component, site-directory library and rendered-HTML tests. Candidates retain the free-assessment feature flag and older Phoenix Academy / Qiming Hall copy; main has newer Nova Hall / Family OS V3 content.
+- Result: individual green CI does not cover the selected combined tree against current main. Keep #74 as the independent CRM/intake baseline and #122 as the separate Family OS candidate; freeze each source manifest and run the missing combined-current-head regression before any merge or release review. Do not blindly copy the five website files.
+- COMMERCIAL RELEASE MASTER GATE remains **HOLD / NOT READY FOR GO**: G01 source/artifact binding BLOCKED; G02–G05 UNVERIFIED; G06 product rehearsal pending; G07 requires a specific Founder release decision. Real employee IdP/session and organization mapping, case-bound consultation → assignment → adviser follow-up/revocation/audit, installed DB ACL/RLS, privacy execution, restore, named-operator rehearsal and exact artifact/environment binding remain unverified. Contract/order/payment and Service Project commercial activation remain separately gated; no actual login or cash path was enabled.
+
+### Goal 01 — #127 / #105 carryover review
+
+- #127 is Open / Draft at `f9831bde7b1224a09c5aafbbcc2072d90d94b06d`, based on current main. Exact CI: 7 workflows / 20 jobs successful. Isolated PG16/17 checks passed for request nonce allow/deny, default-off guard, cancellation/deadline, late lease discard and binder non-redemption.
+- Independent source review found only **partial code carryover** from #105: #127 reuses the safe pool and request-nonce SQL, but it does not carry #105's HTTPS/JWT BFF adapter or change the current Academy route/provider wiring. Its tests use disposable databases, synthetic data and stub transport. No V7 connection, live BFF acceptance or independent human security signature was found. Keep #127 `VERIFY_ON_V7` and keep #105 Open / Draft at `cf7fab9ab65d30124a632a275f7cf15b42faf8ca`; #105's live BFF capability is not proven superseded.
+- Main and merged #125 head `043bfbf88b31a04079ccf23f778c732beeee085e` have identical blobs for the Package A candidate `001_identity_context.sql` and its `package-a-authorization.mjs` / `package-a-smoke.mjs` tests. #125 had 15/15 workflows successful. #92 remains a different Open / Draft candidate; its matching SQL and authorization-test blobs differ from current main/#125. Candidate source and isolated CI do not establish shared DB installation or production authorization.
+
+### Goals 03–04 — remaining history and cost evidence
+
+- #117/#118 were already closed and #125 already merged; they were not reprocessed. The 12 latest close-only decisions have their individual evidence and recovery refs in the existing #126 register/index. These closures do not report deletion savings or physical service retirement.
+- No current V7 runtime manifest or sanitized operating-cost receipt was independently verified. The latest readable Jimson task page still said “待接单 / 待回执”; the Notion comments endpoint returned `upgrade_required`, so later replies cannot be checked through this connector. The local `V7.workspaces.json` remains an older template explicitly marked UNVERIFIED.
+- Actual runtime service count; CPU, memory and disk; DB connections/resource use; Tencent Cloud bill and billing period; and weekly manual-maintenance hours all remain **UNVERIFIED**. GitHub Actions job-seconds are CI measurements only and do not establish operating-cost savings.
+
+### Boundaries
+
+No business code, PR merge, release, production/configuration/DNS change, formal migration install, service shutdown, database deletion, remote source-branch deletion or local working-tree change occurred in this audit. #126 remains the only slimdown evidence PR.
