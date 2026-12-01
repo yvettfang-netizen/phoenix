@@ -47,3 +47,14 @@ Founder 已正式批准 Option B 与 Pro 提出的全部战略建议。本登记
 ### 决策边界
 
 Founder战略批准已记录；不重复索要。真实UAT、产品验收、生产发布、收费/AI/教学启用仍是分离的具体门禁。本轮不触发这些动作。
+
+
+## Conditional retirement authorization V1.0 execution — 2026-12-01 Asia/Shanghai
+
+Founder authorized conditional close-only retirement for the 17 PRs listed in the Founder decision. This authorization supersedes earlier entries stating that per-PR closure approval was absent, only where each close gate passed. No merge/install/release or remote branch deletion is authorized.
+
+- Closed unmerged: #89, #91, #93. Their Package A S1/A0 and A1 grant capabilities are represented by current main/#125 at `6cc96bcbee365baa8ac1e1950349338003cb8b86`; source SHAs, branches and candidate evidence remain recoverable. No SQL was installed and no PR was merged.
+- Kept open: #2, #5, #11, #39, #42, #80, #81, #83, #85, #87, #76, #84, #94, #95. Reasons are recorded in the current #126 retirement register: evidence/index or exact-SHA repair still needed; unresolved source/deployment dependency; unique policy/safety/design dependency; unverified visual evidence; or product/release gates without an accepted Nova Hall ledger location and accountable owner.
+- No Nova Hall unified acceptance ledger was found in the connected Notion workspace or repository. #94/#95 therefore remain open; their pending product gates were not marked transferred.
+- Main remains `6cc96bcbee365baa8ac1e1950349338003cb8b86`. Phoenix open PR count after the three closes: 53. #126 remains open Draft. #117/#118/#125 were already closed/merged and were not reprocessed.
+- #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance remain absent. #74/#122 and the high-end study cash path were not changed.
