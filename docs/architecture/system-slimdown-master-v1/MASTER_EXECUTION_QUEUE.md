@@ -54,3 +54,19 @@ RETIREMENT_READY表示技术证据具备；Founder 已批准 Option B 与 Pro �
 1. 在 V7 manifest 到手后对照 #127 main-based candidate；保持 `VERIFY_ON_V7`，未完成差异审阅前不合并/安装。
 2. #60 保留为独立 Dashboard 候选；待Health最小字段、本人/受托待办、显示期限和PG/浏览器负向用例完整后再决定同步/收敛。
 3. #114 保持 Draft；生产与Sites发布需另行独立签收。
+
+
+## 2026-12-01｜Historical source and acceptance gate routing
+
+### Canonical P1 C1–C4 — carried from PR #39
+
+Source record: PR #39 current source `03f554d796368088a6926daf62e8333b5a0e7e39`, target main/#125 `6cc96bcbee365baa8ac1e1950349338003cb8b86`. The PR body’s 8/8 CI receipt (run `41599519282`) is for historical source `04084adc589b2f38cb300906e1de39152b9331f9`; it is not exact-head evidence for current #39. No executable 0036 migration is in #39. The historical baseline text that says 0001–0035 must not supersede the current 0001–0037 ledger.
+
+| Gate | Required follow-up | Owner | Status |
+|---|---|---|---|
+| C1 source/version authority | Confirm the exact source catalog/runtime SHA and current authority for the relevant Education, Identity, Health and Wealth entries; store source links and content hashes. | Codex prepares; Jimson confirms deployed-source facts. | BLOCKED — V7/runtime source receipt pending. |
+| C2 need coexistence/corrections/linkage | Confirm canonical need facts, provenance, correction/supersession behavior and linkage to the existing CRM/Service Project. | Codex maps; Sophia confirms teaching/business use; Jimson confirms runtime projection. | BLOCKED — current end-to-end mapping not accepted. |
+| C3 trusted actor evidence | Record the server-trusted actor/session context and approval evidence for the proposed source/need writes; no client-supplied identity or inferred Founder approval. | Jimson supplies environment/auth evidence; Codex validates. | BLOCKED — deployed actor evidence pending. |
+| C4 permissions/retention/CI inventory | Decide field-level purpose, consent, retention, access, audit and required CI inventory; keep sensitive Health data outside ordinary Family Timeline. | Founder approves policy; Jimson supplies runtime/retention facts; Codex maintains tests and evidence. | BLOCKED — Founder/runtime evidence not complete. |
+
+The current tracker is this #126 execution queue; these statuses are not approvals. The old PR #39 is archived/closed under the conditional retirement authorization; C1–C4 remain open as current work with named owners. No migration or production action follows from this routing.
