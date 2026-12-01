@@ -140,3 +140,23 @@ Current main is `6cc96bcbee365baa8ac1e1950349338003cb8b86`; current OPEN PR coun
 - Phoenix open PR count is **53** (current verified count after closing three from 56). Phoenix Meta remains **5**. #126 remains Open/Draft and is the existing documentation/evidence PR. No new governance PR was created.
 - #117/#118 were already closed and #125 already merged; none was reprocessed. #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance remain pending.
 - No main merge, remote branch deletion, migration install, production deployment, service shutdown, database deletion, or production release occurred. #74/#122 and the high-end study cash path were untouched.
+
+
+## RETIREMENT BLOCKER RESOLUTION — execution receipt
+
+**Snapshot:** 2026-12-01 Asia/Shanghai. Founder conditional close-only authorization remains the governing authority.
+
+### Actually closed in this stage
+
+#2, #5, #11, #39, #42, #80, #81, #83, #85, #87, #94 and #95 were closed **without merge**. Together with the previously closed #89/#91/#93, 15 of the 17 authorized candidates are now closed. #76 and #84 remain open pending Founder visual-archive decisions. Latest close states were read back from GitHub; all 12 original branches still point at their exact recorded Source SHA. No branch was deleted.
+
+### Blocker resolutions and remaining gates
+
+- Added [NOVA_HALL_ACCEPTANCE_REGISTER.md](NOVA_HALL_ACCEPTANCE_REGISTER.md) to this existing #126 governance directory. It assigns remaining #94/#95 product, permission, assessment licensing, classroom, migration/restore, UAT and release obligations to Sophia, Jimson, Codex and Founder. Those gates remain BLOCKED/HOLD; moving them did not pass them.
+- Added [HISTORICAL_EVIDENCE_INDEX.md](HISTORICAL_EVIDENCE_INDEX.md), covering original source refs, files/evidence, current owners and recoverability for #2/#5/#11/#39/#42/#80/#81/#83/#85/#87. No historical source branch or migration was rewritten.
+- Corrected #39 evidence attribution: current Source HEAD `03f554d796368088a6926daf62e8333b5a0e7e39`; 8/8 run `41599519282` belongs to earlier SHA `04084adc589b2f38cb300906e1de39152b9331f9`. Current formal migration baseline is 0001–0037. C1–C4 are assigned with owners in the existing execution queue and remain BLOCKED.
+- Current mainline removed the ASKWISE SQLite implementation; current Academic runtime rejects standalone Education `DATABASE_URL`. Three inspected legacy app directories had no `askwise.db`. This does not prove full remote/cloud physical cleanup. A separate Jimson retirement record still lists legacy Education PostgreSQL/API service retirement as blocked. No second DB was restored and no physical resource was deleted.
+- Added [FOUNDER_VISUAL_DECISION_CHECKLIST.md](FOUNDER_VISUAL_DECISION_CHECKLIST.md) with original #76/#84 source links and the 12 synthetic #83 screenshot links. #76/#84 themselves have no attached browser screenshots or visual approvals; both remain Open/Draft until Founder records a visual archive decision.
+- Current Phoenix Open PR count: **41**; Phoenix Meta: **5**. #126 remains Open/Draft. #127 remains Draft / `VERIFY_ON_V7`; V7 manifest and independent safety acceptance are still pending.
+
+No main merge, formal migration install, deployment, service shutdown, database deletion, or remote branch deletion occurred. #74/#122, employee actual login and commercial launch were not changed. No test was run in this documentation/retirement turn.
