@@ -218,3 +218,23 @@ This refresh was checked against live GitHub, the existing Jimson handoff, and l
 ### Execution boundary
 
 This refresh changed only this receipt on the existing Draft #126 branch. No business code, PR state, merge, production release/configuration/DNS, formal migration, service shutdown, database deletion, or remote source-branch deletion occurred. The local dirty/behind checkout was left untouched.
+
+
+## A+B exact source-tree blob audit — 2026-12-01
+
+Read-only blob checks used the live refs `main=6cc96bcbee365baa8ac1e1950349338003cb8b86`, `#74=db779da55fbd236c3c93eda6523427616b893c13`, and `#122=20caaaf93dacd72d37d8e3e98312a978ba6df17d`. The four shared consultation files below are absent from current main (GitHub Contents API 404). The other six website paths exist in all three trees but have different blobs as shown.
+
+| Path | main | #74 | #122 |
+| --- | --- | --- | --- |
+| `.github/workflows/website-consultation-candidate.yml` | absent | `5e394fde2513d9eb836bd4ce331c7e4ee8bc3f28` | `37835de4807cba4051313e319f815043be931e2e` |
+| `database/canonical/forward-candidates/website-consultation/staff-workbench.mjs` | absent | `8345e403d409515d48d7e02ec2f9661ea8c3b397` | `8345e403d409515d48d7e02ec2f9661ea8c3b397` |
+| `database/canonical/forward-candidates/website-consultation/verify-local.mjs` | absent | `d21f1d1b2e7f916c4b6083cb1a94bf98eb52a4fd` | `6ca76ef10d9d63d87186db7ddb5885b876bbb6fb` |
+| `database/canonical/forward-candidates/website-consultation/verify-staff-views.mjs` | absent | `7dee296a366d7c8e14371ae1a771371f8650c5d0` | `7dee296a366d7c8e14371ae1a771371f8650c5d0` |
+| `website/phoenix-nova-website-v5/tests/rendered-html.test.mjs` | `c81f41a4ae1dbda307b7673469fa104eb4dc9a2f` | `2d7c53a161026cfd2a753e3427ce299f16d33c6e` | `eb8de892f7dd4e399373f169209b9aeb7ec602f7` |
+| `website/phoenix-nova-website-v5/worker/index.ts` | `eb8d1bc57655af02679f8b9c8561c4a0b83391fa` | `c6dd38a1cf540ba81489d35955d82470838b02db` | `b4fa373dd00f29140a1171d2cbaee645638c55b0` |
+| `website/phoenix-nova-website-v5/app/[locale]/education/page.tsx` | `669f9e27c20d9fc0e8af1aa6612d13e55553e6b1` | `75b85cc9bb6efa6d155f55b9d6ea4ed17b841be5` | `75b85cc9bb6efa6d155f55b9d6ea4ed17b841be5` |
+| `website/phoenix-nova-website-v5/components/education-landing.tsx` | `13d1d640ac504f68fafc94b8e7438b829ff94cf1` | `bb7aef2345273047efee9c38496e49bd1f0f1d4d` | `bb7aef2345273047efee9c38496e49bd1f0f1d4d` |
+| `website/phoenix-nova-website-v5/components/site-directory.tsx` | `48ca22b38cafb6b393997175b6e04a15f85b1e5c` | `2c1f0ac28f9514aed7f92e1966d836eb3979669b` | `2c1f0ac28f9514aed7f92e1966d836eb3979669b` |
+| `website/phoenix-nova-website-v5/lib/site-directory.ts` | `8b7a6cdb012cde425118bbca500f456a925bc90a` | `aec9df804f0e84c8e45f024135127c316c53701e` | `aec9df804f0e84c8e45f024135127c316c53701e` |
+
+This establishes an exact integration input, not a merge recommendation. #122's review base remains the older #74 tree `aabf55a200c53d36b4928eef3f933c0f2273849d`; an A+B combined candidate must explicitly resolve these path versions, preserve the selected current brand/site-directory behavior, and rerun the impacted regression on the final combined tree. No code path was changed by this audit.
