@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFailureReceipt, checkRunIdentityProblem, completeDerivedTestedShas, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
-import { workflowSourceModes } from './ci-v2-gate.mjs';
+import { buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
+import { checks, evaluateGate, workflowSourceModes } from './ci-v2-gate.mjs';
+import { routeChanges } from './ci-v2-router.mjs';
 
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
@@ -124,4 +125,76 @@ test('Website wrapper evidence binds only to its same-run annotated router check
   assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, { 1: mergeSha }), { 1: mergeSha, 2: mergeSha });
   assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, {}), {});
   assert.deepEqual(completeDerivedTestedShas('identity-page-validation.yml', jobs, { 1: headSha }), { 1: headSha });
+});
+
+function reusableFixture() {
+  const run = { id: 700, run_attempt: 1, head_sha: headSha };
+  const plan = routeChanges([{ status: 'A', paths: ['unknown-service/runtime.json'] }], {
+    source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
+    source_mode: 'merge', run_id: String(run.id), run_attempt: '1'
+  });
+  const annotations = new Map();
+  const jobs = checks.map((check, index) => {
+    const [workflow, name] = check.id.split('::');
+    const called = workflow !== 'canonical-0035-premerge.yml';
+    const job = { id: 1000 + index, name: called ? `CI V2 fallback call: ${workflow} / ${name}` : name,
+      run_id: run.id, run_attempt: 1, status: 'completed', conclusion: 'success' };
+    const summary = workflow === 'website-pr-checks.yml' && name === 'Website routed checks';
+    annotations.set(job.id, summary ? [] : [
+      { title: 'CI V2 tested source', message: workflowSourceModes[workflow] === 'head' ? headSha : mergeSha },
+      ...(called ? [{ title: 'CI V2 fallback consumer', message: `.github/workflows/${workflow}` }] : [])
+    ]);
+    return job;
+  });
+  const readers = {
+    listJobs: async () => jobs,
+    listAnnotations: async ({ job }) => annotations.get(job.id) ?? [],
+    getCheckRun: async ({ job }) => ({ id: job.id, name: job.name, app: { id: 15368 }, head_sha: headSha, status: job.status, conclusion: job.conclusion })
+  };
+  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only',
+    runsByWorkflow: new Map([['canonical-0035-premerge.yml', run]]), plan, sharedBackendEnabled: true,
+    currentRunId: run.id, readers });
+  const evaluate = result => evaluateGate(plan, result.evidence, { tested_sha: mergeSha, run_id: String(run.id), run_attempt: '1',
+    workflow_expectations: result.workflowExpectations, collector_problems: result.integrityProblems });
+  return { jobs, annotations, collect, evaluate };
+}
+
+test('unknown-path fallback can prove every check from one Canonical run including Website without any independent runs', async () => {
+  const f = reusableFixture();
+  const result = await f.collect();
+  assert.deepEqual(result.integrityProblems, []);
+  assert.equal(result.evidence.length, checks.length);
+  assert.equal(result.evidence.find(item => item.check === 'website-pr-checks.yml::Website routed checks').tested_sha, mergeSha);
+  const gate = f.evaluate(result);
+  assert.equal(gate.status, 'CI_PASS');
+  assert.equal(gate.counts.PASSED, checks.length);
+});
+
+test('missing Website fallback cannot be replaced by a successful caller or another business workflow', async () => {
+  const f = reusableFixture();
+  for (let i = f.jobs.length - 1; i >= 0; i--) if (f.jobs[i].name.includes('website-pr-checks.yml')) f.jobs.splice(i, 1);
+  const gate = f.evaluate(await f.collect());
+  assert.equal(gate.status, 'CI_BLOCKED');
+  assert.equal(gate.counts.MISSING_EVIDENCE, 5);
+});
+
+test('called Website summary cannot invent provenance when its router annotation is missing or wrong', async () => {
+  for (const sha of [null, headSha]) {
+    const f = reusableFixture();
+    const route = f.jobs.find(job => job.name.endsWith(' / Route Website checks'));
+    f.annotations.set(route.id, sha ? [{ title: 'CI V2 tested source', message: sha }] : []);
+    const result = await f.collect();
+    assert.ok(result.integrityProblems.some(problem => problem.includes('source')));
+    assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
+  }
+});
+
+test('called workflow annotation cannot relabel another workflow with the same job name', async () => {
+  const f = reusableFixture();
+  const job = f.jobs.find(item => item.name === 'CI V2 fallback call: academic-studio-b0.yml / candidate-isolated-pg (16)');
+  f.annotations.set(job.id, [{ title: 'CI V2 tested source', message: headSha },
+    { title: 'CI V2 fallback consumer', message: '.github/workflows/academic-studio-c0.yml' }]);
+  const result = await f.collect();
+  assert.ok(result.integrityProblems.some(problem => problem.startsWith('fallback-workflow-identity-mismatch:')));
+  assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
 });

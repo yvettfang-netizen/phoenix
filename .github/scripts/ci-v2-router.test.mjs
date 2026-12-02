@@ -65,6 +65,24 @@ test('allowlisted documentation retains the fast gate and all legacy required ch
   assert.equal(plan.may_skip_existing_checks, false);
 });
 
+test('Academy direct entry covers localized pages, teaching UI, templates and learning contracts', () => {
+  const source = readFileSync(path.join(workflowDirectory, 'academy-online-teaching-pilot.yml'), 'utf8');
+  const entries = [...source.matchAll(/^      - ['"]([^'"\n]+)['"]$/gm)].map(match => match[1]);
+  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matches = (pattern, file) => new RegExp(`^${pattern.split('**').map(part => part.split('*').map(escape).join('[^/]*')).join('.*')}$`).test(file);
+  for (const relative of [
+    'app/[locale]/academy/[workspace]/page.tsx', 'app/api/learning/catalog/route.ts', 'app/api/family-learning/route.ts',
+    'components/academy-online-workspace.tsx', 'components/academy-online-workspace.module.css',
+    'components/academy-assignment-workspace.tsx', 'components/family-learning-p1.tsx', 'components/learning-course-catalog.tsx',
+    'lib/academy-lesson-templates.ts', 'lib/canonical-learning-catalog.ts', 'lib/family-learning.ts',
+    'tests/family-learning-browser.mjs', 'tests/family-learning-p1.test.mjs', 'tests/canonical-learning-catalog.test.mjs', 'worker/index.ts'
+  ]) {
+    const file = `${v5}${relative}`;
+    assert.ok(entries.some(pattern => matches(pattern, file)), `Academy must start for ${file}, not only after an unrelated SQL change`);
+    assert.ok(route(file).modules.includes('nova_hall'), `the aggregate policy must retain Nova Hall for ${file}`);
+  }
+});
+
 test('V5 homepage does not select independent East or Digital World sites', () => {
   const plan = route(`${v5}app/[locale]/page.tsx`);
   assert.deepEqual(plan.website_matrix.site, [v5.slice(0, -1)]);
@@ -156,9 +174,14 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
     assert.equal(plan.requires_workflow_fallback, false, 'existing path filters already start every applicable workflow');
   }
   assert.equal(routeChanges([], { errors: ['event-file-unreadable'] }).requires_workflow_fallback, true);
+  const mixed = routeChanges([{ status: 'M', paths: ['.github/ci/modules.json'] }, { status: 'A', paths: ['unknown-runtime.json'] }]);
+  assert.equal(mixed.classification.kind, 'FULL_FALLBACK');
+  assert.equal(mixed.requires_workflow_fallback, false, 'a shared trigger already starts every retained workflow even with an unknown path');
 });
 
 test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
+  const inventory = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml') && file !== 'canonical-0035-premerge.yml').sort();
+  assert.deepEqual([...fullFallbackWorkflows].sort(), inventory, 'every retained business workflow, including Website, needs a same-run fallback');
   const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8');
   const provenance = readFileSync(path.resolve(workflowDirectory, '../actions/ci-v2-provenance/action.yml'), 'utf8');
   assert.match(canonical, /requires_workflow_fallback: \$\{\{ steps\.route\.outputs\.requires_workflow_fallback \}\}/);

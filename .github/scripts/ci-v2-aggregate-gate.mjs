@@ -278,7 +278,9 @@ function fallbackWorkflowFromJobName(name) {
   return null;
 }
 
-async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled }) {
+export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled,
+  currentRunId = process.env.GITHUB_RUN_ID,
+  readers = { listJobs, listAnnotations, getCheckRun } }) {
   const workflowExpectations = {};
   const evidence = [];
   const integrityProblems = [];
@@ -288,8 +290,8 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
   let callerRun = null;
 
   for (const [workflow, run] of runsByWorkflow) {
-    const jobs = await listJobs({ owner, repo, run, token });
-    if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(process.env.GITHUB_RUN_ID)) callerRun = run;
+    const jobs = await readers.listJobs({ owner, repo, run, token });
+    if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(currentRunId)) callerRun = run;
     workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled);
     const mapped = [];
     for (const job of jobs) {
@@ -299,8 +301,11 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
       if (workflow === 'canonical-0035-premerge.yml') {
         const namedConsumer = fallbackWorkflowFromJobName(job.name);
         if (namedConsumer?.wrapper === true) continue;
-        const annotations = await listAnnotations({ owner, repo, job, token });
+        const annotations = await readers.listAnnotations({ owner, repo, job, token });
         const annotatedConsumer = fallbackConsumerFromAnnotations(annotations);
+        if (annotatedConsumer && namedConsumer?.workflow && annotatedConsumer !== namedConsumer.workflow) {
+          integrityProblems.push(`fallback-workflow-identity-mismatch:${job.name}`);
+        }
         const consumer = annotatedConsumer ?? namedConsumer?.workflow ?? null;
         if (consumer && namedConsumer?.wrapper !== true) {
           const childCheck = fallbackCheckId(consumer, job.name);
@@ -308,16 +313,19 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
             integrityProblems.push(`unmapped-fallback-job:${consumer}::${job.name}`);
             continue;
           }
-          const checkRun = await getCheckRun({ owner, repo, job, token });
+          const checkRun = await readers.getCheckRun({ owner, repo, job, token });
           const identityProblem = checkRunIdentityProblem(job, checkRun, run);
           if (identityProblem) integrityProblems.push(`${identityProblem}:${consumer}::${job.name}`);
           const targetJobName = childCheck.slice(consumer.length + 2);
           const normalized = { ...job, name: targetJobName };
           const sha = job.status === 'completed' && job.conclusion === 'skipped'
             ? null : testedShaFromAnnotations(annotations);
+          // The Website summary has no checkout. As with its independent run,
+          // derive its source only from the same reusable invocation's router.
+          const websiteSummary = consumer === 'website-pr-checks.yml' && targetJobName === 'Website routed checks';
           if (job.status !== 'completed' || job.conclusion !== 'skipped') {
-            if (!sha) integrityProblems.push(`fallback-job-missing-source-annotation:${consumer}::${job.name}`);
-            else if (sha !== (workflowSourceModes[consumer] === 'head' ? plan.source_head_sha : plan.expected_sha)) {
+            if (!sha && !websiteSummary) integrityProblems.push(`fallback-job-missing-source-annotation:${consumer}::${job.name}`);
+            else if (sha && sha !== (workflowSourceModes[consumer] === 'head' ? plan.source_head_sha : plan.expected_sha)) {
               integrityProblems.push(`fallback-job-source-sha-mismatch:${consumer}::${job.name}`);
             }
           }
@@ -331,11 +339,11 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
     }
     const testedShas = {};
     await Promise.all(mapped.map(async job => {
-      const checkRun = await getCheckRun({ owner, repo, job, token });
+      const checkRun = await readers.getCheckRun({ owner, repo, job, token });
       const identityProblem = checkRunIdentityProblem(job, checkRun, run);
       if (identityProblem) integrityProblems.push(`${identityProblem}:${workflow}::${job.name}`);
       if (job.status === 'completed' && job.conclusion === 'skipped') return;
-      const annotations = await listAnnotations({ owner, repo, job, token });
+      const annotations = await readers.listAnnotations({ owner, repo, job, token });
       const sha = testedShaFromAnnotations(annotations);
       if (sha) testedShas[String(job.id)] = sha;
     }));
@@ -351,8 +359,10 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
       if (!workflowExpectations[workflow]) {
         workflowExpectations[workflow] = fallbackExpectation;
       }
-      const calledEvidence = adaptWorkflowJobs(workflow, entries.map(entry => entry.job),
+      const fallbackJobs = entries.map(entry => entry.job);
+      const fallbackShas = completeDerivedTestedShas(workflow, fallbackJobs,
         Object.fromEntries(entries.filter(entry => entry.sha).map(entry => [String(entry.job.id), entry.sha])));
+      const calledEvidence = adaptWorkflowJobs(workflow, fallbackJobs, fallbackShas);
       for (const item of calledEvidence) {
         const expectedFallbackAttempt = fallbackExpectation.check_attempts[item.job_name] ?? fallbackExpectation.run_attempt;
         if (String(item.run_id) !== fallbackExpectation.run_id

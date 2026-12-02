@@ -1,6 +1,12 @@
 name: Website PR checks
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   # This unfiltered PR entry guarantees the Router and stable Website gate
   # exist for docs-only and unrelated changes; the internal matrix selects
   # zero or more sites and the aggregate Gate records legal N/A explicitly.
@@ -22,8 +28,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ inputs.ci_v2_fallback_consumer || github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
 
 jobs:
   route:

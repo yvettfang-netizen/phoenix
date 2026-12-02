@@ -195,7 +195,22 @@ test('producer publishes only digest outputs, allowing consumer trust independen
   const value = pack(f.root, { ...f.env, CI_V2_ARTIFACT_DIR: `${f.artifact}-outputs`, GITHUB_OUTPUT: output });
   const text = fs.readFileSync(output, 'utf8');
   for (const [key, digest] of Object.entries(value)) assert.ok(text.includes(`${key}=${digest}\n`));
-  assert.equal(text.trim().split('\n').length, 4);
+  assert.equal(text.trim().split('\n').length, 5);
+  assert.equal(value.artifact_name, 'ci-v2-backend-123-1-test');
+});
+
+test('reusable consumers in one caller run use distinct artifact names and reject each other before extraction', t => {
+  const f = fixture(t);
+  const firstEnv = { ...f.env, CI_V2_FALLBACK_CONSUMER: '.github/workflows/family-service-p1.yml', CI_V2_ARTIFACT_DIR: `${f.artifact}-family` };
+  const secondEnv = { ...f.env, CI_V2_FALLBACK_CONSUMER: '.github/workflows/canonical-0037-read-audit.yml', CI_V2_ARTIFACT_DIR: `${f.artifact}-audit` };
+  const first = pack(f.root, firstEnv);
+  const second = pack(f.root, secondEnv);
+  assert.notEqual(first.artifact_name, second.artifact_name);
+  assert.equal(first.build_input_hash, second.build_input_hash, 'execution namespace does not invent a different construction fingerprint');
+  const expected = { ...firstEnv, CI_V2_EXPECTED_ARCHIVE_SHA256: first.archive_sha256, CI_V2_EXPECTED_MANIFEST_SHA256: first.manifest_sha256, CI_V2_PRODUCER_ATTEMPT: first.producer_attempt };
+  assert.equal(verify(f.root, expected).verified, true);
+  assert.throws(() => verify(f.root, { ...expected, CI_V2_FALLBACK_CONSUMER: secondEnv.CI_V2_FALLBACK_CONSUMER }), /provenance mismatch/);
+  assert.throws(() => pack(f.root, { ...firstEnv, CI_V2_FALLBACK_CONSUMER: '../other.yml' }), /Invalid backend consumer workflow/);
 });
 
 test('failed-job retry accepts only an explicit matching earlier producer in the same run', t => {

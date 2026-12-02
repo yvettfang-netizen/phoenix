@@ -153,6 +153,13 @@ jobs:
     uses: ./.github/workflows/website-consultation-candidate.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/website-consultation-candidate.yml
+  fallback_website_pr_checks:
+    name: "CI V2 fallback call: website-pr-checks.yml"
+    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/website-pr-checks.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/website-pr-checks.yml
   ci-v2-aggregate-gate:
     name: CI V2 aggregate gate
     runs-on: ubuntu-latest
@@ -179,6 +186,7 @@ jobs:
       - fallback_p0_learning_catalog
       - fallback_service_project_workbench
       - fallback_website_consultation_candidate
+      - fallback_website_pr_checks
     if: always() && github.event.action != 'closed'
     timeout-minutes: 55
     permissions:

@@ -24,7 +24,7 @@ export const workflowSourceModes = Object.freeze(Object.fromEntries([
   ['website-consultation-candidate.yml', 'head'], ['website-pr-checks.yml', 'merge']
 ]));
 export const fullFallbackWorkflows = Object.freeze(Object.keys(workflowSourceModes)
-  .filter(workflow => !['canonical-0035-premerge.yml', 'website-pr-checks.yml'].includes(workflow)));
+  .filter(workflow => workflow !== 'canonical-0035-premerge.yml'));
 
 // IDs are qualified by workflow to avoid accepting an unrelated identically named job.
 // This candidate policy does not replace GitHub's existing required-check configuration.

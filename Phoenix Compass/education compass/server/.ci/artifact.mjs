@@ -106,6 +106,13 @@ export function parseOsRelease(text) {
   return { id: values.ID, version_id: values.VERSION_ID };
 }
 
+export function consumerWorkflow(env) {
+  const workflow = env.CI_V2_FALLBACK_CONSUMER
+    || requireEnv(env, 'GITHUB_WORKFLOW_REF').replace(/^.*\/(?=\.github\/workflows\/)/, '').split('@')[0];
+  if (!/^\.github\/workflows\/[a-z0-9-]+\.yml$/.test(workflow)) fail('Invalid backend consumer workflow');
+  return workflow;
+}
+
 export function inputs(repoRoot, env = process.env) {
   if (process.platform !== COMPATIBILITY_POLICY.platform) fail('Artifact compatibility policy requires Linux');
   const root = fs.realpathSync(repoRoot);
@@ -125,6 +132,7 @@ export function inputs(repoRoot, env = process.env) {
     repository: requireEnv(env, 'GITHUB_REPOSITORY'),
     workflow: requireEnv(env, 'GITHUB_WORKFLOW'),
     workflow_ref: requireEnv(env, 'GITHUB_WORKFLOW_REF'),
+    consumer_workflow: consumerWorkflow(env),
     github_ref: requireEnv(env, 'GITHUB_REF'),
     event: requireEnv(env, 'GITHUB_EVENT_NAME'),
     run_id: runId,
@@ -378,7 +386,9 @@ export function pack(repoRoot, env = process.env) {
   const manifest = { schema: 1, purpose: 'same-workflow-test-only', production_eligible: false, inputs: current, build_input_hash: inputHash, archive: { name: ARCHIVE, sha256: archiveSha, bytes: fs.statSync(archive).size } };
   const manifestBytes = `${JSON.stringify(manifest, null, 2)}\n`;
   fs.writeFileSync(manifestPath, manifestBytes, { flag: 'wx', mode: 0o600 });
-  const outputs = { archive_sha256: archiveSha, manifest_sha256: hash(manifestBytes), build_input_hash: inputHash, producer_attempt: current.run_attempt };
+  const consumer = current.consumer_workflow.slice('.github/workflows/'.length, -'.yml'.length);
+  const outputs = { archive_sha256: archiveSha, manifest_sha256: hash(manifestBytes), build_input_hash: inputHash, producer_attempt: current.run_attempt,
+    artifact_name: `ci-v2-backend-${current.run_id}-${current.run_attempt}-${consumer}` };
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => `${k}=${v}\n`).join(''));
   return outputs;
 }

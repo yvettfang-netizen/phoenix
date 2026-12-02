@@ -18,7 +18,7 @@ const STATIC_FULL_FANOUT_REASONS = new Set([
 export function requiresWorkflowFallback(plan) {
   return plan?.classification?.kind === 'FULL_FALLBACK'
     && Array.isArray(plan.classification.reasons)
-    && plan.classification.reasons.some(reason => !STATIC_FULL_FANOUT_REASONS.has(reason));
+    && !plan.classification.reasons.some(reason => STATIC_FULL_FANOUT_REASONS.has(reason));
 }
 
 export function planDigest(plan) {
