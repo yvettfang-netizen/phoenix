@@ -75,6 +75,15 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     assert.deepEqual(await hub.listStudents(), { items: [{ studentId: student }] })
     assert.equal(calls.at(-1).options.url, origin + pathPrefix)
     assert.equal(calls.at(-1).options.header.Authorization, 'Bearer ' + existingToken)
+    await hub.listProfileRevisions(student)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/profile/revisions')
+    await hub.listProfileRevisions(student, 3)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/profile/revisions/3')
+    assert.throws(() => hub.listProfileRevisions(student, '3/another'), { code: 'STUDENT_HUB_REFERENCE_INVALID' })
+    await hub.listApplications(student)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/applications')
+    await hub.listApplications(student, project)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/applications/' + project)
     await assert.rejects(async () => hub.getProfile('../another-student'), { code: 'STUDENT_HUB_REFERENCE_INVALID' })
     const save = { expectedRevision: 0, entryMode: 'GUIDED', sections: { education: [{ school: 'Synthetic' }] } }
     await hub.saveProfile(student, save)
@@ -131,6 +140,8 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     assert.equal(calls.at(-1).options.header['Idempotency-Key'], shareKey)
     await hub.getProjectReview(student, project, snapshot)
     assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/review')
+    await hub.getProjectMaterialReview(student, project, snapshot, nextVersionId)
+    assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/materials/' + nextVersionId + '/review')
     currentDownloadStatus = 200
     assert.equal(await hub.openProjectReport(student, project, snapshot, review, 'xlsx'), true)
     assert.equal(calls.at(-2).options.url, projectUrl + '/snapshots/' + snapshot + '/review/exports/' + review + '.xlsx')
@@ -263,6 +274,40 @@ test('native page discards an older evidence request and refreshes the authorita
     assert.deepEqual(page.data.draft, {})
     assert.deepEqual(page.data.materials, [])
     assert.equal(page.data.studentId, '')
+
+    const storedSections = {
+      education: [{ school: 'Synthetic A', level: 'PRIMARY' }, { school: 'Synthetic B', program: 'Old programme' }],
+      scores: [{ subject: 'Synthetic score', score: '0' }],
+      certificates: [{ title: 'Synthetic certificate' }]
+    }
+    page.setData({ students: [{ studentId: student, displayName: 'Synthetic student' }] })
+    hub.getProfile = async () => ({ revision: 5, entryMode: 'GUIDED', sections: storedSections })
+    hub.listMaterials = async () => []
+    await page.selectStudent({ currentTarget: { dataset: { studentId: student } } })
+    page.removeHistoryRow({ currentTarget: { dataset: { section: 'education', rowIndex: 1 } } })
+    page.addHistoryRow({ currentTarget: { dataset: { section: 'education' } } })
+    page.inputHistoryField({ currentTarget: { dataset: { section: 'education', rowIndex: 1, field: 'school' } },
+      detail: { value: 'Synthetic C' } })
+    page.removeHistoryRow({ currentTarget: { dataset: { section: 'certificates', rowIndex: 0 } } })
+    hub.saveProfile = async (_student, body) => {
+      assert.equal(body.expectedRevision, 5)
+      assert.deepEqual(body.sections, {
+        education: [{ school: 'Synthetic A', level: 'PRIMARY' }, { school: 'Synthetic C' }],
+        scores: [{ subject: 'Synthetic score', score: '0' }]
+      })
+      return { revision: 6, entryMode: 'GUIDED', sections: body.sections }
+    }
+    await page.saveProfile()
+    assert.equal(page.data.profile.revision, 6)
+    assert.equal(storedSections.education[1].program, 'Old programme', 'original data is never mutated in-place')
+    hub.listApplications = async () => ({ items: [{ id: project, institution: 'Synthetic school', program: 'Synthetic application',
+      cycle: '2030 intake', status: 'SUBMITTED', updatedAt: '2026-12-03T01:00:00Z',
+      events: [{ status: 'READY', changedAt: '2026-12-03T00:00:00Z' }] }], nextBefore: null })
+    await page.loadApplicationHistory()
+    assert.equal(page.data.applicationHistory.items[0].label, '已递交')
+    assert.equal(page.data.applicationHistory.items[0].events[0].label, '待递交')
+    page.onHide()
+    assert.deepEqual(page.data.applicationHistory.items, [])
   } finally {
     Object.assign(hub, originalHub)
     delete require.cache[modulePath]

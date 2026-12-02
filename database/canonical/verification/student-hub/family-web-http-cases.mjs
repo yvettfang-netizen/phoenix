@@ -72,6 +72,10 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       body: JSON.stringify({ expectedRevision: draft.revision, entryMode: draft.entryMode, sections: draft.sections }) }), 200)
     assert.equal(saved.revision, draft.revision + 1)
     await json(other(student + '/profile'), 403)
+    const history = await json(family(student + '/profile/revisions'), 200)
+    assert.equal(history.items[0].revision, saved.revision)
+    assert.ok(history.items.every((item) => !('sections' in item)))
+    await json(other(student + '/profile/revisions'), 403)
 
     const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     const docx = fflate.zipSync({

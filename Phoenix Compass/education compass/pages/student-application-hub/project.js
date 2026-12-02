@@ -29,6 +29,11 @@ const CHECKLIST_STATUS_LABELS = {
   APPROVED: '已核验',
   CHANGES_REQUESTED: '需补件'
 }
+const PROJECT_STAGE_LABELS = {
+  DISCOVERY: '需求沟通', SCHOOL_SELECTION: '选校准备', MATERIALS: '材料准备', SUBMISSION: '申请递交',
+  INTERVIEW: '面试', DECISION: '录取结果', DEPOSIT: '留位确认', CLOSED: '项目已结束'
+}
+const MATERIAL_DECISIONS = { SUBMITTED: '待顾问核验', APPROVED: '已核验', CHANGES_REQUESTED: '需补件' }
 
 function unwrap(value) {
   return value && value.data !== undefined ? value.data : value
@@ -96,6 +101,7 @@ function normalizeProjects(value) {
   return rows.filter((row) => row && row.domain === 'EDUCATION' && PROJECT_ID.test(row.id)).map((row) => ({
     id: row.id,
     title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : '教育咨询项目',
+    stageLabel: PROJECT_STAGE_LABELS[row.stage] || '',
     subtitle: typeof row.subtitle === 'string' ? row.subtitle : '已授权的教育咨询项目'
   }))
 }
@@ -186,6 +192,7 @@ Page({
     projectIndex: 0,
     projectId: '',
     projectTitle: '',
+    projectStageLabel: '',
     schoolStatus: 'UNDETERMINED',
     schoolStatusIndex: 2,
     schoolStatusLabels: ['在读', '已毕业', '尚未确定'],
@@ -196,6 +203,7 @@ Page({
     snapshots: [],
     currentSnapshot: null,
     currentReview: null,
+    materialDecision: null,
     reviewStateLabel: '尚无可查看的批准方案',
     status: '',
     error: ''
@@ -250,6 +258,7 @@ Page({
       projectIndex: 0,
       projectId: '',
       projectTitle: '',
+      projectStageLabel: '',
       schoolStatus: 'UNDETERMINED',
       schoolStatusIndex: 2,
       checklist: [],
@@ -259,6 +268,7 @@ Page({
       snapshots: [],
       currentSnapshot: null,
       currentReview: null,
+      materialDecision: null,
       reviewStateLabel: '尚无可查看的批准方案',
       status: '',
       error: ''
@@ -309,6 +319,7 @@ Page({
         projectIndex,
         projectId: selectedProjectId,
         projectTitle: projects[projectIndex] ? projects[projectIndex].title : '',
+        projectStageLabel: projects[projectIndex] ? projects[projectIndex].stageLabel : '',
         schoolStatus,
         schoolStatusIndex: STATUS_VALUES.indexOf(schoolStatus),
         shareMaterials: this.buildShareMaterials(materials, []),
@@ -344,10 +355,12 @@ Page({
       loadingProject: true,
       projectId,
       projectTitle: project.title,
+      projectStageLabel: project.stageLabel,
       checklist: [],
       snapshots: [],
       currentSnapshot: null,
       currentReview: null,
+      materialDecision: null,
       reviewStateLabel: '正在读取方案状态……',
       shareProfileChecked: false,
       error: '',
@@ -459,7 +472,8 @@ Page({
       const value = await hub.listProjectSnapshots(this.routeStudentId, projectId)
       if (generation !== this.generation || projectId !== this.data.projectId) return
       const snapshots = normalizeSnapshotList(value)
-      this.setData({ snapshots, currentSnapshot: null, currentReview: null, reviewStateLabel: snapshots.length ? '正在读取固定版本方案……' : '尚无已固定的共享版本' })
+      this.setData({ snapshots, currentSnapshot: null, currentReview: null, materialDecision: null,
+        reviewStateLabel: snapshots.length ? '正在读取固定版本方案……' : '尚无已固定的共享版本' })
       if (snapshots[0] && snapshots[0].id) await this.loadSnapshot(snapshots[0].id, generation, false)
     } catch (error) {
       if (generation === this.generation) this.handleError(error, '共享版本列表读取未完成，请重试。')
@@ -469,7 +483,8 @@ Page({
   async loadSnapshot(snapshotId, generation = this.generation, showLoading = true) {
     if (!snapshotId || !PROJECT_ID.test(snapshotId) || generation !== this.generation || !this.data.projectId) return
     const projectId = this.data.projectId
-    if (showLoading) this.setData({ loadingProject: true, currentReview: null, reviewStateLabel: '正在读取固定版本方案……', error: '' })
+    if (showLoading) this.setData({ loadingProject: true, currentSnapshot: null, currentReview: null, materialDecision: null,
+      reviewStateLabel: '正在读取固定版本方案……', error: '' })
     try {
       const snapshotValue = await hub.getProjectSnapshot(this.routeStudentId, projectId, snapshotId)
       if (generation !== this.generation || projectId !== this.data.projectId) return
@@ -502,6 +517,34 @@ Page({
     if (!snapshotId) return
     this.generation = (this.generation || 0) + 1
     this.loadSnapshot(snapshotId, this.generation, true)
+  },
+
+  async viewMaterialDecision(event) {
+    const versionId = event.currentTarget.dataset.versionId
+    const snapshot = this.data.currentSnapshot
+    const material = snapshot?.materials.find((item) => item.versionId === versionId)
+    if (!material || !this.data.projectId) return
+    const generation = this.generation
+    const selection = (this.materialDecisionRequest || 0) + 1
+    this.materialDecisionRequest = selection
+    const projectId = this.data.projectId
+    const isCurrent = () => generation === this.generation && selection === this.materialDecisionRequest &&
+      this.data.currentSnapshot?.id === snapshot.id && this.data.projectId === projectId
+    this.setData({ materialDecision: { categoryLabel: material.categoryLabel, loading: true }, error: '' })
+    try {
+      const decision = unwrap(await hub.getProjectMaterialReview(this.routeStudentId, projectId, snapshot.id, versionId))
+      if (!isCurrent()) return
+      if (!decision || decision.versionId !== versionId || !Object.prototype.hasOwnProperty.call(MATERIAL_DECISIONS, decision.status)) {
+        throw new Error('无法核对当前版本的审核结果。')
+      }
+      this.setData({ materialDecision: { categoryLabel: material.categoryLabel,
+        statusLabel: MATERIAL_DECISIONS[decision.status], note: typeof decision.note === 'string' ? decision.note : '',
+        needsChanges: decision.status === 'CHANGES_REQUESTED', reviewedAt: decision.reviewedAt ? formatDate(decision.reviewedAt) : '' } })
+    } catch (error) {
+      if (!isCurrent()) return
+      this.setData({ materialDecision: null })
+      this.handleError(error, '材料审核读取未完成，请重试。')
+    }
   },
 
   withdrawSnapshot(event) {

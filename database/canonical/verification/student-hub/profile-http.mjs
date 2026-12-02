@@ -107,7 +107,7 @@ try {
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
     for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql',
-      'project-delivery.sql', 'project-checklist.sql']) {
+      'project-delivery.sql', 'project-material-reviews.sql', 'project-checklist.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -137,6 +137,7 @@ try {
     await assert.rejects(undo.query('SELECT * FROM docs.student_hub_private_objects'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_material_reviews'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_snapshots'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_material_reviews'), { code: '42501' })
     await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
   } finally { await undo.query('RESET ROLE'); undo.release() }
   console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
@@ -208,6 +209,12 @@ try {
   })
   const save = (expectedRevision, entryMode = 'GUIDED', sections = { education: [{ school: 'Synthetic School', level: 'SECONDARY' }] }) =>
     ({ expectedRevision, entryMode, sections })
+  const history = (token, n, before = '') => fetch(uri() + '/' + studentId(n) + '/profile/revisions' + before, {
+    headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}) }
+  })
+  const applications = (token, n, before = '') => fetch(uri() + '/' + studentId(n) + '/applications' + before, {
+    headers: { Authorization: 'Bearer ' + token }
+  })
   const status = async (response, expected) => {
     const result = await response
     const body = await result.json()
@@ -222,10 +229,26 @@ try {
   await status(call(parent, 7), 403)
   await status(call(parent, 2, undefined, { 'x-family-id': id(101) }), 403)
   assert.equal((await status(call(parent, 2), 200)).revision, 0)
+  assert.deepEqual(await status(history(parent, 2), 200), { items: [], nextBefore: null })
+  await status(history(external, 2), 403)
+  await status(history(undefined, 2), 401)
+  await status(history(parent, 2, '/2147483648'), 422)
   const duplicate = await Promise.all([call(parent, 2, save(0)), call(parent, 2, save(0, 'RESUME_FIRST'))])
   assert.deepEqual(duplicate.map(r => r.status).sort(), [200, 409])
   for (const r of duplicate) await r.json()
-  assert.equal((await status(call(parent, 2, save(1, 'RESUME_FIRST')), 200)).revision, 2)
+  const priorEducation = {
+    education: [{ school: 'Synthetic First School', level: 'SECONDARY', end: '2023-06' },
+      { school: 'Synthetic Second School', level: 'UNDERGRADUATE', start: '2023-09' }],
+    scores: [{ subject: 'Synthetic A', score: '0' }, { subject: 'Synthetic B', score: '52' }]
+  }
+  const second = await status(call(parent, 2, save(1, 'RESUME_FIRST', priorEducation)), 200)
+  assert.equal(second.revision, 2)
+  assert.deepEqual((await status(call(parent, 2), 200)).sections, priorEducation)
+  const twoRevisions = await status(history(parent, 2), 200)
+  assert.deepEqual(twoRevisions.items.map(item => item.revision), [2, 1])
+  assert.equal(twoRevisions.nextBefore, null)
+  assert.deepEqual(Object.keys(twoRevisions.items[0]).sort(), ['entryMode', 'review', 'revision', 'source', 'updatedAt'])
+  assert.equal(twoRevisions.items[0].updatedAt, second.updatedAt)
   assert.equal((await status(call(parent, 3, save(0)), 200)).revision, 1)
   const adultRecord = await status(call(adult, 6, save(0)), 200)
   assert.equal(adultRecord.review, 'UNVERIFIED')
@@ -238,8 +261,36 @@ try {
   assert.deepEqual((await seed.query('SELECT revision FROM education.student_hub_profile_revisions WHERE student_person_id=$1 ORDER BY revision', [id(2)])).rows.map(r => r.revision), [1, 2])
   console.log(`PASS PG${version} real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes`)
 
+  const previousApplication = id(1717)
+  const currentApplication = id(1718)
+  const foreignApplication = id(1720)
+  const otherStudentApplication = id(1721)
+  for (const [application, family, student, program, lifecycle, days] of [
+    [previousApplication, id(100), id(2), 'Synthetic previous programme', 'DECIDED', 15],
+    [currentApplication, id(100), id(2), 'Synthetic current programme', 'DRAFT', 3],
+    [foreignApplication, id(101), id(5), 'Synthetic other household', 'DRAFT', 1],
+    [otherStudentApplication, id(100), id(3), 'Synthetic archive programme', 'READY', 1]
+  ]) {
+    await seed.query(`INSERT INTO education.applications(application_id,family_id,student_person_id,institution_label,
+      program_label,cycle_label,status,created_at) VALUES($1,$2,$3,'Synthetic Institution',$4,'2030 intake',$5,now()-make_interval(days=>$6))`,
+    [application, family, student, program, lifecycle, days])
+  }
+  for (const lifecycle of ['READY', 'SUBMITTED']) {
+    await seed.query('UPDATE education.applications SET status=$2 WHERE application_id=$1', [currentApplication, lifecycle])
+  }
+  const applicationHistory = await status(applications(parent, 2), 200)
+  assert.deepEqual(applicationHistory.items.map(item => item.id), [currentApplication, previousApplication])
+  assert.deepEqual(applicationHistory.items[0].events.map(event => event.status), ['SUBMITTED', 'READY', 'DRAFT'])
+  assert.deepEqual(Object.keys(applicationHistory.items[0]).sort(), ['cycle','events','id','institution','program','status','updatedAt'])
+  assert.deepEqual(Object.keys(applicationHistory.items[0].events[0]).sort(), ['changedAt','status'])
+  assert.deepEqual((await status(applications(parent, 2, '/' + currentApplication), 200)).items.map(item => item.id), [previousApplication])
+  await status(applications(parent, 2, '/' + foreignApplication), 422)
+  await status(applications(external, 2), 403)
+
   await seed.query("INSERT INTO core.civil_capacity_history(capacity_record_id,person_id,capacity_status,evidence_ref,verified_by_principal_id) VALUES($1,$2,'ADULT_VERIFIED','synthetic://transition',$3)", [id(1692), id(2), id(202)])
   await status(call(parent, 2), 403)
+  await status(history(parent, 2), 403)
+  await status(applications(parent, 2), 403)
   await status(call(parent, 2, save(2)), 403)
   const studentSession = randomBytes(32).toString('hex')
   tokens.set(studentSession, [2, 100])
@@ -247,8 +298,24 @@ try {
   await seed.query("INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$3,$3,'EDUCATION_CASE','EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day')", [id(1702), id(100), id(2)])
   assert.equal((await status(call(studentSession, 2), 200)).revision, 2)
   assert.equal((await status(call(studentSession, 2, save(2)), 200)).revision, 3)
+  // Synthetic extra revisions exercise the cursor without taking unrelated test
+  // calls over the shared HTTP rate allowance. Normal writes were tested above.
+  await seed.query(`INSERT INTO education.student_hub_profile_revisions
+    (student_person_id,revision,family_id,entry_mode,sections,authored_by)
+    SELECT $1,n,$2,'GUIDED','{}'::jsonb,$3 FROM generate_series(4,25) n`, [id(2), id(100), id(202)])
+  const page = await status(history(studentSession, 2), 200)
+  assert.deepEqual(page.items.map(item => item.revision), Array.from({ length: 20 }, (_, i) => 25 - i))
+  assert.equal(page.nextBefore, 6)
+  const older = await status(history(studentSession, 2, '/6'), 200)
+  assert.deepEqual(older.items.map(item => item.revision), [5, 4, 3, 2, 1])
+  assert.equal(older.nextBefore, null)
+  assert.deepEqual(await status(history(studentSession, 2, '/1'), 200), { items: [], nextBefore: null })
+  assert.equal((await status(applications(studentSession, 2), 200)).items[0].status, 'SUBMITTED')
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [id(1702)])
   await status(call(studentSession, 2), 403)
+  await status(history(studentSession, 2), 403)
+  await status(applications(studentSession, 2), 403)
+  console.log(`PASS PG${version} authorized multi-row profile, bounded revision and Canonical application history with no cross-family disclosure`)
   assert.equal((await status(call(parent, 3), 200)).revision, 1)
   async function schemaFor(database) {
     const connection = pool(config(migrationRole, migrationPassword, database))

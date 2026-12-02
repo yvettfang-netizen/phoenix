@@ -10,6 +10,7 @@ const review = new RegExp("^/internal/website-consultations/service-projects/(" 
 const approve = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/review/approve$");
 const exportFile = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/review/exports/(" + opaqueUuid + "\\.(pdf|xlsx))$");
 const material = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/materials/(" + opaqueUuid + ")/download$");
+const materialReview = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/materials/(" + opaqueUuid + ")/review$");
 
 const hiddenHeaders = [
   "authorization", "x-customer-id", "x-family-id", "x-student-id", "x-project-id",
@@ -73,6 +74,8 @@ function resolveRoute(pathname) {
   if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/review/exports/${match[5]}`, methods: ["GET"], exactProject: match[3], binary: { kind: "review", id: match[5].slice(0, -match[6].length - 1), format: match[6] } };
   match = material.exec(pathname);
   if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/materials/${match[5]}/download`, methods: ["GET"], exactProject: match[3], binary: { kind: "material", id: match[5] } };
+  match = materialReview.exec(pathname);
+  if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/materials/${match[5]}/review`, methods: ["GET", "POST"], exactProject: match[3], json: true };
   return null;
 }
 

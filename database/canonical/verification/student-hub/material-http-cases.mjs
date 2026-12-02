@@ -162,9 +162,15 @@ export async function exerciseMaterials(deps) {
   await status(materials(parent, 3, saved(two) + '/download'), 503)
   await startHttp()
   await downloaded(3, parent, two, changed)
+  const applicationHistory = () => status(fetch(uri() + '/' + studentId(3) + '/applications', {
+    headers: { Authorization: 'Bearer ' + parent }
+  }), 200)
+  const sourceApplications = await applicationHistory()
+  assert.equal(sourceApplications.items[0].program, 'Synthetic archive programme')
   const restored = await restoreEncryptedBackup(deps)
   await startHttp(restored)
   assert.equal((await status(profile(parent, 3), 200)).revision, 2)
+  assert.deepEqual(await applicationHistory(), sourceApplications)
   assert.deepEqual((await status(review(parent, 3, two), 200)).review, familyReview.review)
   await status(review(parent, 3, one), 403)
   const restoredList = await status(materials(parent, 3), 200)
@@ -185,6 +191,7 @@ export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schema
   const tables = [
     'core.families', 'core.people', 'auth.principals', 'core.family_memberships', 'core.student_profiles',
     'integration.public_ids', 'core.civil_capacity_history', 'core.guardian_authorities', 'consent.grants',
+    'education.institution', 'education.program', 'education.applications', 'education.application_status_events',
     'education.student_hub_profile_revisions', 'docs.documents', 'docs.document_versions', 'docs.student_hub_private_objects',
     'education.student_hub_material_reviews',
     ...(includeProjects ? [
@@ -193,7 +200,8 @@ export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schema
       'service.student_hub_assignment_org', 'service.student_hub_project_snapshots',
       'service.student_hub_project_snapshot_materials', 'service.student_hub_project_snapshot_revocations',
       'service.student_hub_project_approval_assignments', 'service.student_hub_project_reviews',
-      'service.student_hub_project_review_approvals', 'service.student_hub_project_material_requirements'
+      'service.student_hub_project_review_approvals', 'service.student_hub_project_material_requirements',
+      'service.student_hub_project_material_reviews'
     ] : [])
   ]
   const connection = await seed.connect()
@@ -243,11 +251,18 @@ export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schema
     assert.deepEqual(data.tables, tables)
     assert.equal(data.contents.length, tables.length)
     await restore.query('BEGIN')
+    // The archive already contains the original status events. Prevent the
+    // insert audit trigger from regenerating them during this isolated restore.
+    await restore.query('ALTER TABLE education.applications DISABLE TRIGGER audit_application_status')
     for (const [i, table] of tables.entries()) {
-      const inserted = await restore.query(`INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table},$1::jsonb)`,
+      const includeEventIds = table === 'education.application_status_events' ? ' OVERRIDING SYSTEM VALUE' : ''
+      const inserted = await restore.query(`INSERT INTO ${table}${includeEventIds} SELECT * FROM jsonb_populate_recordset(NULL::${table},$1::jsonb)`,
         [data.contents[i]])
       assert.equal(inserted.rowCount, JSON.parse(data.contents[i]).length)
     }
+    await restore.query('ALTER TABLE education.applications ENABLE TRIGGER audit_application_status')
+    await restore.query(`SELECT setval(pg_get_serial_sequence('education.application_status_events','event_id'),
+      coalesce(max(event_id),1),count(*)>0) FROM education.application_status_events`)
     await restore.query('COMMIT')
   } catch (error) {
     await restore.query('ROLLBACK')

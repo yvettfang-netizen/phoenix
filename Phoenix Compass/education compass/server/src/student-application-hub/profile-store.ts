@@ -77,6 +77,12 @@ export function createStudentHubContextExecutor(deps: StudentHubProfileDependenc
 export function createStudentHubProfileExecutor(deps: StudentHubProfileDependencies,
   execute = createStudentHubContextExecutor(deps)): StudentHubExecutor {
   return (authorization, command) => execute(authorization, { status: 'DENY' }, async app => {
+    if (command.kind === 'history' || command.kind === 'applications') {
+      const statement = command.kind === 'history' ? 'SELECT education.student_hub_profile_history($1,$2) AS result'
+        : 'SELECT education.student_hub_application_history($1,$2) AS result'
+      const { rows: [{ result }] } = await app.query(statement, [command.studentId, command.before])
+      return result
+    }
     const statement = command.kind === 'list' ? 'SELECT education.student_hub_list() AS result' :
       command.kind === 'read' ? 'SELECT education.student_hub_profile($1) AS result' :
         'SELECT education.student_hub_save($1,$2,$3,$4::jsonb) AS result'

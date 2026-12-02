@@ -91,11 +91,14 @@ const studentHubRole='phoenix_canonical_student_hub'
 const studentHubFunctions=[
  'auth.clear_context()','auth.redeem_context_ticket(uuid,uuid)','education.student_hub_list()',
  'education.student_hub_profile(text)','education.student_hub_save(text,integer,text,jsonb)',
+ 'education.student_hub_profile_history(text,integer)',
+ 'education.student_hub_application_history(text,uuid)',
  'education.student_hub_material(text,text,uuid,uuid,jsonb,bytea)',
  'education.student_hub_material_review(text,uuid,uuid,jsonb)',
  'education.student_hub_staff_project_shares(uuid,uuid)',
  'education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)',
  'education.student_hub_project_review(text,uuid,uuid,text,integer,uuid,jsonb,uuid)',
+ 'education.student_hub_project_material_review(text,uuid,uuid,uuid,text,text,text,uuid)',
  'education.student_hub_project_delivery(text,uuid,uuid,uuid,text,boolean,uuid)',
  'education.student_hub_project_checklist(text,uuid)'
 ]

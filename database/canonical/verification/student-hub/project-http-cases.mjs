@@ -273,7 +273,7 @@ export async function exerciseProjectSnapshots(deps) {
   const crmOrigin = 'https://synthetic-crm.example.invalid'
   const crmPrefix = '/internal/website-consultations'
   const crmIssuer = 'https://synthetic-core.example.invalid'
-  const crmTokens = new Map([['same-organization', staffToken], ['other-organization', otherStaffToken]])
+  const crmTokens = new Map([['same-organization', staffToken], ['other-organization', otherStaffToken], ['project-manager', managerToken]])
   const crmAuthenticate = createStaffSessionAuthenticator({
     async readStaffSession(req) {
       const subject = req.headers.get('cookie')?.split('=')[1]
@@ -285,7 +285,7 @@ export async function exerciseProjectSnapshots(deps) {
       return { aud: 'phoenix-canonical-postgresql', iss: crmIssuer, sub: subject, exp: Math.floor(Date.now() / 1000) + 60 }
     } }
   })
-  const crmRequest = (suffix, subject) => {
+  const crmRequest = (suffix, subject, body) => {
     const handler = createWebsiteConsultationStaffHandler({
       origin: crmOrigin, authenticateStaff: crmAuthenticate,
       gatewayPool: { connect() { throw new Error('CRM lead access must stay out of the Project bridge') } }, contactKey: Buffer.alloc(32, 7),
@@ -294,7 +294,12 @@ export async function exerciseProjectSnapshots(deps) {
         return { token: crmTokens.get(identity.subject), assertCurrent: async () => crmTokens.has(identity.subject) }
       } }
     })
-    return handler(new Request(crmOrigin + crmPrefix + suffix, { headers: subject ? { Cookie: 'example=' + subject } : {} }))
+    return handler(new Request(crmOrigin + crmPrefix + suffix, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { ...(subject ? { Cookie: 'example=' + subject } : {}),
+        ...(body === undefined ? {} : { Origin: crmOrigin, 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }))
   }
   const crmShares = '/service-projects/' + project + '/student-application/snapshots'
   assert.deepEqual(await staffShares(staffToken, project), [], 'assignment alone cannot reveal a student before sharing')
@@ -442,6 +447,36 @@ export async function exerciseProjectSnapshots(deps) {
   assert.equal((await checklist(parent, 'graduated')).items[0].category, 'GRADUATION')
   assert.equal((await checklist(parent, 'undetermined')).items[0].status, 'AWAITING_SCHOOL_STATUS')
   await checklist(external, 'enrolled', 403)
+  const decisionRoute = versionId => '/materials/' + versionId + '/review'
+  const readDecision = (token, scope, versionId, expected = 200, body) => read(fetch(
+    snapshotUrl(studentId(student), project, scope) + decisionRoute(versionId), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }), expected)
+  const pendingDecision = await readDecision(parent, current.id, replacement.versionId)
+  assert.deepEqual(pendingDecision, { versionId: replacement.versionId, status: 'SUBMITTED', note: null, reviewedAt: null, canReview: false })
+  assert.equal((await readDecision(managerToken, current.id, replacement.versionId)).canReview, true)
+  await readDecision(external, current.id, replacement.versionId, 403)
+  await readDecision(otherStaffToken, current.id, replacement.versionId, 403)
+  await readDecision(parent, current.id, firstMaterial.versionId, 404)
+  const supplement = { decision: 'CHANGES_REQUESTED', note: 'Synthetic request to supplement dates' }
+  await readDecision(parent, current.id, replacement.versionId, 403, supplement)
+  await readDecision(staffToken, current.id, replacement.versionId, 403, supplement)
+  await readDecision(managerToken, current.id, replacement.versionId, 422, { ...supplement, note: '   ' })
+  const crmReview = '/service-projects/' + project + '/student-application/students/' + studentId(student) +
+    '/projects/' + project + '/snapshots/' + current.id + decisionRoute(replacement.versionId)
+  const recorded = await read(crmRequest(crmReview, 'project-manager', supplement), 201)
+  assert.equal(recorded.status, 'CHANGES_REQUESTED')
+  assert.equal(recorded.note, supplement.note)
+  assert.equal(recorded.canReview, false)
+  assert.deepEqual(await readDecision(parent, reviewSnapshot.id, replacement.versionId), recorded)
+  await readDecision(managerToken, reviewSnapshot.id, replacement.versionId, 409, { decision: 'APPROVED', note: '' })
+  const withChanges = await checklist(parent, 'enrolled')
+  assert.equal(withChanges.items.find(item => item.category === 'RESUME').status, 'CHANGES_REQUESTED')
+  assert.ok(!JSON.stringify(withChanges).includes(supplement.note))
+  await assert.rejects(seed.query('UPDATE service.student_hub_project_material_reviews SET note=note'),
+    { code: 'P0001', message: 'EDUCATION_RECORD_APPEND_ONLY' })
   const { exerciseProjectReviews } = await import('./project-review-http-cases.mjs')
   await exerciseProjectReviews({
     version, uri, seed, id, studentId, parent, external, project, snapshot: reviewSnapshot.id, student,
@@ -462,6 +497,15 @@ export async function exerciseProjectSnapshots(deps) {
     else await response.arrayBuffer()
   }
   await readCurrentMaterial(parent, 200)
+  const supplied = await upload(makeDocx('v3 supplied dates'), 'snapshot-material-v3', replacement.documentId, 2)
+  await readDecision(parent, current.id, replacement.versionId, 403)
+  assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'MISSING')
+  const suppliedShare = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 2, versionIds: [supplied.versionId]
+  }, 'snapshot-supplied-v3-0001'), 201)
+  assert.equal((await readDecision(parent, suppliedShare.id, supplied.versionId)).status, 'SUBMITTED')
+  assert.equal((await readDecision(managerToken, suppliedShare.id, supplied.versionId, 201, { decision: 'APPROVED', note: '' })).status, 'APPROVED')
+  assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'APPROVED')
   const noDocuments = await read(request(parent, studentId(student), project, 'POST', {
     profileRevision: 2, versionIds: []
   }, 'snapshot-no-documents-0001'), 201)
@@ -471,6 +515,8 @@ export async function exerciseProjectSnapshots(deps) {
   await readCurrentMaterial(parent, 403)
   await readSnapshot(parent, project, current.id, 403)
   await readSnapshot(staffToken, project, current.id, 403)
+  await readDecision(parent, suppliedShare.id, supplied.versionId, 403)
+  await readDecision(managerToken, suppliedShare.id, supplied.versionId, 403)
   assert.deepEqual((await staffShares(staffToken, project)).map(item => item.id), [noDocuments.id])
 
   // Leave no active source material for this synthetic student in the later
@@ -482,6 +528,7 @@ export async function exerciseProjectSnapshots(deps) {
   assert.deepEqual((await read(crmRequest(crmShares, 'same-organization'), 200)).items, [])
   console.log(`PASS PG${version} project snapshot HTTP pinning and scoped staff discovery, replacement invalidation, profile revision pin and Consent revocation`)
   console.log(`PASS PG${version} existing private CRM staff gateway, scoped same-origin workspace and live Canonical project shares`)
+  console.log(`PASS PG${version} project-pinned material review, checklist supplement and replacement approval, old decision and consent isolation`)
   return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
 }
 

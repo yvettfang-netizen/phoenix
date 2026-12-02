@@ -4,7 +4,7 @@ import { workbenchUuid } from '../services/service-workbench'
 import { readHubJson } from './profile-http'
 import { createStudentHubContextExecutor, type StudentHubProfileDependencies } from './profile-store'
 import { createStudentHubProjectDelivery } from './project-delivery'
-import { applicationMaterialChecklist, type MaterialCategory, type MaterialRequirement, type SchoolStatus } from './material-requirements'
+import { applicationMaterialChecklist, type CurrentMaterial, type MaterialRequirement, type SchoolStatus } from './material-requirements'
 
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}'
 const versionId = new RegExp(`^${uuid}$`)
@@ -13,10 +13,12 @@ const staffSharesRoute = new RegExp(`^/v1/student-application-hub/projects/(${uu
 const prefix = projectPrefix + '/snapshots'
 const route = new RegExp(`^${prefix}(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
 const deliveryRoute = new RegExp(`^${prefix}/(${uuid})/(?:review/exports/(${uuid})\\.(pdf|xlsx)|materials/(${uuid})/download)$`)
+const materialReviewRoute = new RegExp(`^${prefix}/(${uuid})/materials/(${uuid})/review$`)
 const checklistRoute = new RegExp(`^${projectPrefix}/checklist/(enrolled|graduated|undetermined)$`)
 const deny = () => new AppError(403, 'STUDENT_HUB_PROJECT_DENIED', '无法访问该项目的学生资料')
 const invalid = () => new AppError(422, 'STUDENT_HUB_PROJECT_INPUT_INVALID', '请核对档案和材料版本')
 const invalidReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_REVIEW_INVALID', '请核对方案版本、内容和来源链接')
+const invalidMaterialReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_MATERIAL_REVIEW_INVALID', '请核对材料审核决定和备注')
 
 function isReviewText(value: unknown): value is string {
   // The Unicode regex only matches unpaired surrogates, which PostgreSQL rejects.
@@ -54,6 +56,20 @@ async function readReviewChange(request: IncomingMessage, approval: boolean) {
   return { expectedRevision, reviewId: workbenchUuid(), content: JSON.stringify({ summary, items }) }
 }
 
+async function readMaterialReviewChange(request: IncomingMessage) {
+  invariant(/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''),
+    415, 'JSON_REQUIRED', '请提交 JSON 格式的资料')
+  const body = await readHubJson(request, 8 * 1024)
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+    Object.keys(body).sort().join(',') !== 'decision,note') throw invalidMaterialReview()
+  const { decision, note } = body as Record<string, unknown>
+  if ((decision !== 'APPROVED' && decision !== 'CHANGES_REQUESTED') ||
+    typeof note !== 'string' || note.length > 2000 || /[\u0000\uD800-\uDFFF]/u.test(note)) {
+    throw invalidMaterialReview()
+  }
+  return { decision, note }
+}
+
 export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies, keyring: ReadonlyMap<string, Buffer>) {
   const execute = createStudentHubContextExecutor(deps, 'project')
   const deliver = createStudentHubProjectDelivery(execute, keyring)
@@ -89,7 +105,7 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
         if (checklist) {
           invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
           const [, student, project, declaredStatus] = checklist
-          const result = await execute<{status: string; data?: {requirements: MaterialRequirement[]; sharedCategories: MaterialCategory[]}}>(
+          const result = await execute<{status: string; data?: {requirements: MaterialRequirement[]; sharedMaterials: CurrentMaterial[]}}>(
             request.headers.authorization, { status: 'DENY' }, async client => {
               const { rows: [{ result }] } = await client.query(
                 'SELECT education.student_hub_project_checklist($1,$2) AS result', [student, project])
@@ -98,9 +114,32 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
           if (result.status === 'DENY') throw deny()
           invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取项目材料清单')
           const schoolStatus = declaredStatus.toUpperCase() as SchoolStatus
-          const { requirements, sharedCategories } = result.data
+          const { requirements, sharedMaterials } = result.data
           return reply(200, { configured: requirements.length > 0, schoolStatus,
-            items: applicationMaterialChecklist(requirements, schoolStatus, sharedCategories.map(category => ({category, review: 'SUBMITTED'}))) })
+            items: applicationMaterialChecklist(requirements, schoolStatus, sharedMaterials) })
+        }
+        const materialReview = materialReviewRoute.exec(url.pathname)
+        if (materialReview) {
+          const method = request.method
+          invariant(method === 'GET' || method === 'POST', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const [, student, project, snapshot, version] = materialReview
+          const change = method === 'POST' ? await readMaterialReviewChange(request) : null
+          const result = await execute<{status: string; data?: unknown}>(request.headers.authorization, { status: 'DENY' },
+            async (client, org) => {
+              const { rows: [{ result }] } = await client.query(
+                'SELECT education.student_hub_project_material_review($1,$2,$3,$4,$5,$6,$7,$8) AS result',
+                [student, project, snapshot, version, method === 'GET' ? 'GET' : 'DECIDE',
+                  change?.decision ?? null, change?.note ?? null, org ?? null]
+              )
+              return result
+            })
+          if (result.status === 'DENY') throw deny()
+          if (result.status === 'NOT_FOUND') throw new AppError(404, 'STUDENT_HUB_PROJECT_MATERIAL_NOT_FOUND', '暂无可查看的材料版本')
+          if (result.status === 'CONFLICT') throw new AppError(409, 'STUDENT_HUB_PROJECT_MATERIAL_REVIEW_TERMINAL', '该材料版本已经完成审核')
+          if (result.status === 'INVALID') throw invalidMaterialReview()
+          invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取该项目的学生资料')
+          reply(method === 'POST' ? 201 : 200, result.data)
+          return
         }
         const delivery = deliveryRoute.exec(url.pathname)
         if (delivery) {

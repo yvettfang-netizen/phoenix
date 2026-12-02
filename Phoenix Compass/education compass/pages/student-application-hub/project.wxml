@@ -23,6 +23,7 @@
         <picker mode="selector" range="{{projectTitles}}" value="{{projectIndex}}" bindchange="chooseProject">
           <view class="hub-project-picker">{{projectTitle || '请选择项目'}}</view>
         </picker>
+        <text wx:if="{{projectStageLabel}}" class="hub-project-muted">项目进度 · {{projectStageLabel}}</text>
       </view>
       <view class="hub-project-field">
         <text class="hub-project-label">材料清单学籍状态</text>
@@ -43,7 +44,7 @@
           <view><text class="hub-project-eyebrow">CHECKLIST</text><text class="hub-project-heading">项目材料清单</text></view>
           <text wx:if="{{loadingProject}}" class="hub-project-pill">读取中</text>
         </view>
-        <text class="hub-project-muted">清单会按在读、毕业或尚未确定的状态切换；材料不齐仍可先共享咨询。</text>
+        <text class="hub-project-muted">清单按学籍状态和当前共享材料的审核结果更新。可以先共享档案。</text>
         <view wx:if="{{checklist.length}}" class="hub-project-checklist">
           <view wx:for="{{checklist}}" wx:for-item="checkItem" wx:key="categoryLabel" class="hub-project-check-row">
             <view class="hub-project-check-main"><text class="hub-project-check-name">{{checkItem.categoryLabel}}</text><text wx:if="{{checkItem.timingLabel}}" class="hub-project-small">{{checkItem.timingLabel}}</text></view>
@@ -87,7 +88,13 @@
         <view class="hub-project-section-head"><view><text class="hub-project-eyebrow">PINNED SNAPSHOT</text><text class="hub-project-heading">当前固定版本</text></view><text class="hub-project-pill">档案 v{{currentSnapshot.profileRevision}}</text></view>
         <text class="hub-project-muted">共享于 {{currentSnapshot.sharedAtLabel}} · {{currentSnapshot.materialCountLabel}}</text>
         <view wx:if="{{currentSnapshot.materials.length}}" class="hub-project-pinned-materials">
-          <text wx:for="{{currentSnapshot.materials}}" wx:for-item="pinnedMaterial" wx:key="versionId" class="hub-project-pinned-tag">{{pinnedMaterial.categoryLabel}}</text>
+          <button wx:for="{{currentSnapshot.materials}}" wx:for-item="pinnedMaterial" wx:key="versionId" size="mini" class="hub-project-pinned-tag" data-version-id="{{pinnedMaterial.versionId}}" bindtap="viewMaterialDecision">查看审核 · {{pinnedMaterial.categoryLabel}}</button>
+        </view>
+        <view wx:if="{{materialDecision}}" class="hub-project-review-state">
+          <text class="hub-project-label">{{materialDecision.categoryLabel}} · {{materialDecision.loading ? '读取中' : materialDecision.statusLabel}}</text>
+          <text wx:if="{{materialDecision.reviewedAt}}" class="hub-project-muted">{{materialDecision.reviewedAt}}</text>
+          <text wx:if="{{materialDecision.note}}" class="hub-project-reviewed-note">{{materialDecision.note}}</text>
+          <text wx:if="{{materialDecision.needsChanges}}" class="hub-project-muted">在学生档案中替换材料后，请将新版本共享给此项目。</text>
         </view>
         <view class="hub-project-review-state"><text class="hub-project-label">顾问方案状态</text><text class="hub-project-review-state-text">{{reviewStateLabel}}</text></view>
         <view wx:if="{{currentReview && currentReview.approved}}" class="hub-project-approved-plan">

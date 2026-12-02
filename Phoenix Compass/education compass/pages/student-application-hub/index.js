@@ -29,6 +29,35 @@ const guidedSections = [
 ]
 const reviewChoices = ['留待人工核验', '采用材料字段', '保留现有值']
 const reviewActions = ['NEEDS_HUMAN_REVIEW', 'USE_EVIDENCE', 'KEEP_CURRENT']
+const APPLICATION_STATUS = { DRAFT: '准备中', READY: '待递交', SUBMITTED: '已递交', DECIDED: '已出结果', WITHDRAWN: '已撤回' }
+const APPLICATION_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+const emptyApplicationHistory = () => ({ open: false, loading: false, items: [], nextBefore: null, error: '' })
+
+function applicationLabel(status) { return Object.prototype.hasOwnProperty.call(APPLICATION_STATUS, status) ? APPLICATION_STATUS[status] : '' }
+function applicationDate(value) { return new Date(value).toLocaleDateString('zh-CN') }
+
+function parseApplicationHistory(value) {
+  if (!value || !Array.isArray(value.items) ||
+    (value.nextBefore !== null && (typeof value.nextBefore !== 'string' || !APPLICATION_ID.test(value.nextBefore)))) {
+    throw new Error('未能核对申请记录。')
+  }
+  const items = value.items.map((row) => {
+    if (!row || typeof row.id !== 'string' || !APPLICATION_ID.test(row.id) || !applicationLabel(row.status) ||
+      typeof row.institution !== 'string' || typeof row.program !== 'string' || typeof row.cycle !== 'string' ||
+      typeof row.updatedAt !== 'string' || !Number.isFinite(Date.parse(row.updatedAt)) || !Array.isArray(row.events)) {
+      throw new Error('未能核对申请记录。')
+    }
+    return { id: row.id, institution: row.institution, program: row.program, cycle: row.cycle,
+      label: applicationLabel(row.status), updated: applicationDate(row.updatedAt),
+      events: row.events.flatMap((event, index) => event && applicationLabel(event.status) && Number.isFinite(Date.parse(event.changedAt))
+        ? [{ key: `${row.id}-${index}`, label: applicationLabel(event.status), date: applicationDate(event.changedAt) }] : []) }
+  })
+  return { items, nextBefore: value.nextBefore }
+}
+const ENTRY_MODE_LABELS = { RESUME_FIRST: '简历优先', GUIDED: '分步填写' }
+const SOURCE_LABELS = { SELF_REPORTED: '本人填写', MATERIAL_CONFIRMED: '材料核验' }
+const REVIEW_LABELS = { UNVERIFIED: '待人工核验' }
+const MAX_PROFILE_ROWS = 30
 
 function unwrap(value) {
   return value && value.data !== undefined ? value.data : value
@@ -46,14 +75,30 @@ function normalizeStudents(value) {
 
 function normalizeProfile(value, studentId) {
   const row = unwrap(value) || {}
+  const source = row.source || row.sourceKind || ''
+  const review = row.review || row.reviewStatus || ''
+  const updatedAt = row.updatedAt || row.updated_at || row.createdAt || row.created_at || ''
   return {
     studentId,
     revision: Number(row.revision !== undefined ? row.revision : row.profileRevision) || 0,
     entryMode: row.entryMode === 'GUIDED' ? 'GUIDED' : 'RESUME_FIRST',
     sections: row.sections && typeof row.sections === 'object' && !Array.isArray(row.sections) ? row.sections : {},
-    source: row.source || '',
-    review: row.review || ''
+    source,
+    sourceLabel: SOURCE_LABELS[source] || '资料版本',
+    review,
+    reviewLabel: REVIEW_LABELS[review] || '待人工核验',
+    updatedAt,
+    updatedAtLabel: formatDateTime(updatedAt)
   }
+}
+
+function formatDateTime(value) {
+  if (!value) return '暂无时间'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '暂无时间'
+  const pad = number => String(number).padStart(2, '0')
+  return date.getFullYear() + '年' + pad(date.getMonth() + 1) + '月' + pad(date.getDate()) + '日 ' +
+    pad(date.getHours()) + ':' + pad(date.getMinutes())
 }
 
 function normalizeMaterials(value) {
@@ -87,15 +132,104 @@ function draftFrom(sections) {
   return draft
 }
 
-function missingSections(sections) {
+function draftFromRows(rows) {
+  const draft = {}
+  guidedSections.forEach((section) => {
+    draft[section.key] = { ...((rows && Array.isArray(rows[section.key]) && rows[section.key][0]) || {}) }
+  })
+  return draft
+}
+
+function draftRowsFrom(sections) {
+  const rows = {}
+  guidedSections.forEach((section) => {
+    const source = sections && Array.isArray(sections[section.key]) ? sections[section.key] : []
+    const valid = source.filter(row => row && typeof row === 'object' && !Array.isArray(row))
+      .slice(0, MAX_PROFILE_ROWS).map((row, index) => ({ ...row, __sourceIndex: index }))
+    rows[section.key] = valid.length ? valid : [{}]
+  })
+  return rows
+}
+
+function valueIsEmpty(value) {
+  return value === undefined || value === null || (typeof value === 'string' && !value.trim())
+}
+
+function missingSections(sections, resumeUploaded = true) {
+  if (!resumeUploaded) return []
   return guidedSections.map((section) => {
     const current = firstRow(sections, section.key)
     const fields = section.fields.filter(([field]) => {
-      if (Object.keys(current).length) return !String(current[field] || '').trim()
+      if (Object.keys(current).length) return valueIsEmpty(current[field])
       return section.key === 'education' && (field === 'school' || field === 'level')
     })
     return { ...section, fields }
   }).filter((section) => section.fields.length)
+}
+
+function cloneDraftRows(rows, sections) {
+  const hasRows = rows && typeof rows === 'object' && guidedSections.some(section => Array.isArray(rows[section.key]))
+  const source = hasRows ? rows : draftRowsFrom(sections || {})
+  const result = {}
+  guidedSections.forEach((section) => {
+    const current = Array.isArray(source[section.key]) ? source[section.key] : [{}]
+    result[section.key] = current.slice(0, MAX_PROFILE_ROWS).map(row => ({ ...(row || {}) }))
+    if (!result[section.key].length) result[section.key] = [{}]
+  })
+  return result
+}
+
+function sectionsFromDraft(sections, draftRows) {
+  const next = {}
+  guidedSections.forEach((section) => {
+    if (sections && Object.prototype.hasOwnProperty.call(sections, section.key)) next[section.key] = sections[section.key]
+  })
+  guidedSections.forEach((section) => {
+    const original = Array.isArray(next[section.key]) ? next[section.key] : []
+    const rows = Array.isArray(draftRows && draftRows[section.key]) ? draftRows[section.key] : []
+    const cleanRows = []
+    rows.slice(0, MAX_PROFILE_ROWS).forEach((draftRow) => {
+      if (!draftRow || typeof draftRow !== 'object' || Array.isArray(draftRow)) return
+      const originalRow = Number.isInteger(draftRow.__sourceIndex) ? original[draftRow.__sourceIndex] : undefined
+      const clean = { ...(originalRow && typeof originalRow === 'object' ? originalRow : {}) }
+      delete clean.__sourceIndex
+      section.fields.forEach(([field]) => {
+        if (!Object.prototype.hasOwnProperty.call(draftRow, field)) return
+        const value = draftRow[field]
+        if (valueIsEmpty(value)) delete clean[field]
+        else clean[field] = typeof value === 'string' ? value.trim() : String(value).trim()
+      })
+      const required = section.fields[0] && section.fields[0][0]
+      if (!Object.keys(clean).length) return
+      if (!required || valueIsEmpty(clean[required])) throw new Error('请填写每条' + section.label + '的' + section.fields[0][1] + '。')
+      cleanRows.push(clean)
+    })
+    if (cleanRows.length) next[section.key] = cleanRows
+    else delete next[section.key]
+  })
+  return next
+}
+
+function normalizeRevisionHistory(value) {
+  const body = unwrap(value) || {}
+  const items = Array.isArray(body.items) ? body.items : []
+  return {
+    items: items.filter(Boolean).map((item) => {
+      const revision = Number(item.revision)
+      const entryMode = item.entryMode === 'GUIDED' ? 'GUIDED' : 'RESUME_FIRST'
+      const source = item.source || item.sourceKind || ''
+      const review = item.review || item.reviewStatus || ''
+      const updatedAt = item.updatedAt || item.updated_at || item.createdAt || item.created_at || ''
+      return {
+        revision, entryMode, entryModeLabel: ENTRY_MODE_LABELS[entryMode],
+        source, sourceLabel: SOURCE_LABELS[source] || '资料版本',
+        review, reviewLabel: REVIEW_LABELS[review] || '待人工核验',
+        updatedAt, updatedAtLabel: formatDateTime(updatedAt)
+      }
+    }).filter(item => Number.isInteger(item.revision) && item.revision > 0),
+    nextBefore: body.nextBefore !== null && body.nextBefore !== undefined &&
+      Number.isInteger(Number(body.nextBefore)) && Number(body.nextBefore) > 0 ? Number(body.nextBefore) : null
+  }
 }
 
 function materialFor(materials, category) {
@@ -133,12 +267,15 @@ function isAuthError(error) {
 Page({
   data: {
     available: true, loading: true, loadingStudent: false, saving: false, busyCategory: '',
-    students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, resumeUploaded: false,
+    students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, draftRows: {}, resumeUploaded: false,
     mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false, missingSections: [],
     schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2, schoolStatuses: ['在读', '已毕业', '尚未确定'],
     schoolStatusValues: STATUS_VALUES, schoolStatusLabels: STATUS_LABELS,
     visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
     guidedSections, reviewChoices, fieldReview: null, reviewMaterial: null, decisions: {},
+    revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
+    applicationHistory: emptyApplicationHistory(),
+    revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
     status: '', error: ''
   },
 
@@ -165,11 +302,15 @@ Page({
   },
 
   clearSensitive() {
+    this.historyGeneration = (this.historyGeneration || 0) + 1
     this.setData({
-      students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, resumeUploaded: false,
+      students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, draftRows: {}, resumeUploaded: false,
       fieldReview: null, reviewMaterial: null, decisions: {}, missingSections: [],
       schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
       visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
+      revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
+      applicationHistory: emptyApplicationHistory(),
+      revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
       loading: false, loadingStudent: false, saving: false, busyCategory: '', status: '', error: ''
     })
   },
@@ -191,6 +332,7 @@ Page({
   async loadStudents() {
     const generation = (this.generation || 0) + 1
     this.generation = generation
+    this.historyGeneration = (this.historyGeneration || 0) + 1
     this.setData({ loading: true, error: '', status: '' })
     try {
       const students = normalizeStudents(await hub.listStudents())
@@ -212,14 +354,18 @@ Page({
     if (!student) return
     const generation = (this.generation || 0) + 1
     this.generation = generation
+    this.historyGeneration = (this.historyGeneration || 0) + 1
     this.setData({
-      studentId, studentName: student.displayName, profile: null, materials: [], draft: {},
+      studentId, studentName: student.displayName, profile: null, materials: [], draft: {}, draftRows: {},
       resumeUploaded: false, saving: false, busyCategory: '',
       loadingStudent: true, mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false,
       missingSections: [], fieldReview: null, reviewMaterial: null, decisions: {},
       schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
       visibleCategories: visibleCategories('UNDETERMINED'),
-      submittedCount: 0, error: '', status: ''
+      submittedCount: 0, revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
+      applicationHistory: emptyApplicationHistory(),
+      revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
+      error: '', status: ''
     })
     try {
       const results = await Promise.all([hub.getProfile(studentId), hub.listMaterials(studentId)])
@@ -232,7 +378,8 @@ Page({
       this.setData({
         profile, materials, mode, guidedOpen: mode === 'GUIDED',
         resumeUploaded: !!materialFor(materials, 'RESUME'),
-        draft: draftFrom(profile.sections), missingSections: missingSections(profile.sections),
+        draft: draftFrom(profile.sections), draftRows: draftRowsFrom(profile.sections),
+        missingSections: missingSections(profile.sections, !!materialFor(materials, 'RESUME')),
         visibleCategories: list,
         submittedCount: list.filter((item) => item.submitted).length,
         loadingStudent: false
@@ -261,12 +408,131 @@ Page({
     this.setData({ missingOpen: !this.data.missingOpen })
   },
 
+  toggleRevisionHistory() {
+    const open = !this.data.revisionHistoryOpen
+    this.setData({ revisionHistoryOpen: open })
+    if (open && !this.data.revisionHistoryLoaded) this.loadRevisionHistory(true)
+  },
+
+  async loadRevisionHistory(reset = false) {
+    if (!this.data.studentId || this.data.revisionHistoryLoading) return
+    const before = reset ? undefined : this.data.revisionHistoryBefore
+    if (!reset && !before) return
+    const generation = this.generation
+    const studentId = this.data.studentId
+    const historyGeneration = (this.historyGeneration || 0) + 1
+    this.historyGeneration = historyGeneration
+    this.setData({ revisionHistoryLoading: true, error: '' })
+    try {
+      const result = normalizeRevisionHistory(await hub.listProfileRevisions(studentId, before))
+      if (generation !== this.generation || historyGeneration !== this.historyGeneration || this.data.studentId !== studentId) return
+      const existing = reset ? [] : (this.data.revisionHistory || [])
+      const seen = {}
+      const items = existing.concat(result.items).filter((item) => {
+        if (seen[item.revision]) return false
+        seen[item.revision] = true
+        return true
+      }).sort((left, right) => right.revision - left.revision)
+      this.setData({
+        revisionHistory: items, revisionHistoryBefore: result.nextBefore,
+        revisionHistoryHasMore: !!result.nextBefore, revisionHistoryLoaded: true,
+        revisionHistoryLoading: false
+      })
+    } catch (error) {
+      if (generation !== this.generation || historyGeneration !== this.historyGeneration) return
+      this.setData({ revisionHistoryLoading: false })
+      this.handleError(error, '版本历史读取未完成，请重试。')
+    }
+  },
+
+  loadMoreRevisionHistory() {
+    if (this.data.revisionHistoryHasMore) this.loadRevisionHistory(false)
+  },
+
+  toggleApplicationHistory() {
+    if (this.data.applicationHistory.open) {
+      this.applicationHistoryRequest = (this.applicationHistoryRequest || 0) + 1
+      this.setData({ applicationHistory: emptyApplicationHistory() })
+      return
+    }
+    this.loadApplicationHistory()
+  },
+
+  loadOlderApplications() {
+    if (this.data.applicationHistory.nextBefore) this.loadApplicationHistory(this.data.applicationHistory.nextBefore)
+  },
+
+  async loadApplicationHistory(before) {
+    const studentId = this.data.studentId
+    const history = this.data.applicationHistory
+    if (!studentId || history.loading) return
+    const generation = this.generation
+    const request = (this.applicationHistoryRequest || 0) + 1
+    this.applicationHistoryRequest = request
+    const current = () => generation === this.generation && request === this.applicationHistoryRequest && this.data.studentId === studentId
+    this.setData({ applicationHistory: { ...history, open: true, loading: true, error: '' } })
+    try {
+      const page = parseApplicationHistory(await hub.listApplications(studentId, before))
+      if (!current()) return
+      const known = new Set(history.items.map((item) => item.id))
+      const items = before ? [...history.items, ...page.items.filter((item) => !known.has(item.id))] : page.items
+      this.setData({ applicationHistory: { open: true, loading: false, items, nextBefore: page.nextBefore, error: '' } })
+    } catch (error) {
+      if (!current()) return
+      if (isAuthError(error) || error?.statusCode === 403) this.handleError(error, '无法读取申请记录。')
+      else this.setData({ applicationHistory: { ...history, open: true, loading: false, error: '当前无法读取申请记录。' } })
+    }
+  },
+
   inputField(event) {
     const section = event.currentTarget.dataset.section
     const field = event.currentTarget.dataset.field
     const value = event.detail.value
-    const draft = this.data.draft || draftFrom(this.data.profile ? this.data.profile.sections : {})
-    this.setData({ draft: { ...draft, [section]: { ...(draft[section] || {}), [field]: value } } })
+    const definition = guidedSections.find(item => item.key === section)
+    if (!definition || !definition.fields.some(item => item[0] === field)) return
+    const draftRows = cloneDraftRows(this.data.draftRows, this.data.profile ? this.data.profile.sections : {})
+    draftRows[section][0] = { ...(draftRows[section][0] || {}), [field]: value }
+    this.setData({
+      draftRows,
+      draft: { ...(this.data.draft || {}), [section]: { ...(this.data.draft && this.data.draft[section] || {}), [field]: value } }
+    })
+  },
+
+  inputHistoryField(event) {
+    const section = event.currentTarget.dataset.section
+    const rowIndex = Number(event.currentTarget.dataset.rowIndex)
+    const field = event.currentTarget.dataset.field
+    const definition = guidedSections.find(item => item.key === section)
+    if (!definition || !definition.fields.some(item => item[0] === field) || !Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex >= MAX_PROFILE_ROWS) return
+    const draftRows = cloneDraftRows(this.data.draftRows, this.data.profile ? this.data.profile.sections : {})
+    if (!draftRows[section][rowIndex]) draftRows[section][rowIndex] = {}
+    draftRows[section][rowIndex] = { ...draftRows[section][rowIndex], [field]: event.detail.value }
+    const next = { draftRows }
+    if (rowIndex === 0) next.draft = { ...(this.data.draft || {}), [section]: { ...draftRows[section][0] } }
+    this.setData(next)
+  },
+
+  addHistoryRow(event) {
+    const section = event.currentTarget.dataset.section
+    if (!guidedSections.some(item => item.key === section)) return
+    const draftRows = cloneDraftRows(this.data.draftRows, this.data.profile ? this.data.profile.sections : {})
+    if (draftRows[section].length >= MAX_PROFILE_ROWS) {
+      this.setData({ error: '每个资料栏目最多保留 30 条记录。' })
+      return
+    }
+    draftRows[section].push({})
+    this.setData({ draftRows, error: '', status: '' })
+  },
+
+  removeHistoryRow(event) {
+    const section = event.currentTarget.dataset.section
+    const rowIndex = Number(event.currentTarget.dataset.rowIndex)
+    if (!guidedSections.some(item => item.key === section) || !Number.isInteger(rowIndex) || rowIndex < 0) return
+    const draftRows = cloneDraftRows(this.data.draftRows, this.data.profile ? this.data.profile.sections : {})
+    if (rowIndex >= draftRows[section].length) return
+    if (draftRows[section].length === 1) draftRows[section][0] = {}
+    else draftRows[section].splice(rowIndex, 1)
+    this.setData({ draftRows, draft: draftFromRows(draftRows), error: '', status: '' })
   },
 
   chooseSchoolStatus(event) {
@@ -283,17 +549,10 @@ Page({
     if (!this.data.profile || this.data.saving) return
     const generation = this.generation
     const profile = this.data.profile
-    const draft = this.data.draft || draftFrom(profile.sections)
-    const sections = { ...profile.sections }
-    guidedSections.forEach((section) => {
-      const values = draft[section.key] || {}
-      const clean = {}
-      Object.keys(values).forEach((field) => { if (String(values[field] || '').trim()) clean[field] = String(values[field]).trim() })
-      const existing = Array.isArray(sections[section.key]) ? sections[section.key] : []
-      if (Object.keys(clean).length) sections[section.key] = [{ ...(existing[0] || {}), ...clean }, ...existing.slice(1)]
-    })
+    const draftRows = cloneDraftRows(this.data.draftRows, profile.sections)
     this.setData({ saving: true, error: '', status: '' })
     try {
+      const sections = sectionsFromDraft(profile.sections, draftRows)
       const saved = await hub.saveProfile(this.data.studentId, {
         expectedRevision: profile.revision, entryMode: this.data.mode, sections
       })
@@ -305,10 +564,14 @@ Page({
       }
       const next = normalizeProfile(savedBody, this.data.studentId)
       if (generation !== this.generation) return
+      this.historyGeneration = (this.historyGeneration || 0) + 1
       this.setData({
-        profile: next, draft: draftFrom(next.sections), missingSections: missingSections(next.sections),
+        profile: next, draft: draftFrom(next.sections), draftRows: draftRowsFrom(next.sections),
+        missingSections: missingSections(next.sections, this.data.resumeUploaded),
+        revisionHistory: [], revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
         saving: false, status: '学生资料已保存，并保留版本号。'
       })
+      if (this.data.revisionHistoryOpen) this.loadRevisionHistory(true)
     } catch (error) {
       if (generation === this.generation) this.handleError(error, '资料保存未完成，请重试。')
     }
@@ -347,6 +610,7 @@ Page({
       const list = visibleCategories(this.data.schoolStatus, materials)
       this.setData({
         materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
+        missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),
         visibleCategories: list, busyCategory: '', submittedCount: list.filter((item) => item.submitted).length,
         status: (definition ? definition.label : '材料') + '已上传。'
       })
@@ -389,6 +653,7 @@ Page({
           const list = visibleCategories(this.data.schoolStatus, materials)
           this.setData({
             materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
+            missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),
             visibleCategories: list, busyCategory: '', submittedCount: list.filter((item) => item.submitted).length,
             status: '材料已撤回。'
           })
@@ -488,11 +753,15 @@ Page({
       const profile = normalizeProfile(await hub.getProfile(studentId), studentId)
       if (generation !== this.generation) return
       if (profile.revision < body.profileRevision) throw new Error('请重新读取当前档案版本')
+      this.historyGeneration = (this.historyGeneration || 0) + 1
       this.setData({
-        profile, draft: draftFrom(profile.sections), missingSections: missingSections(profile.sections),
+        profile, draft: draftFrom(profile.sections), draftRows: draftRowsFrom(profile.sections),
+        missingSections: missingSections(profile.sections, this.data.resumeUploaded),
+        revisionHistory: [], revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
         fieldReview: null, reviewMaterial: null, saving: false,
         status: '字段核对已记录；待人工核验字段保持不变。'
       })
+      if (this.data.revisionHistoryOpen) this.loadRevisionHistory(true)
     } catch (error) { if (generation === this.generation) this.handleError(error, '字段核对未完成，请重试。') }
   },
 

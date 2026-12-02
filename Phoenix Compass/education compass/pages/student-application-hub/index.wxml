@@ -23,6 +23,39 @@
 
     <view wx:if="{{profile}}" class="panel">
       <view class="section-head"><view><text class="eyebrow">STEP TWO</text><text class="h2">先从最方便的方式开始</text></view><text class="revision">版本 {{profile.revision}}</text></view>
+      <view class="profile-meta">
+        <text class="muted">来源：{{profile.sourceLabel}} · 核验：{{profile.reviewLabel}}</text>
+        <text class="muted">更新时间：{{profile.updatedAtLabel}}</text>
+        <button class="text-button" bindtap="toggleRevisionHistory">{{revisionHistoryOpen ? '收起历史版本' : '查看历史版本'}}</button>
+        <view wx:if="{{revisionHistoryOpen}}" class="revision-history">
+          <text wx:if="{{revisionHistoryLoading}}" class="muted">正在读取历史版本……</text>
+          <text wx:if="{{!revisionHistoryLoading && !revisionHistory.length}}" class="muted">暂无更早的档案版本。</text>
+          <view wx:for="{{revisionHistory}}" wx:for-item="item" wx:key="revision" class="revision-history__row">
+            <view class="revision-history__head"><text class="field-label">版本 {{item.revision}}</text><text class="revision-history__mode">{{item.entryModeLabel}}</text></view>
+            <text class="muted">来源：{{item.sourceLabel}} · 核验：{{item.reviewLabel}}</text>
+            <text class="muted">更新时间：{{item.updatedAtLabel}}</text>
+          </view>
+          <button wx:if="{{revisionHistoryHasMore}}" class="text-button" loading="{{revisionHistoryLoading}}" disabled="{{revisionHistoryLoading}}" bindtap="loadMoreRevisionHistory">加载更早版本</button>
+        </view>
+      </view>
+      <view class="profile-meta">
+        <text class="h3">历次申请记录</text>
+        <button class="text-button" bindtap="toggleApplicationHistory">{{applicationHistory.open ? '收起申请记录' : '查看申请记录'}}</button>
+        <view wx:if="{{applicationHistory.open}}" class="revision-history">
+          <text wx:if="{{applicationHistory.loading}}" class="muted">正在读取申请记录……</text>
+          <text wx:if="{{applicationHistory.error}}" class="muted">{{applicationHistory.error}}</text>
+          <text wx:if="{{!applicationHistory.loading && !applicationHistory.error && !applicationHistory.items.length}}" class="muted">该学生暂无申请记录。</text>
+          <view wx:for="{{applicationHistory.items}}" wx:for-item="application" wx:key="id" class="revision-history__row">
+            <text class="field-label">{{application.program}}</text>
+            <text class="muted">{{application.institution}} · {{application.cycle}}</text>
+            <text class="muted">{{application.label}} · {{application.updated}}</text>
+            <view wx:for="{{application.events}}" wx:for-item="applicationEvent" wx:key="key">
+              <text class="muted">{{applicationEvent.date}} · {{applicationEvent.label}}</text>
+            </view>
+          </view>
+          <button wx:if="{{applicationHistory.nextBefore}}" class="text-button" disabled="{{applicationHistory.loading}}" bindtap="loadOlderApplications">加载更早申请</button>
+        </view>
+      </view>
       <view class="mode-grid">
         <button class="mode-card {{mode === 'RESUME_FIRST' ? 'mode-card--active' : ''}}" data-mode="RESUME_FIRST" bindtap="chooseMode"><text class="h3">简历优先</text><text class="muted">上传后只补缺项，不默认展开长表单。</text></button>
         <button class="mode-card {{mode === 'GUIDED' ? 'mode-card--active' : ''}}" data-mode="GUIDED" bindtap="chooseMode"><text class="h3">分步填写</text><text class="muted">按教育、成绩、语言、经历和文书逐项整理。</text></button>
@@ -36,7 +69,7 @@
             <text class="field-section-title">{{section.label}}</text>
             <view wx:for="{{section.fields}}" wx:for-item="field" wx:key="0" class="field">
               <text class="field-label">{{field[1]}}</text>
-              <input class="input" data-section="{{section.key}}" data-field="{{field[0]}}" value="{{draft[section.key][field[0]]}}" bindinput="inputField" />
+              <input class="input" maxlength="{{field[0] === 'description' ? 2000 : field[0] === 'body' ? 12000 : 300}}" data-section="{{section.key}}" data-field="{{field[0]}}" value="{{draft[section.key][field[0]]}}" bindinput="inputField" />
             </view>
           </view>
         </view>
@@ -46,11 +79,15 @@
       <view wx:if="{{mode === 'GUIDED'}}" class="guided-editor">
         <view wx:for="{{guidedSections}}" wx:for-item="section" wx:key="key" class="guided-section">
           <text class="field-section-title">{{section.label}}</text>
-          <view wx:for="{{section.fields}}" wx:for-item="field" wx:key="0" class="field">
-            <text class="field-label">{{field[1]}}</text>
-            <textarea wx:if="{{field[0] === 'description' || field[0] === 'body'}}" class="textarea" maxlength="{{field[0] === 'body' ? 12000 : 2000}}" data-section="{{section.key}}" data-field="{{field[0]}}" value="{{draft[section.key][field[0]]}}" bindinput="inputField"></textarea>
-            <input wx:else class="input" data-section="{{section.key}}" data-field="{{field[0]}}" value="{{draft[section.key][field[0]]}}" bindinput="inputField" />
+          <view wx:for="{{draftRows[section.key]}}" wx:for-item="row" wx:for-index="rowIndex" wx:key="rowIndex" class="history-row">
+            <view class="history-row__head"><text class="muted">第 {{rowIndex + 1}} 条</text><button wx:if="{{draftRows[section.key].length > 1 || rowIndex === 0}}" size="mini" class="danger-button" data-section="{{section.key}}" data-row-index="{{rowIndex}}" bindtap="removeHistoryRow">删除</button></view>
+            <view wx:for="{{section.fields}}" wx:for-item="field" wx:key="0" class="field">
+              <text class="field-label">{{field[1]}}</text>
+              <textarea wx:if="{{field[0] === 'description' || field[0] === 'body'}}" class="textarea" maxlength="{{field[0] === 'body' ? 12000 : 2000}}" data-section="{{section.key}}" data-row-index="{{rowIndex}}" data-field="{{field[0]}}" value="{{row[field[0]]}}" bindinput="inputHistoryField"></textarea>
+              <input wx:else class="input" maxlength="300" data-section="{{section.key}}" data-row-index="{{rowIndex}}" data-field="{{field[0]}}" value="{{row[field[0]]}}" bindinput="inputHistoryField" />
+            </view>
           </view>
+          <button class="text-button" data-section="{{section.key}}" bindtap="addHistoryRow">添加一条{{section.label}}</button>
         </view>
       </view>
       <button class="btn btn--primary" loading="{{saving}}" disabled="{{saving}}" bindtap="saveProfile">保存档案版本</button>

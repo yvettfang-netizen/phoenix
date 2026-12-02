@@ -17,6 +17,11 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
     const source = await fetchAs(parent, snapshot)
     assert.equal(source.status, 200)
     const sourceSnapshot = await source.json()
+    const decisionPath = '/materials/' + currentVersionId + '/review'
+    const sourceDecisionResponse = await fetchAs(parent, snapshot, decisionPath)
+    assert.equal(sourceDecisionResponse.status, 200)
+    const sourceDecision = await sourceDecisionResponse.json()
+    assert.equal(sourceDecision.status, 'CHANGES_REQUESTED')
     const sourceSheet = await readSheet()
     assert.ok(sourceSheet.includes(approvedReview.id))
     const backup = await restoreEncryptedBackup(recovery, true)
@@ -29,6 +34,9 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
       assert.equal(review.status, 200)
       assert.deepEqual(await review.json(), approvedReview)
       assert.equal(await readSheet(), sourceSheet)
+      const decision = await fetchAs(parent, snapshot, decisionPath)
+      assert.equal(decision.status, 200)
+      assert.deepEqual(await decision.json(), sourceDecision)
 
       const download = '/materials/' + currentVersionId + '/download'
       const original = await fetchAs(staffToken, snapshot, download)
@@ -37,13 +45,13 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
 
       for (const [token, id, path] of [
         [otherStaffToken, snapshot, history + '.xlsx'], [external, snapshot, download],
-        [parent, oldSnapshotId, ''], [parent, revokedSnapshotId, '']
+        [parent, oldSnapshotId, ''], [parent, revokedSnapshotId, ''], [external, snapshot, decisionPath]
       ]) {
         const denied = await fetchAs(token, id, path)
         assert.equal(denied.status, 403)
         await denied.arrayBuffer()
       }
-      console.log(`PASS PG${version} clean encrypted project recovery preserved approved report, original bytes, stale and revoked shares, and organization scope`)
+      console.log(`PASS PG${version} clean encrypted project recovery preserved approved report, original bytes, pinned material decisions, and organization scope`)
     } finally {
       await startHttp()
     }

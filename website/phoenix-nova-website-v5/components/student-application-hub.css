@@ -47,6 +47,17 @@
 .student-hub-panel-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 17px; }
 .student-hub-panel-heading h2 { margin: 0; color: var(--hub-deep); font: 700 21px/1.3 Georgia, "Songti SC", serif; }
 .student-hub-readonly, .student-hub-revision, .student-hub-completeness { color: var(--hub-muted); font-size: 12px; white-space: nowrap; }
+.student-hub-profile-meta { display: flex; flex-wrap: wrap; gap: 7px 18px; margin: -5px 0 14px; color: var(--hub-muted); font-size: 12px; line-height: 1.5; }
+.student-hub-profile-meta span { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.student-hub-profile-meta strong { color: var(--hub-ink); }
+.student-hub-profile-history { margin: 0 0 15px; border-top: 1px solid var(--hub-line); border-bottom: 1px solid var(--hub-line); }
+.student-hub-history-toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 7px 0; border: 0; background: transparent; color: var(--hub-ink); font-size: 12px; font-weight: 700; text-align: left; }
+.student-hub-history-toggle span { color: var(--hub-gold); font-size: 18px; line-height: 1; }
+.student-hub-history-list { display: grid; gap: 8px; padding: 2px 0 13px; }
+.student-hub-history-item { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto; align-items: center; gap: 8px 12px; padding: 9px 11px; border: 1px solid var(--hub-line); border-radius: 8px; background: #fbfdfc; color: var(--hub-muted); font-size: 11px; }
+.student-hub-history-item strong { color: var(--hub-ink); }
+.student-hub-history-item time { text-align: right; }
+.student-hub-history-more { justify-self: start; min-height: 32px; padding: 6px 11px; font-size: 11px; }
 .student-hub-label { display: grid; gap: 7px; color: var(--hub-ink); font-size: 13px; font-weight: 600; }
 .student-hub-label input, .student-hub-label select, .student-hub-label textarea {
   width: 100%;
@@ -77,6 +88,12 @@
 .student-hub-guided-editor { display: grid; gap: 13px; margin-top: 15px; }
 .student-hub-guided-section { min-width: 0; padding: 14px; border: 1px solid var(--hub-line); border-radius: 10px; }
 .student-hub-guided-section legend { padding: 0 7px; color: var(--hub-ink); font-weight: 700; }
+.student-hub-guided-rows { display: grid; gap: 12px; }
+.student-hub-guided-row { min-width: 0; padding: 11px; border: 1px solid #e4ece8; border-radius: 8px; background: #fcfefd; }
+.student-hub-row-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.student-hub-row-index { color: var(--hub-muted); font-size: 11px; font-weight: 700; }
+.student-hub-row-remove { padding: 0; border: 0; background: transparent; color: #8a5147; font-size: 11px; text-decoration: underline; }
+.student-hub-add-row { margin-top: 11px; min-height: 34px; padding: 6px 12px; font-size: 11px; }
 .student-hub-field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .student-hub-field-grid .is-wide { grid-column: 1 / -1; }
 .student-hub-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 17px; }
@@ -131,6 +148,8 @@
   .student-hub-material-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .student-hub-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-hub-checklist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-hub-history-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-hub-history-item time { text-align: left; }
 }
 @media (max-width: 640px) {
   .student-hub-shell { padding: 15px; }
@@ -140,6 +159,8 @@
   .student-hub-mode-grid, .student-hub-field-grid { grid-template-columns: 1fr; }
   .student-hub-material-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-hub-checklist-grid { grid-template-columns: 1fr; }
+  .student-hub-profile-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-hub-history-item { grid-template-columns: 1fr; }
   .student-hub-candidate, .student-hub-snapshot { align-items: stretch; flex-direction: column; }
   .student-hub-candidate-actions { justify-content: start; }
 }

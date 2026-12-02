@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import './student-application-hub.css';
+import { StudentHubApplications } from './student-application-hub-applications';
+import { StudentHubMaterialDecisions } from './student-application-hub-material-decisions';
 
 type Locale = 'zh' | 'en';
 type EntryMode = 'RESUME_FIRST' | 'GUIDED';
@@ -18,6 +20,14 @@ type Profile = {
   review?: string;
   updatedAt?: string;
 };
+type ProfileRevisionMeta = {
+  revision: number;
+  entryMode: EntryMode | null;
+  source?: string;
+  review?: string;
+  updatedAt?: string;
+};
+type ProfileHistory = { items: ProfileRevisionMeta[]; nextBefore: number | null };
 type Material = {
   documentId: string;
   versionId: string;
@@ -64,6 +74,8 @@ type ProjectChecklist = {
 
 type Props = { locale: Locale; project?: string };
 type ProfileEditorSection = { key: string; zh: string; en: string; fields: readonly (readonly [string, string, string])[] };
+type DraftRow = Record<string, unknown>;
+type DraftSections = Record<string, DraftRow[]>;
 
 const hubBase = '/api/student-application-hub';
 const studentIdPattern = /^stu_[a-f0-9]{32}$/;
@@ -149,6 +161,25 @@ function profileFrom(value: unknown, studentId: string): Profile {
   };
 }
 
+function profileHistoryFrom(value: unknown): ProfileHistory {
+  const body = unwrap(value);
+  const row = isObject(body) ? body : {};
+  const rows = Array.isArray(row.items) ? row.items : [];
+  return {
+    items: rows.flatMap((item) => {
+      if (!isObject(item) || typeof item.revision !== 'number' || !Number.isFinite(item.revision)) return [];
+      return [{
+        revision: Math.max(0, item.revision),
+        entryMode: item.entryMode === 'GUIDED' || item.entryMode === 'RESUME_FIRST' ? item.entryMode : null,
+        source: asText(item.source) || undefined,
+        review: asText(item.review) || undefined,
+        updatedAt: asText(item.updatedAt) || undefined,
+      }];
+    }),
+    nextBefore: typeof row.nextBefore === 'number' && Number.isFinite(row.nextBefore) && row.nextBefore > 0 ? row.nextBefore : null,
+  };
+}
+
 function materialsFrom(value: unknown): Material[] {
   return asRows(unwrap(value)).flatMap((row) => {
     if (!isUuid(row.documentId) || !isUuid(row.versionId) || typeof row.category !== 'string') return [];
@@ -230,14 +261,60 @@ function statusLabel(locale: Locale, status: SchoolStatus) {
       : translate(locale, '尚未确定', 'Not yet determined');
 }
 
-function draftFrom(sections: JsonObject): Record<string, Record<string, string>> {
-  const result: Record<string, Record<string, string>> = {};
+function profileSourceLabel(locale: Locale, source?: string) {
+  if (source === 'MATERIAL_CONFIRMED' || source === 'FIELD_REVIEW') return translate(locale, '材料核验', 'Material review');
+  if (source === 'RESUME_PARSER' || source === 'RESUME') return translate(locale, '简历提取', 'Resume extraction');
+  if (source === 'USER_ENTERED' || source === 'FAMILY' || source === 'SELF_REPORTED') return translate(locale, '学生／家庭填写', 'Student or family entry');
+  if (source === 'CONSULTANT') return translate(locale, '顾问整理', 'Adviser entry');
+  if (source) return translate(locale, '系统记录', 'System record');
+  return translate(locale, '尚未记录', 'Not recorded');
+}
+
+function profileReviewLabel(locale: Locale, review?: string) {
+  if (review === 'APPROVED' || review === 'VERIFIED' || review === 'CONFIRMED') return translate(locale, '已核验', 'Verified');
+  if (review === 'NEEDS_HUMAN_REVIEW' || review === 'MANUAL_REVIEW') return translate(locale, '待人工核验', 'Human review');
+  if (review === 'PENDING' || review === 'AWAITING_REVIEW') return translate(locale, '待核验', 'Awaiting review');
+  if (review === 'UNVERIFIED') return translate(locale, '尚未核验', 'Unverified');
+  if (review) return translate(locale, '待核对', 'Needs review');
+  return translate(locale, '尚未记录', 'Not recorded');
+}
+
+function profileEntryModeLabel(locale: Locale, mode: EntryMode | null) {
+  return mode === 'GUIDED'
+    ? translate(locale, '分步填写', 'Guided entry')
+    : mode === 'RESUME_FIRST'
+      ? translate(locale, '简历优先', 'Resume first')
+      : translate(locale, '尚未选择', 'Not selected');
+}
+
+function profileDateLabel(locale: Locale, value?: string) {
+  if (!value) return translate(locale, '尚未记录', 'Not recorded');
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return translate(locale, '尚未记录', 'Not recorded');
+  return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-HK' : 'en-HK', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(timestamp));
+}
+
+function draftText(value: unknown) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function draftFrom(sections: JsonObject): DraftSections {
+  const result: DraftSections = {};
   for (const section of guidedSections) {
     const value = sections[section.key];
     const rows: unknown[] = Array.isArray(value) ? value : [];
-    const first = isObject(rows[0]) ? rows[0] : {};
-    result[section.key] = {};
-    for (const field of section.fields) result[section.key][field[0]] = asText(first[field[0]]);
+    result[section.key] = rows.filter(isObject).map((row) => {
+      const copy: DraftRow = { ...row };
+      for (const field of section.fields) {
+        if (Object.hasOwn(row, field[0])) copy[field[0]] = draftText(row[field[0]]);
+      }
+      return copy;
+    });
   }
   return result;
 }
@@ -261,10 +338,21 @@ function materialState(locale: Locale, material?: Material) {
 
 function projectStatusLabel(locale: Locale, value: string) {
   if (value === 'ACTIVE') return translate(locale, '进行中', 'Active');
-  if (value === 'PAUSED') return translate(locale, '暂缓', 'Paused');
+  if (value === 'PAUSED' || value === 'ON_HOLD') return translate(locale, '暂缓', 'On hold');
   if (value === 'COMPLETED') return translate(locale, '已完成', 'Completed');
   return '';
 }
+
+const projectStageLabels = new Map([
+  ['DISCOVERY', ['需求沟通', 'Discovery']],
+  ['SCHOOL_SELECTION', ['选校准备', 'School selection']],
+  ['MATERIALS', ['材料准备', 'Preparing materials']],
+  ['SUBMISSION', ['申请递交', 'Application submission']],
+  ['INTERVIEW', ['面试', 'Interview']],
+  ['DECISION', ['录取结果', 'Admissions decision']],
+  ['DEPOSIT', ['留位确认', 'Deposit confirmation']],
+  ['CLOSED', ['项目已结束', 'Project closed']],
+]);
 
 export function StudentApplicationHub({ locale, project }: Props) {
   const [students, setStudents] = useState<Student[]>([]);
@@ -281,7 +369,12 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const [mode, setMode] = useState<EntryMode>('RESUME_FIRST');
   const [guidedOpen, setGuidedOpen] = useState(false);
   const [missingOpen, setMissingOpen] = useState(false);
-  const [draft, setDraft] = useState<Record<string, Record<string, string>>>({});
+  const [draft, setDraft] = useState<DraftSections>({});
+  const [profileHistory, setProfileHistory] = useState<ProfileRevisionMeta[]>([]);
+  const [profileHistoryNextBefore, setProfileHistoryNextBefore] = useState<number | null>(null);
+  const [profileHistoryOpen, setProfileHistoryOpen] = useState(false);
+  const [profileHistoryLoaded, setProfileHistoryLoaded] = useState(false);
+  const [profileHistoryLoading, setProfileHistoryLoading] = useState(false);
   const [reviewMaterial, setReviewMaterial] = useState<Material | null>(null);
   const [fieldReview, setFieldReview] = useState<FieldReview | null>(null);
   const [decisions, setDecisions] = useState<Record<number, 'USE_EVIDENCE' | 'NEEDS_HUMAN_REVIEW'>>({});
@@ -319,6 +412,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
     setLoadingStudent(Boolean(id));
     setChecklistStudyStatus(null);
     setProfile(null); setMaterials([]); setDraft({}); setBusyCategory(''); setSaving(false); setSharing(false);
+    setProfileHistory([]); setProfileHistoryNextBefore(null); setProfileHistoryOpen(false); setProfileHistoryLoaded(false); setProfileHistoryLoading(false);
     setChecklist(null); setSnapshots([]); setCurrentSnapshot(null); setSnapshotReview(null);
     setShareVersions([]); setFieldReview(null); setReviewMaterial(null); setDecisions({});
     setMissingOpen(false); setError(''); setStatus('');
@@ -330,7 +424,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const missingSections = guidedSections.flatMap((section) => {
     const current = asRows(profile?.sections[section.key])[0];
     const fields = section.fields.filter(([field]) => {
-      if (current) return !asText(current[field]).trim() && typeof current[field] !== 'number';
+      if (current) return !draftText(current[field]).trim();
       return section.key === 'education' && (field === 'school' || field === 'level');
     });
     return fields.length ? [{ ...section, fields }] : [];
@@ -373,6 +467,25 @@ export function StudentApplicationHub({ locale, project }: Props) {
     return () => { active = false; };
   }, [locale, studentId]);
 
+  const loadProfileHistory = async (before?: number) => {
+    const targetStudentId = studentId;
+    if (!targetStudentId || profileHistoryLoading) return;
+    const current = stillInScope();
+    setProfileHistoryLoading(true);
+    try {
+      const suffix = typeof before === 'number' && before > 0 ? '/' + before : '';
+      const next = profileHistoryFrom(await getJson<unknown>(hubBase + '/students/' + targetStudentId + '/profile/revisions' + suffix));
+      if (!current()) return;
+      setProfileHistory((old) => before ? [...old, ...next.items] : next.items);
+      setProfileHistoryNextBefore(next.nextBefore);
+      setProfileHistoryLoaded(true);
+    } catch (cause: unknown) {
+      if (current()) setError(requestError(locale, cause));
+    } finally {
+      if (current()) setProfileHistoryLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!studentId || !selectedProject) return;
     let active = true;
@@ -390,23 +503,47 @@ export function StudentApplicationHub({ locale, project }: Props) {
     return () => { active = false; };
   }, [currentStatus, projectRefresh, selectedProject, studentId]);
 
-  const setGuidedField = (section: string, field: string, value: string) => {
-    setDraft((current) => ({ ...current, [section]: { ...(current[section] || {}), [field]: value } }));
+  const setGuidedField = (section: string, rowIndex: number, field: string, value: string) => {
+    setDraft((current) => {
+      const rows = [...(current[section] || [])];
+      while (rows.length <= rowIndex) rows.push({});
+      rows[rowIndex] = { ...(rows[rowIndex] || {}), [field]: value };
+      return { ...current, [section]: rows };
+    });
   };
-  const renderSection = (section: ProfileEditorSection) => (
-    <fieldset className="student-hub-guided-section" key={section.key}>
-      <legend>{locale === 'en' ? section.en : section.zh}</legend>
+  const addGuidedRow = (section: string) => {
+    setDraft((current) => ({ ...current, [section]: [...(current[section] || []), {}] }));
+  };
+  const removeGuidedRow = (section: string, rowIndex: number) => {
+    setDraft((current) => ({
+      ...current,
+      [section]: (current[section] || []).filter((_, index) => index !== rowIndex),
+    }));
+  };
+  const renderRow = (section: ProfileEditorSection, rowIndex: number, fields: ProfileEditorSection['fields'], showActions: boolean) => {
+    const row = draft[section.key]?.[rowIndex] || {};
+    return <div className="student-hub-guided-row" data-testid={'guided-row-' + section.key + '-' + rowIndex} key={section.key + '-row-' + rowIndex}>
+      <div className="student-hub-row-heading">
+        <span className="student-hub-row-index">{translate(locale, '第 ' + (rowIndex + 1) + ' 项', 'Item ' + (rowIndex + 1))}</span>
+        {showActions && <button type="button" className="student-hub-row-remove" data-testid={'guided-remove-' + section.key + '-' + rowIndex} onClick={() => removeGuidedRow(section.key, rowIndex)}>{translate(locale, '移除这一项', 'Remove this item')}</button>}
+      </div>
       <div className="student-hub-field-grid">
-        {section.fields.map(([field, zh, en]) => {
+        {fields.map(([field, zh, en]) => {
           const multiline = field === 'description' || field === 'body';
-          const value = draft[section.key]?.[field] || '';
-          const update = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setGuidedField(section.key, field, event.target.value);
+          const value = draftText(row[field]);
+          const update = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setGuidedField(section.key, rowIndex, field, event.target.value);
           return <label key={field} className={'student-hub-label' + (multiline ? ' is-wide' : '')}>{locale === 'en' ? en : zh}
             {multiline ? <textarea value={value} maxLength={field === 'body' ? 12000 : 2000} onChange={update} />
               : <input value={value} maxLength={300} onChange={update} />}
           </label>;
         })}
       </div>
+    </div>;
+  };
+  const renderSection = (section: ProfileEditorSection, rowIndex = 0, fields: ProfileEditorSection['fields'] = section.fields) => (
+    <fieldset className="student-hub-guided-section" key={section.key}>
+      <legend>{locale === 'en' ? section.en : section.zh}</legend>
+      {renderRow(section, rowIndex, fields, false)}
     </fieldset>
   );
 
@@ -417,12 +554,25 @@ export function StudentApplicationHub({ locale, project }: Props) {
     setSaving(true); setError(''); setStatus('');
     const sections: JsonObject = { ...profile.sections };
     for (const section of guidedSections) {
-      const values = draft[section.key] || {};
-      const clean = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim() !== ''));
-      const value = sections[section.key];
-      const existing: unknown[] = Array.isArray(value) ? value : [];
-      if (Object.keys(clean).length) sections[section.key] = [{ ...(isObject(existing[0]) ? existing[0] : {}), ...clean }, ...existing.slice(1)];
-      else if (!existing.length) delete sections[section.key];
+      const rows = (draft[section.key] || []).map((row) => {
+        const clean: DraftRow = { ...row };
+        for (const [field] of section.fields) {
+          const value = clean[field];
+          if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) {
+            const normalized = draftText(value);
+            if (normalized.trim()) clean[field] = normalized;
+            else delete clean[field];
+          } else if (value !== undefined) {
+            delete clean[field];
+          }
+        }
+        return clean;
+      }).filter((row) => Object.values(row).some((value) => {
+        if (typeof value === 'string') return value.trim() !== '';
+        return value !== undefined && value !== null;
+      }));
+      if (rows.length) sections[section.key] = rows;
+      else delete sections[section.key];
     }
     try {
       const next = profileFrom(await getJson<unknown>(hubBase + '/students/' + targetStudentId + '/profile', {
@@ -431,6 +581,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
       }), targetStudentId);
       if (!current()) return;
       setProfile(next); setMode(next.entryMode || mode); setDraft(draftFrom(next.sections));
+      setProfileHistory([]); setProfileHistoryNextBefore(null); setProfileHistoryLoaded(false);
       setStatus(translate(locale, '档案已保存，并保留版本号。', 'Profile saved with its revision.'));
     } catch (cause: unknown) { if (current()) setError(requestError(locale, cause)); }
     finally { if (current()) setSaving(false); }
@@ -650,6 +801,34 @@ export function StudentApplicationHub({ locale, project }: Props) {
                   <div><p className="student-hub-section-kicker">{translate(locale, '第二步', 'Step two')}</p><h2 id="student-hub-profile-title">{translate(locale, '先从最方便的方式开始', 'Start with the easiest route')}</h2></div>
                   <span className="student-hub-revision">{translate(locale, '档案版本', 'Profile revision')} {profile.revision}</span>
                 </div>
+                <div className="student-hub-profile-meta" data-testid="profile-metadata">
+                  <span><strong>{translate(locale, '版本', 'Version')}</strong>{profile.revision}</span>
+                  <span><strong>{translate(locale, '来源', 'Source')}</strong>{profileSourceLabel(locale, profile.source)}</span>
+                  <span><strong>{translate(locale, '最后更新', 'Updated')}</strong>{profileDateLabel(locale, profile.updatedAt)}</span>
+                  <span><strong>{translate(locale, '核验', 'Verification')}</strong>{profileReviewLabel(locale, profile.review)}</span>
+                </div>
+                <div className="student-hub-profile-history" data-testid="profile-history">
+                  <button type="button" className="student-hub-history-toggle" data-testid="profile-history-toggle" aria-expanded={profileHistoryOpen} aria-controls="student-hub-profile-history-list" onClick={() => {
+                    const open = !profileHistoryOpen;
+                    setProfileHistoryOpen(open);
+                    if (open && !profileHistoryLoaded) void loadProfileHistory();
+                  }}>
+                    {translate(locale, '查看近期档案版本', 'View recent profile versions')}
+                    <span aria-hidden="true">{profileHistoryOpen ? '−' : '+'}</span>
+                  </button>
+                  {profileHistoryOpen && <div id="student-hub-profile-history-list" className="student-hub-history-list">
+                    {profileHistoryLoading && <p className="student-hub-inline-state">{translate(locale, '正在读取版本记录……', 'Loading version history…')}</p>}
+                    {!profileHistoryLoading && !profileHistory.length && <p className="student-hub-inline-state">{translate(locale, '暂无可显示的版本记录。', 'No version history is available.')}</p>}
+                    {profileHistory.map((item) => <article className="student-hub-history-item" key={item.revision}>
+                      <strong>{translate(locale, '版本', 'Version')} {item.revision}</strong>
+                      <span>{profileEntryModeLabel(locale, item.entryMode)}</span>
+                      <span>{translate(locale, '来源', 'Source')}：{profileSourceLabel(locale, item.source)}</span>
+                      <span>{translate(locale, '核验', 'Verification')}：{profileReviewLabel(locale, item.review)}</span>
+                      <time dateTime={item.updatedAt || undefined}>{profileDateLabel(locale, item.updatedAt)}</time>
+                    </article>)}
+                    {profileHistoryNextBefore && <button type="button" className="student-hub-secondary student-hub-history-more" disabled={profileHistoryLoading} onClick={() => void loadProfileHistory(profileHistoryNextBefore)}>{translate(locale, '加载更早版本', 'Load older versions')}</button>}
+                  </div>}
+                </div>
                 <div className="student-hub-mode-grid">
                   <button type="button" data-testid="resume-first" className={'student-hub-mode-card' + (mode === 'RESUME_FIRST' ? ' is-selected' : '')} aria-pressed={mode === 'RESUME_FIRST'} onClick={() => { setMode('RESUME_FIRST'); setGuidedOpen(false); }}>
                     <strong>{translate(locale, '简历优先', 'Resume first')}</strong><span>{translate(locale, '上传后只补缺项，不默认展开长表单。', 'Upload and fill only missing items; no long form by default.')}</span>
@@ -663,15 +842,27 @@ export function StudentApplicationHub({ locale, project }: Props) {
                   <span>{translate(locale, '上传简历后，核对提取内容并补齐缺项。', 'After uploading a resume, review the extracted details and fill in any gaps.')}</span>
                   <button type="button" className="student-hub-secondary student-hub-missing-button" aria-expanded={missingOpen} onClick={() => setMissingOpen((open) => !open)}>{translate(locale, '补缺项', 'Show missing items')}</button>
                   {missingOpen && <>
-                    {findMaterial(materials, 'RESUME') && missingSections.length > 0 && <div data-testid="missing-profile-fields">{missingSections.map(renderSection)}</div>}
+                    {findMaterial(materials, 'RESUME') && missingSections.length > 0 && <div data-testid="missing-profile-fields">{missingSections.map((section) => renderSection(section, 0, section.fields))}</div>}
                     <ul className="student-hub-missing-list">{visibleCategories.filter((item) => !findMaterial(materials, item.key)).map((item) => <li key={item.key}>{locale === 'en' ? item.en : item.zh}</li>)}{visibleCategories.every((item) => findMaterial(materials, item.key)) && <li>{translate(locale, '当前材料入口均已有提交记录。', 'Each visible material entry has a submission.')}</li>}</ul>
                   </>}
                 </div>}
                 {mode === 'GUIDED' && guidedOpen && <div className="student-hub-guided-editor" data-testid="guided-editor">
-                  {guidedSections.map(renderSection)}
+                  {guidedSections.map((section) => {
+                    const rows = draft[section.key] || [];
+                    const visibleRows = rows.length ? rows : [{}];
+                    return <fieldset className="student-hub-guided-section" data-testid={'guided-section-' + section.key} key={section.key}>
+                      <legend>{locale === 'en' ? section.en : section.zh}</legend>
+                      <div className="student-hub-guided-rows">
+                        {visibleRows.map((_, rowIndex) => renderRow(section, rowIndex, section.fields, true))}
+                      </div>
+                      <button type="button" className="student-hub-secondary student-hub-add-row" data-testid={'guided-add-' + section.key} disabled={rows.length >= 30} onClick={() => addGuidedRow(section.key)}>{rows.length >= 30 ? translate(locale, '已达到 30 项上限', '30-item limit reached') : translate(locale, '新增一项', 'Add another item')}</button>
+                    </fieldset>;
+                  })}
                 </div>}
                 <div className="student-hub-actions"><button type="button" className="student-hub-primary" disabled={saving} onClick={() => void saveProfile()}>{saving ? translate(locale, '保存中……', 'Saving…') : translate(locale, '保存档案版本', 'Save profile revision')}</button><span className="student-hub-cas-note">{translate(locale, '保存会校验当前版本；冲突时保留原内容。', 'Saves use compare-and-swap; stale content is kept on conflict.')}</span></div>
               </section>
+
+              <StudentHubApplications key={studentId} locale={locale} studentId={studentId} />
 
               <section className="student-hub-panel" aria-labelledby="student-hub-material-title">
                 <div className="student-hub-panel-heading">
@@ -731,7 +922,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
 
               <section className="student-hub-panel" aria-labelledby="student-hub-share-title">
                 <div className="student-hub-panel-heading"><div><p className="student-hub-section-kicker">{translate(locale, '可选步骤', 'Optional step')}</p><h2 id="student-hub-share-title">{translate(locale, '共享给已授权教育项目', 'Share with an authorized education project')}</h2></div><span className="student-hub-readonly">{translate(locale, '仅使用已授权项目', 'Authorized projects only')}</span></div>
-                {projects.length ? <><label className="student-hub-label" htmlFor="student-hub-project-selector">{translate(locale, '教育项目', 'Education project')}<select id="student-hub-project-selector" data-testid="project-selector" value={selectedProject} onChange={(event) => chooseProject(event.target.value)}>{projects.map((item) => <option key={item.id} value={item.id}>{item.title}{projectStatusLabel(locale, item.status) ? ' · ' + projectStatusLabel(locale, item.status) : ''}</option>)}</select></label>
+                {projects.length ? <><label className="student-hub-label" htmlFor="student-hub-project-selector">{translate(locale, '教育项目', 'Education project')}<select id="student-hub-project-selector" data-testid="project-selector" value={selectedProject} onChange={(event) => chooseProject(event.target.value)}>{projects.map((item) => <option key={item.id} value={item.id}>{[item.title, projectStatusLabel(locale, item.status), projectStageLabels.get(item.stage)?.[locale === 'en' ? 1 : 0]].filter(Boolean).join(' · ')}</option>)}</select></label>
                   {materials.length > 0 && <fieldset className="student-hub-share-materials">
                     <legend>{translate(locale, '勾选要一同共享的材料', 'Select any materials to share with the profile')}</legend>
                     {materials.map((item) => {
@@ -750,7 +941,50 @@ export function StudentApplicationHub({ locale, project }: Props) {
                   </fieldset>}
                   <div className="student-hub-actions"><button type="button" className="student-hub-primary" disabled={sharing || !profile} onClick={() => void share()}>{sharing ? translate(locale, '处理中……', 'Working…') : translate(locale, '共享当前版本', 'Share current revision')}</button><span className="student-hub-cas-note">{translate(locale, '共享只固定当前档案版本和材料版本，不开放其他学生资料。', 'Sharing pins this profile and material versions only; it does not expose other student records.')}</span></div>
                   {snapshots.length > 0 && <div className="student-hub-snapshot-list" data-testid="snapshot-list"><h3>{translate(locale, '已共享记录', 'Shared records')}</h3>{snapshots.map((snapshot) => <article key={snapshot.id} className={'student-hub-snapshot' + (currentSnapshot?.id === snapshot.id ? ' is-current' : '')}><div><strong>{translate(locale, '档案版本', 'Profile revision')} {snapshot.profileRevision}</strong><span>{snapshot.materials.length} {translate(locale, '份材料', 'materials')}</span></div><div className="student-hub-material-actions"><button type="button" disabled={sharing} onClick={() => void readSnapshot(snapshot)}>{translate(locale, '查看', 'Read')}</button><button type="button" disabled={sharing} onClick={() => void revokeSnapshot(snapshot)}>{translate(locale, '撤回共享', 'Revoke')}</button></div></article>)}</div>}
-                  {currentSnapshot && <div className="student-hub-current-snapshot" data-testid="current-snapshot"><p>{translate(locale, '当前查看的共享快照', 'Current shared snapshot')}</p><strong>{translate(locale, '档案版本', 'Profile revision')} {currentSnapshot.profileRevision}</strong><span>{currentSnapshot.materials.length} {translate(locale, '份材料已固定', 'materials pinned')}</span>{snapshotReview && isUuid(snapshotReview.id) ? <><div className="student-hub-review-summary">{isObject(snapshotReview.content) && asText(snapshotReview.content.summary) ? <p>{asText(snapshotReview.content.summary)}</p> : null}{isObject(snapshotReview.content) && Array.isArray(snapshotReview.content.items) && <ul>{asRows(snapshotReview.content.items).map((item, index) => <li key={index}><strong>{asText(item.title)}</strong><span>{asText(item.assessment)}</span>{asText(item.sourceUrl).startsWith('https://') && <a href={asText(item.sourceUrl)} target="_blank" rel="noreferrer">{translate(locale, '来源', 'Source')}</a>}</li>)}</ul>}</div><div className="student-hub-export-links"><a href={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id + '/review/exports/' + snapshotReview.id + '.pdf'} download>{translate(locale, '导出 PDF', 'Export PDF')}</a><a href={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id + '/review/exports/' + snapshotReview.id + '.xlsx'} download>{translate(locale, '导出 Excel', 'Export Excel')}</a></div></> : <small>{translate(locale, '顾问方案批准后才会提供导出。', 'Exports become available after adviser approval.')}</small>}</div>}
+                  {currentSnapshot && (
+                    <div className="student-hub-current-snapshot" data-testid="current-snapshot">
+                      <p>{translate(locale, '当前查看的共享快照', 'Current shared snapshot')}</p>
+                      <strong>{translate(locale, '档案版本', 'Profile revision')} {currentSnapshot.profileRevision}</strong>
+                      <span>{currentSnapshot.materials.length} {translate(locale, '份材料已固定', 'materials pinned')}</span>
+                      <StudentHubMaterialDecisions
+                        key={studentId + '-' + selectedProject + '-' + currentSnapshot.id}
+                        locale={locale}
+                        snapshotPath={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id}
+                        materials={currentSnapshot.materials.map((material) => {
+                          const label = categories.find((category) => category.key === material.category);
+                          return {
+                            versionId: material.versionId,
+                            label: label ? translate(locale, label.zh, label.en) : translate(locale, '材料', 'Material'),
+                          };
+                        })}
+                        onScopeLost={() => { setCurrentSnapshot(null); setSnapshotReview(null); }}
+                      />
+                      {snapshotReview && isUuid(snapshotReview.id) ? (
+                        <>
+                          <div className="student-hub-review-summary">
+                            {isObject(snapshotReview.content) && asText(snapshotReview.content.summary) ? <p>{asText(snapshotReview.content.summary)}</p> : null}
+                            {isObject(snapshotReview.content) && Array.isArray(snapshotReview.content.items) && (
+                              <ul>
+                                {asRows(snapshotReview.content.items).map((item, index) => (
+                                  <li key={index}>
+                                    <strong>{asText(item.title)}</strong>
+                                    <span>{asText(item.assessment)}</span>
+                                    {asText(item.sourceUrl).startsWith('https://') && <a href={asText(item.sourceUrl)} target="_blank" rel="noreferrer">{translate(locale, '来源', 'Source')}</a>}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          <div className="student-hub-export-links">
+                            <a href={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id + '/review/exports/' + snapshotReview.id + '.pdf'} download>{translate(locale, '导出 PDF', 'Export PDF')}</a>
+                            <a href={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id + '/review/exports/' + snapshotReview.id + '.xlsx'} download>{translate(locale, '导出 Excel', 'Export Excel')}</a>
+                          </div>
+                        </>
+                      ) : (
+                        <small>{translate(locale, '顾问方案批准后才会提供导出。', 'Exports become available after adviser approval.')}</small>
+                      )}
+                    </div>
+                  )}
                 </> : <p className="student-hub-state">{translate(locale, '当前没有可选的已授权教育项目。', 'No authorized education project is available.')}</p>}
               </section>
             </>

@@ -27,6 +27,7 @@ export function runStudentHubPanel() {
     exam: "语言考试", title: "名称", organization: "机构", description: "说明", issuer: "颁发机构", body: "内容" };
   const sections = { education: "教育经历", scores: "成绩", languages: "语言成绩", experiences: "经历",
     certificates: "证书", essays: "文书" };
+  const materialStatus = { SUBMITTED: "待核验", APPROVED: "已核验", CHANGES_REQUESTED: "已要求补件" };
   let active = new AbortController();
   let reads = [];
   let generation = 0;
@@ -162,7 +163,59 @@ export function runStudentHubPanel() {
     return host;
   }
 
-  function pinnedDetails(snapshot, path) {
+  function materialReviewPanel(file, path, epoch) {
+    const panel = el("div");
+    const result = el("div");
+    const route = path + "/materials/" + file.versionId + "/review";
+    function render(decision) {
+      if (epoch !== generation) return;
+      if (!decision || decision.versionId !== file.versionId || !Object.hasOwn(materialStatus, decision.status)) {
+        throw new Error("Material decision scope changed");
+      }
+      result.replaceChildren(el("p", materialStatus[decision.status]));
+      if (decision.note) result.append(el("p", decision.note));
+      if (!decision.canReview || decision.status !== "SUBMITTED") return;
+      const form = el("form");
+      const select = el("select");
+      select.append(new Option("核验通过", "APPROVED"), new Option("要求补件", "CHANGES_REQUESTED"));
+      const decisionLabel = el("label", "材料审核结论");
+      decisionLabel.append(select);
+      const noteLabel = el("label", "审核说明，要求补件时必填");
+      const note = el("textarea");
+      note.maxLength = 2000;
+      noteLabel.append(note);
+      const save = el("button", "提交材料审核");
+      save.type = "submit";
+      form.append(decisionLabel, noteLabel, save);
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (save.disabled || epoch !== generation) return;
+        const text = note.value.trim();
+        if (select.value === "CHANGES_REQUESTED" && !text) {
+          notice.textContent = "请填写要补充或更换的内容。";
+          return;
+        }
+        save.disabled = true;
+        try {
+          render(await request(route, { decision: select.value, note: text }));
+          if (epoch === generation) notice.textContent = "材料审核已记录。";
+        } catch (error) { showError(error, epoch); }
+        finally { save.disabled = false; }
+      });
+      result.append(form);
+    }
+    const open = button("读取材料审核", async () => {
+      open.disabled = true;
+      result.replaceChildren(el("p", "正在核对材料版本…"));
+      try { render(await request(route)); }
+      catch (error) { showError(error, epoch); }
+      finally { open.disabled = false; }
+    });
+    panel.append(open, result);
+    return panel;
+  }
+
+  function pinnedDetails(snapshot, path, epoch) {
     const region = el("section");
     region.append(el("h2", "共享档案版本 " + snapshot.profileRevision));
     for (const [section, title] of Object.entries(sections)) {
@@ -188,7 +241,7 @@ export function runStudentHubPanel() {
       const link = el("a", "下载固定版本 · " + (labels[file.category] || "项目材料"));
       link.href = endpoint + path + "/materials/" + file.versionId + "/download";
       link.download = "";
-      item.append(link);
+      item.append(link, materialReviewPanel(file, path, epoch));
       files.append(item);
     }
     region.append(files);
@@ -207,7 +260,7 @@ export function runStudentHubPanel() {
       if (!snapshot || snapshot.id !== share.id || snapshot.studentId !== share.studentId || snapshot.projectId !== project ||
           (review && (review.snapshotId !== share.id || review.projectId !== project ||
             review.profileRevision !== snapshot.profileRevision || !id.test(review.id)))) throw new Error("Scope changed");
-      detail.append(pinnedDetails(snapshot, path), reviewEditor(share, path, review, epoch));
+      detail.append(pinnedDetails(snapshot, path, epoch), reviewEditor(share, path, review, epoch));
       notice.textContent = "";
     } catch (error) { showError(error, epoch); }
   }

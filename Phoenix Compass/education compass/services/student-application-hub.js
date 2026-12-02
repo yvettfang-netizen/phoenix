@@ -193,6 +193,13 @@ function getProjectChecklist(studentId, projectId, schoolStatus) {
   return request(projectPath(studentId, projectId) + '/checklist/' + schoolStatus.toLowerCase())
 }
 
+function listProfileRevisions(studentId, before) {
+  if (before !== undefined && (!Number.isInteger(before) || before < 1 || before > 2147483647)) {
+    throw failure('档案版本无效', 'STUDENT_HUB_REFERENCE_INVALID', 422)
+  }
+  return request(studentPath(studentId) + '/profile/revisions' + (before === undefined ? '' : '/' + before))
+}
+
 function createProjectShareKey() { return createIdempotencyKey('hub_share') }
 
 function shareProjectSnapshot(studentId, projectId, data, idempotencyKey = createProjectShareKey()) {
@@ -213,6 +220,9 @@ module.exports = {
   isAvailable,
   listStudents: () => request(prefix + '/students'),
   getProfile: studentId => request(studentPath(studentId) + '/profile'),
+  listProfileRevisions,
+  listApplications: (studentId, before) => request(studentPath(studentId) + '/applications' +
+    (before === undefined ? '' : '/' + safeId(before, versionPattern))),
   saveProfile: (studentId, data) => request(studentPath(studentId) + '/profile', { method: 'PUT', data }),
   listMaterials: studentId => request(materialPath(studentId)),
   chooseMaterial,
@@ -235,5 +245,8 @@ module.exports = {
     request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)), { method: 'DELETE' }),
   getProjectReview: (studentId, projectId, snapshotId) =>
     request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)) + '/review'),
+  getProjectMaterialReview: (studentId, projectId, snapshotId, versionId) =>
+    request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)) +
+      '/materials/' + safeId(versionId, versionPattern) + '/review'),
   openProjectReport
 }

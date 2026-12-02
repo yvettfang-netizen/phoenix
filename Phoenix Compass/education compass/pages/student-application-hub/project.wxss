@@ -55,6 +55,7 @@ button.hub-project-danger-button { background: transparent; border: 0; color: #9
 .hub-project-alert,.hub-project-success { border-radius: 16rpx; font-size: 25rpx; line-height: 1.6; margin-top: 22rpx; padding: 20rpx; }
 .hub-project-alert { background: #fff0ed; color: #984b40; }
 .hub-project-success { background: #edf5ee; color: #4f725d; }
+.hub-project-reviewed-note { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10rpx; }
 @media (max-width: 360px) {
   .hub-project-page { padding-left: 28rpx; padding-right: 28rpx; }
   .hub-project-title { font-size: 46rpx; }

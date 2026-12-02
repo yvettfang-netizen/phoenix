@@ -19,6 +19,8 @@ const evidenceDir = resolve(process.env.STUDENT_HUB_EVIDENCE_DIR || "outputs/stu
 const studentId = "stu_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const projectId = "019d6e6a-5b4c-7a00-8000-000000000010";
 const reviewId = "019d6e6a-5b4c-7a00-8000-000000000001";
+const snapshotId = "019d6e6a-5b4c-7a00-8000-000000000011";
+const applicationId = "019d6e6a-5b4c-7a00-8000-000000000012";
 const categories = [
   ["RESUME", "简历", "Resume"],
   ["TRANSCRIPT", "成绩单", "Transcript"],
@@ -37,7 +39,8 @@ const profile = {
   review: "UNVERIFIED",
   updatedAt: "2026-01-01T00:00:00.000Z",
   sections: {
-    education: [{ school: "虚构大学", level: "本科", program: "计算机科学", qualification: "学士" }],
+    education: [{ school: "虚构大学", level: "本科", program: "计算机科学", qualification: "学士" },
+      { school: "Synthetic earlier school", level: "SECONDARY", end: "2021-06" }],
     scores: [{ subject: "GPA", score: "3.72", scale: "4" }],
     languages: [{ exam: "IELTS", score: "7.0", scale: "9" }],
     experiences: [{ title: "研究助理", organization: "虚构实验室", description: "仅用于界面合同演练" }],
@@ -47,6 +50,7 @@ const state = {
   profile: structuredClone(profile),
   materials: [],
   fieldReview: null,
+  snapshots: [],
   checklistRequests: 0,
 };
 const requests = [];
@@ -58,6 +62,7 @@ function resetFixture() {
   state.profile = structuredClone(profile);
   state.materials = [];
   state.fieldReview = null;
+  state.snapshots = [];
   state.checklistRequests = 0;
 }
 
@@ -116,6 +121,22 @@ async function handleHubRoute(route) {
     }
     if (url.pathname === `${base}/profile` && request.method() === "GET") {
       await route.fulfill(jsonResponse(state.profile));
+      return true;
+    }
+    if (request.method() === "GET" && url.pathname === `${base}/profile/revisions`) {
+      await route.fulfill(jsonResponse({ items: [{ revision: state.profile.revision, entryMode: state.profile.entryMode,
+        source: state.profile.source, review: state.profile.review, updatedAt: state.profile.updatedAt }], nextBefore: 3 }));
+      return true;
+    }
+    if (request.method() === "GET" && url.pathname === `${base}/profile/revisions/3`) {
+      await route.fulfill(jsonResponse({ items: [{ revision: 2, entryMode: "GUIDED", source: "SELF_REPORTED",
+        review: "UNVERIFIED", updatedAt: "2025-12-20T00:00:00.000Z" }], nextBefore: null }));
+      return true;
+    }
+    if (request.method() === "GET" && url.pathname === `${base}/applications`) {
+      await route.fulfill(jsonResponse({ items: [{ id: applicationId, institution: "Synthetic institution", program: "Synthetic application programme",
+        cycle: "2030 intake", status: "SUBMITTED", updatedAt: "2026-01-01T00:00:00.000Z",
+        events: [{ status: "READY", changedAt: "2025-12-30T00:00:00.000Z" }] }], nextBefore: null }));
       return true;
     }
     if (url.pathname === `${base}/profile` && request.method() === "PUT") {
@@ -190,8 +211,33 @@ async function handleHubRoute(route) {
       await route.fulfill(jsonResponse({ ...value, schoolStatus: checklistMatch[1].toUpperCase() }));
       return true;
     }
-    if (url.pathname === `${base}/projects/${projectId}/snapshots` && request.method() === "GET") {
-      await route.fulfill(jsonResponse({ items: [] }));
+    const shares = `${base}/projects/${projectId}/snapshots`;
+    if (url.pathname === shares && request.method() === "GET") {
+      await route.fulfill(jsonResponse({ items: state.snapshots }));
+      return true;
+    }
+    if (url.pathname === shares && request.method() === "POST") {
+      const body = JSON.parse(request.postData() || "null");
+      const resume = state.materials.find(material => material.category === "RESUME");
+      assert.deepEqual(body, { profileRevision: state.profile.revision, versionIds: [resume.versionId] });
+      const saved = { id: snapshotId, studentId, projectId, profileRevision: state.profile.revision,
+        materials: [{ versionId: resume.versionId, category: "RESUME", sha256: resume.sha256 }] };
+      state.snapshots = [saved];
+      await route.fulfill(jsonResponse(saved, 201));
+      return true;
+    }
+    if (request.method() === "GET" && url.pathname === `${shares}/${snapshotId}`) {
+      await route.fulfill(jsonResponse(state.snapshots[0]));
+      return true;
+    }
+    if (request.method() === "GET" && url.pathname === `${shares}/${snapshotId}/review`) {
+      await route.fulfill(jsonResponse({ error: { code: "NO_APPROVED_REVIEW" } }, 404));
+      return true;
+    }
+    const resume = state.materials.find(material => material.category === "RESUME");
+    if (resume && request.method() === "GET" && url.pathname === `${shares}/${snapshotId}/materials/${resume.versionId}/review`) {
+      await route.fulfill(jsonResponse({ versionId: resume.versionId, status: "CHANGES_REQUESTED", note: "Synthetic request to supplement dates",
+        reviewedAt: "2026-01-01T00:00:00.000Z", canReview: false }));
       return true;
     }
     unexpectedHubRequests.push({ method: request.method(), path: url.pathname });
@@ -214,7 +260,7 @@ async function handleServiceProjectRoute(route) {
     domain: "EDUCATION",
     title: "虚构教育项目",
     status: "ACTIVE",
-    stage: "INTAKE",
+    stage: "MATERIALS",
   }] }));
   return true;
 }
@@ -254,11 +300,30 @@ async function exerciseLocale(page, locale, evidenceDir) {
   const profileField = guidedEditor.locator("input, textarea").first();
   assert.equal(await profileField.count(), 1, `${locale}: guided mode exposes editable profile fields`);
   await profileField.fill(`${locale}-synthetic-update`);
+  const school = locale === "zh" ? "学校" : "School";
+  await guidedEditor.getByTestId("guided-row-education-1").getByLabel(school, { exact: true }).fill("Synthetic earlier school updated");
+  await guidedEditor.getByTestId("guided-add-education").click();
+  await guidedEditor.getByTestId("guided-row-education-2").getByLabel(school, { exact: true }).fill("Synthetic newer school");
+  await guidedEditor.getByTestId("guided-add-education").click();
+  await guidedEditor.getByTestId("guided-row-education-3").getByLabel(school, { exact: true }).fill("Synthetic item to remove");
+  await guidedEditor.getByTestId("guided-remove-education-3").click();
   const save = hub.getByRole("button", { name: /保存档案版本|Save profile revision/ }).first();
   assert.equal(await save.count(), 1, `${locale}: profile save control exists`);
   const profilePut = page.waitForRequest(request => request.method() === "PUT" && new URL(request.url()).pathname === `/api/student-application-hub/students/${studentId}/profile`);
   await save.click();
   await profilePut;
+  await hub.getByRole("status").filter({ hasText: /档案已保存|Profile saved/ }).waitFor({ state: "visible" });
+  assert.deepEqual(state.profile.sections.education.map(item => item.school),
+    [`${locale}-synthetic-update`, "Synthetic earlier school updated", "Synthetic newer school"]);
+  assert.equal(state.profile.sections.education[1].end, "2021-06");
+  await hub.getByTestId("profile-history-toggle").click();
+  const versions = hub.getByTestId("profile-history");
+  await versions.getByRole("button", { name: /加载更早版本|Load older versions/ }).click();
+  await versions.getByText(locale === "zh" ? "版本 2" : "Version 2", { exact: true }).waitFor();
+  const applications = hub.getByTestId("student-hub-applications");
+  await applications.getByRole("button", { name: /查看申请记录|View application history/ }).click();
+  await applications.getByText("Synthetic application programme", { exact: true }).waitFor();
+  await applications.getByText(locale === "zh" ? /已递交/ : /Submitted/).first().waitFor();
 
   const schoolStatus = hub.getByTestId("school-status");
   assert.equal(await schoolStatus.count(), 1, `${locale}: study-status selector exists`);
@@ -291,6 +356,8 @@ async function exerciseLocale(page, locale, evidenceDir) {
 
   const checklistPanel = hub.getByTestId("project-checklist");
   await checklistPanel.waitFor({ state: "visible" });
+  await assertVisibleText(hub.getByTestId("project-selector"), locale === "zh" ? "材料准备" : "Preparing materials",
+    `${locale}: the authorized project's current stage is localized`);
   assert.ok(await checklistPanel.locator(".student-hub-checklist-item").count() >= categories.length, `${locale}: checklist covers all seven materials`);
   assert.ok(state.checklistRequests > 0, `${locale}: project-scoped checklist was requested`);
 
@@ -319,7 +386,7 @@ async function exerciseLocale(page, locale, evidenceDir) {
   const missingProfile = hub.getByTestId("missing-profile-fields");
   await missingProfile.waitFor({ state: "visible" });
   assert.equal(await hub.getByTestId("guided-editor").count(), 0, `${locale}: completing gaps keeps the guided form collapsed`);
-  const missingEducation = missingProfile.getByRole("group", { name: locale === "zh" ? "教育经历" : "Education", exact: true });
+  const missingEducation = missingProfile.getByTestId("guided-row-education-0");
   assert.equal(await missingEducation.getByLabel(locale === "zh" ? "学校" : "School", { exact: true }).count(), 0, `${locale}: reviewed school stays out of the missing field list`);
   const originalSchool = state.profile.sections.education[0].school;
   await missingEducation.getByLabel(locale === "zh" ? "开始时间" : "Start", { exact: true }).fill("2023-09");
@@ -327,6 +394,12 @@ async function exerciseLocale(page, locale, evidenceDir) {
   await hub.getByRole("status").filter({ hasText: /档案已保存|Profile saved/ }).waitFor({ state: "visible" });
   assert.equal(state.profile.sections.education[0].start, "2023-09", `${locale}: the compact form saved the missing field`);
   assert.equal(state.profile.sections.education[0].school, originalSchool, `${locale}: saving gaps preserved reviewed school data`);
+  assert.equal(state.profile.sections.education[1].school, "Synthetic earlier school updated");
+  await hub.getByRole("checkbox", { name: locale === "zh" ? "简历" : "Resume", exact: true }).check();
+  await hub.getByRole("button", { name: /共享当前版本|Share current revision/ }).click();
+  const decisions = hub.getByTestId("snapshot-material-decisions");
+  await decisions.getByRole("button", { name: locale === "zh" ? "简历" : "Resume", exact: true }).click();
+  await decisions.getByText("Synthetic request to supplement dates", { exact: true }).waitFor();
   assert.deepEqual(pageErrors, [], `${locale}: no browser runtime errors`);
   await page.screenshot({ path: resolve(evidenceDir, `student-application-hub-${locale}.png`), fullPage: true });
   return {
@@ -340,6 +413,9 @@ async function exerciseLocale(page, locale, evidenceDir) {
     fieldReview: true,
     profileRefreshAfterReview: true,
     missingFieldsOnlyAfterResume: true,
+    multiRowProfileAndRevisionHistory: true,
+    canonicalApplicationHistoryContract: true,
+    pinnedMaterialDecisionContract: true,
   };
 }
 

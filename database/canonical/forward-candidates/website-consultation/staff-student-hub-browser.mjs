@@ -10,6 +10,7 @@ const workbench = origin + "/internal/website-consultations/workbench";
 const issuer = "https://core.example.invalid";
 const id = n => "01920000-0000-7000-8000-" + String(n).padStart(12, "0");
 const project = id(10), snapshot = id(11), reviewId = id(12);
+const materialVersion = id(13);
 const student = "stu_" + "1".repeat(32);
 const title = "虚构项目顾问复核";
 const evidence = "https://school.example.invalid/programme";
@@ -17,6 +18,7 @@ const tokenFor = role => (role === "reviewer" ? "r" : "a").repeat(48);
 const upstream = "http://127.0.0.1:8797";
 const reviewPath = "/v1/student-application-hub/students/" + student + "/projects/" + project + "/snapshots/" + snapshot;
 let current;
+let materialDecision;
 let staffEnabled = true;
 
 const authenticateStaff = createStaffSessionAuthenticator({
@@ -50,7 +52,18 @@ const handler = createWebsiteConsultationStaffHandler({
         return Response.json({ items: [share] });
       }
       if (parsed.pathname === reviewPath) return Response.json({ ...share,
-        sections: { education: [{ school: "虚构大学" }] }, materials: [] });
+        sections: { education: [{ school: "虚构大学" }] }, materials: [{ versionId: materialVersion, category: "RESUME" }] });
+      if (parsed.pathname === reviewPath + "/materials/" + materialVersion + "/review") {
+        if (options.method === "GET") return Response.json(materialDecision || {
+          versionId: materialVersion, status: "SUBMITTED", note: "", reviewedAt: null, canReview: !approver
+        });
+        assert.ok(!approver && !materialDecision);
+        const input = JSON.parse(Buffer.from(options.body).toString());
+        assert.deepEqual(input, { decision: "CHANGES_REQUESTED", note: "请补充虚构实习日期" });
+        materialDecision = { versionId: materialVersion, status: input.decision, note: input.note,
+          reviewedAt: "2026-12-03T05:00:00Z", canReview: false };
+        return Response.json(materialDecision);
+      }
       if (parsed.pathname === reviewPath + "/review" && options.method === "GET") {
         return current ? Response.json(current) : Response.json({ error: { code: "NO_REVIEW" } }, { status: 404 });
       }
@@ -101,6 +114,12 @@ try {
   }
   await open("reviewer");
   await page.getByRole("heading", { name: "顾问方案草稿" }).waitFor();
+  await page.getByRole("button", { name: "读取材料审核" }).click();
+  await page.getByLabel("材料审核结论").selectOption("CHANGES_REQUESTED");
+  await page.getByLabel("审核说明，要求补件时必填").fill("请补充虚构实习日期");
+  await page.getByRole("button", { name: "提交材料审核" }).click();
+  await page.getByText("请补充虚构实习日期", { exact: true }).waitFor();
+  await page.getByText("已要求补件", { exact: true }).waitFor();
   await page.getByLabel("方案摘要").fill("人工核验摘要");
   await page.getByLabel("项目名称").fill(title);
   await page.getByLabel("来源链接（HTTPS）").fill(evidence);
@@ -120,7 +139,7 @@ try {
   await page.getByRole("button", { name: "重新核对授权" }).click();
   await page.getByRole("status").filter({ hasText: "员工会话已失效" }).waitFor();
   assert.equal(await page.getByLabel("方案摘要").count(), 0);
-  console.log("PASS synthetic CRM Chromium: existing staff login, project share, adviser edit, separate approval, export and session removal");
+  console.log("PASS synthetic CRM Chromium: project sharing, material supplement request, adviser edit, separate approval, export and session removal");
 } finally {
   await browser.close();
 }

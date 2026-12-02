@@ -4,11 +4,15 @@ import { AppError, errorEnvelope, invariant } from '../domain/errors'
 type ProfileCommand =
   | { kind: 'list' }
   | { kind: 'read'; studentId: string }
+  | { kind: 'history'; studentId: string; before: number | null }
+  | { kind: 'applications'; studentId: string; before: string | null }
   | { kind: 'save'; studentId: string; expectedRevision: number; entryMode: string; sections: object }
 export type StudentHubExecutor = (
   authorization: string | undefined, command: ProfileCommand
 ) => Promise<{ status: string; data?: unknown }>
 const studentIdPattern = /^stu_[a-f0-9]{32}$/
+const historyRoute = /^\/v1\/student-application-hub\/students\/(stu_[a-f0-9]{32})\/profile\/revisions(?:\/([1-9][0-9]{0,9}))?$/
+const applicationsRoute = /^\/v1\/student-application-hub\/students\/(stu_[a-f0-9]{32})\/applications(?:\/([a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}))?$/
 
 const deny = () => new AppError(403, 'STUDENT_HUB_ACCESS_DENIED', '无法访问该学生资料')
 
@@ -29,7 +33,19 @@ export function createStudentHubProfileHandler(execute: StudentHubExecutor) {
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
         const [, , , , studentId, resource, extra] = url.pathname.split('/')
         let command: ProfileCommand
+        const history = historyRoute.exec(url.pathname)
+        const applications = applicationsRoute.exec(url.pathname)
         if (url.pathname === '/v1/student-application-hub/students' && request.method === 'GET') command = { kind: 'list' }
+        else if (history) {
+          invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const before = history[2] === undefined ? null : Number(history[2])
+          invariant(before === null || before <= 2147483647, 422, 'INVALID_PROFILE', '档案版本无效')
+          command = { kind: 'history', studentId: history[1], before }
+        }
+        else if (applications) {
+          invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          command = { kind: 'applications', studentId: applications[1], before: applications[2] ?? null }
+        }
         else {
           invariant(url.pathname.startsWith('/v1/student-application-hub/students/') &&
             studentIdPattern.test(studentId ?? '') && resource === 'profile' && extra === undefined,

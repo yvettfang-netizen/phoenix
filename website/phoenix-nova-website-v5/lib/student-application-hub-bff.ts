@@ -27,6 +27,8 @@ const matches = (resource: string, path: string) => new RegExp('^' + path + '$')
 function matchResource(resource: string) {
   if (resource === 'students') return { methods: ['GET'] };
   if (matches(resource, student + '/profile')) return { methods: ['GET','PUT'] };
+  if (matches(resource, student + '/profile/revisions(?:/[1-9][0-9]{0,9})?')) return { methods: ['GET'] };
+  if (matches(resource, student + '/applications(?:/' + uuid + ')?')) return { methods: ['GET'] };
   if (matches(resource, materials)) return { methods: ['GET','POST'], multipart: true };
   if (matches(resource, materials + '/' + uuid)) return { methods: ['PUT'], multipart: true };
   if (matches(resource, version)) return { methods: ['DELETE'] };
@@ -35,6 +37,7 @@ function matchResource(resource: string) {
   if (matches(resource, shares)) return { methods: ['GET','POST'], idempotent: true };
   if (matches(resource, snapshot)) return { methods: ['GET','DELETE'] };
   if (matches(resource, snapshot + '/review')) return { methods: ['GET'] };
+  if (matches(resource, snapshot + '/materials/' + uuid + '/review')) return { methods: ['GET'] };
   const attachment = matches(resource, version + '/download') ?? matches(resource, snapshot + '/materials/(' + uuid + ')/download');
   if (attachment) return { methods: ['GET'], fileId: attachment[1] };
   const report = matches(resource, snapshot + '/review/exports/(' + uuid + ')\\.(pdf|xlsx)');
