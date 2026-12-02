@@ -41,7 +41,13 @@ jobs:
   ci-v2-aggregate-gate:
     name: CI V2 aggregate gate
     runs-on: ubuntu-latest
-    needs: [ci-v2-control]
+    needs:
+      - ci-v2-control
+      - public-candidate-scan
+      - isolated-postgres
+      - website-regression
+      - education-client-regression
+      - wealth-compass-regression
     if: always() && github.event.action != 'closed'
     timeout-minutes: 55
     permissions:
