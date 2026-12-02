@@ -8,6 +8,7 @@ import { customerAuthEnabled, customerAuthConfig } from "@/db/customer-auth";
 import { readCustomerSession } from "@/lib/customer-auth";
 import { env } from "cloudflare:workers";
 import { FamilyCenterV2 } from "@/components/family-center-v2";
+import { realmVisualEnabled, realmArtEnabled } from "@/lib/four-realms-v21";
 import { centerV2Enabled, centerDemoEnabled } from "@/lib/family-center-v2";
 import { sessionFamilyPreviewEnabled } from "@/lib/canonical-family-projection";
 import {workbenchEnabled} from "@/lib/service-workbench-bff";
@@ -25,7 +26,7 @@ import {identityStationConsentEnabled} from "@/lib/identity-journey-station-cons
 function NewCenter({locale,account=false,learningP1=false}:{locale:"zh"|"en";account?:boolean;learningP1?:boolean}) {
   const values=env as unknown as Record<string,unknown>;
   const demo=centerDemoEnabled(values,process.env.NODE_ENV,account);
-  return <FamilyCenterV2 locale={locale} account={account} learningP1={learningP1} workbench={account?customerBridgeEnabled(values,process.env.NODE_ENV):workbenchEnabled(values,process.env.NODE_ENV)}
+  return <FamilyCenterV2 locale={locale} account={account} learningP1={learningP1} realmVisual={realmVisualEnabled(values)} approvedRealmArt={realmArtEnabled(values)} workbench={account?customerBridgeEnabled(values,process.env.NODE_ENV):workbenchEnabled(values,process.env.NODE_ENV)}
     demo={demo}
     identityInbox={account && !demo && identityInboxEnabled(values)}
     identityConsultation={account && !demo && identityConsultationEnabled(values)}
