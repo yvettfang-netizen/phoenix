@@ -1,0 +1,8 @@
+# CI V2 docs-only hosted probe
+
+This file is non-runtime documentation used to verify PR #131 routing against
+an isolated comparison base with the same CI implementation tree. The probe
+does not change a workflow, dependency, test, migration, or product runtime.
+
+Acceptance depends on a real `pull_request` run and its exact Head/Base SHA,
+not on this note or a local Router result.
