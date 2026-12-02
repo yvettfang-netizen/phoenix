@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
+import { bindFallbackWebsiteGateToRoute, buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
 import { checks, evaluateGate, workflowSourceModes } from './ci-v2-gate.mjs';
 import { routeChanges } from './ci-v2-router.mjs';
 
@@ -197,4 +197,21 @@ test('called workflow annotation cannot relabel another workflow with the same j
   const result = await f.collect();
   assert.ok(result.integrityProblems.some(problem => problem.startsWith('fallback-workflow-identity-mismatch:')));
   assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
+});
+
+test('full fallback uses the called Website route and site jobs, while direct validation stays dormant', () => {
+  const direct = [{ job_name: 'Route Website checks', status: 'success' }];
+  assert.deepEqual(directWebsiteFallbackProblems(direct), []);
+  assert.ok(directWebsiteFallbackProblems([...direct, { job_name: 'website/phoenix-east', status: 'success' }])
+    .includes('duplicate-direct-website-validation-executed'));
+  assert.ok(directWebsiteFallbackProblems([{ job_name: 'Route Website checks', status: 'failure' }])
+    .includes('direct-website-fallback-route-did-not-pass'));
+  const called = [
+    { job: { name: 'Route Website checks' }, sha: mergeSha },
+    { job: { name: 'website/phoenix-east' }, sha: mergeSha },
+    { job: { name: 'Website routed checks' }, sha: null }
+  ];
+  assert.equal(bindFallbackWebsiteGateToRoute(called), true);
+  assert.equal(called[2].sha, mergeSha);
+  assert.equal(bindFallbackWebsiteGateToRoute(called.slice(1)), false);
 });

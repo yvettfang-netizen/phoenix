@@ -126,6 +126,28 @@ export function completeDerivedTestedShas(workflow, jobs, testedShasByJobId) {
   return testedShas;
 }
 
+export function directWebsiteFallbackProblems(records) {
+  const problems = [];
+  if (records.find(item => item.job_name === 'Route Website checks')?.status !== 'success') {
+    problems.push('direct-website-fallback-route-did-not-pass');
+  }
+  if (records.some(item => item.job_name === 'Website routed checks' && item.status !== 'skipped')) {
+    problems.push('direct-website-fallback-gate-was-not-skipped');
+  }
+  if (records.some(item => item.job_name.startsWith('website/') && item.status !== 'skipped')) {
+    problems.push('duplicate-direct-website-validation-executed');
+  }
+  return problems;
+}
+
+export function bindFallbackWebsiteGateToRoute(entries) {
+  const routeSha = entries.find(entry => entry.job.name === 'Route Website checks')?.sha;
+  const wrapper = entries.find(entry => entry.job.name === 'Website routed checks');
+  if (!routeSha || !wrapper) return false;
+  wrapper.sha = routeSha;
+  return true;
+}
+
 async function apiJson(path, token) {
   const response = await fetch(`${API}${path}`, {
     headers: {
@@ -279,6 +301,7 @@ function fallbackWorkflowFromJobName(name) {
 }
 
 export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled,
+  fallbackActive = requiresWorkflowFallback(plan),
   currentRunId = process.env.GITHUB_RUN_ID,
   readers = { listJobs, listAnnotations, getCheckRun } }) {
   const workflowExpectations = {};
@@ -297,6 +320,11 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
     for (const job of jobs) {
       const checkId = `${workflow}::${job.name}`;
       if (job.name === GATE_JOB_NAME && workflow === 'canonical-0035-premerge.yml') continue;
+      // The unfiltered Website PR entry still records its route. On a full
+      // fallback its validation and wrapper must be skipped: the Canonical
+      // reusable call owns the actual site jobs and Gate evidence.
+      if (fallbackActive && workflow === 'website-pr-checks.yml' && job.name === 'validate'
+        && job.status === 'completed' && job.conclusion === 'skipped') continue;
       if (knownChecks.has(checkId)) { mapped.push(job); continue; }
       if (workflow === 'canonical-0035-premerge.yml') {
         const namedConsumer = fallbackWorkflowFromJobName(job.name);
@@ -348,15 +376,22 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       if (sha) testedShas[String(job.id)] = sha;
     }));
     const mappedEvidence = adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas));
-    evidence.push(...mappedEvidence);
-    for (const item of mappedEvidence) directEvidenceChecks.add(item.check);
+    if (fallbackActive && workflow === 'website-pr-checks.yml') {
+      integrityProblems.push(...directWebsiteFallbackProblems(mappedEvidence));
+    } else {
+      evidence.push(...mappedEvidence);
+      for (const item of mappedEvidence) directEvidenceChecks.add(item.check);
+    }
   }
 
   if (fallbackJobsByWorkflow.size && !callerRun) integrityProblems.push('fallback-jobs-without-current-canonical-pull-request-run');
   if (callerRun) {
     for (const [workflow, entries] of fallbackJobsByWorkflow) {
+      if (workflow === 'website-pr-checks.yml') {
+        if (!bindFallbackWebsiteGateToRoute(entries)) integrityProblems.push('fallback-website-route-or-gate-missing');
+      }
       const fallbackExpectation = makeWorkflowExpectation(workflow, callerRun, entries.map(entry => entry.job), plan, sharedBackendEnabled);
-      if (!workflowExpectations[workflow]) {
+      if (!workflowExpectations[workflow] || (fallbackActive && workflow === 'website-pr-checks.yml')) {
         workflowExpectations[workflow] = fallbackExpectation;
       }
       const fallbackJobs = entries.map(entry => entry.job);
@@ -430,7 +465,7 @@ async function main() {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
   }
-  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled });
+  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled, fallbackActive });
   if (timedOut) integrityProblems.push(`workflow-results-timeout:${unresolved.join(',')}`);
 
   const context = {

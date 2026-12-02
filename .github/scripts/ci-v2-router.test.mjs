@@ -173,6 +173,10 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
     assert.equal(plan.classification.kind, 'FULL_FALLBACK');
     assert.equal(plan.requires_workflow_fallback, false, 'existing path filters already start every applicable workflow');
   }
+  assert.equal(routeChanges([
+    { status: 'M', paths: ['.github/ci/modules.json'] },
+    { status: 'A', paths: ['new-service/runtime.ts'] }
+  ]).requires_workflow_fallback, false, 'the shared CI path already wakes all direct consumers');
   assert.equal(routeChanges([], { errors: ['event-file-unreadable'] }).requires_workflow_fallback, true);
   const mixed = routeChanges([{ status: 'M', paths: ['.github/ci/modules.json'] }, { status: 'A', paths: ['unknown-runtime.json'] }]);
   assert.equal(mixed.classification.kind, 'FULL_FALLBACK');
@@ -182,19 +186,23 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
 test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
   const inventory = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml') && file !== 'canonical-0035-premerge.yml').sort();
   assert.deepEqual([...fullFallbackWorkflows].sort(), inventory, 'every retained business workflow, including Website, needs a same-run fallback');
-  const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8');
+  const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8').replaceAll('\r\n', '\n');
   const provenance = readFileSync(path.resolve(workflowDirectory, '../actions/ci-v2-provenance/action.yml'), 'utf8');
   assert.match(canonical, /requires_workflow_fallback: \$\{\{ steps\.route\.outputs\.requires_workflow_fallback \}\}/);
   assert.match(canonical, /needs: ci-v2-control[\s\S]*?uses: \.\/\.github\/workflows\//);
   assert.match(canonical, /name: CI V2 aggregate gate[\s\S]*?needs:[\s\S]*fallback_website_consultation_candidate/);
   assert.match(provenance, /title=CI V2 fallback consumer/);
   for (const file of fullFallbackWorkflows) {
-    const source = readFileSync(path.join(workflowDirectory, file), 'utf8');
+    const source = readFileSync(path.join(workflowDirectory, file), 'utf8').replaceAll('\r\n', '\n');
     const id = `fallback_${file.slice(0, -4).replaceAll('-', '_')}`;
-    assert.match(source, /^  workflow_call:\n    inputs:\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
+    assert.match(source, /^  workflow_call:\r?\n    inputs:\r?\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
     assert.ok(canonical.includes(`uses: ./.github/workflows/${file}`), `${file} must be scheduled by the existing entry`);
     assert.ok(canonical.includes(`- ${id}\n`), `${file} must complete before the aggregate Gate`);
   }
+  const website = readFileSync(path.join(workflowDirectory, 'website-pr-checks.yml'), 'utf8');
+  assert.match(website, /requires_workflow_fallback: \$\{\{ steps\.plan\.outputs\.requires_workflow_fallback \}\}/);
+  assert.match(website, /name: \$\{\{ matrix\.site \}\}[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
+  assert.match(website, /name: Website routed checks[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
 });
 
 test('NUL parsing preserves spaces, newlines, deletes and both rename/copy paths', () => {

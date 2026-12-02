@@ -18,6 +18,8 @@ const STATIC_FULL_FANOUT_REASONS = new Set([
 export function requiresWorkflowFallback(plan) {
   return plan?.classification?.kind === 'FULL_FALLBACK'
     && Array.isArray(plan.classification.reasons)
+    // A shared CI/configuration change already wakes every filtered PR
+    // workflow. Do not call all of them a second time for a mixed diff.
     && !plan.classification.reasons.some(reason => STATIC_FULL_FANOUT_REASONS.has(reason));
 }
 
