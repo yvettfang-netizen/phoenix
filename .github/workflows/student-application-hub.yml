@@ -6,6 +6,18 @@ on:
       - 'database/canonical/forward-candidates/student-application-hub/**'
       - 'database/canonical/verification/student-hub/**'
       - 'Phoenix Compass/education compass/server/**'
+      - 'Phoenix Compass/education compass/app.json'
+      - 'Phoenix Compass/education compass/config/runtime.js'
+      - 'Phoenix Compass/education compass/pages/home/**'
+      - 'Phoenix Compass/education compass/pages/student-application-hub/**'
+      - 'Phoenix Compass/education compass/services/api.js'
+      - 'Phoenix Compass/education compass/services/student-application-hub.js'
+      - 'Phoenix Compass/education compass/scripts/build-development.js'
+      - 'Phoenix Compass/education compass/scripts/build-release.js'
+      - 'Phoenix Compass/education compass/tests/student-application-hub-native.test.js'
+      - 'Phoenix Compass/education compass/tests/validate-project.js'
+      - 'database/canonical/forward-candidates/website-consultation/staff-*'
+      - 'database/canonical/forward-candidates/website-consultation/gateway.mjs'
       - 'website/phoenix-nova-website-v5/lib/student-application-hub-bff.ts'
       - 'website/phoenix-nova-website-v5/lib/customer-canonical-bridge.ts'
       - 'website/phoenix-nova-website-v5/lib/family-p1-session.ts'
@@ -24,6 +36,26 @@ concurrency:
   group: student-application-hub-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: Phoenix Compass/education compass
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.19.0'
+      - name: Mini-program client and tooling contracts
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          npm run test:client
   profile-http:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -98,6 +130,8 @@ jobs:
           npm run build
       - name: Scoped bridge and default-disabled Worker tests
         run: node --import ./tests/register-typescript.mjs --test tests/customer-canonical-bridge.test.mjs tests/student-application-hub-bff.test.mjs tests/student-application-hub-entry.test.mjs
+      - name: Existing CRM staff session and private Hub bridge tests
+        run: node --import ./tests/register-typescript.mjs --test ../../database/canonical/forward-candidates/website-consultation/staff-session.test.mjs ../../database/canonical/forward-candidates/website-consultation/staff-student-hub.test.mjs
       - name: Synthetic browser interactions
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/student-hub-browser-tools/node_modules/playwright
@@ -107,6 +141,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/student-hub-browser-tools" --ignore-scripts --no-audit --no-fund playwright@1.62.1
           node "$PLAYWRIGHT_MODULE/cli.js" install --with-deps chromium
           node tests/student-application-hub-browser.mjs
+          node ../../database/canonical/forward-candidates/website-consultation/staff-student-hub-browser.mjs
       - name: Archive synthetic Family OS browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

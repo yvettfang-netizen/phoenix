@@ -2,6 +2,7 @@
 // demo provider until a backend URL is explicitly configured.
 const API_BASE_URL = ''
 const FORCE_REMOTE_IN_DEVELOPMENT = false
+const STUDENT_APPLICATION_HUB_ENABLED = false
 
 function accountEnvironment() {
   // Node-based contract tests have no `wx`; an actual mini-program runtime that
@@ -46,6 +47,7 @@ function allowsDevelopmentLoopbackHttp() { return false }
 
 module.exports = {
   API_BASE_URL,
+  STUDENT_APPLICATION_HUB_ENABLED,
   accountEnvironment,
   allowsDevelopmentLoopbackHttp,
   apiBaseUrl,

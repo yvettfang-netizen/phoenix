@@ -99,18 +99,22 @@ RETURN EXISTS (
       p_snapshot.family_id,p_snapshot.student_person_id,actor.person_id,'DOCUMENT_READ'))
 );
 
-CREATE FUNCTION service.student_hub_project_staff(p_snapshot service.student_hub_project_snapshots,p_staff_org uuid)
+CREATE FUNCTION service.student_hub_project_assigned(p_project uuid,p_staff_org uuid)
 RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
 RETURN coalesce(auth.write_context_is_live() AND auth.current_channel()='ADVISOR'
-  AND auth.current_family_id()=p_snapshot.family_id AND p_staff_org=p_snapshot.organization_id
   AND EXISTS (
     SELECT FROM service.project_assignments a JOIN service.student_hub_assignment_org b ON b.assignment_id=a.project_assignment_id
     JOIN auth.principals staff ON staff.principal_id=a.principal_id
-    WHERE a.service_project_id=p_snapshot.project_id AND a.status='ACTIVE' AND a.valid_from<=clock_timestamp()
+    WHERE a.service_project_id=p_project AND a.status='ACTIVE' AND a.valid_from<=clock_timestamp()
       AND (a.valid_until IS NULL OR a.valid_until>clock_timestamp())
       AND staff.principal_id=auth.current_principal_id() AND staff.person_id=auth.current_actor_person_id()
       AND staff.principal_kind='ADVISOR' AND staff.status='ACTIVE' AND b.organization_id=p_staff_org
-  )
+  ),false);
+
+CREATE FUNCTION service.student_hub_project_staff(p_snapshot service.student_hub_project_snapshots,p_staff_org uuid)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+RETURN coalesce(auth.current_family_id()=p_snapshot.family_id AND p_staff_org=p_snapshot.organization_id
+  AND service.student_hub_project_assigned(p_snapshot.project_id,p_staff_org)
   AND EXISTS (
     SELECT FROM casework.cases c JOIN casework.advisor_assignments a USING(case_id)
     WHERE c.family_id=p_snapshot.family_id AND c.subject_person_id=p_snapshot.student_person_id AND c.status IN ('OPEN','PAUSED')
@@ -136,6 +140,55 @@ AS $fn$
       WHERE newer.document_id=d.document_id AND newer.version_no>v.version_no);
 $fn$;
 
+CREATE FUNCTION service.student_hub_snapshot_current(p_snapshot service.student_hub_project_snapshots)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+RETURN NOT EXISTS (SELECT FROM service.student_hub_project_snapshot_revocations r WHERE r.snapshot_id=p_snapshot.snapshot_id)
+  AND service.student_hub_sharer_current(p_snapshot)
+  AND EXISTS (SELECT FROM service.student_hub_project_basis(p_snapshot.project_id,p_snapshot.family_id,p_snapshot.student_person_id) b
+    WHERE (b.subject_id,b.party_id,b.organization_id)=(p_snapshot.project_subject_id,p_snapshot.project_party_id,p_snapshot.organization_id))
+  AND NOT EXISTS (
+    SELECT FROM service.student_hub_project_snapshot_materials pin
+    WHERE pin.snapshot_id=p_snapshot.snapshot_id AND NOT EXISTS (
+      SELECT FROM service.student_hub_project_material(pin.version_id,p_snapshot.family_id,p_snapshot.student_person_id) material
+      WHERE material.sha256=pin.sha256
+    )
+  );
+
+-- A staff user opens this collection from an existing CRM Service Project.
+-- Each returned name and reference requires the same consent, work assignment
+-- and snapshot validity as an individual read. No unshared student is listed.
+CREATE FUNCTION education.student_hub_staff_project_shares(p_project uuid,p_staff_org uuid)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+AS $fn$
+DECLARE family uuid:=auth.current_family_id(); payload jsonb;
+BEGIN
+  IF family IS NULL OR NOT service.student_hub_project_assigned(p_project,p_staff_org)
+    OR NOT EXISTS (
+      SELECT FROM service.project_subjects subject
+      CROSS JOIN LATERAL service.student_hub_project_basis(p_project,family,subject.subject_person_id) basis
+      WHERE subject.service_project_id=p_project AND subject.family_id=family AND basis.organization_id=p_staff_org
+    ) THEN
+    PERFORM audit.record_write_decision('READ','STUDENT_HUB_PROJECT_SNAPSHOT',p_project,false,'STUDENT_HUB_STAFF_PROJECT_SCOPE_DENIED');
+    RETURN jsonb_build_object('status','DENY');
+  END IF;
+  SELECT jsonb_build_object('items',coalesce(jsonb_agg(item ORDER BY created_at DESC,snapshot_id DESC),'[]'::jsonb)) INTO payload
+  FROM (
+    SELECT s.created_at,s.snapshot_id,jsonb_build_object(
+      'id',s.snapshot_id,'projectId',s.project_id,'studentId',ref.public_id,'studentName',person.display_name,
+      'profileRevision',s.profile_revision,'sharedAt',s.created_at
+    ) AS item
+    FROM service.student_hub_project_snapshots s
+    JOIN integration.public_ids ref ON ref.entity_kind='STUDENT_PROFILE' AND ref.canonical_id=s.student_person_id
+    JOIN core.people person ON person.person_id=s.student_person_id
+    WHERE s.project_id=p_project AND s.family_id=family AND s.organization_id=p_staff_org
+      AND service.student_hub_project_staff(s,p_staff_org) AND service.student_hub_snapshot_current(s)
+    ORDER BY s.created_at DESC,s.snapshot_id DESC LIMIT 20
+  ) listed;
+  PERFORM audit.record_write_decision('READ','STUDENT_HUB_PROJECT_SNAPSHOT',p_project,true,'STUDENT_HUB_STAFF_PROJECT_SHARE_LIST');
+  RETURN jsonb_build_object('status','ALLOW','data',payload);
+END
+$fn$;
+
 -- The public entry is in the existing Hub schema allowlist. No direct SQL tables
 -- are granted to the HTTP login/role. p_staff_org is supplied by the Core resolver.
 CREATE FUNCTION education.student_hub_project_snapshot(
@@ -157,9 +210,7 @@ BEGIN
   <<decision>>
   BEGIN
     IF NOT auth.write_context_is_live() OR student IS NULL OR family IS NULL THEN EXIT decision; END IF;
-    -- Collection reads are intentionally family-only for now.  Staff retain
-    -- the existing single-snapshot GET gate below; a collection must not
-    -- become a project-wide enumeration primitive for advisor sessions.
+    -- Keep the student's Family collection separate from the project staff view.
     IF p_operation='LIST' THEN
       IF auth.current_channel()<>'FAMILY'
         OR NOT education.student_hub_family_can_access(student)
@@ -188,21 +239,8 @@ BEGIN
           ) AS item
         FROM service.student_hub_project_snapshots s
         WHERE s.project_id=p_project AND s.family_id=family AND s.student_person_id=student
-          AND NOT EXISTS (SELECT FROM service.student_hub_project_snapshot_revocations revoked
-            WHERE revoked.snapshot_id=s.snapshot_id)
-          AND service.student_hub_sharer_current(s)
+          AND service.student_hub_snapshot_current(s)
           AND (s.document_grant_id IS NULL OR education.student_hub_document_access(student))
-          AND EXISTS (SELECT FROM service.student_hub_project_basis(p_project,family,student) b
-            WHERE (b.subject_id,b.party_id,b.organization_id)=(s.project_subject_id,s.project_party_id,s.organization_id))
-          -- A replaced, withdrawn, expired, or otherwise unavailable pinned
-          -- version invalidates the whole immutable snapshot, matching GET.
-          AND NOT EXISTS (
-            SELECT FROM service.student_hub_project_snapshot_materials pin
-            WHERE pin.snapshot_id=s.snapshot_id AND NOT EXISTS (
-              SELECT FROM service.student_hub_project_material(pin.version_id,family,student) material
-              WHERE material.sha256=pin.sha256
-            )
-          )
         ORDER BY s.created_at DESC,s.snapshot_id DESC
         LIMIT 20
       ) listed;
@@ -279,20 +317,11 @@ BEGIN
       result:='ALLOW'; reason:='STUDENT_HUB_PROJECT_SHARE_REVOKED'; EXIT decision;
     END IF;
     IF p_operation NOT IN ('GET','CREATE') OR p_operation IS NULL THEN EXIT decision; END IF;
-    IF EXISTS (SELECT FROM service.student_hub_project_snapshot_revocations x WHERE x.snapshot_id=snapshot.snapshot_id)
-      OR NOT service.student_hub_sharer_current(snapshot)
-      OR NOT EXISTS (SELECT FROM service.student_hub_project_basis(p_project,family,student) b
-        WHERE (b.subject_id,b.party_id,b.organization_id)=(snapshot.project_subject_id,snapshot.project_party_id,snapshot.organization_id))
+    IF NOT service.student_hub_snapshot_current(snapshot)
       OR NOT (CASE WHEN is_staff THEN service.student_hub_project_staff(snapshot,p_staff_org)
         ELSE education.student_hub_family_can_access(student)
           AND (snapshot.document_grant_id IS NULL OR education.student_hub_document_access(student)) END)
-      OR EXISTS (
-        SELECT FROM service.student_hub_project_snapshot_materials pin
-        WHERE pin.snapshot_id=snapshot.snapshot_id AND NOT EXISTS (
-          SELECT FROM service.student_hub_project_material(pin.version_id,family,student) current
-          WHERE current.sha256=pin.sha256
-        )
-      ) THEN EXIT decision; END IF;
+      THEN EXIT decision; END IF;
     SELECT coalesce(jsonb_agg(jsonb_build_object('versionId',pin.version_id,'category',d.document_kind,'sha256',pin.sha256)
       ORDER BY pin.version_id),'[]'::jsonb) INTO materials
     FROM service.student_hub_project_snapshot_materials pin JOIN docs.document_versions v USING(version_id)
@@ -318,9 +347,13 @@ $fn$;
 REVOKE ALL ON FUNCTION service.student_hub_project_basis(uuid,uuid,uuid),
   service.student_hub_grant_current(uuid,uuid,uuid,uuid,text),
   service.student_hub_sharer_current(service.student_hub_project_snapshots),
+  service.student_hub_project_assigned(uuid,uuid),
   service.student_hub_project_staff(service.student_hub_project_snapshots,uuid),
   service.student_hub_project_material(uuid,uuid,uuid),
+  service.student_hub_snapshot_current(service.student_hub_project_snapshots),
+  education.student_hub_staff_project_shares(uuid,uuid),
   education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)
+GRANT EXECUTE ON FUNCTION education.student_hub_staff_project_shares(uuid,uuid),
+  education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)
   TO phoenix_canonical_student_hub;
 COMMIT;

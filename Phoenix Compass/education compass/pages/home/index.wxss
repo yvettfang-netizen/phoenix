@@ -20,6 +20,7 @@
 }
 
 .home__header,
+.home__hub-entry,
 .home-state,
 .onboarding,
 .family-hero,
@@ -27,6 +28,8 @@
   position: relative;
   z-index: 1;
 }
+
+.home__hub-entry { margin: 0 36rpx 24rpx; }
 
 .home-state {
   align-items: center;

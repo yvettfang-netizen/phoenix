@@ -19,6 +19,9 @@
     "pages/orders/index",
     "pages/legal/index"
   ],
+  "subPackages": [
+    { "root": "pages/student-application-hub", "pages": ["index", "project"] }
+  ],
   "window": {
     "navigationBarBackgroundColor": "#FFFDF9",
     "navigationBarTextStyle": "black",

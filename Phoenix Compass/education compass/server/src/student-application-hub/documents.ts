@@ -67,7 +67,7 @@ export function readApplicationMaterial(request: IncomingMessage): Promise<Uploa
       })
     })
     parser.on('field', (key, value, info) => {
-      if (!['revision', 'category', 'description', 'documentId'].includes(key) || Object.hasOwn(fields, key) || info.nameTruncated || info.valueTruncated) {
+      if (!['revision', 'category', 'description', 'documentId', 'fileExtension'].includes(key) || Object.hasOwn(fields, key) || info.nameTruncated || info.valueTruncated) {
         finish(new AppError(400, 'UPLOAD_FIELD_INVALID', '上传字段无效')); return
       }
       fields[key] = value
@@ -84,8 +84,12 @@ const MIME: Record<string, string> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'
 }
 
+export function validateApplicationFilename(name: string) {
+  invariant(typeof name === 'string' && name.length > 0 && name.length <= 180 && !/[\u0000-\u001f\\/]/.test(name), 400, 'FILENAME_INVALID', '文件名无效')
+}
+
 export function validateFileHeader(file: UploadedFile): string {
-  invariant(file.originalName.length > 0 && file.originalName.length <= 180 && !/[\u0000-\u001f\\/]/.test(file.originalName), 400, 'FILENAME_INVALID', '文件名无效')
+  validateApplicationFilename(file.originalName)
   const mimeType = MIME[extname(file.originalName).toLowerCase()]
   invariant(mimeType, 415, 'FILE_TYPE_UNSUPPORTED', '仅支持 PDF、DOCX、JPG/JPEG、PNG，不支持旧 DOC')
   invariant(file.bytes.length > 0 && file.bytes.length <= MAX_DOCUMENT_BYTES, 413, 'FILE_SIZE_INVALID', '文件为空或超过 10 MB')

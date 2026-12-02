@@ -233,9 +233,10 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
         return deps.serviceWorkbench.handle(request, response)
       }
       if (route.startsWith('/v1/student-application-hub/')) {
+        const projectRoute = route.startsWith('/v1/student-application-hub/projects/') ||
+          /^\/v1\/student-application-hub\/students\/[^/]+\/projects(?:\/|$)/.test(route)
         const hub = /^\/v1\/student-application-hub\/students\/[^/]+\/materials(?:\/|$)/.test(route)
-          ? deps.studentHubMaterials : /^\/v1\/student-application-hub\/students\/[^/]+\/projects(?:\/|$)/.test(route)
-            ? deps.studentHubProjects : deps.studentHubProfile
+          ? deps.studentHubMaterials : projectRoute ? deps.studentHubProjects : deps.studentHubProfile
         invariant(hub, 404, 'ROUTE_NOT_FOUND', '接口不存在')
         invariant(await rateLimiter.consume('student-hub-profile', 120, 60_000), 429, 'RATE_LIMITED', '请求过于频繁')
         return hub.handle(request, response)

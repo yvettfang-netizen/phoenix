@@ -1,0 +1,114 @@
+<view class="hub-project-page">
+  <view class="hub-project-hero">
+    <text class="hub-project-eyebrow">STUDENT APPLICATION HUB</text>
+    <text class="hub-project-title">项目共享与方案</text>
+    <text class="hub-project-muted">只在当前家庭授权范围内固定档案和材料版本。共享前请逐项确认，撤回后旧版本不再有效。</text>
+  </view>
+
+  <view wx:if="{{!available}}" class="hub-project-panel hub-project-notice">
+    <text class="hub-project-heading">当前入口尚未接入</text>
+    <text class="hub-project-body">请使用已配置 HTTPS、合法域名和 Core 会话的正式测试环境。</text>
+  </view>
+
+  <view wx:if="{{available}}">
+    <view wx:if="{{loading}}" class="hub-project-panel hub-project-state"><text class="hub-project-body">正在核对授权档案与项目……</text></view>
+
+    <view wx:if="{{!loading && projects.length}}" class="hub-project-panel">
+      <view class="hub-project-section-head">
+        <view><text class="hub-project-eyebrow">AUTHORIZED STUDENT</text><text class="hub-project-heading">{{studentName}}</text></view>
+        <text class="hub-project-pill">档案 v{{profileRevision}}</text>
+      </view>
+      <view class="hub-project-field">
+        <text class="hub-project-label">教育项目</text>
+        <picker mode="selector" range="{{projectTitles}}" value="{{projectIndex}}" bindchange="chooseProject">
+          <view class="hub-project-picker">{{projectTitle || '请选择项目'}}</view>
+        </picker>
+      </view>
+      <view class="hub-project-field">
+        <text class="hub-project-label">材料清单学籍状态</text>
+        <picker mode="selector" range="{{schoolStatusLabels}}" value="{{schoolStatusIndex}}" bindchange="chooseSchoolStatus">
+          <view class="hub-project-picker">{{schoolStatusLabels[schoolStatusIndex]}}</view>
+        </picker>
+      </view>
+    </view>
+
+    <view wx:if="{{!loading && !projects.length}}" class="hub-project-panel hub-project-state">
+      <text class="hub-project-heading">没有可查看的教育项目</text>
+      <text class="hub-project-muted">请确认当前账户已获得该学生项目的授权。</text>
+    </view>
+
+    <view wx:if="{{projectId && !loading}}">
+      <view class="hub-project-panel">
+        <view class="hub-project-section-head">
+          <view><text class="hub-project-eyebrow">CHECKLIST</text><text class="hub-project-heading">项目材料清单</text></view>
+          <text wx:if="{{loadingProject}}" class="hub-project-pill">读取中</text>
+        </view>
+        <text class="hub-project-muted">清单会按在读、毕业或尚未确定的状态切换；材料不齐仍可先共享咨询。</text>
+        <view wx:if="{{checklist.length}}" class="hub-project-checklist">
+          <view wx:for="{{checklist}}" wx:for-item="checkItem" wx:key="categoryLabel" class="hub-project-check-row">
+            <view class="hub-project-check-main"><text class="hub-project-check-name">{{checkItem.categoryLabel}}</text><text wx:if="{{checkItem.timingLabel}}" class="hub-project-small">{{checkItem.timingLabel}}</text></view>
+            <view class="hub-project-check-meta"><text class="hub-project-check-required">{{checkItem.requiredLabel}}</text><text class="hub-project-check-status {{checkItem.complete ? 'hub-project-check-status--done' : ''}}">{{checkItem.statusLabel}}</text></view>
+          </view>
+        </view>
+        <text wx:if="{{!checklist.length && !loadingProject}}" class="hub-project-muted">该项目暂未配置材料清单。</text>
+      </view>
+
+      <view class="hub-project-panel">
+        <view class="hub-project-section-head">
+          <view><text class="hub-project-eyebrow">EXPLICIT OPT-IN</text><text class="hub-project-heading">选择要共享的当前版本</text></view>
+          <text class="hub-project-pill">仅固定当前版本</text>
+        </view>
+        <label class="hub-project-consent-row">
+          <switch checked="{{shareProfileChecked}}" disabled="{{busy}}" bindchange="toggleProfileShare" color="#966313" />
+          <view><text class="hub-project-check-name">同意共享当前档案版本 v{{profileRevision}}</text><text class="hub-project-muted">顾问只会看到这一个档案版本，后续修改不会悄悄替换它。</text></view>
+        </label>
+        <checkbox-group bindchange="chooseMaterials">
+          <view wx:for="{{shareMaterials}}" wx:for-item="shareMaterial" wx:key="versionId" class="hub-project-material-row">
+            <label class="hub-project-material-label"><checkbox value="{{shareMaterial.versionId}}" checked="{{shareMaterial.checked}}" disabled="{{busy}}" color="#966313" /><view><text class="hub-project-check-name">{{shareMaterial.label}}</text><text class="hub-project-muted">{{shareMaterial.detail}}</text></view></label>
+          </view>
+        </checkbox-group>
+        <text class="hub-project-optin-summary">{{selectedMaterialCountLabel}}。未勾选材料时只共享档案，不共享原件。</text>
+        <button class="hub-project-button hub-project-button--primary" loading="{{busy}}" disabled="{{busy || !profileRevision || !shareProfileChecked}}" bindtap="shareProject">共享当前版本</button>
+      </view>
+
+      <view class="hub-project-panel">
+        <view class="hub-project-section-head"><view><text class="hub-project-eyebrow">FAMILY-ONLY SNAPSHOTS</text><text class="hub-project-heading">已共享的固定版本</text></view></view>
+        <text class="hub-project-muted">这里仅显示当前家庭仍可访问的版本。撤回后不会继续出现在列表中。</text>
+        <view wx:if="{{snapshots.length}}" class="hub-project-snapshot-list">
+          <view wx:for="{{snapshots}}" wx:for-item="snapshotItem" wx:key="id" class="hub-project-snapshot-row {{snapshotItem.currentLabel ? 'hub-project-snapshot-row--current' : ''}}">
+            <button class="hub-project-inline-button" data-snapshot-id="{{snapshotItem.id}}" bindtap="viewSnapshot"><text class="hub-project-snapshot-title">{{snapshotItem.currentLabel || '查看固定版本'}}</text><text class="hub-project-muted">{{snapshotItem.sharedAtLabel}} · 档案 v{{snapshotItem.profileRevision}} · {{snapshotItem.materialCountLabel}}</text></button>
+            <button class="hub-project-danger-button" data-snapshot-id="{{snapshotItem.id}}" loading="{{busy && currentSnapshot && currentSnapshot.id === snapshotItem.id}}" disabled="{{busy}}" bindtap="withdrawSnapshot">撤回</button>
+          </view>
+        </view>
+        <text wx:if="{{!snapshots.length && !loadingProject}}" class="hub-project-muted">还没有共享固定版本。</text>
+      </view>
+
+      <view wx:if="{{currentSnapshot}}" class="hub-project-panel">
+        <view class="hub-project-section-head"><view><text class="hub-project-eyebrow">PINNED SNAPSHOT</text><text class="hub-project-heading">当前固定版本</text></view><text class="hub-project-pill">档案 v{{currentSnapshot.profileRevision}}</text></view>
+        <text class="hub-project-muted">共享于 {{currentSnapshot.sharedAtLabel}} · {{currentSnapshot.materialCountLabel}}</text>
+        <view wx:if="{{currentSnapshot.materials.length}}" class="hub-project-pinned-materials">
+          <text wx:for="{{currentSnapshot.materials}}" wx:for-item="pinnedMaterial" wx:key="versionId" class="hub-project-pinned-tag">{{pinnedMaterial.categoryLabel}}</text>
+        </view>
+        <view class="hub-project-review-state"><text class="hub-project-label">顾问方案状态</text><text class="hub-project-review-state-text">{{reviewStateLabel}}</text></view>
+        <view wx:if="{{currentReview && currentReview.approved}}" class="hub-project-approved-plan">
+          <text class="hub-project-approved-title">已批准的顾问方案</text>
+          <text class="hub-project-approved-date">批准时间：{{currentReview.approvedAtLabel}}</text>
+          <text class="hub-project-plan-summary">{{currentReview.summary}}</text>
+          <view wx:for="{{currentReview.items}}" wx:for-item="planItem" wx:key="title" class="hub-project-plan-item">
+            <text class="hub-project-plan-title">{{planItem.title}}</text>
+            <text class="hub-project-plan-assessment">{{planItem.assessment}}</text>
+            <text class="hub-project-plan-source">来源：{{planItem.sourceUrl}}</text>
+          </view>
+          <view class="hub-project-report-actions">
+            <button class="hub-project-button hub-project-button--secondary" data-format="pdf" disabled="{{busy}}" bindtap="openReport">打开 PDF</button>
+            <button class="hub-project-button hub-project-button--secondary" data-format="xlsx" disabled="{{busy}}" bindtap="openReport">打开 Excel</button>
+          </view>
+        </view>
+        <text wx:if="{{currentReview && !currentReview.approved}}" class="hub-project-muted">顾问内容在独立批准前不会展示或导出。</text>
+      </view>
+    </view>
+
+    <view wx:if="{{error}}" class="hub-project-alert" role="alert">{{error}}</view>
+    <view wx:if="{{status}}" class="hub-project-success" role="status">{{status}}</view>
+  </view>
+</view>

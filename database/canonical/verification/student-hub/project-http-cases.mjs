@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
+import { createStaffSessionAuthenticator } from '../../forward-candidates/website-consultation/staff-session.mjs'
+import { createWebsiteConsultationStaffHandler } from '../../forward-candidates/website-consultation/staff-http.mjs'
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -47,6 +49,7 @@ export async function exerciseProjectSnapshots(deps) {
   const healthAssignment = id(6052)
   const assignmentC = id(6053)
   const caseId = id(6060)
+  const otherFamilyCase = id(6061)
   const caseAssignmentA = id(6070)
   const caseAssignmentB = id(6071)
   const caseAssignmentC = id(6072)
@@ -187,6 +190,14 @@ export async function exerciseProjectSnapshots(deps) {
     await seed.query(
       "INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,created_by_principal_id) VALUES($1,$2,$3,'Synthetic Student Hub project case','OPEN',$4) ON CONFLICT DO NOTHING",
       [caseId, family, studentPerson, parentPrincipal])
+    // Both family contexts are valid at Core. Only the selected project's
+    // bound family is allowed to discover its shares.
+    await seed.query(
+      "INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,created_by_principal_id) VALUES($1,$2,$3,'Synthetic Separate Family case','OPEN',$4)",
+      [otherFamilyCase, id(101), id(5), id(204)])
+    await seed.query(
+      "INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until,assigned_by_principal_id) VALUES($1,$2,$3,now()-interval '1 hour',now()+interval '1 day',$4)",
+      [id(6073), otherFamilyCase, staffAPerson, id(204)])
     for (const [assignment, advisor] of [[caseAssignmentA, staffAPerson], [caseAssignmentB, staffBPerson], [caseAssignmentC, staffCPerson]]) {
       await seed.query(
         "INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until,assigned_by_principal_id) VALUES($1,$2,$3,now()-interval '1 hour',now()+interval '1 day',$4) ON CONFLICT DO NOTHING",
@@ -214,9 +225,11 @@ export async function exerciseProjectSnapshots(deps) {
   const staffToken = randomBytes(24).toString('hex')
   const otherStaffToken = randomBytes(24).toString('hex')
   const managerToken = randomBytes(24).toString('hex')
+  const otherFamilyStaffToken = randomBytes(24).toString('hex')
   addStaffToken(staffToken, { n: staffA, family: 100, organizationId: organization })
   addStaffToken(otherStaffToken, { n: staffB, family: 100, organizationId: otherOrganization })
   addStaffToken(managerToken, { n: staffC, family: 100, organizationId: organization })
+  addStaffToken(otherFamilyStaffToken, { n: staffA, family: 101, organizationId: organization })
 
   const snapshotUrl = (studentPublicId, projectId, snapshotId = '') =>
     uri() + '/' + studentPublicId + '/projects/' + projectId + '/snapshots' + (snapshotId ? '/' + snapshotId : '')
@@ -252,6 +265,43 @@ export async function exerciseProjectSnapshots(deps) {
     }
     return body
   }
+  const staffShares = async (token, projectId, expected = 200) => {
+    const url = new URL(`../projects/${projectId}/snapshots`, uri() + '/')
+    const body = await read(fetch(url, { headers: { Authorization: 'Bearer ' + token } }), expected)
+    return body.items
+  }
+  const crmOrigin = 'https://synthetic-crm.example.invalid'
+  const crmPrefix = '/internal/website-consultations'
+  const crmIssuer = 'https://synthetic-core.example.invalid'
+  const crmTokens = new Map([['same-organization', staffToken], ['other-organization', otherStaffToken]])
+  const crmAuthenticate = createStaffSessionAuthenticator({
+    async readStaffSession(req) {
+      const subject = req.headers.get('cookie')?.split('=')[1]
+      if (!crmTokens.has(subject)) return null
+      return { profile: 'STAFF', issuer: crmIssuer, subject, brokerAssertion: subject,
+        expiresAt: Date.now() + 60000, assertCurrent: async () => crmTokens.has(subject) }
+    },
+    brokerVerifier: { async verify(subject) {
+      return { aud: 'phoenix-canonical-postgresql', iss: crmIssuer, sub: subject, exp: Math.floor(Date.now() / 1000) + 60 }
+    } }
+  })
+  const crmRequest = (suffix, subject) => {
+    const handler = createWebsiteConsultationStaffHandler({
+      origin: crmOrigin, authenticateStaff: crmAuthenticate,
+      gatewayPool: { connect() { throw new Error('CRM lead access must stay out of the Project bridge') } }, contactKey: Buffer.alloc(32, 7),
+      studentHub: { upstreamOrigin: new URL(uri()).origin, async resolveProjectSession(identity, requestedProject) {
+        if (identity.issuer !== crmIssuer || requestedProject !== project || !crmTokens.has(identity.subject)) return null
+        return { token: crmTokens.get(identity.subject), assertCurrent: async () => crmTokens.has(identity.subject) }
+      } }
+    })
+    return handler(new Request(crmOrigin + crmPrefix + suffix, { headers: subject ? { Cookie: 'example=' + subject } : {} }))
+  }
+  const crmShares = '/service-projects/' + project + '/student-application/snapshots'
+  assert.deepEqual(await staffShares(staffToken, project), [], 'assignment alone cannot reveal a student before sharing')
+  await staffShares(parent, project, 403)
+  await staffShares(otherStaffToken, project, 403)
+  await staffShares(otherFamilyStaffToken, project, 403)
+  await staffShares(staffToken, healthProject, 403)
 
   const makeDocx = label => Buffer.from(fflate.zipSync({
     '[Content_Types].xml': fflate.strToU8('<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
@@ -292,6 +342,19 @@ export async function exerciseProjectSnapshots(deps) {
 
   // Same organization and live ADVISOR/project/case/grant scope can read.
   assert.deepEqual(await readSnapshot(staffToken, project, created.id), created)
+  assert.deepEqual(await staffShares(staffToken, project), [{
+    id: created.id, projectId: project, studentId: studentId(student), studentName: 'Synthetic Snapshot Student',
+    profileRevision: created.profileRevision, sharedAt: created.sharedAt
+  }])
+  const crmWorkspace = '/workbench?serviceProject=' + project
+  assert.equal((await crmRequest(crmWorkspace)).status, 401)
+  assert.equal((await crmRequest(crmWorkspace, 'other-organization')).status, 403)
+  const workspace = await crmRequest(crmWorkspace, 'same-organization')
+  assert.equal(workspace.status, 200)
+  const workspaceMarkup = await workspace.text()
+  assert.ok(workspaceMarkup.includes('data-project-id="' + project + '"'))
+  assert.ok(!workspaceMarkup.includes('Synthetic Snapshot Student'), 'initial CRM HTML must not embed student data')
+  assert.deepEqual((await read(crmRequest(crmShares, 'same-organization'), 200)).items.map(share => share.id), [created.id])
   // A valid project assignment with the wrong organization must not read.
   await readSnapshot(otherStaffToken, project, created.id, 403)
 
@@ -306,6 +369,7 @@ export async function exerciseProjectSnapshots(deps) {
   assert.equal(replacement.documentId, firstMaterial.documentId)
   assert.equal(replacement.revision, 2)
   await readSnapshot(parent, project, created.id, 403)
+  assert.deepEqual(await staffShares(staffToken, project), [], 'replacing a pinned version closes staff discovery')
 
   // A material-free snapshot lets us prove profile revisions are pinned even
   // as the current profile advances.
@@ -353,6 +417,7 @@ export async function exerciseProjectSnapshots(deps) {
   }
   assert.equal(listed.items.some(item => item.id === created.id), false)
   assert.equal(listed.items.some(item => item.id === profilePinned.id), false)
+  assert.deepEqual((await staffShares(staffToken, project)).map(item => item.id), [reviewSnapshot.id, current.id])
   // Foreign family, wrong subject, and a non-education project are denials,
   // not empty collections.  Advisor list enumeration is deliberately not part
   // of this family-only contract; the existing staff single GET remains tested.
@@ -406,13 +471,17 @@ export async function exerciseProjectSnapshots(deps) {
   await readCurrentMaterial(parent, 403)
   await readSnapshot(parent, project, current.id, 403)
   await readSnapshot(staffToken, project, current.id, 403)
+  assert.deepEqual((await staffShares(staffToken, project)).map(item => item.id), [noDocuments.id])
 
   // Leave no active source material for this synthetic student in the later
   // material counts, while preserving immutable versions and snapshot audit.
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5,$6,$7)",
     [educationGrant, staffAEducationGrant, staffADocumentGrant, staffBEducationGrant, staffBDocumentGrant,
       staffCEducationGrant, staffCDocumentGrant])
-  console.log(`PASS PG${version} project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation`)
+  assert.deepEqual(await staffShares(staffToken, project), [], 'revoked education consent closes staff discovery')
+  assert.deepEqual((await read(crmRequest(crmShares, 'same-organization'), 200)).items, [])
+  console.log(`PASS PG${version} project snapshot HTTP pinning and scoped staff discovery, replacement invalidation, profile revision pin and Consent revocation`)
+  console.log(`PASS PG${version} existing private CRM staff gateway, scoped same-origin workspace and live Canonical project shares`)
   return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
 }
 

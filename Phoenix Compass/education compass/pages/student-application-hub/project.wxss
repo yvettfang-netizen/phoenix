@@ -1,0 +1,64 @@
+.hub-project-page {
+  padding: 46rpx 40rpx calc(72rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #fffdf9 0%, #fcf8f2 64%, #f8f0e5 100%);
+  color: #14243a;
+}
+.hub-project-hero { margin-bottom: 34rpx; }
+.hub-project-eyebrow { color: #89580c; display: block; font-size: 21rpx; letter-spacing: 4rpx; }
+.hub-project-title { color: #14243a; display: block; font-family: "Songti SC", "STSong", serif; font-size: 52rpx; line-height: 1.35; margin: 16rpx 0; }
+.hub-project-muted { color: #6f7375; display: block; font-size: 25rpx; line-height: 1.68; }
+.hub-project-body { color: #465563; display: block; font-size: 28rpx; line-height: 1.7; }
+.hub-project-heading { color: #14243a; display: block; font-family: "Songti SC", "STSong", serif; font-size: 38rpx; line-height: 1.42; }
+.hub-project-panel { background: rgba(255, 253, 249, .96); border: 1rpx solid rgba(185, 132, 37, .22); border-radius: 28rpx; box-shadow: 0 14rpx 40rpx rgba(84, 57, 25, .08); margin-top: 26rpx; padding: 30rpx; }
+.hub-project-notice,.hub-project-state { text-align: center; }
+.hub-project-section-head { align-items: center; display: flex; justify-content: space-between; margin-bottom: 20rpx; }
+.hub-project-pill { background: #fff1d8; border-radius: 999rpx; color: #966313; font-size: 22rpx; padding: 10rpx 16rpx; white-space: nowrap; }
+.hub-project-field { margin-top: 20rpx; }
+.hub-project-label { color: #25384a; display: block; font-size: 25rpx; margin-bottom: 10rpx; }
+.hub-project-picker { align-items: center; background: #fbf8f2; border: 1rpx solid #dfcba9; border-radius: 16rpx; color: #24384a; display: flex; font-size: 27rpx; min-height: 82rpx; padding: 0 22rpx; }
+.hub-project-checklist { margin-top: 20rpx; }
+.hub-project-check-row { align-items: center; border-top: 1rpx solid #eadfce; display: flex; justify-content: space-between; padding: 20rpx 0; }
+.hub-project-check-main { max-width: 56%; }
+.hub-project-check-name { color: #25384a; display: block; font-size: 27rpx; line-height: 1.45; }
+.hub-project-small { color: #8a8d8f; display: block; font-size: 22rpx; margin-top: 5rpx; }
+.hub-project-check-meta { align-items: flex-end; display: flex; flex-direction: column; gap: 7rpx; }
+.hub-project-check-required { color: #966313; font-size: 22rpx; }
+.hub-project-check-status { background: #fff0ed; border-radius: 999rpx; color: #984b40; font-size: 22rpx; padding: 7rpx 12rpx; }
+.hub-project-check-status--done { background: #edf5ee; color: #4f725d; }
+.hub-project-consent-row { align-items: flex-start; background: #fffaf0; border: 1rpx solid #eadfce; border-radius: 18rpx; display: flex; gap: 16rpx; margin-top: 18rpx; padding: 20rpx; }
+.hub-project-material-row { border-top: 1rpx solid #eadfce; padding: 17rpx 0; }
+.hub-project-material-label { align-items: center; display: flex; gap: 14rpx; }
+.hub-project-optin-summary { background: #fbf8f2; border-radius: 14rpx; color: #6f7375; display: block; font-size: 23rpx; line-height: 1.6; margin-top: 15rpx; padding: 14rpx 16rpx; }
+button.hub-project-button { border-radius: 999rpx; font-size: 29rpx; font-weight: 600; margin-top: 24rpx; min-height: 94rpx; width: 100%; }
+button.hub-project-button--primary { background: linear-gradient(100deg, #a87419 0%, #875508 100%); box-shadow: 0 14rpx 30rpx rgba(123, 78, 8, .22); color: #fff; }
+button.hub-project-button--secondary { background: #fff; border: 1rpx solid #b98426; color: #89580c; font-size: 25rpx; min-height: 76rpx; margin-top: 0; }
+.hub-project-snapshot-list { margin-top: 18rpx; }
+.hub-project-snapshot-row { align-items: center; border-top: 1rpx solid #eadfce; display: flex; gap: 12rpx; padding: 17rpx 0; }
+.hub-project-snapshot-row--current { background: #fffaf0; margin: 0 -12rpx; padding-left: 12rpx; padding-right: 12rpx; }
+button.hub-project-inline-button { background: transparent; border: 0; flex: 1; padding: 0; text-align: left; }
+.hub-project-snapshot-title { color: #89580c; display: block; font-size: 27rpx; font-weight: 650; margin-bottom: 5rpx; }
+button.hub-project-danger-button { background: transparent; border: 0; color: #984b40; flex: 0 0 auto; font-size: 23rpx; padding: 10rpx 0 10rpx 10rpx; }
+.hub-project-pinned-materials { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 18rpx; }
+.hub-project-pinned-tag { background: #fff1d8; border-radius: 999rpx; color: #89580c; font-size: 22rpx; padding: 8rpx 13rpx; }
+.hub-project-review-state { border-top: 1rpx solid #eadfce; margin-top: 20rpx; padding-top: 18rpx; }
+.hub-project-review-state-text { color: #4f725d; display: block; font-size: 27rpx; line-height: 1.5; }
+.hub-project-approved-plan { background: #f7fbf7; border: 1rpx solid #cfe0d1; border-radius: 18rpx; margin-top: 18rpx; padding: 20rpx; }
+.hub-project-approved-title { color: #35583e; display: block; font-size: 30rpx; font-weight: 650; }
+.hub-project-approved-date { color: #6f7375; display: block; font-size: 22rpx; margin-top: 6rpx; }
+.hub-project-plan-summary { color: #25384a; display: block; font-size: 27rpx; line-height: 1.65; margin-top: 15rpx; }
+.hub-project-plan-item { border-top: 1rpx solid #dce9de; margin-top: 16rpx; padding-top: 16rpx; }
+.hub-project-plan-title { color: #35583e; display: block; font-size: 27rpx; font-weight: 650; }
+.hub-project-plan-assessment { color: #465563; display: block; font-size: 25rpx; line-height: 1.65; margin-top: 7rpx; }
+.hub-project-plan-source { color: #6a7b8c; display: block; font-size: 21rpx; line-height: 1.5; margin-top: 8rpx; word-break: break-all; }
+.hub-project-report-actions { display: flex; gap: 14rpx; margin-top: 20rpx; }
+.hub-project-report-actions .hub-project-button { flex: 1; }
+.hub-project-alert,.hub-project-success { border-radius: 16rpx; font-size: 25rpx; line-height: 1.6; margin-top: 22rpx; padding: 20rpx; }
+.hub-project-alert { background: #fff0ed; color: #984b40; }
+.hub-project-success { background: #edf5ee; color: #4f725d; }
+@media (max-width: 360px) {
+  .hub-project-page { padding-left: 28rpx; padding-right: 28rpx; }
+  .hub-project-title { font-size: 46rpx; }
+  .hub-project-panel { padding: 24rpx; }
+  .hub-project-check-main { max-width: 52%; }
+  .hub-project-heading { font-size: 34rpx; }
+}

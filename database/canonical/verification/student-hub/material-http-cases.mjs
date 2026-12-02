@@ -27,12 +27,13 @@ export async function exerciseMaterials(deps) {
     { method, headers: { Authorization: 'Bearer ' + token, ...(key ? { 'Idempotency-Key': key } : {}),
       ...(json ? { 'Content-Type': 'application/json' } : {}) }, body }
   )
-  const upload = (token, student, bytes, key, { doc, revision, category = 'RESUME', name = 'synthetic.docx', mime = docxType } = {}) => {
+  const upload = (token, student, bytes, key, { doc, revision, category = 'RESUME', name = 'synthetic.docx', mime = docxType, fileExtension } = {}) => {
     const form = new FormData()
     form.set('file', new Blob([new Uint8Array(bytes)], { type: mime }), name)
     form.set('category', category)
     if (revision) form.set('revision', String(revision))
-    return materials(token, student, doc ? '/' + doc : '', doc ? 'PUT' : 'POST', form, key)
+    if (fileExtension) form.set('fileExtension', fileExtension)
+    return materials(token, student, doc ? '/' + doc : '', doc && !fileExtension ? 'PUT' : 'POST', form, key)
   }
   const saved = material => '/' + material.documentId + '/versions/' + material.versionId
   const review = (token, student, material, body) => materials(token, student, saved(material) + '/field-review',
@@ -54,6 +55,8 @@ export async function exerciseMaterials(deps) {
   await status(upload(parent, 3, initial, undefined), 400)
   await status(upload(parent, 3, docx('Active', true), newKey()), 415)
   await status(upload(parent, 3, initial, newKey(), { category: 'IDENTITY_PROOF' }), 422)
+  await status(upload(parent, 3, initial, newKey(), { name: 'legacy.doc', fileExtension: 'docx' }), 415)
+  await status(upload(parent, 3, initial, newKey(), { name: 'opaque.tmp', mime: 'application/octet-stream', fileExtension: 'pdf' }), 415)
   const submit = newKey()
   const one = await status(upload(parent, 3, initial, submit), 201)
   assert.equal(one.revision, 1)
@@ -91,9 +94,13 @@ export async function exerciseMaterials(deps) {
   assert.equal(encrypted.rowCount, 1)
   assert.ok(!encrypted.rows[0].sealed.includes(initial.subarray(0, 160)))
   assert.ok(!encrypted.rows[0].sealed.includes(Buffer.from('Synthetic Alpha')))
-  const two = await status(upload(parent, 3, changed, newKey(), { doc: one.documentId, revision: 1 }), 200)
+  const nativeKey = newKey()
+  const nativeReplacement = { doc: one.documentId, revision: 1, name: 'opaque.tmp', mime: 'application/octet-stream', fileExtension: 'docx' }
+  const two = await status(upload(parent, 3, changed, nativeKey, nativeReplacement), 200)
   assert.equal(one.documentId, two.documentId)
   assert.equal(two.revision, 2)
+  assert.deepEqual(await status(upload(parent, 3, changed, nativeKey, nativeReplacement), 200), two)
+  await downloaded(3, parent, two, changed)
   await status(materials(parent, 3, saved(one) + '/download'), 403)
   await status(review(parent, 3, one, plan(2, [apply(0, true)], confirmation.review.id)), 403)
   const current = await status(review(parent, 3, two), 200)
@@ -147,7 +154,7 @@ export async function exerciseMaterials(deps) {
   assert.deepEqual(listed.map(row => row.versionId), [two.versionId])
   assert.equal((await seed.query('SELECT count(*)::int AS n FROM docs.student_hub_private_objects')).rows[0].n, 6)
   assert.equal((await seed.query('SELECT count(*)::int AS n FROM docs.documents')).rows[0].n, 5)
-  console.log(`PASS PG${version} encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope`)
+  console.log(`PASS PG${version} encrypted original and extraction, real multipart above 512 KiB, native POST replacement, idempotency, withdrawal and scope`)
 
   // A bad runtime key must fail closed; rebuilding the HTTP server with the correct
   // key still sees the persisted rows and originals.

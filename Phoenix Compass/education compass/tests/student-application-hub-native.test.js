@@ -1,0 +1,272 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { test } = require('node:test')
+const vm = require('node:vm')
+const runtime = require('../config/runtime')
+const api = require('../services/api')
+const hub = require('../services/student-application-hub')
+const { developmentRuntime, buildDevelopment } = require('../scripts/build-development')
+const { DIST_ROOT } = require('../scripts/build-release')
+
+const origin = 'https://student-hub.example.invalid'
+const student = 'stu_' + '0'.repeat(31) + '1'
+const documentId = '01920000-0000-7000-8000-000000000010'
+const versionId = '01920000-0000-7000-8000-000000000011'
+const nextVersionId = '01920000-0000-7000-8000-000000000012'
+const project = '01920000-0000-7000-8000-000000000020'
+const snapshot = '01920000-0000-7000-8000-000000000021'
+const review = '01920000-0000-7000-8000-000000000022'
+const pathPrefix = '/v1/student-application-hub/students'
+const existingToken = 'q'.repeat(48)
+const replacementToken = 'r'.repeat(48)
+
+test('native Hub uses the existing session for scoped JSON, native upload, download and withdrawal', async () => {
+  const originalRuntime = { ...runtime }
+  const calls = []
+  const storage = new Map()
+  const chosen = { path: 'wxfile://opaque.tmp', name: 'synthetic.docx', size: 620000 }
+  const receipt = {
+    documentId, versionId, category: 'RESUME', revision: 1, sizeBytes: chosen.size,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  }
+  let currentUploadStatus = 201
+  let currentUploadReceipt = receipt
+  let currentDownloadStatus = 200
+  let currentRequestStatus = 200
+  let swapUploadSession = false
+  global.wx = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => storage.delete(key),
+    chooseMessageFile(options) {
+      assert.equal(options.count, 1)
+      options.success({ tempFiles: [chosen] })
+    },
+    request(options) {
+      calls.push({ kind: 'request', options })
+      const projects = [{ id: project, title: 'Synthetic education service', domain: 'EDUCATION' },
+        { id: snapshot, title: 'Synthetic separate domain', domain: 'HEALTH' }]
+      const payload = options.url.endsWith('/students') ? { items: [{ studentId: student }] }
+        : options.url.endsWith('/profile') ? { revision: 1, sections: {} }
+          : options.url.endsWith('/v1/service-workbench/projects') ? { items: projects } : receipt
+      options.success({ statusCode: currentRequestStatus, data: payload })
+    },
+    uploadFile(options) {
+      calls.push({ kind: 'upload', options })
+      if (swapUploadSession) api.setAccessToken(replacementToken)
+      options.success({ statusCode: currentUploadStatus, data: JSON.stringify(currentUploadReceipt) })
+    },
+    downloadFile(options) {
+      calls.push({ kind: 'download', options })
+      options.success({ statusCode: currentDownloadStatus, tempFilePath: 'wxfile://synthetic-original' })
+    },
+    openDocument(options) { calls.push({ kind: 'preview', options }); options.success({}) }
+  }
+  try {
+    assert.equal(hub.isAvailable(), false)
+    await assert.rejects(hub.listStudents(), { code: 'STUDENT_HUB_UNAVAILABLE' })
+    assert.equal(calls.length, 0)
+    Object.assign(runtime, { STUDENT_APPLICATION_HUB_ENABLED: true, apiBaseUrl: () => origin,
+      accountEnvironment: () => 'develop', isDemo: () => false })
+    await assert.rejects(hub.listStudents(), { code: 'SIGN_IN_REQUIRED' })
+    assert.equal(calls.length, 0)
+    api.setAccessToken(existingToken)
+    assert.deepEqual(await hub.listStudents(), { items: [{ studentId: student }] })
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix)
+    assert.equal(calls.at(-1).options.header.Authorization, 'Bearer ' + existingToken)
+    await assert.rejects(async () => hub.getProfile('../another-student'), { code: 'STUDENT_HUB_REFERENCE_INVALID' })
+    const save = { expectedRevision: 0, entryMode: 'GUIDED', sections: { education: [{ school: 'Synthetic' }] } }
+    await hub.saveProfile(student, save)
+    assert.equal(calls.at(-1).options.method, 'PUT')
+    assert.deepEqual(calls.at(-1).options.data, save)
+    const file = await hub.chooseMaterial()
+    assert.equal(file.filePath, chosen.path)
+    assert.equal(file.fileName, chosen.name)
+    assert.deepEqual(await hub.uploadMaterial(student, 'RESUME', file), receipt)
+    const upload = calls.at(-1).options
+    assert.equal(upload.url, origin + pathPrefix + '/' + student + '/materials')
+    assert.equal(upload.name, 'file')
+    assert.equal(upload.filePath, chosen.path)
+    assert.equal(upload.header.Authorization, 'Bearer ' + existingToken)
+    assert.match(upload.header['Idempotency-Key'], /^[a-zA-Z0-9_-]{16,96}$/)
+    assert.deepEqual(upload.formData, { category: 'RESUME', fileExtension: 'docx' })
+    currentUploadStatus = 200
+    currentUploadReceipt = { ...receipt, revision: 2, versionId: nextVersionId }
+    const replacement = await hub.chooseMaterial()
+    const target = { documentId, expectedRevision: 1 }
+    assert.equal((await hub.uploadMaterial(student, 'RESUME', replacement, target)).versionId, nextVersionId)
+    const replace = calls.at(-1).options
+    assert.equal(replace.url, upload.url + '/' + documentId)
+    assert.equal(replace.formData.revision, '1')
+    assert.notEqual(replace.header['Idempotency-Key'], upload.header['Idempotency-Key'])
+    await hub.uploadMaterial(student, 'RESUME', replacement, target)
+    assert.equal(calls.at(-1).options.header['Idempotency-Key'], replace.header['Idempotency-Key'])
+    assert.equal(await hub.openMaterial(student, documentId, versionId), true)
+    const download = calls.find(({ kind }) => kind === 'download').options
+    assert.equal(download.header.Authorization, 'Bearer ' + existingToken)
+    assert.equal(download.url, replace.url + '/versions/' + versionId + '/download')
+    assert.equal(calls.at(-1).options.showMenu, false)
+    assert.equal(calls.at(-1).options.fileType, 'docx')
+    const openCount = calls.filter(({ kind }) => kind === 'preview').length
+    assert.equal(await hub.openMaterial(student, documentId, versionId, () => false), false)
+    currentDownloadStatus = 403
+    await assert.rejects(hub.openMaterial(student, documentId, versionId), { statusCode: 403 })
+    assert.equal(calls.filter(({ kind }) => kind === 'preview').length, openCount)
+    await hub.withdrawMaterial(student, documentId, versionId)
+    assert.equal(calls.at(-1).options.method, 'DELETE')
+    await hub.submitFieldReview(student, documentId, versionId, { expectedProfileRevision: 1, decisions: [] })
+    assert.equal(calls.at(-1).options.url, replace.url + '/versions/' + versionId + '/field-review')
+    assert.equal(calls.at(-1).options.method, 'POST')
+    assert.deepEqual((await hub.listProjects()).map((item) => item.id), [project])
+    const projectUrl = origin + pathPrefix + '/' + student + '/projects/' + project
+    await hub.getProjectChecklist(student, project, 'ENROLLED')
+    assert.equal(calls.at(-1).options.url, projectUrl + '/checklist/enrolled')
+    const share = { profileRevision: 1, versionIds: [nextVersionId] }
+    const shareKey = hub.createProjectShareKey()
+    await hub.shareProjectSnapshot(student, project, share, shareKey)
+    assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots')
+    assert.deepEqual(calls.at(-1).options.data, share)
+    await hub.shareProjectSnapshot(student, project, share, shareKey)
+    assert.equal(calls.at(-1).options.header['Idempotency-Key'], shareKey)
+    await hub.getProjectReview(student, project, snapshot)
+    assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/review')
+    currentDownloadStatus = 200
+    assert.equal(await hub.openProjectReport(student, project, snapshot, review, 'xlsx'), true)
+    assert.equal(calls.at(-2).options.url, projectUrl + '/snapshots/' + snapshot + '/review/exports/' + review + '.xlsx')
+    assert.equal(calls.at(-1).options.fileType, 'xlsx')
+    await hub.withdrawProjectSnapshot(student, project, snapshot)
+    assert.equal(calls.at(-1).options.method, 'DELETE')
+    currentRequestStatus = 403
+    await assert.rejects(hub.getProfile(student), { statusCode: 403 })
+    assert.deepEqual(Array.from(storage.keys()), [api.ACCESS_TOKEN_KEY])
+    currentUploadStatus = 201
+    swapUploadSession = true
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', file), { code: 'SIGN_IN_REQUIRED' })
+    assert.equal(api.accessToken(), replacementToken)
+    currentUploadStatus = 401
+    swapUploadSession = false
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', file), { statusCode: 401 })
+    assert.equal(api.accessToken(), '')
+    assert.deepEqual(Array.from(storage.keys()), [])
+  } finally {
+    api.setAccessToken('')
+    Object.assign(runtime, originalRuntime)
+    delete global.wx
+  }
+})
+
+test('only the dedicated test build enables the Hub and it requires HTTPS and an approved test AppID', () => {
+  let environment = 'develop'
+  const context = {
+    module: { exports: {} },
+    wx: { getAccountInfoSync: () => ({ miniProgram: { envVersion: environment } }) }
+  }
+  vm.runInNewContext(developmentRuntime(origin, true), context)
+  const enabled = context.module.exports
+  assert.equal(enabled.STUDENT_APPLICATION_HUB_ENABLED, true)
+  assert.equal(enabled.apiBaseUrl(), origin)
+  assert.equal(enabled.allowsDevelopmentLoopbackHttp('http://127.0.0.1:3000'), false)
+  environment = 'trial'
+  assert.equal(enabled.apiBaseUrl(), origin)
+  environment = 'release'
+  assert.throws(() => enabled.apiBaseUrl(), { code: 'DEVELOPMENT_BUILD_ENVIRONMENT_REQUIRED' })
+  assert.throws(() => buildDevelopment({ studentHubTest: true, apiBaseUrl: 'http://127.0.0.1:3000' }), /HTTPS/)
+  assert.throws(() => buildDevelopment({ studentHubTest: true, apiBaseUrl: 'https://127.0.0.1' }), /registered HTTPS hostname/)
+  assert.throws(() => buildDevelopment({ studentHubTest: true, apiBaseUrl: origin, testAppId: 'touristappid' }), /authorized test AppID/)
+  const app = require('../app.json')
+  const studentHub = app.subPackages.find(({ root }) => root === 'pages/student-application-hub')
+  assert.deepEqual(studentHub.pages, ['index', 'project'])
+  for (const page of studentHub.pages) {
+    for (const extension of ['js', 'json', 'wxml', 'wxss']) {
+      assert.ok(fs.statSync(path.join(__dirname, `../pages/student-application-hub/${page}.${extension}`)).isFile())
+    }
+  }
+  fs.mkdirSync(DIST_ROOT, { recursive: true })
+  const artifactRoot = fs.realpathSync(DIST_ROOT)
+  const output = fs.mkdtempSync(path.join(artifactRoot, '.student-hub-contract-test-'))
+  try {
+    const testAppId = 'wx0000000000000000'
+    buildDevelopment({ studentHubTest: true, testAppId, apiBaseUrl: origin, outputDirectory: output })
+    const config = JSON.parse(fs.readFileSync(path.join(output, 'project.config.json'), 'utf8'))
+    const proof = JSON.parse(fs.readFileSync(path.join(output, 'DEVELOPMENT_BUILD.json'), 'utf8'))
+    assert.equal(config.setting.urlCheck, true)
+    assert.equal(config.appid, testAppId)
+    assert.equal(proof.artifactClass, 'STUDENT_HUB_AUTHORIZED_TEST_ONLY')
+    assert.equal(proof.uploadAuthorized, false)
+    assert.equal(proof.apiOrigin, origin)
+    assert.equal(fs.existsSync(path.join(output, 'RELEASE_BUILD.json')), false)
+    assert.equal(fs.existsSync(path.join(output, 'server')), false)
+  } finally {
+    const target = fs.realpathSync(output)
+    assert.equal(path.dirname(target), artifactRoot)
+    assert.match(path.basename(target), /^\.student-hub-contract-test-/)
+    fs.rmSync(target, { recursive: true, force: true })
+  }
+})
+
+test('native page discards an older evidence request and refreshes the authoritative revision after confirmation', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/index.js')
+  global.Page = (input) => { definition = input }
+  function pending() {
+    let resolve
+    return { promise: new Promise((callback) => { resolve = callback }), resolve: value => resolve(value) }
+  }
+  const a = pending()
+  const b = pending()
+  const event = (value) => ({ currentTarget: { dataset: { versionId: value, index: 0 } } })
+  try {
+    require(modulePath)
+    const page = { ...definition, generation: 5, data: structuredClone(definition.data), setData(changes) {
+      for (const [key, value] of Object.entries(changes)) {
+        const [root, field] = key.split('.')
+        if (field) this.data[root] = { ...this.data[root], [field]: value }
+        else this.data[root] = value
+      }
+    } }
+    page.setData({ studentId: student, profile: { studentId: student, revision: 1, sections: {} },
+      materials: [{ documentId, versionId }, { documentId, versionId: nextVersionId }] })
+    hub.getFieldReview = (_student, _document, version) => version === versionId ? a.promise : b.promise
+    const older = page.openReview(event(versionId))
+    const newer = page.openReview(event(nextVersionId))
+    b.resolve({ profileRevision: 1, candidates: [{ field: 'institution', value: 'Synthetic second version',
+      evidenceIndex: 0, target: { section: 'education', property: 'school' }, conflictingEvidence: true }] })
+    await newer
+    a.resolve({ profileRevision: 1, candidates: [{ field: 'institution', value: 'Synthetic first version',
+      evidenceIndex: 0, target: null }] })
+    await older
+    assert.equal(page.data.reviewMaterial.versionId, nextVersionId)
+    assert.equal(page.data.fieldReview.candidates[0].value, 'Synthetic second version')
+    const choose = event(nextVersionId)
+    page.chooseDecision({ ...choose, detail: { value: '1' } })
+    let writes = 0
+    hub.submitFieldReview = async (_student, _document, version, body) => {
+      writes++
+      assert.equal(version, nextVersionId)
+      assert.deepEqual(body, { expectedProfileRevision: 1, expectedReviewId: null,
+        decisions: [{ evidenceIndex: 0, action: 'USE_EVIDENCE', targetIndex: 0, acknowledgeConflict: true }] })
+      return { profileRevision: 2, sections: { education: [{ school: 'Synthetic second version' }] } }
+    }
+    hub.getProfile = async () => ({ revision: 2, entryMode: 'RESUME_FIRST', source: 'MATERIAL_CONFIRMED',
+      sections: { education: [{ school: 'Synthetic second version' }] } })
+    await page.submitReview()
+    assert.equal(writes, 0, 'conflicting values require an explicit acknowledgement')
+    page.toggleConflict({ ...choose, detail: { value: true } })
+    await page.submitReview()
+    assert.equal(writes, 1)
+    assert.equal(page.data.profile.revision, 2)
+    assert.equal(page.data.profile.source, 'MATERIAL_CONFIRMED')
+    page.onHide()
+    assert.deepEqual(page.data.draft, {})
+    assert.deepEqual(page.data.materials, [])
+    assert.equal(page.data.studentId, '')
+  } finally {
+    Object.assign(hub, originalHub)
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+  }
+})

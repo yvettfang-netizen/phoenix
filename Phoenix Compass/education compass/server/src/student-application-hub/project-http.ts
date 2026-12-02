@@ -9,6 +9,7 @@ import { applicationMaterialChecklist, type MaterialCategory, type MaterialRequi
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}'
 const versionId = new RegExp(`^${uuid}$`)
 const projectPrefix = `/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})`
+const staffSharesRoute = new RegExp(`^/v1/student-application-hub/projects/(${uuid})/snapshots$`)
 const prefix = projectPrefix + '/snapshots'
 const route = new RegExp(`^${prefix}(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
 const deliveryRoute = new RegExp(`^${prefix}/(${uuid})/(?:review/exports/(${uuid})\\.(pdf|xlsx)|materials/(${uuid})/download)$`)
@@ -72,6 +73,18 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
             .some(name => request.headers[name] !== undefined)) throw deny()
         const url = new URL(request.url ?? '/', 'http://127.0.0.1')
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
+        const staffShares = staffSharesRoute.exec(url.pathname)
+        if (staffShares) {
+          invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const result = await execute<{status: string; data?: unknown}>(request.headers.authorization, { status: 'DENY' }, async (client, org) => {
+            const { rows: [{ result }] } = await client.query('SELECT education.student_hub_staff_project_shares($1,$2) AS result',
+              [staffShares[1], org ?? null])
+            return result
+          })
+          if (result.status === 'DENY') throw deny()
+          invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取该项目的学生资料')
+          return reply(200, result.data)
+        }
         const checklist = checklistRoute.exec(url.pathname)
         if (checklist) {
           invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')

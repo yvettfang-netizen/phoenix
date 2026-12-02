@@ -14,7 +14,7 @@ function httpsOrigin(value) {
 export function createWebsiteConsultationGateway({
   receiverOrigin, staffOrigin, receiverToken, contactKey, macKey, acquisitionContractId, compassContractIds,
   intakePrincipalId, binderPool, writerPool, staffPool,
-  readStaffSession, brokerVerifier,
+  readStaffSession, brokerVerifier, studentHub,
 }) {
   const receiveAt = httpsOrigin(receiverOrigin);
   const staffAt = httpsOrigin(staffOrigin);
@@ -33,6 +33,7 @@ export function createWebsiteConsultationGateway({
   const staff = createWebsiteConsultationStaffHandler({
     origin: staffAt, gatewayPool: staffPool, contactKey,
     authenticateStaff: createStaffSessionAuthenticator({ readStaffSession, brokerVerifier }),
+    studentHub,
   });
   const missing = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   return {

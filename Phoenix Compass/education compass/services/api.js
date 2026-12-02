@@ -153,6 +153,12 @@ function clearAccessTokenIfCurrent(requestToken) {
   if (requestToken && accessToken() === requestToken) setAccessToken('')
 }
 
+function authenticatedTarget(path) {
+  const token = accessToken()
+  if (!token) throw new ApiError('请先登录', { code: 'SIGN_IN_REQUIRED', statusCode: 401 })
+  return { token, url: `${normalizeBaseUrl(runtime.apiBaseUrl())}${normalizeRequestPath(path)}` }
+}
+
 function request(path, options = {}) {
   return new Promise((resolve, reject) => {
     let requestUrl
@@ -230,4 +236,4 @@ function request(path, options = {}) {
   })
 }
 
-module.exports = { ACCESS_TOKEN_KEY, ApiError, accessToken, request, setAccessToken }
+module.exports = { ACCESS_TOKEN_KEY, ApiError, accessToken, authenticatedTarget, clearAccessTokenIfCurrent, request, setAccessToken }

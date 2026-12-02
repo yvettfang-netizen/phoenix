@@ -1,0 +1,235 @@
+export const projectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export function studentHubPanel(projectId) {
+  if (!projectIdPattern.test(projectId)) throw new Error("Invalid Service Project");
+  return `<section id="student-hub" data-project-id="${projectId}">
+  <h1>学生申请资料</h1><p>审核家庭明确共享给本服务项目的档案版本与材料。</p>
+  <div class="actions"><label>已共享版本<select id="student-hub-shares"></select></label>
+  <button id="student-hub-refresh" type="button">重新核对授权</button></div>
+  <p id="student-hub-status" role="status"></p><div id="student-hub-detail"></div>
+  </section>`;
+}
+
+// Serialized into the existing private workbench, with the same CSP nonce.
+export function runStudentHubPanel() {
+  const panel = document.getElementById("student-hub");
+  const choices = document.getElementById("student-hub-shares");
+  const notice = document.getElementById("student-hub-status");
+  const detail = document.getElementById("student-hub-detail");
+  const id = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const studentRef = /^stu_[a-f0-9]{32}$/;
+  const project = panel.dataset.projectId;
+  const endpoint = "/internal/website-consultations/service-projects/" + project + "/student-application";
+  const labels = { RESUME: "简历", TRANSCRIPT: "成绩单", LANGUAGE: "语言成绩", ENROLLMENT: "在读证明",
+    GRADUATION: "毕业证", DEGREE: "学位证", SUPPLEMENTAL: "补充材料", PORTFOLIO: "作品集" };
+  const fields = { school: "学校", level: "阶段", program: "项目", qualification: "学历／资格",
+    start: "开始", end: "结束", subject: "科目", score: "成绩", scale: "评分标准", date: "日期",
+    exam: "语言考试", title: "名称", organization: "机构", description: "说明", issuer: "颁发机构", body: "内容" };
+  const sections = { education: "教育经历", scores: "成绩", languages: "语言成绩", experiences: "经历",
+    certificates: "证书", essays: "文书" };
+  let active = new AbortController();
+  let reads = [];
+  let generation = 0;
+
+  function el(tag, text) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function button(label, action) {
+    const control = el("button", label);
+    control.type = "button";
+    control.addEventListener("click", action);
+    return control;
+  }
+
+  function reset(clearShares) {
+    active.abort();
+    active = new AbortController();
+    generation++;
+    detail.replaceChildren();
+    if (clearShares) {
+      reads = [];
+      choices.replaceChildren(new Option("请选择共享版本", ""));
+    }
+    return generation;
+  }
+
+  async function request(path, body) {
+    const response = await fetch(endpoint + path, {
+      method: body === undefined ? "GET" : "POST", credentials: "same-origin", cache: "no-store",
+      signal: active.signal, ...(body === undefined ? {} : {
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      })
+    });
+    if (!response.ok) throw Object.assign(new Error("Student application request failed"), { status: response.status });
+    return response.json();
+  }
+
+  function showError(error, epoch, clearForAuthorization = true) {
+    if (generation !== epoch || error.name === "AbortError") return;
+    if (clearForAuthorization && [401, 403].includes(error.status)) reset(true);
+    notice.textContent = error.status === 401 ? "员工会话已失效，请重新登录。" :
+      error.status === 403 ? "当前账号或项目授权不足，请重新核对权限。" :
+      error.status === 409 ? "资料或方案版本已更新，请重新读取后再提交。" :
+      error.status === 422 ? "请补全方案摘要、建议和有效的 HTTPS 来源。" : "操作未完成，请稍后重试。";
+  }
+
+  function reviewEditor(share, snapshotPath, review, epoch) {
+    const host = el("section");
+    const approved = review?.status === "APPROVED";
+    host.append(el("h2", approved ? "顾问核验并批准的完整方案" : review ? "顾问已核验，待独立批准" : "顾问方案草稿"));
+    const form = el("form");
+    const summaryLabel = el("label", "方案摘要");
+    const summary = el("textarea");
+    summary.maxLength = 5000;
+    summary.required = true;
+    summary.value = review?.content?.summary || "";
+    summaryLabel.append(summary);
+    form.append(summaryLabel);
+    const entries = el("div");
+    form.append(entries);
+    const rows = [];
+    function addEntry(item = {}) {
+      if (rows.length >= 20) return;
+      const row = el("fieldset");
+      row.append(el("legend", "项目或路径建议"));
+      const controls = {};
+      for (const [name, title, maxLength, type] of [["title", "项目名称", 240, "text"],
+        ["sourceUrl", "来源链接（HTTPS）", 2048, "url"], ["assessment", "顾问核验与说明", 1600, "textarea"]]) {
+        const label = el("label", title);
+        const field = el(type === "textarea" ? "textarea" : "input");
+        if (type !== "textarea") field.type = type;
+        field.required = true;
+        field.maxLength = maxLength;
+        field.value = typeof item[name] === "string" ? item[name] : "";
+        controls[name] = field;
+        label.append(field);
+        row.append(label);
+      }
+      const remove = button("移除此项", () => {
+        const index = rows.indexOf(controls);
+        if (index >= 0 && rows.length > 1) { rows.splice(index, 1); row.remove(); }
+      });
+      row.append(remove);
+      rows.push(controls);
+      entries.append(row);
+    }
+    (review?.content?.items?.length ? review.content.items : [{}]).slice(0, 20).forEach(addEntry);
+    const actions = el("div");
+    actions.className = "actions";
+    actions.append(button("添加有来源的建议", () => addEntry()));
+    const save = el("button", "提交顾问核验版本");
+    save.type = "submit";
+    actions.append(save);
+    if (review && !approved) actions.append(button("独立批准此版本", async (event) => {
+      const approval = event.currentTarget;
+      approval.disabled = true;
+      try {
+        await request(snapshotPath + "/review/approve", { reviewId: review.id, expectedRevision: review.revision });
+        if (epoch === generation) await openShare(share);
+      } catch (error) { showError(error, epoch); }
+      finally { approval.disabled = false; }
+    }));
+    if (approved && id.test(review.id)) {
+      for (const [extension, title] of [["pdf", "导出 PDF"], ["xlsx", "导出 XLSX"]]) {
+        const link = el("a", title);
+        link.href = endpoint + snapshotPath + "/review/exports/" + review.id + "." + extension;
+        link.download = "application-review-" + review.id + "." + extension;
+        actions.append(link);
+      }
+    }
+    form.append(actions);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (save.disabled || generation !== epoch) return;
+      const items = rows.map(row => ({ title: row.title.value.trim(), assessment: row.assessment.value.trim(),
+        sourceUrl: row.sourceUrl.value.trim() }));
+      if (!summary.value.trim() || items.some(item => !item.title || !item.assessment || !/^https:\/\//i.test(item.sourceUrl))) {
+        notice.textContent = "请补全方案摘要、建议和有效的 HTTPS 来源。";
+        return;
+      }
+      save.disabled = true;
+      try {
+        await request(snapshotPath + "/review", { expectedRevision: review?.revision || 0,
+          content: { summary: summary.value.trim(), items } });
+        if (epoch === generation) await openShare(share);
+      } catch (error) { showError(error, epoch); }
+      finally { save.disabled = false; }
+    });
+    host.append(form);
+    return host;
+  }
+
+  function pinnedDetails(snapshot, path) {
+    const region = el("section");
+    region.append(el("h2", "共享档案版本 " + snapshot.profileRevision));
+    for (const [section, title] of Object.entries(sections)) {
+      const rows = snapshot.sections?.[section];
+      if (!Array.isArray(rows) || !rows.length) continue;
+      const block = el("details");
+      block.append(el("summary", title));
+      for (const row of rows) {
+        if (!row || typeof row !== "object") continue;
+        const values = el("dl");
+        for (const [field, label] of Object.entries(fields)) {
+          if (typeof row[field] !== "string" && typeof row[field] !== "number") continue;
+          values.append(el("dt", label), el("dd", String(row[field])));
+        }
+        block.append(values);
+      }
+      region.append(block);
+    }
+    const files = el("ul");
+    for (const file of snapshot.materials || []) {
+      if (!file || !id.test(file.versionId)) continue;
+      const item = el("li");
+      const link = el("a", "下载固定版本 · " + (labels[file.category] || "项目材料"));
+      link.href = endpoint + path + "/materials/" + file.versionId + "/download";
+      link.download = "";
+      item.append(link);
+      files.append(item);
+    }
+    region.append(files);
+    return region;
+  }
+
+  async function openShare(share) {
+    const epoch = reset(false);
+    if (!share) return;
+    const path = "/students/" + share.studentId + "/projects/" + project + "/snapshots/" + share.id;
+    notice.textContent = "正在核对档案和方案版本…";
+    try {
+      const [snapshot, review] = await Promise.all([request(path),
+        request(path + "/review").catch(error => { if (error.status === 404) return null; throw error; })]);
+      if (generation !== epoch) return;
+      if (!snapshot || snapshot.id !== share.id || snapshot.studentId !== share.studentId || snapshot.projectId !== project ||
+          (review && (review.snapshotId !== share.id || review.projectId !== project ||
+            review.profileRevision !== snapshot.profileRevision || !id.test(review.id)))) throw new Error("Scope changed");
+      detail.append(pinnedDetails(snapshot, path), reviewEditor(share, path, review, epoch));
+      notice.textContent = "";
+    } catch (error) { showError(error, epoch); }
+  }
+
+  async function load() {
+    const epoch = reset(true);
+    notice.textContent = "正在读取有效共享…";
+    try {
+      const response = await request("/snapshots");
+      if (generation !== epoch) return;
+      if (!Array.isArray(response?.items)) throw new Error("Invalid share list");
+      reads = response.items.filter(item => item?.projectId === project && id.test(item.id) &&
+        studentRef.test(item.studentId) && typeof item.studentName === "string" && Number.isInteger(item.profileRevision));
+      for (const item of reads) choices.append(new Option(item.studentName + " · 档案 v" + item.profileRevision +
+        (item.sharedAt ? " · " + new Date(item.sharedAt).toLocaleString("zh-CN") : ""), item.id));
+      notice.textContent = reads.length ? "请选择要核验的共享版本。" : "此项目暂无可查看的家庭共享。";
+    } catch (error) { showError(error, epoch); }
+  }
+
+  choices.addEventListener("change", () => void openShare(reads.find(item => item.id === choices.value)));
+  document.getElementById("student-hub-refresh").addEventListener("click", () => void load());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) reset(true); else void load(); });
+  window.addEventListener("pagehide", () => reset(true));
+  void load();
+}

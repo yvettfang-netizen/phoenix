@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { extname } from 'node:path'
 import { AppError, errorEnvelope, invariant } from '../domain/errors'
-import { readApplicationMaterial } from './documents'
+import { readApplicationMaterial, validateApplicationFilename } from './documents'
 import { readMaterialCategory } from './material-requirements'
 import type { createStudentHubMaterialService } from './material-store'
 import { parseFieldReviewRequest } from './field-review'
@@ -10,6 +11,8 @@ type MaterialService = ReturnType<typeof createStudentHubMaterialService>
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 const base = '/v1/student-application-hub/students/'
 const route = new RegExp(`^${base}(stu_[a-f0-9]{32})/materials(?:/(${uuid})(?:/versions/(${uuid})(?:/(download|field-review))?)?)?$`)
+const fileExtensions = new Set(['pdf', 'docx', 'jpg', 'png'])
+const comparableExtension = (extension: string) => extension === 'jpeg' ? 'jpg' : extension
 
 export function createStudentHubMaterialHandler(service: MaterialService) {
   let activeUploads = 0
@@ -33,7 +36,8 @@ export function createStudentHubMaterialHandler(service: MaterialService) {
         const [, student, documentId, versionId, subresource] = match
         const auth = request.headers.authorization
         if (request.method === 'GET' && !documentId) return json(200, await service.list(auth, student))
-        if ((request.method === 'POST' && !documentId) || (request.method === 'PUT' && documentId && !versionId)) {
+        // WeChat uploadFile uses multipart POST for both creation and replacement.
+        if (!versionId && (request.method === 'POST' || (request.method === 'PUT' && documentId))) {
           const requestKey = request.headers['idempotency-key']
           invariant(typeof requestKey === 'string' && /^[a-zA-Z0-9_-]{16,96}$/.test(requestKey),
             400, 'IDEMPOTENCY_KEY_REQUIRED', '请刷新后重新上传材料')
@@ -42,8 +46,20 @@ export function createStudentHubMaterialHandler(service: MaterialService) {
           try {
             await service.authorize(auth, student)
             const file = await readApplicationMaterial(request)
-            const fields = Object.keys(file.fields).sort().join(',')
+            const fields = Object.keys(file.fields).filter(field => field !== 'fileExtension').sort().join(',')
             invariant(fields === (documentId ? 'category,revision' : 'category'), 422, 'UPLOAD_FIELD_INVALID', '上传字段无效')
+            if (file.fields.fileExtension !== undefined) {
+              // Some WeChat pickers return an opaque temporary filename. The
+              // optional hint replaces only its absent or .tmp extension, and
+              // the existing MIME, magic bytes and parser checks still apply.
+              validateApplicationFilename(file.originalName)
+              const extension = comparableExtension(extname(file.originalName).slice(1).toLowerCase())
+              const declared = comparableExtension(file.fields.fileExtension)
+              invariant(request.method === 'POST' && fileExtensions.has(declared) &&
+                (extension === declared || extension === '' || extension === 'tmp'),
+                415, 'FILE_TYPE_UNSUPPORTED', '文件类型和扩展名不一致')
+              if (extension !== declared) file.originalName = 'upload.' + declared
+            }
             const category = readMaterialCategory(file.fields.category)
             invariant(category !== 'IDENTITY_PROOF', 422, 'IDENTITY_MATERIAL_REQUIRES_SEPARATE_SCOPE', '该材料需要单独的身份资料授权')
             let target: { documentId: string; expected: number } | undefined

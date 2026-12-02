@@ -4,6 +4,9 @@ const path = require('path')
 
 const root = path.resolve(__dirname, '..')
 const appConfig = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'))
+const registeredPages = [...appConfig.pages, ...(appConfig.subPackages || []).flatMap((bundle) =>
+  bundle.pages.map((page) => `${bundle.root}/${page}`))]
+assert.strictEqual(new Set(registeredPages).size, registeredPages.length, 'page route registrations must be unique')
 const projectConfig = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'))
 const ignoredUploadPaths = (projectConfig.packOptions && projectConfig.packOptions.ignore || []).map((item) => typeof item === 'string' ? item : item.value)
 for (const required of ['server', 'tests', 'docs', 'scripts', 'dist', 'node_modules', '.npm-cache', '.next']) {
@@ -24,7 +27,7 @@ for (const required of ['.next', '.next/**']) {
 
 assert(appConfig.pages.includes('pages/agent-chat/index'), 'paid-report Agent page must be registered')
 assert(appConfig.pages.includes('pages/assessment-analysis/index'), 'assessment/report analysis result page must be registered')
-for (const page of appConfig.pages) {
+for (const page of registeredPages) {
   for (const extension of ['js', 'json', 'wxml', 'wxss']) {
     const file = path.join(root, `${page}.${extension}`)
     assert(fs.existsSync(file), `missing ${page}.${extension}`)
@@ -72,7 +75,7 @@ for (const file of clientJavaScriptFiles()) {
 
 const previousPage = global.Page
 try {
-  for (const page of appConfig.pages) {
+  for (const page of registeredPages) {
     const pageModule = path.join(root, `${page}.js`)
     let definition = null
     global.Page = (value) => { definition = value }
@@ -104,9 +107,9 @@ const questionnaireSchema = require('../models/questionnaire-schema')
 const questionnaireContract = JSON.parse(fs.readFileSync(path.join(root, 'models', 'questionnaire-contract.json'), 'utf8'))
 assert.deepStrictEqual(questionnaireSchema.SCHEMA_CONTRACT, questionnaireContract, 'client questionnaire schema must match the server contract JSON')
 
-console.log(`✓ project structure: ${appConfig.pages.length} pages, JSON and JS syntax valid`)
+console.log(`✓ project structure: ${registeredPages.length} pages, JSON and JS syntax valid`)
 console.log('✓ Mini Program modules: relative requires resolve and no JSON is loaded as CommonJS')
-console.log(`✓ Mini Program page registration: all ${appConfig.pages.length} Page modules load successfully`)
+console.log(`✓ Mini Program page registration: all ${registeredPages.length} Page modules load successfully`)
 console.log('✓ questionnaire schema: client fields match the cross-layer contract')
 console.log('✓ required data models and future placeholders present')
 
