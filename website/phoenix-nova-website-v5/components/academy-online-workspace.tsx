@@ -85,9 +85,10 @@ const text = {
     startTime: "开始时间",
     meetingUrl: "腾讯会议链接",
     meetingHint: "仅接受服务端允许的 meeting.tencent.com 链接。",
-    create: "创建 90 分钟课堂",
+    create: "创建课堂",
     creating: "正在提交创建…",
-    fixedDuration: "时长固定为 90 分钟；结束时间由服务端排课规则计算。",
+    fixedDuration: "选择 60 或 90 分钟；结束时间由服务端计算。",
+    duration: "课堂时长",
     studentCalendar: "学生课堂日历",
     studentCalendarHint: "仅显示当前身份授权范围内的课堂；选择课堂后，页面才会请求进入授权。",
     loadStudentCalendar: "读取我的课堂",
@@ -167,9 +168,10 @@ const text = {
     startTime: "Start time",
     meetingUrl: "Tencent Meeting URL",
     meetingHint: "Only meeting.tencent.com links accepted by the server can be used.",
-    create: "Create 90-minute lesson",
+    create: "Create lesson",
     creating: "Submitting creation…",
-    fixedDuration: "Duration is fixed at 90 minutes; the server owns the final slot rules.",
+    fixedDuration: "Choose 60 or 90 minutes; the server computes the end time.",
+    duration: "Lesson duration",
     studentCalendar: "Student lesson calendar",
     studentCalendarHint: "Only lessons in the current authorisation scope are shown; selecting a lesson requests join authorisation.",
     loadStudentCalendar: "Read my lessons",
@@ -401,7 +403,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null);
-  const [createForm, setCreateForm] = useState({ classId: "", startsAt: "", meetingUrl: "" });
+  const [createForm, setCreateForm] = useState({ classId: "", startsAt: "", meetingUrl: "", durationMinutes: 60 });
   const [roster, setRoster] = useState<SchedulingRosterEntry[]>();
   const [rosterError, setRosterError] = useState<string | null>(null);
   const [rosterReload, setRosterReload] = useState(0);
@@ -518,11 +520,12 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
           startsAt: localDateTimeStamp(createForm.startsAt),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong",
           meetingUrl: createForm.meetingUrl.trim(),
+          durationMinutes: createForm.durationMinutes,
         }),
       });
       if (!payload.id) throw new Error(t(locale, "unavailable"));
       setNotice(`${t(locale, "lessonCreated")}${payload.id}`);
-      setCreateForm({ classId: "", startsAt: "", meetingUrl: "" });
+      setCreateForm({ classId: "", startsAt: "", meetingUrl: "", durationMinutes: 60 });
       await loadCalendar();
     });
   };
@@ -622,6 +625,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
               setRosterReload(value => value + 1);
             }}>{t(locale, "readClasses")}</button>
             <label className={styles.field}><span>{t(locale, "startTime")}</span><input type="datetime-local" value={createForm.startsAt} onChange={event => setCreateForm(current => ({ ...current, startsAt: event.target.value }))} required /></label>
+            <label className={styles.field}><span>{t(locale, "duration")}</span><select value={createForm.durationMinutes} onChange={event => setCreateForm(current => ({ ...current, durationMinutes: Number(event.target.value) }))}><option value={60}>60 {locale === "zh" ? "分钟" : "minutes"}</option><option value={90}>90 {locale === "zh" ? "分钟" : "minutes"}</option></select></label>
             <label className={styles.field}><span>{t(locale, "meetingUrl")}</span><input type="url" value={createForm.meetingUrl} onChange={event => setCreateForm(current => ({ ...current, meetingUrl: event.target.value }))} placeholder="https://meeting.tencent.com/…" autoComplete="url" required aria-describedby="academy-meeting-hint" /><small id="academy-meeting-hint">{t(locale, "meetingHint")}</small></label>
             <button className={styles.primaryButton} type="submit" disabled={busy || !roster?.length} aria-busy={action === "create"}>{action === "create" ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "creating")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "create")}</>}</button>
           </form>

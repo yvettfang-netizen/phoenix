@@ -86,7 +86,7 @@ export async function prepareTeachingScreenshots() {
         });
         const [response] = await Promise.all([
           createResponse,
-          page.getByRole('button',{name:'Create 90-minute lesson',exact:true}).click(),
+          page.getByRole('button',{name:'Create lesson',exact:true}).click(),
         ]);
         assert.equal(response.status(),201,'browser lesson creation must return HTTP 201');
         const payload = await response.json();
@@ -98,6 +98,84 @@ export async function prepareTeachingScreenshots() {
         await context.close();
         await browser.close();
       }
+    },
+    async publishLesson09({origin,tokens,preset,privateNote}) {
+      const browser = await chromium.launch({headless:true,
+        ...(process.env.ACADEMY_CHROME ? {executablePath:process.env.ACADEMY_CHROME} : {})});
+      const context = await browser.newContext({viewport:{width:1440,height:1000}});
+      try {
+        await context.addCookies([{name:'academy_fixture',value:tokens.teacher,url:origin,httpOnly:true}]);
+        const page = await context.newPage();
+        await page.goto(origin+'/__pilot/teacher');
+        const roster = page.getByLabel('Authorized roster');
+        const target = roster.locator('option').filter({hasText:'Synthetic Coco'});
+        await target.waitFor({state:'attached'});
+        await roster.selectOption(await target.getAttribute('value'));
+        const form = page.locator('form').filter({hasText:'Create an exercise'}).first();
+        // A reusable teacher-reviewed lesson must not inherit a previous exercise's rubric.
+        await form.getByLabel('Reuse an ASKWISE topic').selectOption('ELLIPSE_VIETA');
+        await form.locator('summary').filter({hasText:'Numeric rubric (optional)'}).click();
+        await form.getByLabel('Expected number').fill('36');
+        await form.getByLabel('Expected unit').fill('beads');
+        await form.getByLabel('Practice prompt').fill('Previous exercise only.');
+        const buttonName = preset.key.includes('-class-') ? 'Lesson 09 class template (60 min)' : 'Lesson 09 homework template (30 min)';
+        await form.getByRole('button',{name:buttonName,exact:true}).click();
+        for (const label of ['Reuse an ASKWISE topic','Expected number','Expected unit','Practice prompt']) {
+          assert.equal(await form.getByLabel(label).inputValue(),'');
+        }
+        assert.equal(await form.getByLabel('Exercise key').inputValue(),preset.key);
+        assert.equal(await form.getByLabel('Title').inputValue(),preset.title);
+        assert.equal(await form.getByLabel('Question').inputValue(),preset.question);
+        const [created] = await Promise.all([
+          page.waitForResponse(r=>new URL(r.url()).pathname==='/api/academy/exercises/create' && r.request().method()==='POST'),
+          form.getByRole('button',{name:'Save draft',exact:true}).click(),
+        ]);
+        assert.equal(created.status(),201);
+        const draft = await created.json();
+        await page.getByText('Exercise version saved.',{exact:true}).waitFor();
+        const publishForm = page.locator('form').filter({hasText:'Review and assign'}).first();
+        await publishForm.getByLabel('Answer review notes').fill(privateNote);
+        const [published] = await Promise.all([
+          page.waitForResponse(r=>new URL(r.url()).pathname==='/api/academy/assignments/publish' && r.request().method()==='POST'),
+          publishForm.getByRole('button',{name:'Confirm review and publish',exact:true}).click(),
+        ]);
+        assert.equal(published.status(),201);
+        const output = await published.json();
+        assert.equal(output.versionId,draft.versionId);
+        await page.getByText(/Published assignment /).waitFor();
+        return {exerciseId:draft.exerciseId,versionId:draft.versionId,assignmentId:output.assignmentId};
+      } finally {
+        await context.close();
+        await browser.close();
+      }
+    },
+    async captureLesson09({origin,tokens,presets}) {
+      const browser = await chromium.launch({headless:true,
+        ...(process.env.ACADEMY_CHROME ? {executablePath:process.env.ACADEMY_CHROME} : {})});
+      try {
+        for (const size of ['desktop','mobile']) {
+          const context = await browser.newContext({viewport:size==='desktop'?{width:1440,height:1000}:{width:390,height:852}});
+          try {
+            await context.addCookies([{name:'academy_fixture',value:tokens.student,url:origin,httpOnly:true}]);
+            const page = await context.newPage();
+            await page.goto(origin+'/__pilot/student');
+            const select = page.getByLabel('Published work');
+            for (const preset of presets) {
+              await select.getByRole('option',{name:preset.title,exact:true}).waitFor({state:'attached'});
+              await select.selectOption({label:preset.title});
+              const question = page.getByRole('heading',{name:preset.title,exact:true}).locator('xpath=following-sibling::p[1]');
+              await question.waitFor();
+              assert.equal(await question.textContent(),preset.question);
+              assert.equal(await question.evaluate(el=>getComputedStyle(el).whiteSpace),'pre-wrap');
+              await page.getByText('Your latest response is saved.',{exact:true}).waitFor();
+              assert.equal(await page.getByRole('button',{name:'Submit response',exact:true}).count(),0);
+              assert.equal(await page.getByText('SYNTHETIC_TEACHER_ONLY_REVIEW_NOTE_', {exact:false}).count(),0);
+              if(size==='mobile') assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+              await page.screenshot({path:path.join(directory,'lesson09-'+(preset.key.includes('-class-')?'class':'homework')+'-'+size+'.png'),fullPage:true,animations:'disabled'});
+            }
+          } finally { await context.close(); }
+        }
+      } finally { await browser.close(); }
     },
     async capture({origin,tokens,slotId,summary,attemptId}) {
       const browser = await chromium.launch({
@@ -204,6 +282,10 @@ export async function prepareTeachingScreenshots() {
           await roster.selectOption(await rosterOption.getAttribute('value'));
 
           const createForm = page.locator('form').filter({hasText:'Create an exercise'}).first();
+          await createForm.getByRole('button',{name:'Lesson 09 class template (60 min)',exact:true}).click();
+          assert.match(await createForm.getByLabel('Question').inputValue(), /A\. Interview/);
+          await createForm.getByRole('button',{name:'Lesson 09 homework template (30 min)',exact:true}).click();
+          assert.match(await createForm.getByLabel('Question').inputValue(), /A\. Speaking/);
           await createForm.getByLabel('Exercise key').fill(exerciseKey);
           await createForm.getByLabel('Title').fill(exerciseTitle);
           await createForm.getByLabel('Question').fill(browserQuestion);

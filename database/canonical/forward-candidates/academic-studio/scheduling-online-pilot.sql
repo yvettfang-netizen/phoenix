@@ -1,6 +1,6 @@
 -- Academic Studio Gate B online scheduling pilot, UNNUMBERED ISOLATED FORWARD CANDIDATE.
 -- Bounded extension of B0: one active student, one LEAD teacher, Tencent Meeting HTTPS,
--- fixed 90-minute slot, live scoped read/join, attendance completion, cancellation and
+-- 60/90-minute slot, live scoped read/join, attendance completion, cancellation and
 -- pre-start rescheduling. Do not promote, merge or install in shared/production DBs.
 BEGIN;
 
@@ -65,7 +65,7 @@ REVOKE ALL ON learning.online_pilot_detail
 -- Availability is a teacher-owned, global window. The slot APIs still require a
 -- live LEAD assignment for the target class; this table only supplies the second
 -- half of the scheduling authority: the teacher must have explicitly opened the
--- entire requested 90-minute window.
+-- entire requested lesson window.
 CREATE TABLE learning.online_pilot_teacher_availability (
   availability_id uuid PRIMARY KEY CHECK (core.is_uuid_v7(availability_id)),
   teacher_person_id uuid NOT NULL REFERENCES learning.teacher(teacher_person_id),
@@ -173,14 +173,15 @@ CREATE FUNCTION learning.create_online_pilot_slot(
   p_participant_id uuid,
   p_participant_event_id uuid,
   p_finalize_event_id uuid,
-  p_reason text
+  p_reason text,
+  p_duration_minutes integer DEFAULT 90
 ) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=pg_catalog,auth,core,learning,audit
 AS $fn$
 DECLARE
   v_class learning.class%ROWTYPE;
-  v_ends_at timestamptz := p_starts_at + interval '90 minutes';
+  v_ends_at timestamptz := p_starts_at + make_interval(mins => p_duration_minutes);
   v_student_count integer;
   v_enrollment_id uuid;
   v_family_id uuid;
@@ -192,6 +193,7 @@ BEGIN
     IF (auth.write_context_is_live() AND auth.current_channel()='STAFF') IS NOT TRUE
        OR p_starts_at IS NULL
        OR p_starts_at <= clock_timestamp()
+       OR p_duration_minutes IS NULL OR p_duration_minutes NOT IN (60,90)
        OR p_timezone IS NULL
        OR NOT EXISTS (
          SELECT 1 FROM pg_catalog.pg_timezone_names z WHERE z.name=p_timezone
@@ -322,7 +324,7 @@ BEGIN
     );
 
     RETURN audit.record_write_decision(
-      'CREATE','LEARNING_ONLINE_PILOT',p_slot_id,true,'ONLINE_90M_CREATED'
+      'CREATE','LEARNING_ONLINE_PILOT',p_slot_id,true,CASE p_duration_minutes WHEN 60 THEN 'ONLINE_60M_CREATED' ELSE 'ONLINE_90M_CREATED' END
     );
   EXCEPTION WHEN OTHERS THEN
     RETURN audit.record_write_decision(
@@ -781,7 +783,7 @@ SET search_path=pg_catalog,auth,core,learning,audit
 AS $fn$
 DECLARE
   v_slot learning.schedule_slot%ROWTYPE;
-  v_new_ends_at timestamptz := p_new_starts_at + interval '90 minutes';
+  v_new_ends_at timestamptz;
   v_family_id uuid;
   v_student_person_id uuid;
   v_participant_count integer;
@@ -798,6 +800,7 @@ BEGIN
        OR v_slot.delivery_status<>'FINALIZED'
        OR p_new_starts_at IS NULL
        OR p_new_starts_at<=clock_timestamp()
+       OR v_slot.ends_at-v_slot.starts_at NOT IN (interval '60 minutes', interval '90 minutes')
        OR p_new_starts_at=v_slot.starts_at
        OR length(btrim(p_reason)) NOT BETWEEN 1 AND 100
        OR clock_timestamp()>=v_slot.starts_at
@@ -806,6 +809,7 @@ BEGIN
       v_failure_reason := 'ONLINE_PILOT_RESCHEDULE_SCOPE_OR_STATE_DENIED';
       RAISE EXCEPTION 'ONLINE_PILOT_RESCHEDULE_DENIED';
     END IF;
+    v_new_ends_at := p_new_starts_at + (v_slot.ends_at-v_slot.starts_at);
 
     SELECT count(*)
       INTO v_participant_count
@@ -871,7 +875,7 @@ BEGIN
     END IF;
 
     RETURN audit.record_write_decision(
-      'RESCHEDULE','LEARNING_ONLINE_PILOT',p_slot_id,true,'ONLINE_90M_RESCHEDULED'
+      'RESCHEDULE','LEARNING_ONLINE_PILOT',p_slot_id,true,CASE WHEN v_slot.ends_at-v_slot.starts_at=interval '60 minutes' THEN 'ONLINE_60M_RESCHEDULED' ELSE 'ONLINE_90M_RESCHEDULED' END
     );
   EXCEPTION WHEN exclusion_violation THEN
     RETURN audit.record_write_decision(
@@ -886,7 +890,7 @@ END
 $fn$;
 
 REVOKE EXECUTE ON FUNCTION learning.create_online_pilot_slot(
-  uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text
+  uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text,integer
 ) FROM PUBLIC,phoenix_canonical_reader,phoenix_canonical_context_binder;
 REVOKE EXECUTE ON FUNCTION learning.set_online_pilot_availability(uuid,timestamptz,timestamptz)
   FROM PUBLIC,phoenix_canonical_reader,phoenix_canonical_context_binder;
@@ -904,7 +908,7 @@ REVOKE EXECUTE ON FUNCTION learning.reschedule_online_pilot_slot(uuid,timestampt
   FROM PUBLIC,phoenix_canonical_reader,phoenix_canonical_context_binder;
 
 GRANT EXECUTE ON FUNCTION learning.create_online_pilot_slot(
-  uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text
+  uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text,integer
 ) TO phoenix_canonical_app;
 GRANT EXECUTE ON FUNCTION learning.set_online_pilot_availability(uuid,timestamptz,timestamptz)
   TO phoenix_canonical_app;

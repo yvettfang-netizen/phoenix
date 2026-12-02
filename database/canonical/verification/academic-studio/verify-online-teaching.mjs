@@ -139,6 +139,11 @@ try {
     ':'||(SELECT count(*) FROM academy.askwise_hint WHERE assignment_id='${evidence.hintAssignmentId}');`);
   const assertRetainedRecords = () => {
     assert.equal(counts(),'1:1:1:1:1:2');
+    assert.equal(evidence.lesson09AttemptIds.length,2);
+    for (const attemptId of evidence.lesson09AttemptIds) {
+      assert.match(attemptId,/^[0-9a-f-]{36}$/i);
+      assert.equal(query(`SELECT (SELECT count(*) FROM academy.askwise_attempt WHERE attempt_id='${attemptId}')||':'||(SELECT count(*) FROM academy.askwise_review_publication WHERE attempt_id='${attemptId}');`),'1:1');
+    }
     if (!evidence.browserAttemptId) return;
     assert.match(evidence.browserAttemptId,/^[0-9a-f-]{36}$/i);
     assert.equal(query(`SELECT

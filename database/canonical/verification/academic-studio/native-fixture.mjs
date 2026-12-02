@@ -60,7 +60,8 @@ export async function openNativeFixture({bin, root, version, password}) {
     activeData=checkedDirectory(directory);
     const log=path.join(owned,'postgres.log');
     try {
-      control('-l',log,'-o','-h 127.0.0.1 -p '+port,'start');
+      // All fixture clients use loopback TCP; do not depend on or expose a host socket directory.
+      control('-l',log,'-o',"-h 127.0.0.1 -p "+port+" -c unix_socket_directories=''",'start');
     } catch (error) {
       const startup=existsSync(log) ? readFileSync(log,'utf8').split(/\r?\n/)
         .filter(line=>/\bFATAL:/.test(line)).slice(-1)[0]?.replaceAll(password,'[REDACTED]') : '';

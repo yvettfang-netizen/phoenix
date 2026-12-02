@@ -2,6 +2,7 @@
 
 import {useEffect, useState, type FormEvent} from "react";
 import styles from "./academy-online-workspace.module.css";
+import {lesson09} from "../lib/academy-lesson-templates";
 
 type Assignment = {id: string; versionId: string; version: number; title: string; question?: string; latestAttemptId: string|null};
 type RosterEntry = {classId: string; classLabel: string; courseVersionId: string; enrollmentId: string; studentName: string};
@@ -14,6 +15,7 @@ const uuid7 = () => {
   return `${time.slice(0,8)}-${time.slice(8)}-7${salt.slice(15,18)}-${salt.slice(19)}`;
 };
 const flags = ["CORRECT", "NEEDS_REVISION", "INCORRECT"] as const;
+
 const localizedErrors: Record<string, [string,string]> = {
   ASSIGNMENT_ACCESS_DENIED: ["当前会话无权执行此操作。", "This session cannot perform this action."],
   AUTH_REQUIRED: ["请重新登录后继续。", "Sign in again to continue."],
@@ -37,6 +39,7 @@ async function academy<T>(path: string, body?: object, signal?: AbortSignal): Pr
 export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale; workspace: "teacher"|"student"}) {
   const en = locale === "en";
   const wording = (zh: string, english: string) => en ? english : zh;
+  const [exerciseDraft, setExerciseDraft] = useState({key:"",title:"",question:""});
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -131,7 +134,7 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
           {assignments.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
       </label>
-      {task && <><h3>{task.title}</h3><p>{task.question}</p></>}
+      {task && <><h3>{task.title}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{task.question}</p></>}
       {task && (!studentAttempt || retryFrom === studentAttempt) &&
       <form key={studentAttempt ?? task.id} onSubmit={handle(async (form,request) => {
         const value = field(form,"finalValue");
@@ -205,9 +208,15 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         setResult(wording("题目版本已保存。", "Exercise version saved."));
       })}>
         <h3>{wording("创建题目", "Create an exercise")}</h3>
-        <label>{wording("题目标识", "Exercise key")}<input name="key" required maxLength={200}/></label>
-        <label>{wording("标题", "Title")}<input name="title" required maxLength={300}/></label>
-        <label>{wording("题目", "Question")}<textarea name="question" required maxLength={5000}/></label>
+        <div aria-label={wording("课程练习模板", "Lesson practice templates")}>
+          {lesson09.map((preset,index) => <button key={preset.key} type="button" disabled={saving} onClick={event => {
+            event.currentTarget.form?.reset();
+            setExerciseDraft({...preset});setVersion("");setVersionCourse("");
+          }}>{index===0 ? wording("第09课课堂练习（60分钟）", "Lesson 09 class template (60 min)") : wording("第09课课后作业（30分钟）", "Lesson 09 homework template (30 min)")}</button>)}
+        </div>
+        <label>{wording("题目标识", "Exercise key")}<input name="key" value={exerciseDraft.key} onChange={event=>setExerciseDraft(current=>({...current,key:event.target.value}))} required maxLength={200}/></label>
+        <label>{wording("标题", "Title")}<input name="title" value={exerciseDraft.title} onChange={event=>setExerciseDraft(current=>({...current,title:event.target.value}))} required maxLength={300}/></label>
+        <label>{wording("题目", "Question")}<textarea name="question" value={exerciseDraft.question} onChange={event=>setExerciseDraft(current=>({...current,question:event.target.value}))} required maxLength={5000}/></label>
         <label>{wording("复用 ASKWISE 题型", "Reuse an ASKWISE topic")}
           <select name="historical">
             <option value="">{wording("不用已有题型", "None")}</option>
