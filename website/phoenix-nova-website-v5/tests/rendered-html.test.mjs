@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { createV5Worker } from "./worker-fixture.mjs";
+import { websitePrivacyContent, websitePrivacyContentSha256 } from "../lib/website-privacy-content.mjs";
 const worker = createV5Worker();
 after(() => worker.dispose());
 
@@ -10,6 +11,28 @@ async function get(path) {
     redirect: "manual",
   });
 }
+
+test("legal routes render one bilingual privacy source and keep unapproved publication in draft", async () => {
+  for (const locale of ["zh", "en"]) {
+    const privacy = await get(`/${locale}/privacy`);
+    assert.equal(privacy.status, 200);
+    const html = await privacy.text();
+    assert.ok(html.includes(websitePrivacyContent[locale].introduction));
+    assert.ok(html.includes(`data-privacy-content-sha256="${websitePrivacyContentSha256}"`));
+    assert.match(html, /data-publication-state="draft"/);
+    assert.match(html, /name="robots" content="[^"]*noindex/i);
+    for (const section of websitePrivacyContent[locale].sections) assert.ok(html.includes(`id="${section.id}"`));
+    for (const kind of ["privacy", "terms"]) assert.ok(html.includes(`href="/${locale}/${kind}"`));
+    const terms = await get(`/${locale}/terms`);
+    assert.equal(terms.status, 200);
+    const termsHtml = await terms.text();
+    assert.match(termsHtml, /data-publication-state="draft"/);
+    assert.match(termsHtml, /name="robots" content="[^"]*noindex/i);
+    assert.ok(termsHtml.includes(`href="/${locale}/privacy"`));
+  }
+  assert.equal((await get("/fr/privacy")).status, 404);
+  assert.equal((await get("/fr/terms")).status, 404);
+});
 
 test("redirects the root to the Chinese master route", async () => {
   const response = await get("/");
@@ -44,6 +67,21 @@ test("connects Digital Phoenix to the approved immortal-guardian world", async (
   assert.match(html, /数字凤启/);
   assert.match(html, /进入仙兽图/);
   assert.match(html, /https:\/\/fengqi-research-institute\.yvettfang\.chatgpt\.site/);
+});
+
+test("links each homepage to a bilingual consultation page that fails closed when unconfigured", async () => {
+  for (const [locale, message] of [["zh", "在线咨询暂未开放"], ["en", "Online enquiries are currently unavailable"]]) {
+    const path = `/${locale}/consultation`;
+    assert.ok((await (await get(`/${locale}`)).text()).includes(`href="${path}"`));
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.ok(html.includes(message));
+    assert.ok(!html.includes('name="email"'));
+    assert.match(html, /name="robots" content="[^"]*noindex/i);
+  }
+  const response = await worker.dispatchFetch("http://localhost/api/website-consultations", { method: "POST" });
+  assert.equal(response.status, 503);
 });
 
 test("renders every bilingual candidate destination", async () => {

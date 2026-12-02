@@ -2,6 +2,7 @@ import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {id} from './cluster.mjs';
+import {verifyTaskStatusAuthorization} from './task-status-authorization.mjs';
 export async function runWorkbenchSuite(db,rt,primary=310,offset=0,checks=[]){
  const baselineMessages=Number(db.sql('SELECT count(*) FROM service.workbench_messages'));
  const check=name=>{checks.push({name,status:'PASS',at:new Date().toISOString()});console.log('PASS '+name);};
@@ -17,6 +18,7 @@ export async function runWorkbenchSuite(db,rt,primary=310,offset=0,checks=[]){
  const listed=expect(await rt.call('client-a','projects')).items;assert(listed.some(x=>x.id===id(primary))&&listed.some(x=>x.id===id(311)));assert(!listed.some(x=>[id(312),id(313),id(315)].includes(x.id)));check('signed/opened authorized projects; multiple projects; unopened hidden');
  let snapshot=await read();assert.equal(snapshot.project.viewerPrincipalId,id(201));assert.equal(snapshot.tasks.length,1);assert.equal(snapshot.project.write,false);assert(snapshot.subjects.every(s=>s.id===id(1)));
  expect(await rt.call('client-a','projects/'+id(312)),403);expect(await rt.call('outsider','projects/'+id(primary)),403);expect(await rt.call('advisor-a','projects/'+id(312)),403);check('same-family subject isolation, cross-family and unassigned-adviser denial');
+ await verifyTaskStatusAuthorization({db,rt,project:primary,offset,check});
  expect(await command('client-a','STAGE',{stage:'SUBMISSION'}),403);expect(await command('advisor-a','STAGE',{stage:'SCHOOL_SELECTION'}));snapshot=await read();assert.equal(snapshot.project.stage,'SCHOOL_SELECTION');check('actual adviser update reflected in client PostgreSQL projection');
  const fixed='fixed-idempotency-message-key-'+primary,messagePayload={kind:'MESSAGE',payload:{revision:await revision(primary),subjectId:id(1),body:'Synthetic client communication',audience:'CLIENT'}};
  expect(await rt.call('client-a','projects/'+id(primary)+'/commands',messagePayload,fixed));const replay=expect(await rt.call('client-a','projects/'+id(primary)+'/commands',messagePayload,fixed));assert.equal(replay.replayed,true);
@@ -136,7 +138,14 @@ export async function runWorkbenchSuite(db,rt,primary=310,offset=0,checks=[]){
  expect(await command('manager','PROJECT_STATUS',{status:'COMPLETED',reason:'EARLY_CLOSE'}),409);
  // Complete/cancel remaining work through controlled commands, not DELETE.
  snapshot=await read('manager');
- for(const task of snapshot.tasks){if(task.status==='PENDING')expect(await command('advisor-a','TASK_STATUS',{id:task.id,status:'IN_PROGRESS',reason:'SYNTHETIC_STARTED'}));if(['PENDING','IN_PROGRESS','BLOCKED'].includes(task.status)){if(task.status==='BLOCKED')expect(await command('advisor-a','TASK_STATUS',{id:task.id,status:'IN_PROGRESS',reason:'SYNTHETIC_UNBLOCKED'}));expect(await command(task.assignee===id(201)?'client-a':'advisor-a','TASK_STATUS',{id:task.id,status:'COMPLETED',reason:'SYNTHETIC_COMPLETED'}));}}
+ for(const task of snapshot.tasks){
+  const actor=task.assignee===id(201)&&task.audience==='CLIENT'?'client-a':'manager';
+  if(task.status==='PENDING')expect(await command(actor,'TASK_STATUS',{id:task.id,status:'IN_PROGRESS',reason:'SYNTHETIC_STARTED'}));
+  if(['PENDING','IN_PROGRESS','BLOCKED'].includes(task.status)){
+   if(task.status==='BLOCKED')expect(await command(actor,'TASK_STATUS',{id:task.id,status:'IN_PROGRESS',reason:'SYNTHETIC_UNBLOCKED'}));
+   expect(await command(actor,'TASK_STATUS',{id:task.id,status:'COMPLETED',reason:'SYNTHETIC_COMPLETED'}));
+  }
+ }
  for(const milestone of snapshot.milestones)if(milestone.status==='PENDING')expect(await command('advisor-a','MILESTONE_STATUS',{id:milestone.id,status:'ACHIEVED'}));
  expect(await command('advisor-a','APPLICATION_UPDATE',{id:allApplications[2],action:'OUTCOME',outcome:'WITHDRAWN',source:'Synthetic withdrawal confirmation',reference:'SYN_FINAL_WITHDRAW_'+primary,offerVersionId:null}));
  const peopleBefore=db.sql('SELECT count(*) FROM core.people'),familiesBefore=db.sql('SELECT count(*) FROM core.families'),studentsBefore=db.sql('SELECT count(*) FROM core.student_profiles');

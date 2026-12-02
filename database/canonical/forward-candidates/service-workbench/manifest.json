@@ -2,7 +2,7 @@
   "status": "DEVELOPMENT CANDIDATE; NOT APPROVED OR ACTIVE",
   "base": "37 byte-exact migrations from PR58 stack; inspected main contains35",
   "file": "0038_service_project_workbench.sql",
-  "sha256": "4b82dc15b86b5936258a3d32a1b91ccbaf756e8ca76cd11a609bb6373c934ecf",
+  "sha256": "1fbca0188b6673e010596add99c669fe97d9a755e5874006628859f094f5f01b",
   "isolatedExpectations": {
     "ledger": 38,
     "tables": 100,
