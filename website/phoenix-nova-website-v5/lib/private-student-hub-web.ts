@@ -1,6 +1,5 @@
 import type { AuthConfig } from './customer-auth';
 import { withCustomerCanonicalSession, type CustomerCanonicalProvider } from './customer-canonical-bridge';
-import { readPrivateHubServiceProjects } from './service-workbench-bff';
 import { allowedHubWebRequest, forwardStudentApplicationHub, hubPrivateHeaders, hubWebFailure } from './student-application-hub-bff';
 
 const apiPrefix = '/api/student-application-hub/';
@@ -87,14 +86,13 @@ export async function privateStudentHubPageSession(values: Record<string, unknow
 }
 
 /** Install only on the private service side. Configure the existing Core verifier and mapping
- * in the same trusted host composition as the loopback Student Hub and Service Project APIs. */
+ * in the same trusted host composition as the loopback Student Hub API. */
 export function createPrivateStudentHubWeb(options: {
   auth: AuthConfig;
   customer: CustomerCanonicalProvider;
   hubApiOrigin: string;
-  serviceProjectApiOrigin: string;
 }): PrivateGateway {
-  const { auth, customer, hubApiOrigin, serviceProjectApiOrigin } = options;
+  const { auth, customer, hubApiOrigin } = options;
   const origin = exactHttpsOrigin(auth.origin);
   if (!origin || typeof auth.verifySession !== 'function' || typeof auth.recordAccess !== 'function' ||
       typeof customer?.resolve !== 'function') throw new Error('PRIVATE_STUDENT_HUB_WEB_CONFIG_INVALID');
@@ -109,11 +107,6 @@ export function createPrivateStudentHubWeb(options: {
       }
       if (!url.pathname.startsWith(apiPrefix)) return hubWebFailure(404, 'NOT_FOUND');
       const resource = url.pathname.slice(apiPrefix.length);
-      if (resource === 'projects') {
-        if (request.method !== 'GET') return hubWebFailure(405, 'METHOD_NOT_ALLOWED');
-        return withCustomerCanonicalSession(request, auth, customer,
-          token => readPrivateHubServiceProjects(request, serviceProjectApiOrigin, origin, token));
-      }
       return forwardStudentApplicationHub(request, resource, auth, customer, hubApiOrigin);
     },
   };

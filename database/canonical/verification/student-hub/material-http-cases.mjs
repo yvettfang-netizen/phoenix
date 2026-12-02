@@ -196,7 +196,7 @@ export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schema
     'education.student_hub_material_reviews',
     ...(includeProjects ? [
       'core.organizations', 'crm.clients', 'service.projects', 'service.project_parties',
-      'service.project_subjects', 'service.project_assignments', 'casework.cases', 'casework.advisor_assignments',
+      'service.project_subjects', 'service.project_domains', 'service.project_assignments', 'casework.cases', 'casework.advisor_assignments',
       'service.student_hub_assignment_org', 'service.student_hub_project_snapshots',
       'service.student_hub_project_snapshot_materials', 'service.student_hub_project_snapshot_revocations',
       'service.student_hub_project_approval_assignments', 'service.student_hub_project_reviews',

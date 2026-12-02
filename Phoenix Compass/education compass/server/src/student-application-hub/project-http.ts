@@ -8,7 +8,9 @@ import { applicationMaterialChecklist, type CurrentMaterial, type MaterialRequir
 
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}'
 const versionId = new RegExp(`^${uuid}$`)
-const projectPrefix = `/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})`
+const familyProjects = '/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects'
+const projectListRoute = new RegExp(`^${familyProjects}(?:/before/(${uuid}))?$`)
+const projectPrefix = `${familyProjects}/(${uuid})`
 const staffSharesRoute = new RegExp(`^/v1/student-application-hub/projects/(${uuid})/snapshots$`)
 const prefix = projectPrefix + '/snapshots'
 const route = new RegExp(`^${prefix}(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
@@ -104,6 +106,7 @@ async function readProfileReviewChange(request: IncomingMessage) {
 
 export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies, keyring: ReadonlyMap<string, Buffer>) {
   const execute = createStudentHubContextExecutor(deps, 'project')
+  const executeFamily = createStudentHubContextExecutor(deps)
   const deliver = createStudentHubProjectDelivery(execute, keyring)
   let activeDeliveries = 0
   return {
@@ -121,6 +124,19 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
             .some(name => request.headers[name] !== undefined)) throw deny()
         const url = new URL(request.url ?? '/', 'http://127.0.0.1')
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
+        const familyList = projectListRoute.exec(url.pathname)
+        if (familyList) {
+          invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const result = await executeFamily<{status: string; data?: unknown}>(
+            request.headers.authorization, { status: 'DENY' }, async client => {
+              const { rows: [{ result }] } = await client.query(
+                'SELECT education.student_hub_family_projects($1,$2) AS result', [familyList[1], familyList[2] ?? null])
+              return result
+            })
+          if (result.status === 'DENY') throw deny()
+          invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取教育项目')
+          return reply(200, result.data)
+        }
         const staffShares = staffSharesRoute.exec(url.pathname)
         if (staffShares) {
           invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')

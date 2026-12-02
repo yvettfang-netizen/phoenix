@@ -29,12 +29,9 @@ const CHECKLIST_STATUS_LABELS = {
   APPROVED: '已核验',
   CHANGES_REQUESTED: '需补件'
 }
-const PROJECT_STAGE_LABELS = {
-  DISCOVERY: '需求沟通', SCHOOL_SELECTION: '选校准备', MATERIALS: '材料准备', SUBMISSION: '申请递交',
-  INTERVIEW: '面试', DECISION: '录取结果', DEPOSIT: '留位确认', CLOSED: '项目已结束'
-}
 const MATERIAL_DECISIONS = { SUBMITTED: '待顾问核验', APPROVED: '已核验', CHANGES_REQUESTED: '需补件' }
 const EXTRA_CATEGORY_KEYS = new Set(['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO'])
+const MAX_PROJECT_DISCOVERY_PAGES = 20
 const PROFILE_REVIEW_SECTION_LABELS = {
   education: '教育经历',
   scores: '成绩',
@@ -115,13 +112,20 @@ function normalizeMaterials(value) {
 
 function normalizeProjects(value) {
   const body = unwrap(value)
-  const rows = Array.isArray(body) ? body : (body && Array.isArray(body.items) ? body.items : [])
-  return rows.filter((row) => row && row.domain === 'EDUCATION' && PROJECT_ID.test(row.id)).map((row) => ({
+  const rows = body && Array.isArray(body.items) ? body.items : []
+  return rows.filter((row) => row && row.domain === 'EDUCATION' && row.status === 'ACTIVE' && PROJECT_ID.test(row.id)).map((row) => ({
     id: row.id,
-    title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : '教育咨询项目',
-    stageLabel: PROJECT_STAGE_LABELS[row.stage] || '',
-    subtitle: typeof row.subtitle === 'string' ? row.subtitle : '已授权的教育咨询项目'
+    title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : '教育咨询项目'
   }))
+}
+
+function normalizeProjectPage(value) {
+  const body = unwrap(value)
+  if (!body || !Array.isArray(body.items) || !Object.prototype.hasOwnProperty.call(body, 'nextBefore') ||
+      (body.nextBefore !== null && (typeof body.nextBefore !== 'string' || !PROJECT_ID.test(body.nextBefore)))) {
+    throw new Error('未能读取已授权项目。')
+  }
+  return body
 }
 
 function normalizeChecklist(value) {
@@ -259,9 +263,10 @@ Page({
     projects: [],
     projectTitles: [],
     projectIndex: 0,
+    projectsNextBefore: null,
+    projectsLoadingMore: false,
     projectId: '',
     projectTitle: '',
-    projectStageLabel: '',
     schoolStatus: 'UNDETERMINED',
     schoolStatusIndex: 2,
     schoolStatusLabels: ['在读', '已毕业', '尚未确定'],
@@ -317,6 +322,7 @@ Page({
   invalidateAndClear() {
     this.generation = (this.generation || 0) + 1
     this.hasLoaded = false
+    this.projectCursorHistory = new Set()
     this.resetShareKey()
     this.setData({
       loading: false,
@@ -327,9 +333,10 @@ Page({
       projects: [],
       projectTitles: [],
       projectIndex: 0,
+      projectsNextBefore: null,
+      projectsLoadingMore: false,
       projectId: '',
       projectTitle: '',
-      projectStageLabel: '',
       schoolStatus: 'UNDETERMINED',
       schoolStatusIndex: 2,
       checklist: [],
@@ -367,22 +374,28 @@ Page({
     this.generation = generation
     const task = {}
     this.loadingTask = task
+    this.projectCursorHistory = new Set()
     this.setData({ loading: true, error: '', status: '' })
     try {
       const [profileValue, materialValue, projectValue] = await Promise.all([
         hub.getProfile(this.routeStudentId),
         hub.listMaterials(this.routeStudentId),
-        hub.listProjects()
+        hub.listProjects(this.routeStudentId)
       ])
       if (generation !== this.generation || this.destroyed) return
       const profile = normalizeProfile(profileValue, this.routeStudentId)
       const materials = normalizeMaterials(materialValue)
-      const projects = normalizeProjects(projectValue)
-      const selectedProjectId = this.routeProjectId && projects.some((project) => project.id === this.routeProjectId)
-        ? this.routeProjectId : (projects[0] && projects[0].id) || ''
-      const projectIndex = Math.max(0, projects.findIndex((project) => project.id === selectedProjectId))
+      const discovery = await this.discoverProjects(projectValue, generation)
+      if (!discovery || generation !== this.generation || this.destroyed) return
+      const { projects } = discovery
+      this.projectCursorHistory = new Set(discovery.cursors || [])
+      const selectedProjectId = this.routeProjectId
+        ? (projects.some((project) => project.id === this.routeProjectId) ? this.routeProjectId : '')
+        : (projects[0] && projects[0].id) || ''
+      const projectIndex = selectedProjectId ? Math.max(0, projects.findIndex((project) => project.id === selectedProjectId)) : 0
       const schoolStatus = this.routeSchoolStatus ||
         (STATUS_VALUES.includes(profile.schoolStatus) ? profile.schoolStatus : 'UNDETERMINED')
+      const projectLinkUnavailable = !!this.routeProjectId && !selectedProjectId
       this.setData({
         loading: false,
         studentName: profile.displayName || '已授权学生',
@@ -390,14 +403,19 @@ Page({
         projects,
         projectTitles: projects.map((project) => project.title),
         projectIndex,
+        projectsNextBefore: discovery.nextBefore,
+        projectsLoadingMore: false,
         projectId: selectedProjectId,
-        projectTitle: projects[projectIndex] ? projects[projectIndex].title : '',
-        projectStageLabel: projects[projectIndex] ? projects[projectIndex].stageLabel : '',
+        projectTitle: selectedProjectId && projects[projectIndex] ? projects[projectIndex].title : '',
         schoolStatus,
         schoolStatusIndex: STATUS_VALUES.indexOf(schoolStatus),
         shareMaterials: this.buildShareMaterials(materials, []),
         selectedMaterialCountLabel: '未选择材料原件',
-        error: projects.length ? '' : '当前账户没有可查看的教育项目。'
+        error: projectLinkUnavailable && !discovery.complete
+          ? '暂未在首轮安全范围内核对到链接中的教育项目，请点击“加载更多项目”继续核对。'
+          : projectLinkUnavailable
+            ? '当前选定学生没有链接中的教育项目授权，已停止打开其他项目。请返回后重新选择。'
+            : projects.length ? '' : '当前账户没有可查看的教育项目。'
       })
       this.hasLoaded = true
       if (selectedProjectId) await this.loadProject(selectedProjectId, generation)
@@ -405,6 +423,90 @@ Page({
       if (generation === this.generation && !this.destroyed) this.handleError(error, '学生档案或教育项目读取未完成，请稍后重试。')
     } finally {
       if (this.loadingTask === task) this.loadingTask = null
+    }
+  },
+
+  async discoverProjects(firstPage, generation) {
+    const projects = []
+    const seenProjects = new Set()
+    const seenCursors = new Set()
+    let pageValue = firstPage
+    let previousCursor = null
+    let nextBefore = null
+    for (let page = 0; page < MAX_PROJECT_DISCOVERY_PAGES; page += 1) {
+      if (generation !== this.generation || this.destroyed) return null
+      const projectPage = normalizeProjectPage(pageValue)
+      for (const project of normalizeProjects(projectPage)) {
+        if (!seenProjects.has(project.id)) {
+          seenProjects.add(project.id)
+          projects.push(project)
+        }
+      }
+      nextBefore = projectPage.nextBefore
+      if (!this.routeProjectId || projects.some((project) => project.id === this.routeProjectId)) {
+        return { projects, nextBefore, complete: true, cursors: [...seenCursors] }
+      }
+      if (!nextBefore || nextBefore === previousCursor || seenCursors.has(nextBefore)) {
+        return { projects, nextBefore: null, complete: true, cursors: [...seenCursors] }
+      }
+      if (page + 1 === MAX_PROJECT_DISCOVERY_PAGES) break
+      seenCursors.add(nextBefore)
+      previousCursor = nextBefore
+      pageValue = await hub.listProjects(this.routeStudentId, nextBefore)
+    }
+    return { projects, nextBefore, complete: false, cursors: [...seenCursors] }
+  },
+
+  async loadMoreProjects() {
+    if (this.data.projectsLoadingMore || !this.data.projectsNextBefore || !this.routeStudentId) return
+    const generation = this.generation
+    const before = this.data.projectsNextBefore
+    if (!this.projectCursorHistory) this.projectCursorHistory = new Set()
+    if (this.projectCursorHistory.has(before)) {
+      this.setData({ projectsNextBefore: null, error: '项目列表游标已重复，已停止继续读取。' })
+      return
+    }
+    this.setData({ projectsLoadingMore: true, error: '' })
+    try {
+      const projectPage = normalizeProjectPage(await hub.listProjects(this.routeStudentId, before))
+      if (generation !== this.generation || this.destroyed) return
+      this.projectCursorHistory.add(before)
+      const existing = new Set(this.data.projects.map((project) => project.id))
+      const projects = this.data.projects.slice()
+      const previousProjectId = this.data.projectId
+      for (const project of normalizeProjects(projectPage)) {
+        if (!existing.has(project.id)) {
+          existing.add(project.id)
+          projects.push(project)
+        }
+      }
+      const selectedProjectId = this.routeProjectId && !this.data.projectId
+        ? (projects.some((project) => project.id === this.routeProjectId) ? this.routeProjectId : '')
+        : this.data.projectId
+      const projectIndex = selectedProjectId ? Math.max(0, projects.findIndex((project) => project.id === selectedProjectId)) : 0
+      const nextBefore = projectPage.nextBefore === before || this.projectCursorHistory.has(projectPage.nextBefore)
+        ? null : projectPage.nextBefore
+      const linkFound = !this.routeProjectId || !!selectedProjectId
+      this.setData({
+        projects,
+        projectTitles: projects.map((project) => project.title),
+        projectIndex,
+        projectsNextBefore: nextBefore,
+        projectsLoadingMore: false,
+        projectId: selectedProjectId,
+        projectTitle: selectedProjectId && projects[projectIndex] ? projects[projectIndex].title : '',
+        error: linkFound ? '' : (nextBefore
+          ? '暂未核对到链接中的教育项目，请继续加载更多项目。'
+          : '当前选定学生没有链接中的教育项目授权，已停止打开其他项目。请返回后重新选择。')
+      })
+      if (selectedProjectId && selectedProjectId !== previousProjectId) {
+        await this.loadProject(selectedProjectId, generation)
+      }
+    } catch (error) {
+      if (generation === this.generation && !this.destroyed) {
+        this.setData({ projectsLoadingMore: false })
+        this.handleError(error, '更多教育项目读取未完成，请稍后重试。')
+      }
     }
   },
 
@@ -437,7 +539,6 @@ Page({
       loadingProject: true,
       projectId,
       projectTitle: project.title,
-      projectStageLabel: project.stageLabel,
       checklist: [],
       snapshots: [],
       currentSnapshot: null,

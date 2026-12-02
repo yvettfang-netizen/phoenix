@@ -145,3 +145,32 @@ test('Only the exact profile review GET has the larger, bounded decision respons
   const oversized = await respond(request(profileReviewResource), profileReviewResource, fixture(), response(1024 * 1024));
   assert.equal(oversized.status, 503);
 });
+
+test('Family project discovery is read-only and scoped to the exact student route on every page', async () => {
+  const list = student + '/projects';
+  const next = list + '/before/' + project;
+  const f = fixture();
+  const payload = { items: [{ id: project, title: 'Synthetic education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: null };
+  for (const resource of [list, next]) {
+    const response = await respond(request(resource), resource, f, async (url, init) => {
+      assert.equal(url.href, upstream + '/v1/student-application-hub/' + resource);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.headers.get('authorization'), 'Bearer ' + token);
+      return Response.json(payload);
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), payload);
+  }
+  for (const resource of ['projects', list + '/before/not-a-uuid', list + '/' + project]) {
+    const absent = await respond(request(resource), resource, f, forbiddenUpstream);
+    assert.equal(absent.status, 404);
+  }
+  const write = await respond(request(list, { method: 'POST', headers: { origin } }), list, f, forbiddenUpstream);
+  assert.equal(write.status, 405);
+  const revoked = await respond(request(next), next, f, async () => {
+    f.signOut();
+    return Response.json(payload);
+  });
+  assert.equal(revoked.status, 401);
+  assert.ok(!(await revoked.text()).includes(payload.items[0].title));
+});

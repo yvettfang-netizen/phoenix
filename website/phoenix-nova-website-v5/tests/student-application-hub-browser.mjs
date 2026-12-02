@@ -17,7 +17,11 @@ let origin = process.env.STUDENT_HUB_ORIGIN ? new URL(process.env.STUDENT_HUB_OR
 let viteServer;
 const evidenceDir = resolve(process.env.STUDENT_HUB_EVIDENCE_DIR || "outputs/student-application-hub-browser");
 const studentId = "stu_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const secondaryStudentId = "stu_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const projectId = "019d6e6a-5b4c-7a00-8000-000000000010";
+const secondaryProjectId = "019d6e6a-5b4c-7a00-8000-000000000013";
+const projectCursor = "019d6e6a-5b4c-7a00-8000-000000000014";
+const extraProjectId = "019d6e6a-5b4c-7a00-8000-000000000015";
 const reviewId = "019d6e6a-5b4c-7a00-8000-000000000001";
 const snapshotId = "019d6e6a-5b4c-7a00-8000-000000000011";
 const applicationId = "019d6e6a-5b4c-7a00-8000-000000000012";
@@ -37,6 +41,7 @@ const configuredExtraCategories = [
   ["PORTFOLIO", "作品集", "Portfolio"],
 ];
 const student = { studentId, name: "林晓彤（虚构）", revision: 3 };
+const secondaryStudent = { studentId: secondaryStudentId, name: "周明远（虚构）", revision: 1 };
 const profile = {
   studentId,
   revision: 3,
@@ -121,14 +126,24 @@ async function handleHubRoute(route) {
   const url = new URL(request.url());
   if (!url.pathname.startsWith("/api/student-application-hub/")) return false;
   record(request, url.pathname);
-  const base = `/api/student-application-hub/students/${studentId}`;
+  const studentMatch = /^\/api\/student-application-hub\/students\/(stu_[a-f0-9]{32})(?:\/.*)?$/i.exec(url.pathname);
+  const targetStudentId = studentMatch?.[1] || "";
+  const base = targetStudentId ? `/api/student-application-hub/students/${targetStudentId}` : "";
+  const primaryStudent = targetStudentId === studentId;
   try {
     if (url.pathname === "/api/student-application-hub/students" && request.method() === "GET") {
-      await route.fulfill(jsonResponse([student]));
+      await route.fulfill(jsonResponse([student, secondaryStudent]));
       return true;
     }
     if (url.pathname === `${base}/profile` && request.method() === "GET") {
-      await route.fulfill(jsonResponse(state.profile));
+      await route.fulfill(jsonResponse(primaryStudent ? state.profile : {
+        studentId: secondaryStudentId,
+        revision: 1,
+        entryMode: "RESUME_FIRST",
+        source: "SELF_REPORTED",
+        review: "UNVERIFIED",
+        sections: { education: [{ school: "另一所虚构大学", level: "本科" }] },
+      }));
       return true;
     }
     if (request.method() === "GET" && url.pathname === `${base}/profile/revisions`) {
@@ -142,9 +157,9 @@ async function handleHubRoute(route) {
       return true;
     }
     if (request.method() === "GET" && url.pathname === `${base}/applications`) {
-      await route.fulfill(jsonResponse({ items: [{ id: applicationId, institution: "Synthetic institution", program: "Synthetic application programme",
+      await route.fulfill(jsonResponse({ items: primaryStudent ? [{ id: applicationId, institution: "Synthetic institution", program: "Synthetic application programme",
         cycle: "2030 intake", status: "SUBMITTED", updatedAt: "2026-01-01T00:00:00.000Z",
-        events: [{ status: "READY", changedAt: "2025-12-30T00:00:00.000Z" }] }], nextBefore: null }));
+         events: [{ status: "READY", changedAt: "2025-12-30T00:00:00.000Z" }] }] : [], nextBefore: null }));
       return true;
     }
     if (url.pathname === `${base}/profile` && request.method() === "PUT") {
@@ -164,7 +179,7 @@ async function handleHubRoute(route) {
       return true;
     }
     if (url.pathname === `${base}/materials` && request.method() === "GET") {
-      await route.fulfill(jsonResponse(state.materials));
+      await route.fulfill(jsonResponse(primaryStudent ? state.materials : []));
       return true;
     }
     const creatingMaterial = url.pathname === `${base}/materials` && request.method() === "POST";
@@ -222,17 +237,17 @@ async function handleHubRoute(route) {
       await route.fulfill(jsonResponse(result));
       return true;
     }
-    const checklistPath = new RegExp(`^${base}/projects/${projectId}/checklist/(ENROLLED|GRADUATED|UNDETERMINED)$`, "i");
+    const checklistPath = new RegExp(`^${base}/projects/(${projectId}|${secondaryProjectId})/checklist/(ENROLLED|GRADUATED|UNDETERMINED)$`, "i");
     const checklistMatch = checklistPath.exec(url.pathname);
     if (checklistMatch && request.method() === "GET") {
       state.checklistRequests++;
-      const value = checklist();
-      await route.fulfill(jsonResponse({ ...value, schoolStatus: checklistMatch[1].toUpperCase() }));
+      const value = primaryStudent ? checklist() : { configured: false, schoolStatus: checklistMatch[2].toUpperCase(), items: [] };
+      await route.fulfill(jsonResponse({ ...value, schoolStatus: checklistMatch[2].toUpperCase() }));
       return true;
     }
-    const shares = `${base}/projects/${projectId}/snapshots`;
+    const shares = `${base}/projects/${primaryStudent ? projectId : secondaryProjectId}/snapshots`;
     if (url.pathname === shares && request.method() === "GET") {
-      await route.fulfill(jsonResponse({ items: state.snapshots }));
+      await route.fulfill(jsonResponse({ items: primaryStudent ? state.snapshots : [] }));
       return true;
     }
     if (url.pathname === shares && request.method() === "POST") {
@@ -294,15 +309,35 @@ async function handleHubRoute(route) {
 async function handleServiceProjectRoute(route) {
   const request = route.request();
   const url = new URL(request.url());
-  if (url.pathname !== "/api/student-application-hub/projects" || request.method() !== "GET") return false;
-  record(request, url.pathname, { synthetic: true });
+  const match = /^\/api\/student-application-hub\/students\/(stu_[a-f0-9]{32})\/projects(?:\/before\/([0-9a-f-]+))?$/i.exec(url.pathname);
+  if (!match || request.method() !== "GET") return false;
+  const targetStudentId = match[1];
+  const before = match[2] || null;
+  record(request, url.pathname, { synthetic: true, studentId: targetStudentId });
+  if (targetStudentId === secondaryStudentId) {
+    await route.fulfill(jsonResponse({ items: [{
+      id: secondaryProjectId,
+      domain: "EDUCATION",
+      title: "另一项虚构教育项目",
+      status: "ACTIVE",
+    }], nextBefore: null }));
+    return true;
+  }
+  if (before === projectCursor) {
+    await route.fulfill(jsonResponse({ items: [{
+      id: extraProjectId,
+      domain: "EDUCATION",
+      title: "第二项虚构教育项目",
+      status: "ACTIVE",
+    }], nextBefore: null }));
+    return true;
+  }
   await route.fulfill(jsonResponse({ items: [{
     id: projectId,
     domain: "EDUCATION",
     title: "虚构教育项目",
     status: "ACTIVE",
-    stage: "MATERIALS",
-  }] }));
+  }], nextBefore: projectCursor }));
   return true;
 }
 
@@ -325,11 +360,29 @@ async function exerciseLocale(page, locale, evidenceDir) {
   const studentSelector = hub.getByTestId("student-selector");
   await studentSelector.waitFor({ state: "visible" });
   await page.waitForFunction(() => Boolean(document.querySelector("#student-selector")?.value));
+  await page.waitForFunction(() => document.querySelector("#student-selector")?.disabled === false);
   assert.ok(requests.some(item => item.method === "GET" && item.path === "/api/student-application-hub/students"), `${locale}: student list was read`);
 
   assert.equal(await studentSelector.count(), 1, `${locale}: authorized student selector exists`);
+  assert.equal(await studentSelector.locator("option").count(), 2, `${locale}: selector exposes only the two synthetic authorized students`);
   assert.equal(await studentSelector.inputValue(), studentId, `${locale}: fixture student is selected`);
   assert.ok((await studentSelector.locator("option:checked").textContent())?.includes(student.name), `${locale}: student label is bound to selector`);
+
+  const secondaryProjects = page.waitForRequest(request => request.method() === "GET"
+    && new URL(request.url()).pathname === `/api/student-application-hub/students/${secondaryStudentId}/projects`);
+  await studentSelector.selectOption(secondaryStudentId);
+  await secondaryProjects;
+  await page.waitForFunction((id) => document.querySelector('[data-testid="project-selector"]')?.value === id, secondaryProjectId);
+  assert.ok((await hub.getByTestId("project-selector").locator("option:checked").textContent())?.includes("另一项虚构教育项目"),
+    `${locale}: project lookup and selection are bound to the newly selected student`);
+  await page.waitForFunction(() => document.querySelector("#student-selector")?.disabled === false);
+  const primaryProjects = page.waitForRequest(request => request.method() === "GET"
+    && new URL(request.url()).pathname === `/api/student-application-hub/students/${studentId}/projects`);
+  await studentSelector.selectOption(studentId);
+  await primaryProjects;
+  await page.waitForFunction((id) => document.querySelector('[data-testid="project-selector"]')?.value === id, projectId);
+  assert.ok((await hub.getByTestId("project-selector").locator("option:checked").textContent())?.includes("虚构教育项目"),
+    `${locale}: switching back does not retain the other student's project`);
 
   const resumeFirst = hub.getByTestId("resume-first");
   await resumeFirst.waitFor({ state: "visible" });
@@ -398,8 +451,21 @@ async function exerciseLocale(page, locale, evidenceDir) {
   const checklistPanel = hub.getByTestId("project-checklist");
   await checklistPanel.waitFor({ state: "visible" });
   const selectedProjectLabel = await hub.getByTestId("project-selector").locator("option:checked").textContent();
-  assert.ok(selectedProjectLabel.includes(locale === "zh" ? "材料准备" : "Preparing materials"),
-    `${locale}: the authorized project's current stage is localized`);
+  assert.ok(selectedProjectLabel.includes("虚构教育项目"),
+    `${locale}: the authorized project title is localized and comes from the student-bound response`);
+  assert.ok(selectedProjectLabel.includes(locale === "zh" ? "进行中" : "Active"),
+    `${locale}: the project status is localized`);
+  assert.equal(selectedProjectLabel.includes("MATERIALS"), false,
+    `${locale}: the formal project response is accepted without an internal stage field`);
+  const loadMoreProjects = hub.getByTestId("load-more-projects");
+  await loadMoreProjects.waitFor({ state: "visible" });
+  const nextProjectRequest = page.waitForRequest(request => request.method() === "GET"
+    && new URL(request.url()).pathname === `/api/student-application-hub/students/${studentId}/projects/before/${projectCursor}`);
+  await loadMoreProjects.click();
+  await nextProjectRequest;
+  await hub.getByTestId("project-selector").locator(`option[value="${extraProjectId}"]`).waitFor({ state: "attached" });
+  assert.equal(await hub.getByTestId("project-selector").inputValue(), projectId,
+    `${locale}: loading a later page preserves the selected project`);
   assert.ok(await checklistPanel.locator(".student-hub-checklist-item").count() >= categories.length, `${locale}: checklist covers all seven materials`);
   assert.ok(state.checklistRequests > 0, `${locale}: project-scoped checklist was requested`);
 

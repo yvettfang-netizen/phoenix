@@ -46,6 +46,10 @@ function versionPath(studentId, id, versionId) {
 function projectPath(studentId, projectId) {
   return studentPath(studentId) + '/projects/' + safeId(projectId, versionPattern)
 }
+function projectListPath(studentId, before) {
+  const path = studentPath(studentId) + '/projects'
+  return before === undefined || before === null ? path : path + '/before/' + safeId(before, versionPattern)
+}
 function snapshotPath(studentId, projectId, snapshotId) {
   return projectPath(studentId, projectId) + '/snapshots' + (snapshotId ? '/' + safeId(snapshotId, versionPattern) : '')
 }
@@ -185,10 +189,23 @@ async function openMaterial(studentId, documentId, versionId, stillCurrent = () 
   return openPrivateFile(version + '/download', type, stillCurrent)
 }
 
-async function listProjects() {
-  const result = await request('/v1/service-workbench/projects')
-  if (!result || !Array.isArray(result.items)) throw failure('未能读取已授权项目', 'INVALID_RESPONSE')
-  return result.items.filter((item) => item && item.domain === 'EDUCATION' && versionPattern.test(item.id) && typeof item.title === 'string')
+async function listProjects(studentId, before) {
+  const result = await request(projectListPath(studentId, before))
+  if (!result || !Array.isArray(result.items) ||
+      !Object.prototype.hasOwnProperty.call(result, 'nextBefore') ||
+      (result.nextBefore !== null && (!versionPattern.test(result.nextBefore)))) {
+    throw failure('未能读取已授权项目', 'INVALID_RESPONSE')
+  }
+  return {
+    items: result.items.filter((item) => item && item.domain === 'EDUCATION' && item.status === 'ACTIVE' &&
+      versionPattern.test(item.id) && typeof item.title === 'string' && item.title.trim()).map((item) => ({
+      id: item.id,
+      title: item.title.trim(),
+      domain: 'EDUCATION',
+      status: 'ACTIVE'
+    })),
+    nextBefore: result.nextBefore
+  }
 }
 
 function getProjectChecklist(studentId, projectId, schoolStatus) {

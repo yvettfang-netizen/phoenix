@@ -13,10 +13,14 @@ const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml
 export async function exerciseProjectSnapshots(deps) {
   const {
     version, uri, seed, id, studentId, parent, external, status, profile, fflate,
-    addStaffToken, verifyRecovery, nextRateLimitWindow
+    addStaffToken, verifyRecovery, verifyFamilyWeb, nextRateLimitWindow
   } = deps
   assert.equal(typeof addStaffToken, 'function', 'staff resolver must be provided by the fixture')
   assert.equal(typeof profile, 'function', 'profile HTTP helper must be provided by the fixture')
+  const { rows: [{ workbenchCustomerList }] } = await seed.query(
+    "SELECT to_regprocedure('service.workbench_customer_list()') IS NOT NULL AS \"workbenchCustomerList\"")
+  assert.equal(workbenchCustomerList, false,
+    'project discovery must not depend on the prohibited Workbench candidate functions')
 
   const family = id(100)
   const parentPerson = id(1)
@@ -40,10 +44,14 @@ export async function exerciseProjectSnapshots(deps) {
   const client = id(6010)
   const project = id(6020)
   const healthProject = id(6021)
+  const mixedProject = id(6022)
   const party = id(6030)
   const healthParty = id(6031)
+  const mixedParty = id(6032)
   const subject = id(6040)
   const healthSubject = id(6041)
+  const mixedSubject = id(6042)
+  const mixedDomain = id(6043)
   const assignmentA = id(6050)
   const assignmentB = id(6051)
   const healthAssignment = id(6052)
@@ -148,17 +156,48 @@ export async function exerciseProjectSnapshots(deps) {
       "INSERT INTO service.projects(service_project_id,client_id,family_id,project_code,project_name,project_status,primary_domain,start_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,'SYNTHETIC_HUB_HEALTH','Synthetic health project','ACTIVE','HEALTH',now()-interval '1 day',$4,$4) ON CONFLICT DO NOTHING",
       [healthProject, client, family, parentPrincipal])
     await seed.query(
+      "INSERT INTO service.projects(service_project_id,client_id,family_id,project_code,project_name,project_status,primary_domain,start_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,'SYNTHETIC_HUB_MIXED','Synthetic mixed-domain education project','ACTIVE','EDUCATION',now()-interval '1 day',$4,$4) ON CONFLICT DO NOTHING",
+      [mixedProject, client, family, parentPrincipal])
+    await seed.query(
       "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
       [party, project, organization, parentPrincipal])
     await seed.query(
       "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
       [healthParty, healthProject, organization, parentPrincipal])
     await seed.query(
+      "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
+      [mixedParty, mixedProject, organization, parentPrincipal])
+    await seed.query(
       "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','EDUCATION','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
       [subject, project, family, studentPerson, parentPrincipal])
     await seed.query(
       "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','HEALTH','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
       [healthSubject, healthProject, family, studentPerson, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','EDUCATION','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
+      [mixedSubject, mixedProject, family, studentPerson, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_domains(project_domain_id,service_project_id,business_domain,created_by_principal_id) VALUES($1,$2,'HEALTH',$3) ON CONFLICT DO NOTHING",
+      [mixedDomain, mixedProject, parentPrincipal])
+    // Keep a real page boundary in the discovery fixture.  These are all
+    // active Education projects for the selected student, but have no staff
+    // assignments or snapshots.  The discovery contract must still return
+    // them because it is project-scoped, not Workbench-share scoped.
+    for (let ordinal = 1; ordinal <= 20; ordinal++) {
+      const pageProject = id(7000 + ordinal)
+      const pageParty = id(7100 + ordinal)
+      const pageSubject = id(7200 + ordinal)
+      const code = 'SYNTHETIC_HUB_PAGE_' + String(ordinal).padStart(2, '0')
+      await seed.query(
+        "INSERT INTO service.projects(service_project_id,client_id,family_id,project_code,project_name,project_status,primary_domain,start_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,'ACTIVE','EDUCATION',now()-interval '1 day',$6,$6) ON CONFLICT DO NOTHING",
+        [pageProject, client, family, code, 'Synthetic education page project ' + ordinal, parentPrincipal])
+      await seed.query(
+        "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
+        [pageParty, pageProject, organization, parentPrincipal])
+      await seed.query(
+        "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','EDUCATION','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
+        [pageSubject, pageProject, family, studentPerson, parentPrincipal])
+    }
     for (const [assignment, principal, assignmentOrg, assignmentRole] of [
       [assignmentA, staffAPrincipal, organization, 'OBSERVER'],
       [assignmentB, staffBPrincipal, otherOrganization, 'SPECIALIST']
@@ -265,6 +304,23 @@ export async function exerciseProjectSnapshots(deps) {
     }
     return body
   }
+  const projectListUrl = (studentPublicId, before = '') =>
+    uri() + '/' + studentPublicId + '/projects' + (before ? '/before/' + before : '')
+  const listProjects = async (token, studentPublicId, before = '', expected = 200) => {
+    const response = await fetch(projectListUrl(studentPublicId, before), {
+      headers: { Authorization: 'Bearer ' + token }
+    })
+    const body = await read(Promise.resolve(response), expected)
+    if (expected === 200) {
+      assert.deepEqual(Object.keys(body).sort(), ['items', 'nextBefore'])
+      assert.ok(Array.isArray(body.items), 'project discovery must return items')
+      assert.ok(body.items.every(item => {
+        assert.deepEqual(Object.keys(item).sort(), ['domain', 'id', 'status', 'title'])
+        return item.domain === 'EDUCATION' && item.status === 'ACTIVE'
+      }), 'project discovery must return only active Education summaries')
+    }
+    return body
+  }
   const staffShares = async (token, projectId, expected = 200) => {
     const url = new URL(`../projects/${projectId}/snapshots`, uri() + '/')
     const body = await read(fetch(url, { headers: { Authorization: 'Bearer ' + token } }), expected)
@@ -302,6 +358,32 @@ export async function exerciseProjectSnapshots(deps) {
     }))
   }
   const crmShares = '/service-projects/' + project + '/student-application/snapshots'
+  // Discovery is a real Family HTTP call backed by the candidate function,
+  // not a synthetic Workbench response.  Twenty-one eligible Education
+  // projects force the 20-item keyset boundary; the Health project is a
+  // same-family negative control and must never leak into either page.
+  const firstProjects = await listProjects(parent, studentId(student))
+  assert.equal(firstProjects.items.length, 20)
+  assert.ok(firstProjects.nextBefore, 'project discovery must expose a cursor at page size 20')
+  assert.ok(!firstProjects.items.some(item => item.id === healthProject))
+  const secondProjects = await listProjects(parent, studentId(student), firstProjects.nextBefore)
+  assert.equal(secondProjects.items.length, 1)
+  assert.equal(secondProjects.nextBefore, null)
+  const discovered = [...firstProjects.items, ...secondProjects.items]
+  assert.equal(new Set(discovered.map(item => item.id)).size, 21)
+  assert.ok(discovered.some(item => item.id === project))
+  assert.ok(!discovered.some(item => item.id === healthProject))
+  assert.ok(!discovered.some(item => item.id === mixedProject),
+    'an Education primary project with a HEALTH secondary domain must be excluded')
+  await listSnapshots(parent, studentId(student), mixedProject, 403)
+  await read(fetch(uri() + '/' + studentId(student) + '/projects/' + mixedProject + '/checklist/enrolled', {
+    headers: { Authorization: 'Bearer ' + parent }
+  }), 403)
+  const siblingProjects = await listProjects(parent, studentId(3))
+  assert.deepEqual(siblingProjects, { items: [], nextBefore: null },
+    'same-family sibling may list only their own projects')
+  await listProjects(external, studentId(student), '', 403)
+  await listProjects(staffToken, studentId(student), '', 403)
   assert.deepEqual(await staffShares(staffToken, project), [], 'assignment alone cannot reveal a student before sharing')
   await staffShares(parent, project, 403)
   await staffShares(otherStaffToken, project, 403)
@@ -646,6 +728,11 @@ export async function exerciseProjectSnapshots(deps) {
   await profileDecision(managerToken, suppliedShare.id, 403)
   assert.deepEqual((await staffShares(staffToken, project)).map(item => item.id), [noDocuments.id])
 
+  const projectEvidence = { project, mixedProject, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
+  if (verifyFamilyWeb) {
+    nextRateLimitWindow()
+    await verifyFamilyWeb({ project, mixedProject, student: studentId(student) })
+  }
   // Leave no active source material for this synthetic student in the later
   // material counts, while preserving immutable versions and snapshot audit.
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5,$6,$7)",
@@ -653,11 +740,14 @@ export async function exerciseProjectSnapshots(deps) {
       staffCEducationGrant, staffCDocumentGrant])
   assert.deepEqual(await staffShares(staffToken, project), [], 'revoked education consent closes staff discovery')
   assert.deepEqual((await read(crmRequest(crmShares, 'same-organization'), 200)).items, [])
+  await listProjects(parent, studentId(student), '', 403)
+  await listProjects(parent, studentId(student), firstProjects.nextBefore, 403)
+  console.log(`PASS PG${version} project discovery HTTP paging, mixed Health filtering, sibling/foreign isolation and consent withdrawal without Workbench candidates`)
   console.log(`PASS PG${version} project snapshot HTTP pinning and scoped staff discovery, replacement invalidation, profile revision pin and Consent revocation`)
   console.log(`PASS PG${version} existing private CRM staff gateway, scoped same-origin workspace and live Canonical project shares`)
   console.log(`PASS PG${version} project-pinned material review, checklist supplement and replacement approval, old decision and consent isolation`)
   console.log(`PASS PG${version} exact profile-field decisions, approved evidence, scoped CRM and family reads, overlapping reviewer conflict and revocation`)
-  return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
+  return projectEvidence
 }
 
 // Runner compatibility name retained while the project case moves from the

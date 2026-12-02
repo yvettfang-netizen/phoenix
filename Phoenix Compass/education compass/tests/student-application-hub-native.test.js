@@ -19,6 +19,8 @@ const extraVersionId = '01920000-0000-7000-8000-000000000014'
 const secondExtraDocumentId = '01920000-0000-7000-8000-000000000015'
 const secondExtraVersionId = '01920000-0000-7000-8000-000000000016'
 const project = '01920000-0000-7000-8000-000000000020'
+const deepProject = '01920000-0000-7000-8000-000000000023'
+const unavailableProject = '01920000-0000-7000-8000-000000000024'
 const snapshot = '01920000-0000-7000-8000-000000000021'
 const review = '01920000-0000-7000-8000-000000000022'
 const pathPrefix = '/v1/student-application-hub/students'
@@ -49,11 +51,12 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     },
     request(options) {
       calls.push({ kind: 'request', options })
-      const projects = [{ id: project, title: 'Synthetic education service', domain: 'EDUCATION' },
-        { id: snapshot, title: 'Synthetic separate domain', domain: 'HEALTH' }]
+      const projects = [{ id: project, title: 'Synthetic education service', domain: 'EDUCATION', status: 'ACTIVE' },
+        { id: snapshot, title: 'Synthetic separate domain', domain: 'HEALTH', status: 'ACTIVE' }]
       const payload = options.url.endsWith('/students') ? { items: [{ studentId: student }] }
         : options.url.endsWith('/profile') ? { revision: 1, sections: {} }
-          : options.url.endsWith('/v1/service-workbench/projects') ? { items: projects } : receipt
+          : options.url.endsWith('/projects') ? { items: projects, nextBefore: null }
+            : options.url.includes('/projects/before/') ? { items: [], nextBefore: null } : receipt
       options.success({ statusCode: currentRequestStatus, data: payload })
     },
     uploadFile(options) {
@@ -152,7 +155,13 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     await hub.submitFieldReview(student, documentId, versionId, { expectedProfileRevision: 1, decisions: [] })
     assert.equal(calls.at(-1).options.url, replace.url + '/versions/' + versionId + '/field-review')
     assert.equal(calls.at(-1).options.method, 'POST')
-    assert.deepEqual((await hub.listProjects()).map((item) => item.id), [project])
+    const projectPage = await hub.listProjects(student)
+    assert.deepEqual(projectPage.items.map((item) => item.id), [project])
+    assert.equal(projectPage.nextBefore, null)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/projects')
+    const olderProjectPage = await hub.listProjects(student, project)
+    assert.deepEqual(olderProjectPage, { items: [], nextBefore: null })
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/projects/before/' + project)
     const projectUrl = origin + pathPrefix + '/' + student + '/projects/' + project
     await hub.getProjectChecklist(student, project, 'ENROLLED')
     assert.equal(calls.at(-1).options.url, projectUrl + '/checklist/enrolled')
@@ -376,7 +385,10 @@ test('native Hub exposes only project-configured extra categories and preserves 
       { studentId: otherStudent, displayName: 'Another synthetic student' }]
     hub.getProfile = async () => ({ revision: 1, entryMode: 'RESUME_FIRST', sections: {} })
     hub.listMaterials = async (studentId) => ({ items: studentId === student ? stored : [] })
-    hub.listProjects = async () => [{ id: project, domain: 'EDUCATION', title: 'Synthetic education service' }]
+    hub.listProjects = async (studentId) => {
+      assert.equal(studentId, student)
+      return { items: [{ id: project, domain: 'EDUCATION', status: 'ACTIVE', title: 'Synthetic education service' }], nextBefore: null }
+    }
     hub.getProjectChecklist = async () => ({ items: [
       { category: 'RECOMMENDATION', required: true, status: 'MISSING' },
       { category: 'CERTIFICATE', required: false, status: 'MISSING' }
@@ -419,6 +431,90 @@ test('native Hub exposes only project-configured extra categories and preserves 
     await pending
     assert.equal(uploads.length, 2, 'a picker opened for a different student cannot upload to the new current selection')
     assert.equal(page.data.studentId, otherStudent)
+  } finally {
+    Object.assign(hub, originalHub)
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+  }
+})
+
+test('native project discovery is student-scoped, follows a deep-link cursor, and never opens a fallback project', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/project.js')
+  global.Page = (input) => { definition = input }
+  const makePage = (routeProjectId) => ({
+    ...definition,
+    routeStudentId: student,
+    routeProjectId,
+    routeSchoolStatus: 'ENROLLED',
+    generation: 0,
+    data: structuredClone(definition.data),
+    setData(changes) { this.data = { ...this.data, ...changes } }
+  })
+  try {
+    require(modulePath)
+    const calls = []
+    hub.getProfile = async (studentId) => {
+      assert.equal(studentId, student)
+      return { revision: 1, displayName: 'Synthetic student', schoolStatus: 'ENROLLED', sections: {} }
+    }
+    hub.listMaterials = async (studentId) => {
+      assert.equal(studentId, student)
+      return { items: [] }
+    }
+    hub.listProjects = async (studentId, before) => {
+      assert.equal(studentId, student, 'discovery never falls back to a family-wide list')
+      calls.push(before)
+      return before
+        ? { items: [{ id: deepProject, title: 'Deep linked education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: null }
+        : { items: [{ id: project, title: 'First education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: deepProject }
+    }
+    hub.getProjectChecklist = async (studentId, projectId, schoolStatus) => {
+      assert.deepEqual([studentId, projectId, schoolStatus], [student, deepProject, 'ENROLLED'])
+      return { items: [] }
+    }
+    hub.listProjectSnapshots = async (studentId, projectId) => {
+      assert.deepEqual([studentId, projectId], [student, deepProject])
+      return { items: [] }
+    }
+    const page = makePage(deepProject)
+    await page.loadInitial()
+    assert.deepEqual(calls, [undefined, deepProject])
+    assert.deepEqual(page.data.projects.map((item) => item.id), [project, deepProject])
+    assert.equal(page.data.projectId, deepProject)
+    assert.equal(page.data.projectTitle, 'Deep linked education project')
+    assert.equal(page.data.projectsNextBefore, null)
+    assert.equal('stageLabel' in page.data.projects[0], false, 'Canonical discovery does not invent a project stage')
+
+    hub.listProjects = async (studentId, before) => {
+      assert.equal(studentId, student)
+      assert.equal(before, undefined)
+      return { items: [{ id: project, title: 'First education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: null }
+    }
+    const missingPage = makePage(unavailableProject)
+    await missingPage.loadInitial()
+    assert.equal(missingPage.data.projectId, '', 'a missing deep link cannot silently open another project')
+    assert.match(missingPage.data.error, /没有链接中的教育项目授权/)
+
+    let attempts = 0
+    hub.getProjectChecklist = async () => ({ items: [] })
+    hub.listProjectSnapshots = async () => ({ items: [] })
+    hub.listProjects = async (_studentId, before) => {
+      if (!before) return { items: [{ id: project, title: 'First education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: project }
+      if (++attempts === 1) throw new Error('Synthetic transient request failure')
+      return { items: [{ id: deepProject, title: 'Deep linked education project', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: null }
+    }
+    const paged = makePage('')
+    await paged.loadInitial()
+    assert.equal(attempts, 0, 'ordinary project selection initially uses one page')
+    await paged.loadMoreProjects()
+    assert.equal(paged.data.projectsNextBefore, project, 'failed reads retain the cursor for retry')
+    await paged.loadMoreProjects()
+    assert.deepEqual(paged.data.projects.map((item) => item.id), [project, deepProject])
+    assert.equal(paged.data.projectId, project)
   } finally {
     Object.assign(hub, originalHub)
     delete require.cache[modulePath]

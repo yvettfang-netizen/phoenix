@@ -40,7 +40,8 @@ type Material = {
   parserStatus?: string;
   createdAt?: string;
 };
-type Project = { id: string; title: string; status: string; stage: string };
+type Project = { id: string; title: string; status: string; stage?: string };
+type ProjectsPage = { items: Project[]; nextBefore: string | null };
 type Snapshot = {
   id: string;
   projectId: string;
@@ -202,13 +203,17 @@ function materialsFrom(value: unknown): Material[] {
   });
 }
 
-function projectsFrom(value: unknown): Project[] {
+function projectsPageFrom(value: unknown): ProjectsPage {
   const body = unwrap(value);
-  const rows = isObject(body) && Array.isArray(body.items) ? body.items : [];
-  return asRows(rows).flatMap((row) =>
-    isUuid(row.id) && row.domain === 'EDUCATION'
-      ? [{ id: row.id, title: asText(row.title) || 'Education project', status: asText(row.status), stage: asText(row.stage) }]
-      : []);
+  if (!isObject(body) || !Array.isArray(body.items)) return { items: [], nextBefore: null };
+  const nextBefore = body.nextBefore === null || isUuid(body.nextBefore) ? body.nextBefore : null;
+  return {
+    items: asRows(body.items).flatMap((row) =>
+      isUuid(row.id) && row.domain === 'EDUCATION' && row.status === 'ACTIVE'
+        ? [{ id: row.id, title: asText(row.title) || 'Education project', status: 'ACTIVE', stage: asText(row.stage) || undefined }]
+        : []),
+    nextBefore,
+  };
 }
 
 function snapshotFrom(value: unknown): Snapshot | null {
@@ -388,6 +393,8 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsNextBefore, setProjectsNextBefore] = useState<string | null>(null);
+  const [projectsLoading, setProjectsLoading] = useState(false);
   const [selectedProject, setSelectedProject] = useState('');
   const [checklist, setChecklist] = useState<ProjectChecklist | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -414,8 +421,11 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const selectedProjectRef = useRef('');
   const studentSelection = useRef('');
   const studentGeneration = useRef(0);
+  const projectsLoadingRef = useRef(false);
+  const projectSelectionManual = useRef(false);
   const projectGeneration = useRef(0);
   const reviewRead = useRef(0);
   const snapshotRead = useRef(0);
@@ -425,18 +435,29 @@ export function StudentApplicationHub({ locale, project }: Props) {
     const project = projectGeneration.current;
     return () => student === studentGeneration.current && (!withProject || project === projectGeneration.current);
   };
-  const chooseProject = (id: string) => {
-    if (id === selectedProject || !projects.some((item) => item.id === id)) return;
+  const resetProjectScope = useCallback((id: string) => {
+    if (selectedProjectRef.current === id) return;
+    selectedProjectRef.current = id;
     projectGeneration.current++;
     setSelectedProject(id); setChecklist(null); setSnapshots([]);
     setCurrentSnapshot(null); setSnapshotReview(null); setShareVersions([]); setSharing(false);
+  }, []);
+  const chooseProject = (id: string) => {
+    if (id === selectedProject || !projects.some((item) => item.id === id)) return;
+    projectSelectionManual.current = true;
+    resetProjectScope(id);
   };
   const selectStudent = useCallback((id: string) => {
     if (studentSelection.current === id) return;
     studentSelection.current = id;
     studentGeneration.current++;
+    projectGeneration.current++;
+    projectSelectionManual.current = false;
     setStudentId(id);
     setLoadingStudent(Boolean(id));
+    setProjects([]); setProjectsNextBefore(null); setProjectsLoading(Boolean(id)); projectsLoadingRef.current = false;
+    selectedProjectRef.current = '';
+    setSelectedProject('');
     setChecklistStudyStatus(null);
     setProfile(null); setMaterials([]); setDraft({}); setBusyCategory(''); setSaving(false); setSharing(false);
     setProfileHistory([]); setProfileHistoryNextBefore(null); setProfileHistoryOpen(false); setProfileHistoryLoaded(false); setProfileHistoryLoading(false);
@@ -444,6 +465,53 @@ export function StudentApplicationHub({ locale, project }: Props) {
     setShareVersions([]); setFieldReview(null); setReviewMaterial(null); setDecisions({});
     setMissingOpen(false); setError(''); setStatus('');
   }, []);
+  const requestedProjectId = isUuid(project) ? project : '';
+  const loadProjects = useCallback(async (before?: string) => {
+    const targetStudentId = studentId;
+    const targetGeneration = studentGeneration.current;
+    if (!targetStudentId || projectsLoadingRef.current) return;
+    const isCurrent = () => targetGeneration === studentGeneration.current && studentSelection.current === targetStudentId;
+    projectsLoadingRef.current = true;
+    setProjectsLoading(true);
+    try {
+      const suffix = before && isUuid(before) ? '/before/' + before : '';
+      const next = projectsPageFrom(await getJson<unknown>(hubBase + '/students/' + targetStudentId + '/projects' + suffix));
+      if (!isCurrent()) return;
+      setProjects((old) => {
+        if (!before) return next.items;
+        const known = new Set(old.map((item) => item.id));
+        return [...old, ...next.items.filter((item) => !known.has(item.id))];
+      });
+      const nextBefore = before && next.nextBefore && next.nextBefore.toLowerCase() >= before.toLowerCase() ? null : next.nextBefore;
+      setProjectsNextBefore(nextBefore);
+      const current = selectedProjectRef.current;
+      let nextSelection = current;
+      if (!before) {
+        if (current && !projectSelectionManual.current && requestedProjectId && next.items.some((item) => item.id === requestedProjectId)) nextSelection = requestedProjectId;
+        else if (!current || !next.items.some((item) => item.id === current)) {
+          projectSelectionManual.current = false;
+          const linked = requestedProjectId && next.items.some((item) => item.id === requestedProjectId) ? requestedProjectId : '';
+          nextSelection = linked || next.items[0]?.id || '';
+        }
+      } else if (current && !projectSelectionManual.current && requestedProjectId && next.items.some((item) => item.id === requestedProjectId)) {
+        nextSelection = requestedProjectId;
+      } else if (!current) {
+        const linked = requestedProjectId && next.items.some((item) => item.id === requestedProjectId) ? requestedProjectId : '';
+        nextSelection = linked || next.items[0]?.id || '';
+      }
+      if (nextSelection !== current) resetProjectScope(nextSelection);
+    } catch (cause: unknown) {
+      if (isCurrent()) {
+        if (!before) { setProjects([]); setProjectsNextBefore(null); projectSelectionManual.current = false; resetProjectScope(''); }
+        setError(requestError(locale, cause));
+      }
+    } finally {
+      if (isCurrent()) {
+        projectsLoadingRef.current = false;
+        setProjectsLoading(false);
+      }
+    }
+  }, [locale, requestedProjectId, resetProjectScope, studentId]);
   const currentStatus = checklistStudyStatus ?? schoolStatus(profile?.sections || {});
   const visibleCategories = useMemo(() => categories.filter((item) => {
     if ('when' in item && currentStatus !== 'UNDETERMINED' && item.when !== currentStatus) return false;
@@ -465,22 +533,24 @@ export function StudentApplicationHub({ locale, project }: Props) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      getJson<unknown>(hubBase + '/students'),
-      getJson<unknown>(hubBase + '/projects').catch(() => null),
-    ]).then(([studentPayload, projectPayload]) => {
+    void getJson<unknown>(hubBase + '/students').then((studentPayload) => {
       if (!active) return;
       const nextStudents = studentsFrom(studentPayload);
-      const nextProjects = projectsFrom(projectPayload);
       setStudents(nextStudents);
-      setProjects(nextProjects);
       selectStudent(nextStudents[0]?.id || '');
-      setSelectedProject((current) => current && nextProjects.some((item) => item.id === current)
-        ? current : project && nextProjects.some((item) => item.id === project) ? project : (nextProjects[0]?.id || ''));
     }).catch((cause: unknown) => { if (active) setError(requestError(locale, cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [locale, project, selectStudent]);
+
+  useEffect(() => {
+    if (!studentId) {
+      projectsLoadingRef.current = false;
+      return;
+    }
+    const reload = globalThis.setTimeout(() => { void loadProjects(); }, 0);
+    return () => globalThis.clearTimeout(reload);
+  }, [loadProjects, studentId]);
 
   useEffect(() => {
     if (!studentId) return;
@@ -970,7 +1040,9 @@ export function StudentApplicationHub({ locale, project }: Props) {
 
               <section className="student-hub-panel" aria-labelledby="student-hub-share-title">
                 <div className="student-hub-panel-heading"><div><p className="student-hub-section-kicker">{translate(locale, '可选步骤', 'Optional step')}</p><h2 id="student-hub-share-title">{translate(locale, '共享给已授权教育项目', 'Share with an authorized education project')}</h2></div><span className="student-hub-readonly">{translate(locale, '仅使用已授权项目', 'Authorized projects only')}</span></div>
-                {projects.length ? <><label className="student-hub-label" htmlFor="student-hub-project-selector">{translate(locale, '教育项目', 'Education project')}<select id="student-hub-project-selector" data-testid="project-selector" value={selectedProject} onChange={(event) => chooseProject(event.target.value)}>{projects.map((item) => <option key={item.id} value={item.id}>{[item.title, projectStatusLabel(locale, item.status), projectStageLabels.get(item.stage)?.[locale === 'en' ? 1 : 0]].filter(Boolean).join(' · ')}</option>)}</select></label>
+                {projectsLoading && <p className="student-hub-state" data-testid="project-loading">{translate(locale, '正在读取当前学生的授权项目……', 'Loading authorized projects for this student…')}</p>}
+                {projects.length ? <><label className="student-hub-label" htmlFor="student-hub-project-selector">{translate(locale, '教育项目', 'Education project')}<select id="student-hub-project-selector" data-testid="project-selector" value={selectedProject} onChange={(event) => chooseProject(event.target.value)}>{projects.map((item) => <option key={item.id} value={item.id}>{[item.title, projectStatusLabel(locale, item.status), item.stage ? projectStageLabels.get(item.stage)?.[locale === 'en' ? 1 : 0] : undefined].filter(Boolean).join(' · ')}</option>)}</select></label>
+                  {projectsNextBefore && <div className="student-hub-actions"><button type="button" className="student-hub-secondary" data-testid="load-more-projects" disabled={projectsLoading} onClick={() => void loadProjects(projectsNextBefore)}>{projectsLoading ? translate(locale, '读取中……', 'Loading…') : translate(locale, '加载更多项目', 'Load more projects')}</button></div>}
                   {materials.length > 0 && <fieldset className="student-hub-share-materials">
                     <legend>{translate(locale, '勾选要一同共享的材料', 'Select any materials to share with the profile')}</legend>
                     {materials.map((item) => {
@@ -1046,7 +1118,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
                       )}
                     </div>
                   )}
-                </> : <p className="student-hub-state">{translate(locale, '当前没有可选的已授权教育项目。', 'No authorized education project is available.')}</p>}
+                </> : !projectsLoading && <p className="student-hub-state">{translate(locale, '当前没有可选的已授权教育项目。', 'No authorized education project is available.')}</p>}
               </section>
             </>
           )}

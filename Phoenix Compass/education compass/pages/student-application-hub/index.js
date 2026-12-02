@@ -4,6 +4,7 @@ const STATUS_VALUES = ['ENROLLED', 'GRADUATED', 'UNDETERMINED']
 const STATUS_LABELS = { ENROLLED: '在读', GRADUATED: '已毕业', UNDETERMINED: '尚未确定' }
 const PROJECT_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const EXTRA_CATEGORY_KEYS = ['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO']
+const MAX_PROJECT_DISCOVERY_PAGES = 20
 const categories = [
   { key: 'RESUME', label: '简历', note: '经历、教育和成果概览' },
   { key: 'TRANSCRIPT', label: '成绩单', note: '学校成绩与课程记录' },
@@ -428,14 +429,30 @@ Page({
   async loadConfiguredExtraCategories(studentId, schoolStatus) {
     if (!this.routeProjectId || !PROJECT_ID.test(this.routeProjectId)) return []
     try {
-      const projects = await hub.listProjects()
-      const project = projects.find((item) => item && item.domain === 'EDUCATION' && item.id === this.routeProjectId)
-      if (!project) return []
-      const result = unwrap(await hub.getProjectChecklist(studentId, project.id, schoolStatus)) || {}
-      const items = Array.isArray(result.items) ? result.items : []
-      return [...new Set(items
-        .filter((item) => item && EXTRA_CATEGORY_KEYS.includes(item.category))
-        .map((item) => item.category))]
+      const cursors = new Set()
+      let before
+      for (let page = 0; page < MAX_PROJECT_DISCOVERY_PAGES; page += 1) {
+        const value = unwrap(await hub.listProjects(studentId, before))
+        const projectPage = value
+        if (!projectPage || !Array.isArray(projectPage.items) ||
+            (projectPage.nextBefore !== null && (typeof projectPage.nextBefore !== 'string' || !PROJECT_ID.test(projectPage.nextBefore)))) {
+          throw new Error('未能读取已授权项目。')
+        }
+        const project = projectPage.items.find((item) => item && item.domain === 'EDUCATION' &&
+          item.status === 'ACTIVE' && item.id === this.routeProjectId)
+        if (project) {
+          const result = unwrap(await hub.getProjectChecklist(studentId, project.id, schoolStatus)) || {}
+          const items = Array.isArray(result.items) ? result.items : []
+          return [...new Set(items
+            .filter((item) => item && EXTRA_CATEGORY_KEYS.includes(item.category))
+            .map((item) => item.category))]
+        }
+        const nextBefore = projectPage.nextBefore
+        if (!nextBefore || cursors.has(nextBefore)) return []
+        cursors.add(nextBefore)
+        before = nextBefore
+      }
+      return []
     } catch (error) {
       if (error && (error.statusCode === 403 || error.statusCode === 404)) return []
       throw error

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { createServer } from 'node:http'
 import { createServer as createHttpsServer, request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
 import { createPrivateStudentHubWeb, privateStudentHubSessionPath } from '../../../../website/phoenix-nova-website-v5/lib/private-student-hub-web.ts'
 
 /** Verified private HTTPS and synthetic Core sessions through the website adapter into real Canonical. */
-export async function exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate, ca, key, cert }) {
+export async function exerciseFamilyWeb({ version, uri, parent, external, studentId, projectEvidence, fflate, ca, key, cert }) {
   const sessions = new Map([['fixture-family', parent], ['fixture-other', external]].map(([id, bearer]) => {
     const hash = randomBytes(32).toString('hex')
     return [id, { bearer, hash, created: Date.now(), cookie: randomBytes(24).toString('hex') }]
@@ -32,20 +31,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       return { token: session.bearer, async assertCurrent() { assert.equal(sessions.get(customerId), session) } }
     }
   }
-  const project = { id: '01920000-0000-7000-8000-000000002001', title: 'Synthetic education service',
-    domain: 'EDUCATION', status: 'ACTIVE', stage: 'MATERIALS', opened: true, template: 'APPLICATION' }
-  const health = { ...project, id: '01920000-0000-7000-8000-000000002002', title: 'Different service', domain: 'HEALTH' }
-  let projectRequests = 0
-  const workbench = createServer((incoming, outgoing) => {
-    projectRequests++
-    const token = incoming.headers.authorization
-    if (incoming.url !== '/v1/service-workbench/projects' || incoming.method !== 'GET' ||
-        incoming.headers.cookie || incoming.headers['x-phoenix-customer-bridge'] !== 'p1' ||
-        (token !== 'Bearer ' + parent && token !== 'Bearer ' + external)) return outgoing.writeHead(403).end()
-    outgoing.writeHead(200, { 'Content-Type': 'application/json' })
-    outgoing.end(JSON.stringify({ schemaVersion: 'service-project-list.v1',
-      items: token === 'Bearer ' + parent ? [project, health] : [] }))
-  }).listen(0, '127.0.0.1')
+  assert(projectEvidence?.project && projectEvidence?.student, 'project discovery fixture must be returned by the real PG case')
   let gateway
   const server = createHttpsServer({ key, cert }, async (incoming, outgoing) => {
     try {
@@ -62,11 +48,10 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     } catch { outgoing.writeHead(500).end() }
   }).listen(0, '127.0.0.1')
   try {
-    await Promise.all([once(server, 'listening'), once(workbench, 'listening')])
+    await once(server, 'listening')
     config.origin = 'https://localhost:' + server.address().port
     gateway = createPrivateStudentHubWeb({
       auth: config, customer: provider, hubApiOrigin: new URL(uri()).origin,
-      serviceProjectApiOrigin: 'http://127.0.0.1:' + workbench.address().port,
     })
     const send = async (resource, init) => {
       const request = new Request(new URL(resource, config.origin), init)
@@ -104,13 +89,27 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     assert.equal((await send(privateStudentHubSessionPath, { headers: { Cookie: familyCookie } })).status, 204)
     await json(send(privateStudentHubSessionPath), 401)
     await json(send('/v1/service-workbench/projects', { headers: { Cookie: familyCookie } }), 404)
-    await json(family('projects', { method: 'POST' }), 405)
-    await json(family('projects', { headers: { Origin: 'https://foreign.example.test' } }), 403)
-    assert.equal(projectRequests, 0)
-    assert.deepEqual((await json(family('projects'), 200)).items, [project])
-    assert.deepEqual((await json(other('projects'), 200)).items, [])
-    assert.equal(projectRequests, 2)
-    assert.ok((await json(family('students'), 200)).some(row => row.studentId === studentId(3)))
+    const selectedStudent = projectEvidence.student
+    const projectsPath = 'students/' + selectedStudent + '/projects'
+    const projects = await json(family(projectsPath), 200)
+    assert.equal(projects.items.length, 20)
+    assert.ok(projects.nextBefore, 'private Family web must preserve the project cursor')
+    assert.ok(projects.items.every(item => item.domain === 'EDUCATION' && item.status === 'ACTIVE'))
+    assert.ok(projects.items.every(item => !Object.hasOwn(item, 'stage')), 'discovery must not expose Workbench-only fields')
+    const olderProjects = await json(family(projectsPath + '/before/' + projects.nextBefore), 200)
+    assert.equal(olderProjects.items.length, 1)
+    assert.equal(olderProjects.nextBefore, null)
+    const discoveredProjects = [...projects.items, ...olderProjects.items]
+    assert.equal(new Set(discoveredProjects.map(item => item.id)).size, 21)
+    assert.ok(discoveredProjects.some(item => item.id === projectEvidence.project))
+    assert.ok(!discoveredProjects.some(item => item.domain === 'HEALTH'))
+    assert.ok(!discoveredProjects.some(item => item.id === projectEvidence.mixedProject),
+      'private Family web must exclude an Education project with a HEALTH secondary domain')
+    await json(other(projectsPath), 403)
+    assert.deepEqual(await json(family('students/' + studentId(3) + '/projects'), 200), { items: [], nextBefore: null })
+    await json(family(projectsPath, { method: 'POST' }), 405)
+    await json(family(projectsPath, { headers: { Origin: 'https://foreign.example.test' } }), 403)
+    assert.ok((await json(family('students'), 200)).some(row => row.studentId === selectedStudent))
     const draft = await json(family(student + '/profile'), 200)
     const saved = await json(family(student + '/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ expectedRevision: draft.revision, entryMode: draft.entryMode, sections: draft.sections }) }), 200)
@@ -142,13 +141,11 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     await json(family(material + '/download'), 403)
     sessions.delete('fixture-family')
     await json(family(student + '/profile'), 401)
-    await json(family('projects'), 401)
-    assert.equal(projectRequests, 2)
+    await json(family(projectsPath), 401)
     assert.ok(published.has('CANONICAL_ACCESS_PREPARED') && published.has('CANONICAL_ACCESS_DENIED'))
-    console.log(`PASS PG${version} verified private Family HTTPS into Canonical, session-scoped profile/save, multipart originals, cross-Family scope and withdrawal; isolated Workbench list fixture`)
+    console.log(`PASS PG${version} verified private Family HTTPS into Canonical, student-bound Education project discovery, profile/save, multipart originals, cross-Family scope and withdrawal`)
   } finally {
     server.closeAllConnections()
-    workbench.closeAllConnections()
-    await Promise.all([server, workbench].map(listener => new Promise(resolve => listener.close(resolve))))
+    await new Promise(resolve => server.close(resolve))
   }
 }

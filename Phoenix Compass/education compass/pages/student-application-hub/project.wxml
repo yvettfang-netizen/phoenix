@@ -23,7 +23,7 @@
         <picker mode="selector" range="{{projectTitles}}" value="{{projectIndex}}" bindchange="chooseProject">
           <view class="hub-project-picker">{{projectTitle || '请选择项目'}}</view>
         </picker>
-        <text wx:if="{{projectStageLabel}}" class="hub-project-muted">项目进度 · {{projectStageLabel}}</text>
+        <button wx:if="{{projectsNextBefore}}" size="mini" class="hub-project-inline-button" loading="{{projectsLoadingMore}}" disabled="{{projectsLoadingMore}}" bindtap="loadMoreProjects">加载更多项目</button>
       </view>
       <view class="hub-project-field">
         <text class="hub-project-label">材料清单学籍状态</text>

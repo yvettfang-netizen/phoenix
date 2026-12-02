@@ -37,6 +37,7 @@ function matchResource(resource: string) {
   if (matches(resource, student + '/profile')) return { methods: ['GET','PUT'] };
   if (matches(resource, student + '/profile/revisions(?:/[1-9][0-9]{0,9})?')) return { methods: ['GET'] };
   if (matches(resource, student + '/applications(?:/' + uuid + ')?')) return { methods: ['GET'] };
+  if (matches(resource, student + '/projects(?:/before/' + uuid + ')?')) return { methods: ['GET'] };
   if (matches(resource, materials)) return { methods: ['GET','POST'], multipart: true };
   if (matches(resource, materials + '/' + uuid)) return { methods: ['PUT'], multipart: true };
   if (matches(resource, version)) return { methods: ['DELETE'] };

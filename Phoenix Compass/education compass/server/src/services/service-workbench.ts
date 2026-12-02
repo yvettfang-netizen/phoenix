@@ -96,6 +96,7 @@ const studentHubFunctions=[
  'education.student_hub_material(text,text,uuid,uuid,jsonb,bytea)',
  'education.student_hub_material_review(text,uuid,uuid,jsonb)',
  'education.student_hub_staff_project_shares(uuid,uuid)',
+ 'education.student_hub_family_projects(text,uuid)',
  'education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)',
  'education.student_hub_project_review(text,uuid,uuid,text,integer,uuid,jsonb,uuid)',
  'education.student_hub_project_material_review(text,uuid,uuid,uuid,text,text,text,uuid)',
