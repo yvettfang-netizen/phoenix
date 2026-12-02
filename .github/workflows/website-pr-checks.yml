@@ -1,26 +1,10 @@
 name: Website PR checks
 
 on:
+  # This unfiltered PR entry guarantees the Router and stable Website gate
+  # exist for docs-only and unrelated changes; the internal matrix selects
+  # zero or more sites and the aggregate Gate records legal N/A explicitly.
   pull_request:
-    paths:
-      - ".github/**"
-      - "package.json"
-      - "package-lock.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "yarn.lock"
-      - "tsconfig*.json"
-      - ".nvmrc"
-      - ".node-version"
-      - ".npmrc"
-      - ".gitleaks*"
-      - "Dockerfile"
-      - "Makefile"
-      - "website/**"
-      - ".github/workflows/website-pr-checks.yml"
-      - ".github/ci/modules.json"
-      - ".github/scripts/ci-v2-router.mjs"
-      - ".github/scripts/ci-v2-router.test.mjs"
   workflow_dispatch:
     inputs:
       experiment_site:

@@ -229,3 +229,31 @@ Source behavior references: [required checks and skipped jobs](https://docs.gith
 ### Website matrix candidate (PR #131)
 
 The Website workflow evaluates the exact PR base/head diff and executes only the routed site matrix. Independent Phoenix East or Digital World source changes select one site; shared V5 runtime, security/authentication, CI-policy, unknown or unreliable changes select all three. The V5 vulnerability audit remains mandatory whenever V5 is selected. The stable aggregate is an ordinary candidate check; it is not enrolled in branch protection. This matrix does not switch off other domain workflows or replace any existing required context. The three real site-only Hosted CI runs and their single-run net comparison are recorded above; matched-input and long-window savings remain unproven.
+
+## T1–T3 assurance remediation update (2026-12-02)
+
+### T1 evidence calibration
+
+- The owner permission snapshot and Pro live cross-check remain distinct observations at different times (`read` at 10:47:08Z; `write` at 11:53:52Z). The evidence does not establish why they differ, and does not support describing Jimson Admin access as an engineering blocker or inferring a permission change.
+- The 38 successful carried-forward Job records across 19 runs are retained in the API-record total but removed from actual execution accounting: 3,954 seconds / 65.90 minutes is a measurement correction, not CI savings. The calibrated cohort is 13,279 Job records, 12,380 executions and 23,689.52 execution minutes.
+- Website's 363-second single-site comparison is a counterfactual gross opportunity (three times one 203-second sample), not a matched-input net saving. The observed three-site run at the 6aa baseline took 217 seconds; router and aggregate overhead remain part of any net comparison.
+- Rollback covers the complete PR change range from the recorded base, not only a documentation commit. No history rewrite or formal gate change is authorized.
+
+### Exact-Head Hosted result and retry evidence
+
+On implementation Head `b1ff79aa1453efbff206d3bea8a3ee616cfe40b3` (Base `51eccfdf5d19c2d75204b97f280c3a50f921726e`), PR #131's 18 workflows completed. After targeted failed-job retries, the latest workflow attempts contained **49/49 successful Jobs**. Canonical run `46912075859`, attempt 3, Gate job `143584575241`, evaluated the actual merge checkout `099a03ea17825f2c653356d4914f16b897c2ea7a` and returned `CI_PASS`: **48 PASSED, 0 FAILED, 0 CANCELLED, 0 NOT_APPLICABLE, 0 MISSING_EVIDENCE, 0 collector problems**. The gate waited 32,420 ms on that final attempt. Product acceptance remains `NOT_EVALUATED`, the human gate remains pending, and no release is approved.
+
+The first Gate attempt correctly failed closed when Academy PG17 job `143569940052` failed during browser-dependency installation: npm received `ETIMEDOUT` reading `https://registry.npmjs.org/playwright`. This was an infrastructure/network failure before the Academy HTTP and authorization suites; PG16's corresponding business checks passed. Only the failed PG17 job was rerun in the same workflow run as job `143583219585` (attempt 2), and it completed the install and Academy regressions successfully. The later Gate attempt selected the same `run_id` with `expected_run_attempt: 2`; untouched successful evidence remained accepted. This is real Hosted evidence for fail-closed failure detection, exact same-run retry, success carry-forward and recovery to a passing Gate; it does not establish arbitrary wrong-SHA or fabricated-attempt rejection on Hosted runners.
+
+### G-01–G-06 closure ledger
+
+| Finding | State after the recorded Hosted result | Evidence / remaining condition |
+|---|---|---|
+| G-01 Aggregate Gate evidence mapping | **Closed for current PR event** | Exact-Head Gate returned 48/48 PASSED, including mapped Website route and wrapper records; structured failure receipt was preserved on the failed attempt. |
+| G-02 Website outer trigger | **Open in follow-up candidate** | The PR path filter is removed so Router and stable Website aggregate exist for docs-only/unrelated PRs. Local workflow contract passes; this change has not yet been exercised by Hosted CI. |
+| G-03 Outer trigger to actual scheduling | **Partially closed; release blocker** | Migration, `verification/migrate.sh` and `v0038/cluster.mjs` direct-consumer paths are covered and contract-tested. An unknown path still produces a `FULL_FALLBACK` route record without dispatching all business workflows. |
+| G-04 Run and evidence identity | **Closed for observed PR evidence; negative matrix local-only** | Collector checks workflow ID/path, PR event, repository/head repository, branch, immutable head SHA, run ID, attempt, check-run SHA/result and GitHub Actions App identity. It no longer uses `run.pull_requests` as sole identity. Wrong-run/SHA/old-attempt rejection is covered locally, not by mutating Hosted records. |
+| G-05 CODEOWNERS coverage | **Implemented; review effectiveness pending** | `/.github/` and CI governance policy paths are covered. The current PR has not established that the required owners have reviewed the final diff. |
+| G-06 Website source, legal N/A and retry semantics | **Partially closed** | Same-run Route annotation supplies the no-checkout summary source; legal N/A is constrained and applicable skip/failure/cancel/missing evidence fail closed in local contracts. Same-run failed-job retry plus carry-forward is Hosted-verified. A Hosted docs-only N/A scenario remains outstanding. |
+
+The local router/Gate/aggregate contract suite passes **61/61** after the trigger follow-up. The above Hosted counts apply only to `b1ff79a`; the unfiltered Website-entry follow-up is a separate candidate diff pending Hosted validation. T2/T3 therefore remain **VALIDATION HOLD**: do not label the work `READY_FOR_FOUNDER_REVIEW` until G-02 is Hosted-verified and G-03 unknown-path changes schedule the full required checks. The global Router remains SHADOW; all five existing Canonical Required Checks and business/security/database tests remain authoritative. No main merge, production deployment, Ruleset/Required Check edit, formal migration edit or historical Workflow retirement occurred.

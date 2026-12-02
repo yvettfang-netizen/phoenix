@@ -11,13 +11,16 @@ const route = file => routeChanges([{ status: 'M', paths: [file] }]);
 const v5 = 'website/phoenix-nova-website-v5/';
 const workflowDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../workflows');
 
-test('every path-filtered outer workflow wakes for router-wide shared repository configuration', () => {
+test('Website outer entry is unfiltered and every remaining filtered workflow wakes for router-wide shared configuration', () => {
   const required = [
     '.github/**', 'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'yarn.lock', 'tsconfig*.json', '.nvmrc', '.node-version', '.npmrc', '.gitleaks*', 'Dockerfile', 'Makefile'
   ];
   const workflows = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml'));
   let filtered = 0;
+  const website = readFileSync(path.join(workflowDirectory, 'website-pr-checks.yml'), 'utf8');
+  const websitePullRequest = website.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1] ?? '';
+  assert.doesNotMatch(websitePullRequest, /^    paths:/m, 'Website Router and stable aggregate must exist for every PR');
   for (const file of workflows) {
     const source = readFileSync(path.join(workflowDirectory, file), 'utf8');
     const pullRequest = source.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1];
@@ -30,7 +33,7 @@ test('every path-filtered outer workflow wakes for router-wide shared repository
       assert.ok(entries.includes(pattern), `${file} must trigger on ${pattern}`);
     }
   }
-  assert.equal(filtered, 17, 'all retained path-filtered workflows must be covered; the remaining workflow is intentionally unfiltered');
+  assert.equal(filtered, 16, 'all remaining path-filtered workflows must be covered');
 });
 
 test('Canonical migration and shared migration harness wake every direct database consumer', () => {
