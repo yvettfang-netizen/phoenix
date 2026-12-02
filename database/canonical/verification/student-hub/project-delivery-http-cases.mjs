@@ -37,10 +37,10 @@ export async function exerciseProjectDeliveries(deps) {
   assert.equal(typeof fflate?.unzipSync, 'function', 'fflate unzip is required')
 
   const publicStudent = typeof student === 'string' ? student : studentId(student)
-  const snapshotPath = uri() + '/' + publicStudent + '/projects/' + project + '/snapshots/' + snapshot
+  const snapshotPath = () => uri() + '/' + publicStudent + '/projects/' + project + '/snapshots/' + snapshot
   const reviewExportPath = (reviewId, extension) =>
-    snapshotPath + '/review/exports/' + reviewId + extension
-  const materialPath = versionId => snapshotPath + '/materials/' + versionId + '/download'
+    snapshotPath() + '/review/exports/' + reviewId + extension
+  const materialPath = versionId => snapshotPath() + '/materials/' + versionId + '/download'
 
   const binary = async (token, path, expected, contentType, fileExtension, item) => {
     const response = await fetch(path, { headers: { Authorization: 'Bearer ' + token } })
@@ -129,7 +129,7 @@ export async function exerciseProjectDeliveries(deps) {
   })
 
   // Explicit share revocation fences both export and source material access.
-  const revokeResponse = await fetch(snapshotPath, {
+  const revokeResponse = await fetch(snapshotPath(), {
     method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
   })
   assert.equal(revokeResponse.status, 200)

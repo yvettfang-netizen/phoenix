@@ -37,8 +37,7 @@ export async function exerciseProjectReviews(deps) {
   assert.equal(capability.rows[0].n, 1)
 
   const publicStudent = typeof student === 'string' ? student : studentId(student)
-  const snapshotPath = uri() + '/' + publicStudent + '/projects/' + project + '/snapshots/' + snapshot
-  const reviewPath = suffix => snapshotPath + '/review' + suffix
+  const reviewPath = suffix => uri() + '/' + publicStudent + '/projects/' + project + '/snapshots/' + snapshot + '/review' + suffix
   const call = async (token, method, suffix = '', body) => {
     const headers = { Authorization: 'Bearer ' + token }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -86,7 +85,7 @@ export async function exerciseProjectReviews(deps) {
   await get(parent, 404)
   const staffDraft = await get(staffToken)
   assert.deepEqual(staffDraft, first)
-  const unapprovedExport = await fetch(snapshotPath + '/review/exports/' + first.id + '.pdf', {
+  const unapprovedExport = await fetch(reviewPath('/exports/' + first.id + '.pdf'), {
     headers: { Authorization: 'Bearer ' + staffToken }
   })
   assert.equal(unapprovedExport.status, 404)
