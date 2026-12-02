@@ -62,7 +62,9 @@
   "overrides": {
     "satori": {
       "fflate": "0.7.5"
-    }
+    },
+    "cross-spawn": "7.1.0",
+    "ws": "8.23.0"
   },
   "packageManager": "npm@10.9.2"
 }
