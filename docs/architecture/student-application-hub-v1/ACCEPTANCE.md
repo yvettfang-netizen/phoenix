@@ -42,6 +42,10 @@ The Family API exposes GET and POST at the current material version's `/field-re
 
 A family confirmation is evidence of the family's decision. It does not establish official verification or consultant approval. Image-only materials with no text candidates create a manual review request and leave the draft intact. The review candidate depends on the profile and material candidates; migrations 0001–0037 and candidates 0038/0039 are unchanged.
 
+The Project candidate exposes POST `/v1/student-application-hub/students/{stu_id}/projects/{project_id}/snapshots` to explicitly share a selected current profile revision and material versions. It references the existing CRM-linked Canonical project and student profile, and pins the material digests and exact family consent IDs. Required idempotency keys prevent an ambiguous retry from creating another share. GET on the snapshot ID reads the original pinned profile revision. DELETE appends a revocation. Profile edits do not mutate the snapshot; they also do not automatically share new data. Replacement, expiry or withdrawal of a pinned material closes this snapshot's read gate. Ended project/subject/party, outdated family consent, or explicit revocation also closes it.
+
+Staff access requires a current Core staff session carrying the contracting organization, a matching Canonical project-assignment organization binding, a current case assignment for this student, and the Education and applicable document consents. The candidate fails closed for ambiguous contracting organizations, wrong organization, wrong student/family, and non-Education projects. The organization binding extends existing project assignments; it does not grant session or employee identity and has no customer-facing write route. Synthetic tests provision it directly in the isolated database. Production provisioning and real staff account mapping require the authorized Core deployment.
+
 | Area | State for this increment |
 | --- | --- |
 | Multipart, PDF/DOCX/JPG/PNG, field evidence, conflicting versions, configurable checklist | Covered by `server/tests/student-application-hub.test.ts`, including a real loopback multipart transfer above 512 KiB. PDF parsing uses an isolated child, no OCR or external AI. Image-only input needs human review. |
@@ -49,6 +53,7 @@ A family confirmation is evidence of the family's decision. It does not establis
 | Canonical material storage, current-version download, replacement, withdrawal and consent revocation | Isolated material HTTP harness. |
 | Field confirmation, conflicts and manual-review requests | Isolated HTTP harness covers source-bound revisions, stale decisions, identity isolation, manual handling of scans and append-only history. Staff review and project snapshots remain pending. |
 | Encrypted backup and clean restore | Scoped Hub profile, material, confirmation, original bytes and grant state in the same isolated test cluster. Full target-host recovery and project snapshots remain pending. |
-| Cross-org Advisor denial | Pending Hub-specific project tests. Existing Workbench and Family projection CI covers existing contracts. |
+| Explicit project share, immutable snapshot, organization-bound staff access and revocation | Isolated project HTTP harness, using verified synthetic Core mappings. |
+| Staff review, approved-version PDF/XLSX and retrieval of project-pinned original bytes | Pending implementation and acceptance. The current project snapshot exposes pinned profile data and material metadata. |
 | Family OS / native WeChat, staff workflow and version-bound PDF/XLSX export | Pending Hub integration and acceptance. |
 | Current business approval and retirement | Pending. `RELEASE_READY = NO`. |

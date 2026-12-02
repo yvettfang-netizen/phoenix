@@ -26,6 +26,7 @@ interface CanonicalRoutes {
   /** Explicit private composition with Core identity and Canonical profile SQL. */
   studentHubProfile?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
   studentHubMaterials?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
+  studentHubProjects?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
   logger?: { error(message: string, context?: Record<string, unknown>): void }
 }
 
@@ -233,7 +234,8 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
       }
       if (route.startsWith('/v1/student-application-hub/')) {
         const hub = /^\/v1\/student-application-hub\/students\/[^/]+\/materials(?:\/|$)/.test(route)
-          ? deps.studentHubMaterials : deps.studentHubProfile
+          ? deps.studentHubMaterials : /^\/v1\/student-application-hub\/students\/[^/]+\/projects(?:\/|$)/.test(route)
+            ? deps.studentHubProjects : deps.studentHubProfile
         invariant(hub, 404, 'ROUTE_NOT_FOUND', '接口不存在')
         invariant(await rateLimiter.consume('student-hub-profile', 120, 60_000), 429, 'RATE_LIMITED', '请求过于频繁')
         return hub.handle(request, response)

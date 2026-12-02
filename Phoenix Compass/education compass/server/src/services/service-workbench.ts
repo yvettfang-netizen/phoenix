@@ -92,7 +92,8 @@ const studentHubFunctions=[
  'auth.clear_context()','auth.redeem_context_ticket(uuid,uuid)','education.student_hub_list()',
  'education.student_hub_profile(text)','education.student_hub_save(text,integer,text,jsonb)',
  'education.student_hub_material(text,text,uuid,uuid,jsonb,bytea)',
- 'education.student_hub_material_review(text,uuid,uuid,jsonb)'
+ 'education.student_hub_material_review(text,uuid,uuid,jsonb)',
+ 'education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)'
 ]
 async function guard(client:PoolClient,role:keyof typeof roleFunctions,gateway:'workbench'|'studentHub'='workbench'):Promise<void>{
  const schemas=role==='workbench'?['auth',gateway==='workbench'?'service':'education']:['auth']

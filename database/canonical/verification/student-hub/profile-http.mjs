@@ -23,6 +23,7 @@ const { createStudentHubProfileExecutor } = require('./dist/student-application-
 const { createStudentHubContextExecutor } = require('./dist/student-application-hub/profile-store.js')
 const { createStudentHubMaterialHandler } = require('./dist/student-application-hub/material-http.js')
 const { createStudentHubMaterialServiceFromCore } = require('./dist/student-application-hub/material-store.js')
+const { createStudentHubProjectHandler } = require('./dist/student-application-hub/project-http.js')
 const postgres = name => path.join(bin, name + (process.platform === 'win32' ? '.exe' : ''))
 const openssl = process.env.STUDENT_HUB_TEST_OPENSSL || 'openssl'
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)))
@@ -104,7 +105,7 @@ try {
       try { await connection.query(sql) }
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
-    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql']) {
+    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -133,6 +134,7 @@ try {
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_profile_revisions'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM docs.student_hub_private_objects'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_material_reviews'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_snapshots'), { code: '42501' })
     await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
   } finally { await undo.query('RESET ROLE'); undo.release() }
   console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
@@ -163,6 +165,7 @@ try {
     await seed.query("INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$3,$4,'EDUCATION_CASE','EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day')", [id(1500 + n), id(family), id(grantor), id(n)])
   }
   const tokens = new Map(secrets.slice(3).map((token, i) => [token, [[1, 100], [4, 101], [6, 100]][i]]))
+  const staffTokens = new Map()
   const [parent, external, adult] = secrets.slice(3)
   const materialKey = randomBytes(32)
   async function startHttp(database = db, key = materialKey) {
@@ -171,9 +174,12 @@ try {
       binder: database === db ? binder : pool(config('hub_binder', binderPassword, database)), async resolve(header) {
       const token = header?.startsWith('Bearer ') && header.slice(7)
       const assertCurrent = async () => {
-        if (!tokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
+        if (!tokens.has(token) && !staffTokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
       }
       await assertCurrent()
+      const staff = staffTokens.get(token)
+      if (staff) return { principalId: id(200 + staff.n), actorPersonId: id(staff.n), familyId: id(staff.family),
+        channel: 'ADVISOR', profile: 'STAFF', organizationId: staff.organizationId, assertCurrent }
       const [n, family] = tokens.get(token)
       return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
     } }
@@ -183,7 +189,8 @@ try {
       studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor(canonical, execute)),
       studentHubMaterials: createStudentHubMaterialHandler(createStudentHubMaterialServiceFromCore({
         ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring: new Map([['acceptance-v1', key]])
-      }, execute))
+      }, execute)),
+      studentHubProjects: createStudentHubProjectHandler(canonical)
     }
     http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
     await once(http, 'listening')
@@ -249,6 +256,14 @@ try {
       return connection
     }, status,
     fflate: require('fflate'), PNG: require('pngjs').PNG, profile: call
+  })
+  // The previous recovery case has selected the restored database. Use a fresh
+  // HTTP composition over the isolated source for the extra project fixtures.
+  await startHttp()
+  const { exerciseProjects } = await import('./project-http-cases.mjs')
+  await exerciseProjects({
+    version, uri, seed, id, studentId, parent, external, adult, status, profile: call,
+    fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
   })
   tokens.delete(parent)
   await status(call(parent, 3), 401)

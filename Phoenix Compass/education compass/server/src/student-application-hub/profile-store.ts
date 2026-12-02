@@ -6,22 +6,28 @@ import type { StudentHubExecutor } from './profile-http'
 export interface StudentHubProfileDependencies {
   app: Pool
   binder: Pool
-  resolve(authorization: string | undefined): Promise<WorkbenchIdentity>
+  resolve(authorization: string | undefined): Promise<WorkbenchIdentity & { organizationId?: string }>
 }
+const monitoredPools = new WeakSet<Pool>()
 
 /** Uses the existing Core resolver and a separate execute-only Canonical role. */
-export function createStudentHubContextExecutor(deps: StudentHubProfileDependencies) {
+export function createStudentHubContextExecutor(deps: StudentHubProfileDependencies, scope: 'family' | 'project' = 'family') {
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
   const unavailable = () => new AppError(503, 'STUDENT_HUB_UNAVAILABLE', '学生资料暂不可用')
   for (const pool of [deps.app, deps.binder]) {
+    if (monitoredPools.has(pool)) continue
+    monitoredPools.add(pool)
     pool.on('error', () => undefined)
     pool.on('connect', client => client.on('error', () => undefined))
   }
   return async function execute<T>(
-    authorization: string | undefined, denied: T, run: (client: PoolClient) => Promise<T>
+    authorization: string | undefined, denied: T, run: (client: PoolClient, organizationId?: string) => Promise<T>
   ): Promise<T> {
     const identity = await deps.resolve(authorization)
-    if (identity.profile !== 'CUSTOMER' || identity.channel !== 'FAMILY' ||
+    const customer = identity.profile === 'CUSTOMER' && identity.channel === 'FAMILY'
+    const staff = scope === 'project' && identity.profile === 'STAFF' && identity.channel === 'ADVISOR' &&
+      typeof identity.organizationId === 'string' && uuid.test(identity.organizationId)
+    if ((!customer && !staff) ||
       ![identity.principalId, identity.actorPersonId, identity.familyId].every(id => uuid.test(id))) return denied
     await identity.assertCurrent()
     let app: PoolClient | undefined, binder: PoolClient | undefined
@@ -35,14 +41,14 @@ export function createStudentHubContextExecutor(deps: StudentHubProfileDependenc
       await verifyStudentHubDatabaseRole(app, 'workbench')
       await app.query('SELECT auth.clear_context()')
       const { rows: [{ ticket }] } = await binder.query(
-        "SELECT auth.issue_context_ticket($1,$2,$3,'FAMILY',clock_timestamp()+interval '30 seconds',$4,$1) AS ticket",
-        [identity.principalId, identity.actorPersonId, identity.familyId, workbenchUuid()]
+        "SELECT auth.issue_context_ticket($1,$2,$3,$4,clock_timestamp()+interval '30 seconds',$5,$1) AS ticket",
+        [identity.principalId, identity.actorPersonId, identity.familyId, customer ? 'FAMILY' : 'ADVISOR', workbenchUuid()]
       )
       await app.query('SELECT auth.redeem_context_ticket($1,$2)', [ticket, identity.principalId])
       await app.query('BEGIN')
       transaction = true
       await app.query("SET LOCAL statement_timeout='3000ms'")
-      const result = await run(app)
+      const result = await run(app, staff ? identity.organizationId : undefined)
       await identity.assertCurrent()
       await app.query('COMMIT')
       transaction = false

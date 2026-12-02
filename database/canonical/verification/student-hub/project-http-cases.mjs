@@ -1,0 +1,315 @@
+import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+// Project/share verification is deliberately kept separate from profile and
+// material cases.  The fixture creates one synthetic student/project family,
+// then exercises the HTTP boundary using the same source of truth as the
+// runtime.  It does not use the FileStore or insert snapshot rows directly.
+export async function exerciseProjectSnapshots(deps) {
+  const {
+    version, uri, seed, id, studentId, parent, status, profile, fflate,
+    addStaffToken
+  } = deps
+  assert.equal(typeof addStaffToken, 'function', 'staff resolver must be provided by the fixture')
+  assert.equal(typeof profile, 'function', 'profile HTTP helper must be provided by the fixture')
+
+  const family = id(100)
+  const parentPerson = id(1)
+  const parentPrincipal = id(201)
+  const student = 60
+  const studentPerson = id(student)
+  const staffA = 8
+  const staffB = 9
+  const staffAPerson = id(staffA)
+  const staffBPerson = id(staffB)
+  const staffAPrincipal = id(200 + staffA)
+  const staffBPrincipal = id(200 + staffB)
+
+  // IDs are in a range not used by profile/material fixtures.  They are
+  // deterministic so a failure can be investigated without exposing secrets.
+  const organization = id(6000)
+  const otherOrganization = id(6001)
+  const client = id(6010)
+  const project = id(6020)
+  const healthProject = id(6021)
+  const party = id(6030)
+  const healthParty = id(6031)
+  const subject = id(6040)
+  const healthSubject = id(6041)
+  const assignmentA = id(6050)
+  const assignmentB = id(6051)
+  const healthAssignment = id(6052)
+  const caseId = id(6060)
+  const caseAssignmentA = id(6070)
+  const caseAssignmentB = id(6071)
+  const educationGrant = id(6080)
+  const documentGrant = id(6081)
+  const staffAEducationGrant = id(6082)
+  const staffADocumentGrant = id(6083)
+  const staffBEducationGrant = id(6084)
+  const staffBDocumentGrant = id(6085)
+  const studentGrant = id(6086)
+  const guardian = id(6090)
+  const capacity = id(6091)
+  const principalStudent = id(260)
+
+  const now = "now() - interval '1 hour'"
+  const future = "now() + interval '1 day'"
+
+  // The Hub source fixture owns the test cluster and is the only code allowed
+  // to write its synthetic rows.  All inserts are scoped to this case and use
+  // the migrator connection; HTTP still has only execute-only privileges.
+  const fixture = await seed.connect()
+  try {
+    // Keep every fixture insert on one checked-out connection. Pool-level
+    // queries are allowed to hop connections and would not share BEGIN.
+    const seed = fixture
+    await seed.query('BEGIN')
+    await seed.query(
+      "INSERT INTO core.people(person_id,display_name) VALUES($1,'Synthetic Snapshot Student') ON CONFLICT DO NOTHING",
+      [studentPerson])
+    await seed.query(
+      "INSERT INTO auth.principals(principal_id,person_id,principal_kind,status) VALUES($1,$2,'FAMILY','ACTIVE') ON CONFLICT DO NOTHING",
+      [principalStudent, studentPerson])
+    await seed.query(
+      'INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from) VALUES($1,$2,$3,\'MEMBER\',now()-interval \'1 day\') ON CONFLICT DO NOTHING',
+      [id(6100), family, studentPerson])
+    await seed.query(
+      'INSERT INTO core.student_profiles(person_id) VALUES($1) ON CONFLICT DO NOTHING',
+      [studentPerson])
+    await seed.query(
+      "INSERT INTO integration.public_ids(entity_kind,public_id,canonical_id) VALUES('STUDENT_PROFILE',$1,$2) ON CONFLICT DO NOTHING",
+      [studentId(student), studentPerson])
+    await seed.query(
+      "INSERT INTO core.civil_capacity_history(capacity_record_id,person_id,capacity_status,evidence_ref,verified_by_principal_id) VALUES($1,$2,'MINOR_VERIFIED','synthetic://project-snapshot',$3) ON CONFLICT DO NOTHING",
+      [capacity, studentPerson, parentPrincipal])
+    await seed.query(
+      "INSERT INTO core.guardian_authorities(authority_id,family_id,guardian_person_id,subject_person_id,evidence_level,scope,valid_from,valid_until) VALUES($1,$2,$3,$4,'VERIFIED','EDUCATION',now()-interval '1 day',now()+interval '1 day') ON CONFLICT DO NOTHING",
+      [guardian, family, parentPerson, studentPerson])
+
+    for (const [person, principal, name] of [
+      [staffAPerson, staffAPrincipal, 'Synthetic Education Advisor A'],
+      [staffBPerson, staffBPrincipal, 'Synthetic Cross Organization Advisor']
+    ]) {
+      await seed.query(
+        'INSERT INTO core.people(person_id,display_name) VALUES($1,$2) ON CONFLICT DO NOTHING',
+        [person, name])
+      await seed.query(
+        "INSERT INTO auth.principals(principal_id,person_id,principal_kind,status) VALUES($1,$2,'ADVISOR','ACTIVE') ON CONFLICT (principal_id) DO UPDATE SET person_id=EXCLUDED.person_id,principal_kind='ADVISOR',status='ACTIVE'",
+        [principal, person])
+    }
+    // Family authorizer grant and per-advisor grants are deliberately distinct.
+    // Staff access must not inherit the family actor's Consent row.
+    for (const [consent, grantor, grantee, purpose] of [
+      [educationGrant, parentPerson, parentPerson, 'EDUCATION_CASE'],
+      [documentGrant, parentPerson, parentPerson, 'DOCUMENT_READ'],
+      [staffAEducationGrant, parentPerson, staffAPerson, 'EDUCATION_CASE'],
+      [staffADocumentGrant, parentPerson, staffAPerson, 'DOCUMENT_READ'],
+      [staffBEducationGrant, parentPerson, staffBPerson, 'EDUCATION_CASE'],
+      [staffBDocumentGrant, parentPerson, staffBPerson, 'DOCUMENT_READ'],
+      // Student consent is not used by this case, but keeps the synthetic
+      // subject's independent grant path explicit for later probes.
+      [studentGrant, studentPerson, studentPerson, 'EDUCATION_CASE']
+    ]) {
+      await seed.query(
+        "INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,'EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day') ON CONFLICT DO NOTHING",
+        [consent, family, grantor, grantee, studentPerson, purpose])
+    }
+
+    await seed.query(
+      "INSERT INTO core.organizations(organization_id,legal_name,display_name,organization_type,country_code,registration_reference_digest,created_by_principal_id,updated_by_principal_id) VALUES($1,'Synthetic Education Organization','Synthetic Education Organization','SERVICE_PROVIDER','HK',repeat('a',64),$2,$2) ON CONFLICT DO NOTHING",
+      [organization, parentPrincipal])
+    await seed.query(
+      "INSERT INTO core.organizations(organization_id,legal_name,display_name,organization_type,country_code,registration_reference_digest,created_by_principal_id,updated_by_principal_id) VALUES($1,'Synthetic Other Organization','Synthetic Other Organization','SERVICE_PROVIDER','HK',repeat('b',64),$2,$2) ON CONFLICT DO NOTHING",
+      [otherOrganization, parentPrincipal])
+    await seed.query(
+      "INSERT INTO crm.clients(client_id,family_id,client_code,lifecycle_status,relationship_started_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,'SYNTHETIC_HUB_60','ACTIVE',now()-interval '1 day',$3,$3) ON CONFLICT DO NOTHING",
+      [client, family, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.projects(service_project_id,client_id,family_id,project_code,project_name,project_status,primary_domain,start_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,'SYNTHETIC_HUB_EDU','Synthetic education project','ACTIVE','EDUCATION',now()-interval '1 day',$4,$4) ON CONFLICT DO NOTHING",
+      [project, client, family, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.projects(service_project_id,client_id,family_id,project_code,project_name,project_status,primary_domain,start_at,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,'SYNTHETIC_HUB_HEALTH','Synthetic health project','ACTIVE','HEALTH',now()-interval '1 day',$4,$4) ON CONFLICT DO NOTHING",
+      [healthProject, client, family, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
+      [party, project, organization, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_parties(project_party_id,service_project_id,party_role,organization_id,valid_from,status,created_by_principal_id) VALUES($1,$2,'CONTRACTING_PARTY',$3,now()-interval '1 hour','ACTIVE',$4) ON CONFLICT DO NOTHING",
+      [healthParty, healthProject, organization, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','EDUCATION','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
+      [subject, project, family, studentPerson, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','HEALTH','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
+      [healthSubject, healthProject, family, studentPerson, parentPrincipal])
+    for (const [assignment, principal, assignmentOrg] of [
+      [assignmentA, staffAPrincipal, organization],
+      [assignmentB, staffBPrincipal, otherOrganization]
+    ]) {
+      await seed.query(
+        "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,'SPECIALIST','ACTIVE',now()-interval '1 hour',$4) ON CONFLICT DO NOTHING",
+        [assignment, project, principal, parentPrincipal])
+      await seed.query(
+        "INSERT INTO service.student_hub_assignment_org(assignment_id,organization_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [assignment, assignmentOrg])
+    }
+    await seed.query(
+      "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,'SPECIALIST','ACTIVE',now()-interval '1 hour',$4) ON CONFLICT DO NOTHING",
+      [healthAssignment, healthProject, staffAPrincipal, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.student_hub_assignment_org(assignment_id,organization_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+      [healthAssignment, organization])
+    await seed.query(
+      "INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,created_by_principal_id) VALUES($1,$2,$3,'Synthetic Student Hub project case','OPEN',$4) ON CONFLICT DO NOTHING",
+      [caseId, family, studentPerson, parentPrincipal])
+    for (const [assignment, advisor] of [[caseAssignmentA, staffAPerson], [caseAssignmentB, staffBPerson]]) {
+      await seed.query(
+        "INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until,assigned_by_principal_id) VALUES($1,$2,$3,now()-interval '1 hour',now()+interval '1 day',$4) ON CONFLICT DO NOTHING",
+        [assignment, caseId, advisor, parentPrincipal])
+    }
+    await seed.query('COMMIT')
+  } catch (error) {
+    await fixture.query('ROLLBACK')
+    throw error
+  } finally {
+    fixture.release()
+  }
+
+  const save = async (expectedRevision, sections) => {
+    const response = await profile(parent, student, {
+      expectedRevision,
+      entryMode: expectedRevision === 0 ? 'GUIDED' : 'RESUME_FIRST',
+      sections
+    })
+    return status(response, 200)
+  }
+  const initialProfile = await save(0, { education: [{ school: 'Synthetic Snapshot School', level: 'SECONDARY' }] })
+  assert.equal(initialProfile.revision, 1)
+
+  const staffToken = randomBytes(24).toString('hex')
+  const otherStaffToken = randomBytes(24).toString('hex')
+  addStaffToken(staffToken, { n: staffA, family: 100, organizationId: organization })
+  addStaffToken(otherStaffToken, { n: staffB, family: 100, organizationId: otherOrganization })
+
+  const snapshotUrl = (studentPublicId, projectId, snapshotId = '') =>
+    uri() + '/' + studentPublicId + '/projects/' + projectId + '/snapshots' + (snapshotId ? '/' + snapshotId : '')
+  const request = async (token, studentPublicId, projectId, method, body, key) => {
+    const headers = { Authorization: 'Bearer ' + token }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (key) headers['Idempotency-Key'] = key
+    return fetch(snapshotUrl(studentPublicId, projectId), {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  }
+  const read = async (response, expected) => {
+    const result = await response
+    const body = await result.json()
+    assert.equal(result.status, expected, 'unexpected project HTTP status: ' + result.status + '/' + (body.error?.code ?? 'success'))
+    assert.equal(result.headers.get('cache-control'), 'private, no-store')
+    return body
+  }
+  const readSnapshot = async (token, projectId, snapshotId, expected = 200) => {
+    const response = await fetch(snapshotUrl(studentId(student), projectId, snapshotId), {
+      headers: { Authorization: 'Bearer ' + token }
+    })
+    return read(Promise.resolve(response), expected)
+  }
+
+  const makeDocx = label => Buffer.from(fflate.zipSync({
+    '[Content_Types].xml': fflate.strToU8('<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+    'word/document.xml': fflate.strToU8('<w:document><w:body><w:p><w:r><w:t>Project snapshot ' + label + '</w:t></w:r></w:p></w:body></w:document>'),
+    'word/media/synthetic.bin': new Uint8Array(600 * 1024)
+  }, { level: 0 }))
+  const upload = async (bytes, key, doc, revision) => {
+    const form = new FormData()
+    form.set('file', new Blob([new Uint8Array(bytes)], { type: docxType }), doc ? 'snapshot-replacement.docx' : 'snapshot.docx')
+    form.set('category', 'RESUME')
+    if (revision) form.set('revision', String(revision))
+    const path = uri() + '/' + studentId(student) + '/materials' + (doc ? '/' + doc : '')
+    const response = await fetch(path, {
+      method: doc ? 'PUT' : 'POST',
+      headers: { Authorization: 'Bearer ' + parent, 'Idempotency-Key': key },
+      body: form
+    })
+    return read(Promise.resolve(response), doc ? 200 : 201)
+  }
+
+  const firstBytes = makeDocx('v1')
+  const firstMaterial = await upload(firstBytes, 'snapshot-material-v1', null, null)
+  assert.equal(firstMaterial.revision, 1)
+  assert.equal(firstMaterial.sha256, digest(firstBytes))
+
+  const createBody = { profileRevision: 1, versionIds: [firstMaterial.versionId] }
+  const createKey = 'snapshot-create-v1-' + randomBytes(5).toString('hex')
+  const created = await read(request(parent, studentId(student), project, 'POST', createBody, createKey), 201)
+  assert.equal(created.profileRevision, 1)
+  assert.equal(created.materials.length, 1)
+  assert.deepEqual(created.materials[0], {
+    versionId: firstMaterial.versionId,
+    category: 'RESUME',
+    sha256: firstMaterial.sha256
+  })
+  const replay = await read(request(parent, studentId(student), project, 'POST', createBody, createKey), 201)
+  assert.deepEqual(replay, created)
+
+  // Same organization and live ADVISOR/project/case/grant scope can read.
+  assert.deepEqual(await readSnapshot(staffToken, project, created.id), created)
+  // A valid project assignment with the wrong organization must not read.
+  await readSnapshot(otherStaffToken, project, created.id, 403)
+
+  // A project of the wrong primary domain and a project/subject mismatch are
+  // denied before any snapshot row can be created.
+  await read(request(parent, studentId(student), healthProject, 'POST', { profileRevision: 1, versionIds: [] }, 'snapshot-health-deny-0001'), 403)
+  await read(request(parent, studentId(2), project, 'POST', { profileRevision: 1, versionIds: [] }, 'snapshot-subject-deny-0001'), 403)
+
+  // Replacing the document invalidates a pinned old version immediately.
+  const replacement = await upload(makeDocx('v2'), 'snapshot-material-v2', firstMaterial.documentId, 1)
+  assert.equal(replacement.documentId, firstMaterial.documentId)
+  assert.equal(replacement.revision, 2)
+  await readSnapshot(parent, project, created.id, 403)
+
+  // A material-free snapshot lets us prove profile revisions are pinned even
+  // as the current profile advances.
+  const profilePinned = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 1, versionIds: []
+  }, 'snapshot-profile-pin-0001'), 201)
+  assert.equal(profilePinned.profileRevision, 1)
+  const changedProfile = await save(1, { education: [{ school: 'Synthetic Snapshot School V2', level: 'UNDERGRADUATE' }] })
+  assert.equal(changedProfile.revision, 2)
+  const stillPinned = await readSnapshot(parent, project, profilePinned.id)
+  assert.deepEqual(stillPinned, profilePinned)
+  assert.equal(stillPinned.sections.education[0].school, 'Synthetic Snapshot School')
+
+  // A current material snapshot is used for an immediate family Consent
+  // revocation check.  The old snapshot remains revoked by replacement above.
+  const current = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 2, versionIds: [replacement.versionId]
+  }, 'snapshot-current-v2-0001'), 201)
+  assert.equal(current.materials[0].versionId, replacement.versionId)
+  await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [documentGrant])
+  await readSnapshot(parent, project, current.id, 403)
+  await readSnapshot(staffToken, project, current.id, 403)
+
+  // Revoke the first share through the HTTP endpoint only after the grant
+  // assertion; DELETE is a share revocation, not a direct database cleanup.
+  const deleteResponse = await fetch(snapshotUrl(studentId(student), project, profilePinned.id), {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
+  })
+  await read(Promise.resolve(deleteResponse), 200)
+  await readSnapshot(parent, project, profilePinned.id, 403)
+
+  // Leave no active source material for this synthetic student in the later
+  // material counts, while preserving immutable versions and snapshot audit.
+  await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5)",
+    [educationGrant, staffAEducationGrant, staffADocumentGrant, staffBEducationGrant, staffBDocumentGrant])
+  console.log(`PASS PG${version} project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation`)
+  return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
+}
+
+// Runner compatibility name retained while the project case moves from the
+// profile fixture into its own acceptance phase.
+export const exerciseProjects = exerciseProjectSnapshots
