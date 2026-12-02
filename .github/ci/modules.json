@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "mode": "shadow",
-  "activation": "BLOCKED_BRANCH_PROTECTION_UNAVAILABLE",
-  "description": "Candidate dependency policy only. Existing workflow triggers and required checks remain authoritative until independently approved activation.",
+  "activation": "BLOCKED_JIMSON_ADMIN_EVIDENCE_AND_FOUNDER_APPROVAL",
+  "description": "Candidate dependency policy only. Existing workflow triggers and required checks remain authoritative until Jimson's repository gate evidence is verified and the Founder approves cutover.",
   "modules": {
     "website_v5": [],
     "phoenix_east": [],
