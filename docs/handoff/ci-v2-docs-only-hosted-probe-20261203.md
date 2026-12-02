@@ -13,3 +13,5 @@ has been retargeted to the candidate comparison base.
 The follow-up acceptance pass compares against candidate `4ac7618`, which
 includes per-workflow fallback selection. This documentation update leaves
 that candidate implementation unchanged.
+
+The synchronized PR event on this comparison base is the acceptance probe.
