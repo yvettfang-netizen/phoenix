@@ -1,31 +1,31 @@
-# Phoenix Nova 官网咨询隐私说明｜website-consultation.v1
+# Website privacy single source and CRM publication gate
 
-Founder 已批准以下政策参数。正文仍需核实服务商及处理地点并完成独立法律审阅。发布时以实际公开上线日期生效，由运行配置添加日期，禁止回填早于实际公开上线的日期。
+Status: candidate only; not published or production approved. This record replaces the earlier duplicated publication paragraphs in this file. Historical text remains recoverable from PR #74 input SHA `db779da55fbd236c3c93eda6523427616b893c13`.
 
-## 中文正文
+## Source of the reviewed text
 
-本说明适用于 Phoenix Nova 官网咨询及员工跟进。个人信息处理者为凤启环球信息科技（深圳）有限公司。隐私联系邮箱为 nova@phoenixnova.com.cn。
+- One bilingual privacy body: `lib/website-privacy-content.mjs`.
+- Imported without legal rewording from PR #114, SHA `43ecf9d873727e8a6e2bc898647cc2c25621141b`, `components/public-privacy-page.tsx` (13 sections in each language).
+- `components/public-privacy-page.tsx` renders that same object for both draft and approved display. The intake gate hashes the same complete title, introduction, headings and paragraphs. There is no independent environment-provided publication body.
+- Website Terms retain the #114 source in `components/public-terms-page.tsx` and remain a review draft. They do not authorise paid services or establish service contracts.
+- The legal layout, bilingual terms routes and legal links are integrated; unrelated #114 About/Contact page changes are outside this absorption and #114 must not be automatically closed.
 
-提交咨询时，我们接收电子邮箱、所选服务方向和联系同意，并记录页面语言、请求编号、提交时间和同意版本。信息用于接收、分配、回复咨询及识别重复请求。请勿提交问卷答案、证件、病历、财务资料或他人的个人信息。
+## Default-off publication contract
 
-邮箱加密保存。获授权且负责该线索的顾问才可读取邮箱。读取审计记录包含操作人、线索引用和时间。系统使用带密钥的摘要处理请求核验、重复提示及短期限流。匹配提示进入人工审核流程。
+The following conditions must all hold before the existing consultation form and receiver gateway are usable:
 
-未转为正式客户的官网咨询联系方式自收到咨询起保留 180 天。到期后工作台拒绝读取，清理移除加密邮箱、请求核验摘要和重复匹配摘要。转为正式客户时，仅在有依据的正式客户记录中保留必要联系方式，并清理不再必要的官网副本。安全审计元数据保留 24 个月。滚动备份最长保留 30 天；恢复后，在开放访问前重新执行到期清理并核对已批准的删除状态。
+1. `WEBSITE_CONSULTATION_ENABLED=true`, existing separate receiver origin/token and source configuration are valid.
+2. Founder publication approval is explicitly recorded in `WEBSITE_PRIVACY_APPROVED=true`.
+3. `WEBSITE_PRIVACY_VERSION=website-consultation.v1` matches the existing consent schema.
+4. `WEBSITE_PRIVACY_CONTENT_SHA256` equals the SHA-256 of UTF-8 `JSON.stringify(websitePrivacyContent)`. The gate recomputes the digest at runtime and also checks the source manifest. Changing either language without renewed content approval fails closed.
+5. `WEBSITE_PRIVACY_LAUNCH_DATE` is a valid calendar date that is no later than the current Asia/Shanghai date. The date must be the actual approved publication date; the review date is not an effective date.
+6. Legacy `WEBSITE_PRIVACY_POLICY_ZH` and `WEBSITE_PRIVACY_POLICY_EN` bindings are removed. Their presence fails closed; they can no longer replace the source text.
+7. Privacy links are exactly the configured public origin plus `/zh/privacy` and `/en/privacy`, without query, fragment or alternate routes.
 
-如需访问、更正、删除或撤回本次咨询联系同意，请通过 nova@phoenixnova.com.cn 联系。我们会进行与请求相称的身份核验，已核验删除请求的内部处理目标为 15 个工作日。
+Without all approvals, `/zh/privacy` and `/en/privacy` remain readable, marked draft and noindex. The form stays in preparation mode and POST returns 503 without contacting the receiver. Default-off gating remains independent from legal page availability.
 
-## English publication text
+## Release evidence still required
 
-This notice covers Phoenix Nova website enquiries and staff follow-up. The data controller is 凤启环球信息科技（深圳）有限公司. Contact nova@phoenixnova.com.cn about privacy.
+Founder approval of the complete bilingual text, legal review, the actual launch date, confirmed processing locations and providers, real mailbox delivery, verified retention and backup expiry, deletion replay after recovery, real staff authentication and authorisation are separate gates. No flag is enabled by this code change. Synthetic fixtures use an explicit test approval only in isolated environments; they do not approve production. Existing Canonical migrations 0001–0037 and the intake payload/schema remain unchanged.
 
-When you send an enquiry, we receive your email address, selected service area and agreement to be contacted. We record the page language, request reference, submission time and consent version. We use these details to receive, allocate and respond to enquiries and identify repeats. Please do not submit assessment answers, identity documents, medical records, financial information or other people's personal information.
-
-We store email addresses in encrypted form. Only authorised advisers responsible for an enquiry can retrieve its email address. The access audit records the actor, lead reference and time. The system uses keyed digests for request verification, duplicate suggestions and short-term rate limiting. Staff review suggested matches.
-
-We retain contact details for unconverted website enquiries for 180 days from receipt. At expiry the workbench denies access, and cleanup removes the encrypted email and its request-verification and duplicate-matching digests. On conversion, we keep only necessary contact details in the formal client record where justified and erase the unnecessary website copy. Security audit metadata is retained for 24 months. Rolling backups are retained for a maximum of 30 days. Before reopening access after a restore, we reapply expiry cleanup and reconcile approved deletions.
-
-To request access, correction, deletion or withdrawal of agreement to be contacted about your enquiry, email nova@phoenixnova.com.cn. We verify identity in proportion to the request. Our internal target for processing a verified deletion request is 15 business days.
-
-## Publication checks
-
-Verify hosting, service providers and processing locations and add confirmed disclosures to both languages. Record the independent legal review and actual launch evidence before enabling either release flag.
+A release must record the candidate SHA, this content digest, approval record, effective date and deployment configuration together. The CRM record currently retains `consentVersion=website-consultation.v1`; the release evidence must retain the exact content digest corresponding to that version. Any later policy revision requires reviewing consent-version compatibility and renewed approval, not silently changing the meaning of existing receipts.

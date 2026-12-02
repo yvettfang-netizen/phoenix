@@ -1,5 +1,27 @@
 # Historical Evidence Index — Conditional PR Retirement
 
+<!-- CRM_SINGLE_AUTHORITY_V1_CURRENT_START -->
+## CRM Single Authority V1.0 — 当前专项记录
+
+更新：2026-12-02T12:50:50+08:00。本节只更新 CRM 专项的当前证据，以下此前执行记录保留为历史；不同日期、版本的关闭数及 CI 不混用。
+
+- 唯一 CRM 主候选为现有 **#74**，结果 SHA `e9bd41afc4e3720639a94245ea50c90abc8f5e3c`。Core 是唯一身份/权限权威，Canonical 是唯一正式数据权威；没有新增独立 CRM、客户库或员工登录体系。
+- 现有 **#122** 结果 SHA `6e0860e66a422eb831765bbe9ce28022c4749d9a` 已承接该 #74；Family/Service 仍是下游独立发布阶段，摘要 v2 与 #74 v1 不能混配。
+- 当前 main 保持 `6cc96bcbee365baa8ac1e1950349338003cb8b86`。main 的既有内容只被同步进候选以验证组合结果；本轮没有将 PR 合入 main、部署生产或修改正式 0001–0037。
+- 本轮自动化状态：`EXACT_HEAD_SYNTHETIC_CI_PASS`；准确工作流/PG16/PG17、实际检出版本、失败修复及本地未执行项见专项 JSON 与门禁。真实 STAFF 业务角色、当前部署制品绑定、私有最终恢复及 Founder 发布批准仍 **HOLD**。
+- 本 CRM 专项新建 PR **0**、关闭历史 PR **0**、数据库删除 **0**、运行服务停用 **0**、历史分支删除 **0**。此前历史关闭事实原样保留，不据此追加关闭。
+
+当前权威专项文件：
+
+1. [CRM_SINGLE_AUTHORITY.md](../crm-single-authority-v1/CRM_SINGLE_AUTHORITY.md)
+2. [CRM_ABSORPTION_MATRIX.csv](../crm-single-authority-v1/CRM_ABSORPTION_MATRIX.csv)
+3. [CRM_SOURCE_DIFF_EVIDENCE.json](../crm-single-authority-v1/CRM_SOURCE_DIFF_EVIDENCE.json)
+4. [CRM_RETIREMENT_REGISTER.csv](../crm-single-authority-v1/CRM_RETIREMENT_REGISTER.csv)
+5. [CRM_RELEASE_GATE.md](../crm-single-authority-v1/CRM_RELEASE_GATE.md)
+
+SOURCE_ABSORBED、FUNCTIONAL_VERIFIED、SAFE_TO_CLOSE、RELEASE_READY、PHYSICALLY_RETIRED 分列；本节和专项文件优先于旧记录中不一致的 CRM 当前状态，其他领域历史决定不变。
+<!-- CRM_SINGLE_AUTHORITY_V1_CURRENT_END -->
+
 **Snapshot:** 2026-12-01 Asia/Shanghai  
 **Target:** Phoenix `main` / merged #125, SHA `6cc96bcbee365baa8ac1e1950349338003cb8b86`  
 **Evidence owner:** Codex  

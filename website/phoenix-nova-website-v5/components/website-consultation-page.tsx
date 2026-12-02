@@ -4,9 +4,9 @@ import { WebsiteConsultationForm } from "@/components/website-consultation-form"
 import { ConsultationPreparation } from "@/components/consultation-preparation";
 import { type ConsultationEntry, websiteConsultationPrivacyUrl } from "@/lib/website-consultation-intake";
 
-export function WebsiteConsultationPage({ locale, entry }: { locale: "zh" | "en"; entry?: ConsultationEntry }) {
+export async function WebsiteConsultationPage({ locale, entry }: { locale: "zh" | "en"; entry?: ConsultationEntry }) {
   const zh = locale === "zh";
-  const privacyUrl = websiteConsultationPrivacyUrl(env as unknown as Record<string, unknown>, locale);
+  const privacyUrl = await websiteConsultationPrivacyUrl(env as unknown as Record<string, unknown>, locale);
   if (!privacyUrl) return <ConsultationPreparation locale={locale} />;
   return <>
     <SiteHeader locale={locale} page="home" localePath="/consultation" localized />

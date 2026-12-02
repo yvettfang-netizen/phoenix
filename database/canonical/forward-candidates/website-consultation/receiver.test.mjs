@@ -1,3 +1,4 @@
+import { websitePrivacyContentSha256 } from "../../../../website/phoenix-nova-website-v5/lib/website-privacy-content.mjs";
 import assert from "node:assert/strict";
 import { createDecipheriv } from "node:crypto";
 import { test } from "node:test";
@@ -18,8 +19,7 @@ const config = {
   WEBSITE_PRIVACY_APPROVED: "true",
   WEBSITE_PRIVACY_LAUNCH_DATE: "2025-01-01",
   WEBSITE_PRIVACY_VERSION: "website-consultation.v1",
-  WEBSITE_PRIVACY_POLICY_ZH: "合成验收政策，非正式文案。",
-  WEBSITE_PRIVACY_POLICY_EN: "Synthetic test policy, not approved publication copy.",
+  WEBSITE_PRIVACY_CONTENT_SHA256: websitePrivacyContentSha256,
   WEBSITE_CONSULTATION_RECEIVER_URL: endpoint,
   WEBSITE_CONSULTATION_RECEIVER_TOKEN: token,
 };

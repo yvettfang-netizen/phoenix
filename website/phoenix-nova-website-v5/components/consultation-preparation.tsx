@@ -59,6 +59,7 @@ export function ConsultationPreparation({ locale }: { locale: Locale }) {
           </div>
           <nav aria-label={locale === "zh" ? "咨询相关链接" : "Consultation links"} style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem", marginTop: "2rem" }}>
             <Link href={`/${locale}/privacy`}>{text.privacy}</Link>
+            <Link href={`/${locale}/terms`}>{locale === "zh" ? "查看服务条款" : "Read the terms of service"}</Link>
             <Link href={`/${locale}`}>{text.back}</Link>
           </nav>
         </div>
