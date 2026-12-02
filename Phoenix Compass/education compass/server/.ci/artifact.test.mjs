@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { BACKEND, buildInputHash, pack, restore, verify, hash } from './artifact.mjs';
+import { BACKEND, COMPATIBILITY_POLICY, buildInputHash, pack, parseOsRelease, restore, verify, hash } from './artifact.mjs';
 
 function run(cwd, command, args) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', shell: false });
@@ -113,7 +113,7 @@ test('archive byte tampering fails before writing output', t => {
 
 test('every supplied execution identity and build environment must match the producer', t => {
   const f = fixture(t);
-  for (const key of ['GITHUB_REPOSITORY', 'GITHUB_WORKFLOW', 'GITHUB_WORKFLOW_REF', 'GITHUB_REF', 'GITHUB_EVENT_NAME', 'ImageOS', 'ImageVersion']) {
+  for (const key of ['GITHUB_REPOSITORY', 'GITHUB_WORKFLOW', 'GITHUB_WORKFLOW_REF', 'GITHUB_REF', 'GITHUB_EVENT_NAME', 'ImageOS']) {
     assert.throws(() => verify(f.root, { ...f.expected, [key]: `different-${f.expected[key]}` }), /provenance mismatch/, key);
   }
   assert.throws(() => verify(f.root, { ...f.expected, CI_V2_SOURCE_SHA: 'a'.repeat(40) }), /Actual git HEAD differs/);
@@ -226,11 +226,95 @@ test('same build inputs keep an audit hash across runs and attempts without auth
   // Other event/ref provenance also does not change the construction fingerprint.
   const differentProvenance = { ...firstManifest.inputs, repository: 'another/repo', workflow: 'another', workflow_ref: 'another/ref', github_ref: 'refs/pull/2/merge', event: 'workflow_dispatch', source_sha: '1'.repeat(40), head_sha: '2'.repeat(40), base_sha: '3'.repeat(40), merge_sha: '4'.repeat(40) };
   assert.equal(buildInputHash(differentProvenance), firstManifest.build_input_hash);
-  for (const field of ['tested_sha', 'tested_tree_sha', 'backend_tree_sha', 'lockfile_sha256', 'package_sha256', 'node', 'npm', 'os', 'arch', 'runner_image_os', 'runner_image_version', 'build_environment', 'build_configuration']) {
+  for (const field of ['tested_sha', 'tested_tree_sha', 'backend_tree_sha', 'lockfile_sha256', 'package_sha256', 'node', 'npm', 'os', 'arch', 'runner_image_os', 'os_release', 'node_abi', 'compatibility_policy', 'build_environment', 'build_configuration']) {
     assert.notEqual(buildInputHash({ ...firstManifest.inputs, [field]: 'changed' }), firstManifest.build_input_hash, field);
   }
   emptyOutputs(f);
   assert.throws(() => restore(f.root, { ...f.expected, GITHUB_RUN_ID: '124', GITHUB_RUN_ATTEMPT: '2' }), /provenance mismatch/);
   assert.equal(fs.existsSync(path.join(f.backend, 'node_modules')), false);
   assert.equal(fs.existsSync(path.join(f.backend, 'dist')), false);
+});
+
+test('OS compatibility identity comes from machine-readable release fields without shell evaluation', t => {
+  assert.deepEqual(parseOsRelease('NAME="Ubuntu Linux"\nID=ubuntu\nVERSION_ID="26.04"\n'), { id: 'ubuntu', version_id: '26.04' });
+  assert.deepEqual(parseOsRelease("ID='debian'\nVERSION_ID=13\n"), { id: 'debian', version_id: '13' });
+  for (const source of ['ID=ubuntu\n', 'VERSION_ID=26.04\n', 'ID=ubuntu\nID=debian\nVERSION_ID=26.04\n', 'ID=$(uname)\nVERSION_ID=26.04\n']) assert.throws(() => parseOsRelease(source), /OS release/);
+  const f = fixture(t);
+  const manifest = JSON.parse(fs.readFileSync(path.join(f.artifact, 'manifest.json')));
+  assert.deepEqual(manifest.inputs.os_release, parseOsRelease(fs.readFileSync('/etc/os-release', 'utf8')));
+  assert.deepEqual(manifest.inputs.node_abi, Object.fromEntries(['modules', 'v8', 'openssl', 'uv'].map(key => [key, process.versions[key]])));
+  assert.deepEqual(manifest.inputs.compatibility_policy, COMPATIBILITY_POLICY);
+});
+
+test('Linux text-only payload crosses image patches while retaining both image versions and strict run identity', t => {
+  const f = fixture(t);
+  const nextEnv = { ...f.env, ImageVersion: 'different-image-patch', CI_V2_ARTIFACT_DIR: `${f.artifact}-image-patch` };
+  const next = pack(f.root, nextEnv);
+  assert.equal(next.build_input_hash, f.result.build_input_hash);
+  assert.notEqual(next.manifest_sha256, f.result.manifest_sha256);
+  const consumer = { ...f.expected, ImageVersion: nextEnv.ImageVersion };
+  const result = verify(f.root, consumer);
+  assert.equal(result.compatibility.policy, COMPATIBILITY_POLICY.version);
+  assert.equal(result.compatibility.producer_image_version, f.env.ImageVersion);
+  assert.equal(result.compatibility.consumer_image_version, nextEnv.ImageVersion);
+  assert.equal(result.compatibility.image_version_difference_accepted, true);
+  assert.throws(() => verify(f.root, { ...consumer, GITHUB_RUN_ID: '999' }), /provenance mismatch/);
+  assert.throws(() => verify(f.root, { ...consumer, ImageOS: 'different-distribution-image' }), /provenance mismatch/);
+  emptyOutputs(f);
+  assert.deepEqual(restore(f.root, consumer).compatibility, result.compatibility);
+  assert.equal(run(f.backend, path.join(f.backend, 'node_modules/.bin/tool'), []), '42');
+});
+
+test('image patch policy cannot mask actual OS release, Node ABI or compatibility-policy mismatch', t => {
+  const f = fixture(t);
+  const original = fs.readFileSync(path.join(f.artifact, 'manifest.json'));
+  const changes = [
+    m => { m.inputs.os_release.id = 'different-linux'; },
+    m => { m.inputs.os_release.version_id = '999.0'; },
+    ...['modules', 'v8', 'openssl', 'uv'].map(key => m => { m.inputs.node_abi[key] = 'different-abi'; }),
+    m => { m.inputs.compatibility_policy.version = 'unreviewed-policy-v2'; },
+    m => { m.inputs.compatibility_policy.payload = 'native-allowed'; },
+    m => { delete m.inputs.os_release; },
+    m => { delete m.inputs.node_abi; },
+    m => { delete m.inputs.compatibility_policy; },
+  ];
+  for (const change of changes) {
+    fs.writeFileSync(path.join(f.artifact, 'manifest.json'), original);
+    signManifest(f, change);
+    assert.throws(() => verify(f.root, { ...f.expected, ImageVersion: 'different-image-patch' }), /provenance mismatch/);
+  }
+});
+
+const nativePayloads = [
+  ...['addon.node', 'library.so', 'library.so.1.2', 'library.DLL', 'library.dylib', 'library.a', 'library.o', 'library.obj', 'library.lib', 'native.exe', 'compiled.wasm'].map(name => ({ name, bytes: Buffer.from('text does not excuse a native extension\n') })),
+  ...['7f454c46', 'feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', 'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca', '0061736d', '4d5a', '50450000'].map(magic => ({ name: 'renamed-payload.js', bytes: Buffer.from(magic, 'hex') })),
+  { name: 'renamed-archive.json', bytes: Buffer.from('!<arch>\n') },
+  { name: 'renamed-thin-archive.json', bytes: Buffer.from('!<thin>\n') },
+  { name: 'unknown-binary.txt', bytes: Buffer.from([0xff, 0x80]) },
+  { name: 'nul-payload.txt', bytes: Buffer.from([0x61, 0, 0x62]) },
+];
+
+test('producer rejects native extensions, ELF/PE/Mach-O/ar/wasm signatures and non-text payloads before attesting', t => {
+  const f = fixture(t);
+  for (const [index, payload] of nativePayloads.entries()) {
+    const file = path.join(f.backend, 'node_modules/tool', payload.name);
+    fs.writeFileSync(file, payload.bytes);
+    const artifactDir = `${f.artifact}-forbidden-${index}`;
+    assert.throws(() => pack(f.root, { ...f.env, CI_V2_ARTIFACT_DIR: artifactDir }), /artifact .*forbidden/, payload.name);
+    assert.equal(fs.existsSync(path.join(artifactDir, 'manifest.json')), false);
+    fs.unlinkSync(file);
+  }
+});
+
+test('consumer refuses native or binary payloads even with matching trusted hashes and compatible image patches', t => {
+  const f = fixture(t);
+  emptyOutputs(f);
+  for (const payload of nativePayloads) {
+    maliciousArtifact(f, [tarHeader(`node_modules/${payload.name}`, '0', payload.bytes)]);
+    const consumer = { ...f.expected, ImageVersion: 'different-image-patch' };
+    assert.throws(() => verify(f.root, consumer), /artifact .*forbidden/, payload.name);
+    assert.throws(() => restore(f.root, consumer), /artifact .*forbidden/, payload.name);
+    assert.equal(fs.existsSync(path.join(f.backend, 'node_modules')), false);
+    assert.equal(fs.existsSync(path.join(f.backend, 'dist')), false);
+  }
 });

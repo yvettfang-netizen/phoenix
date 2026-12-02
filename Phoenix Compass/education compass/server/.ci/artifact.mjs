@@ -17,6 +17,12 @@ export const BUILD_CONFIGURATION = Object.freeze({
   use: 'same-workflow-test-only',
   production_eligible: false,
 });
+export const COMPATIBILITY_POLICY = Object.freeze({
+  version: 'linux-js-ts-text-v1',
+  platform: 'linux',
+  payload: 'utf8-text-only-without-native-extensions-or-signatures',
+  image_version: 'may-differ-only-with-identical-os-release-runtime-abi-and-other-inputs',
+});
 const ARCHIVE = 'backend.tar';
 const MANIFEST = 'manifest.json';
 const SHA = /^[0-9a-f]{40}$/;
@@ -33,7 +39,8 @@ export const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest(
 export function buildInputHash(value) {
   const fields = ['tested_sha', 'tested_tree_sha', 'backend_tree_sha',
     'lockfile_sha256', 'package_sha256', 'node', 'npm', 'os', 'arch',
-    'runner_image_os', 'runner_image_version', 'build_environment', 'build_configuration'];
+    'runner_image_os', 'os_release', 'node_abi', 'compatibility_policy',
+    'build_environment', 'build_configuration'];
   return hash(stable(Object.fromEntries(fields.map(key => {
     if (!Object.hasOwn(value, key) || value[key] === undefined) fail(`Missing build input: ${key}`);
     return [key, value[key]];
@@ -81,7 +88,26 @@ function fdHash(fd) {
   return h.digest('hex');
 }
 
+// Only these machine-readable fields are relevant. Never source/eval this file
+// as shell code, infer a distribution from ImageOS, or accept an environment override.
+export function parseOsRelease(text) {
+  const values = {};
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^(ID|VERSION_ID)=(.*)$/.exec(line);
+    if (!match) continue;
+    if (Object.hasOwn(values, match[1])) fail('Duplicate OS release identity');
+    let value = match[2];
+    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+    else if (value.startsWith("'") && value.endsWith("'")) value = value.slice(1, -1);
+    if (!/^[a-z0-9._-]+$/.test(value)) fail('Invalid OS release identity');
+    values[match[1]] = value;
+  }
+  if (!values.ID || !values.VERSION_ID) fail('Missing OS release ID or VERSION_ID');
+  return { id: values.ID, version_id: values.VERSION_ID };
+}
+
 export function inputs(repoRoot, env = process.env) {
+  if (process.platform !== COMPATIBILITY_POLICY.platform) fail('Artifact compatibility policy requires Linux');
   const root = fs.realpathSync(repoRoot);
   const backend = path.join(root, BACKEND);
   const testedSha = command('git', ['rev-parse', 'HEAD'], root);
@@ -116,6 +142,13 @@ export function inputs(repoRoot, env = process.env) {
     npm: command('npm', ['--version'], root),
     os: process.platform,
     arch: process.arch,
+    os_release: parseOsRelease(fs.readFileSync('/etc/os-release', 'utf8')),
+    node_abi: Object.fromEntries(['modules', 'v8', 'openssl', 'uv'].map(key => {
+      const value = process.versions[key];
+      if (!value) fail(`Missing Node ABI component: ${key}`);
+      return [key, value];
+    })),
+    compatibility_policy: COMPATIBILITY_POLICY,
     runner_image_os: requireEnv(env, 'ImageOS'),
     runner_image_version: requireEnv(env, 'ImageVersion'),
     build_environment: Object.fromEntries(['NODE_ENV', 'NODE_OPTIONS', 'NPM_CONFIG_OMIT', 'NPM_CONFIG_PRODUCTION', 'NPM_CONFIG_ARCH', 'NPM_CONFIG_PLATFORM'].map(k => [k, env[k] || ''])),
@@ -200,6 +233,44 @@ function paxFields(buffer) {
   return result;
 }
 
+function checkTextPayload(fd, entry) {
+  // The image-patch exception applies to text payloads only. Check every file,
+  // including non-executable and extensionless files, on both pack and restore.
+  // Native additions fail closed even when the two ImageVersion values match.
+  if (/\.(?:node|so(?:\.[0-9]+)*|dll|dylib|a|o|obj|lib|exe|wasm)$/i.test(entry.name)) fail(`Native artifact extension forbidden: ${entry.name}`);
+  if (entry.type !== '0') return;
+  const prefix = Buffer.alloc(Math.min(entry.size, 64));
+  if (fs.readSync(fd, prefix, 0, prefix.length, entry.offset) !== prefix.length) fail('Truncated artifact payload');
+  const magic = prefix.subarray(0, 4).toString('hex');
+  const nativeMagic = new Set([
+    '7f454c46', // ELF: executable, shared library or relocatable object.
+    'feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', // Mach-O, both byte orders.
+    'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca', // Universal/fat Mach-O.
+    '0061736d', // Compiled WebAssembly is outside this text-only policy.
+  ]);
+  if (nativeMagic.has(magic) || prefix.subarray(0, 2).toString('ascii') === 'MZ' ||
+      prefix.subarray(0, 4).equals(Buffer.from('PE\0\0', 'binary')) ||
+      ['!<arch>\n', '!<thin>\n'].includes(prefix.subarray(0, 8).toString('ascii'))) {
+    fail(`Native artifact signature forbidden: ${entry.name}`);
+  }
+  // A text-only bound also refuses renamed/compressed native assets or other
+  // binary formats rather than relying solely on a filename/magic allowlist.
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const buffer = Buffer.alloc(Math.min(entry.size, 1024 * 1024));
+  let position = 0;
+  while (position < entry.size) {
+    const length = Math.min(buffer.length, entry.size - position);
+    if (fs.readSync(fd, buffer, 0, length, entry.offset + position) !== length) fail('Truncated artifact payload');
+    const bytes = buffer.subarray(0, length);
+    if (bytes.includes(0)) fail(`Non-text artifact payload forbidden: ${entry.name}`);
+    try { decoder.decode(bytes, { stream: true }); }
+    catch { fail(`Non-UTF8 artifact payload forbidden: ${entry.name}`); }
+    position += length;
+  }
+  try { decoder.decode(); }
+  catch { fail(`Non-UTF8 artifact payload forbidden: ${entry.name}`); }
+}
+
 // Parse the complete tar before writing anything. Only files, directories and bounded
 // relative symlinks are allowed. Devices, hardlinks, sparse files and global PAX fail.
 export function inspectTar(fd) {
@@ -256,6 +327,7 @@ export function inspectTar(fd) {
   if (!terminated) fail('Tar end marker missing');
   for (const root of BUILD_CONFIGURATION.outputs) if (names.get(root)?.type !== '5') fail('Artifact root directory missing');
   for (const entry of records) {
+    if (entry.type !== '5') checkTextPayload(fd, entry);
     const ancestors = entry.name.split('/');
     ancestors.pop();
     while (ancestors.length) {
@@ -328,21 +400,29 @@ function verified(repoRoot, env) {
   if (!/^[1-9]\d*$/.test(producerAttempt) || !Number.isSafeInteger(Number(producerAttempt)) || Number(producerAttempt) > Number(current.run_attempt)) fail('Invalid or future producer attempt');
   // Successful producer jobs are not rerun by "rerun failed jobs". The original
   // needs outputs identify their exact attempt and digests; only that explicit
-  // earlier producer is accepted, with all other inputs unchanged.
-  const expectedInputs = { ...current, run_attempt: producerAttempt };
+  // earlier producer is accepted. ImageVersion is retained as provenance but its
+  // patch may vary under the fixed Linux text-only compatibility policy. Actual
+  // OS distribution/release, ImageOS, Node/npm/ABI and all remaining fields must
+  // still match. Full archive text/native checks below are mandatory even when
+  // both image versions happen to be identical.
+  const producerImageVersion = manifest.inputs?.runner_image_version;
+  if (typeof producerImageVersion !== 'string' || !producerImageVersion || /[\r\n\0]/.test(producerImageVersion)) fail('Missing or invalid producer ImageVersion');
+  const expectedInputs = { ...current, run_attempt: producerAttempt, runner_image_version: producerImageVersion };
   assert.deepEqual(manifest.inputs, expectedInputs, 'Artifact input provenance mismatch');
   if (manifest.build_input_hash !== buildInputHash(expectedInputs)) fail('Build input hash mismatch');
   if (manifest.archive.sha256 !== expectedArchive) fail('Expected archive digest differs from manifest');
   const fd = fs.openSync(archivePath, 'r');
   try {
     if (fs.fstatSync(fd).size !== manifest.archive.bytes || fdHash(fd) !== expectedArchive) fail('Archive digest or size mismatch');
-    return { fd, manifest, entries: inspectTar(fd), expectedArchive, consumerAttempt: current.run_attempt, producerAttempt };
+    return { fd, manifest, entries: inspectTar(fd), expectedArchive, consumerAttempt: current.run_attempt, producerAttempt,
+      compatibility: { policy: COMPATIBILITY_POLICY.version, producer_image_version: producerImageVersion, consumer_image_version: current.runner_image_version,
+        image_version_difference_accepted: producerImageVersion !== current.runner_image_version, os_release: current.os_release, node_abi: current.node_abi, payload: COMPATIBILITY_POLICY.payload } };
   } catch (error) { fs.closeSync(fd); throw error; }
 }
 export function verify(repoRoot, env = process.env) {
   const value = verified(repoRoot, env);
   fs.closeSync(value.fd);
-  return { verified: true, build_input_hash: value.manifest.build_input_hash, entries: value.entries.length, producer_attempt: value.producerAttempt, consumer_attempt: value.consumerAttempt, production_eligible: false };
+  return { verified: true, build_input_hash: value.manifest.build_input_hash, entries: value.entries.length, producer_attempt: value.producerAttempt, consumer_attempt: value.consumerAttempt, compatibility: value.compatibility, production_eligible: false };
 }
 export function restore(repoRoot, env = process.env) {
   const backend = path.join(repoRoot, BACKEND);
@@ -374,7 +454,7 @@ export function restore(repoRoot, env = process.env) {
       fs.renameSync(path.join(stage, name), path.join(backend, name));
       installed.push(name);
     }
-    return { restored: true, build_input_hash: value.manifest.build_input_hash, entries: value.entries.length, producer_attempt: value.producerAttempt, consumer_attempt: value.consumerAttempt, production_eligible: false };
+    return { restored: true, build_input_hash: value.manifest.build_input_hash, entries: value.entries.length, producer_attempt: value.producerAttempt, consumer_attempt: value.consumerAttempt, compatibility: value.compatibility, production_eligible: false };
   } catch (error) {
     for (const name of installed) fs.rmSync(path.join(backend, name), { recursive: true, force: true });
     throw error;

@@ -35,7 +35,7 @@ The run outcomes are 3,856 success (72.70%), 306 failure (5.77%) and 1,142 cance
 
 Historical PR attribution is explicit: 1,809 runs reference their PR directly; 3,495 require a unique head-repository/branch and PR-lifetime inference. PR commit counts in these tables are CI-observed unique head SHAs, not a complete Git history or push-event ledger.
 
-The main snapshot contains 18 workflow files, while the window includes 29 historical/candidate paths. Those additional paths remain audit evidence and are not deleted by this PR. Existing `service-project-build-package.yml` uses source hashes and a staging Worker/API package; it does not share an installed Backend between these PG jobs. That separate staging/release entry remains distinct from this test-only artifact.
+The main snapshot contains 18 workflow files, while the window includes 29 historical/candidate paths. Those additional paths remain audit evidence and are not deleted by this PR. Existing `service-project-build-package.yml` uses source hashes and a staging Worker/API package; it does not share an installed Backend between these PG jobs. Its workflow and staging script are still present unchanged in open PR #63 at `8a75ead8`; this candidate does not replace or retire that release capability. That separate staging/release entry remains distinct from this test-only artifact.
 
 ## B. Implemented changes
 
@@ -64,7 +64,9 @@ The producer packages only `node_modules` and `dist`. A manifest records reposit
 
 The consumer downloads the immutable artifact ID from the prerequisite job. Payload and manifest SHA-256 must match independent job outputs; missing evidence, wrong source/environment, malformed archives and traversal attempts fail before extraction. Internal npm executable links are preserved. The artifact is explicitly ineligible for production.
 
-Rerunning a failed PG job can reuse an explicitly identified successful producer from an earlier attempt **of the same run**, with unchanged source, environment and digests. An omitted producer attempt, a future attempt, a different run or stale SHA is rejected. Expired artifacts require a deliberate rerun of the producer; there is no unbounded retry loop.
+The fixed `linux-js-ts-text-v1` compatibility policy permits differing runner image revision strings only for Linux text-only payloads. It compares actual `/etc/os-release` distribution/release, ImageOS, architecture, exact Node/npm and Node ABI components, source, lockfile and configuration. Every regular archive file must be valid UTF-8 without NUL; native extensions, ELF/PE/Mach-O/ar/WASM signatures and binary payloads are refused on both pack and restore. ImageVersion remains in provenance and both producer/consumer versions appear in the restore receipt; only that image revision is excluded from the compatibility fingerprint. This is not a policy for native dependencies or arbitrary cross-platform reuse.
+
+Rerunning a failed PG job can reuse an explicitly identified successful producer from an earlier attempt **of the same run**, with unchanged source, compatible environment under the fixed policy above and exact digests. An omitted producer attempt, a future attempt, a different run or stale SHA is rejected. Expired artifacts require a deliberate rerun of the producer; there is no unbounded retry loop.
 
 ### Cancellation and download caches
 
@@ -111,14 +113,21 @@ Activation must also close existing dependency holes, including academic Package
 
 `equivalence.json` records the static workflow comparison and test receipts. Validation performed on Node **22.13.0** / npm **10.9.2**:
 
-- Router 20, evidence gate 26 and artifact 12 tests: **58/58 pass**, zero skipped/cancelled.
+- Router 20, evidence gate 26 and artifact 17 tests: **63/63 pass**, zero skipped/cancelled.
 - Existing Backend typecheck and build pass; existing unit suite **150/150 pass**.
 - Real Backend payload round-trip into two independent clean worktrees: both restored consumers pass the same **150/150** suite. The second uses consumer attempt 2 with explicitly authorized producer attempt 1.
 - Both restored `dist/index.js` hashes equal the original. Executable npm links remain functional.
+- The corrected compatibility policy was also exercised against a freshly installed/built real payload at local checkpoint `f13793694da99306948023028bdfaafd7435c5da`: 3,358 entries restored into a separate clean worktree, consumer attempt 2 reused producer attempt 1 with deliberately different local ImageVersion fixtures, and the existing **150/150** tests passed. Actual OS/runtime and all source/digest constraints remained unchanged. This is local portability evidence, not a hosted runner benchmark.
 - Actionlint **1.7.12** passes all 18 workflows (`shellcheck`/`pyflakes` integrations not run).
 - All existing event triggers, permissions, job identities, PG matrices, runners, services and checkout source modes compare equal to the fixed main baseline. Formal migrations 0001–0037 have no changes.
 
 The routing/gate fixtures cover documentation, independent sites, domain edits, CRM, Family OS, Service Project, Canonical, shared dependencies, CI changes, rename/delete, unknown paths, cross-system contracts, cancellation and failures. These are code/fixture validations. They do not claim that 17 different hosted PR scenarios or real PostgreSQL/browser acceptance runs have already passed.
+
+### First hosted candidate and corrective validation
+
+[PR #131](https://github.com/yvettfang-netizen/phoenix/pull/131), initial head `23d3bfea33e1026766433cd3f6b21a0e9b538f9e`, completed 14 workflows: 11 succeeded and 3 failed. All six producer jobs succeeded with 150 Backend tests each; the initial control suite passed 58 tests. Four of twelve PG consumers stopped at restore because their GitHub runner image revisions differed from the producer despite matching ImageOS. These jobs did not execute their later business acceptance commands. The other eight consumers passed. The strict refusal was preserved as a real failure and led to the explicit text-only compatibility policy and five added contract tests above. The corrected head requires its own hosted validation; live final evidence belongs to the PR, without creating a fresh CI run solely to commit a result summary.
+
+Initial hosted producer jobs took 30–54 seconds in total, with Backend preparation itself taking 11.52–15.44 seconds. Successful artifact download/verification/restore took 1.57–3.02 seconds per consumer. These observations are not a matched-SHA old/new experiment and do not establish a net saving.
 
 ## E. Efficiency acceptance
 

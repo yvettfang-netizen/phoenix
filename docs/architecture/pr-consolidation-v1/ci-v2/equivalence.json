@@ -1,7 +1,7 @@
 {
   "base_sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
   "local_code_snapshot": "94eb5490b8153e07a44786ad464b19df081cbe92",
-  "scope": "Static workflow equivalence and local actual tests; hosted PG E2E not inferred",
+  "scope": "Static workflow equivalence, actual local tests and explicitly separated first hosted observations; corrected-head hosted acceptance remains independently required",
   "workflows": [
     {
       "workflow": "academic-studio-b0.yml",
@@ -454,8 +454,8 @@
   "ci_contract_tests": {
     "router": 20,
     "gate": 26,
-    "artifact": 12,
-    "pass": 58,
+    "artifact": 17,
+    "pass": 63,
     "fail": 0,
     "skipped": 0,
     "node": "22.13.0",
@@ -537,7 +537,7 @@
     "shellcheck_executed": false,
     "pyflakes_executed": false
   },
-  "hosted_pg_e2e": "PENDING_CANDIDATE_RUN",
+  "hosted_pg_e2e": "FIRST_HEAD_8_OF_12_PG_CONSUMERS_PASS; CORRECTED_HEAD_VALIDATION_PENDING; see PR #131 for live evidence",
   "shared_backend_rollout": {
     "default": "off outside exact candidate branch",
     "override_variable": "PHOENIX_CI_V2_SHARED_BACKEND",
@@ -551,11 +551,100 @@
     ".github/scripts/ci-v2-gate.mjs": "1d4c0b32a4c8712c6abb2aa32d241e96635a31baead3d6a746da6efe73676f6e",
     ".github/scripts/ci-v2-router.test.mjs": "28ffccb6bf9d143f50855cebddd160ee6b374193de2528e73801e9c606ec6218",
     ".github/ci/modules.json": "5b474a8af81828954fdf159afa52248c8e546daf2ccc89579912a27aec346c59",
-    "Phoenix Compass/education compass/server/.ci/artifact.mjs": "ab4a24850b1c70b76111e1c60a5f5c0b4488f459ddb3e20d468efd1660823904",
-    "Phoenix Compass/education compass/server/.ci/artifact.test.mjs": "3b6f60e5b6bcf2a58a7744f8b9980b82c6ae004ac5393fa4e567ac4e8a96a267",
+    "Phoenix Compass/education compass/server/.ci/artifact.mjs": "9a6455aafc61280806ee4959fb9038ac6bfe8c47191ec2e1df428050f8512c9f",
+    "Phoenix Compass/education compass/server/.ci/artifact.test.mjs": "4ab55edfa371e52608a2ce8cfb14049e041f03d20970aa1ee689ea4ffa75e25e",
     "Phoenix Compass/education compass/server/.ci/prepare/action.yml": "bc8eb01523786cf118dd17ec462781fdd4859dca45d3d253952b3ead05425ea8",
     "Phoenix Compass/education compass/server/.ci/restore/action.yml": "27e1878c86366f4ff04c7ed42b03c47b4552e256bce4e44a108bc26ce477b4a0",
     "Phoenix Compass/education compass/server/.ci/download-cache/action.yml": "60a1f908b311035bf97fb1fbe214a8acfb2e502aa41774ef7a168ff23730036a"
   },
-  "local_roundtrip_scope": "Real package payload roundtrip was run on local_code_snapshot; later input-fingerprint and mode refinements are covered by the final 58 CI contract tests. Hosted candidate evidence remains separate."
+  "local_roundtrip_scope": "Original roundtrip uses local_code_snapshot. Corrected compatibility roundtrip uses the explicitly recorded f137936 checkpoint with the final artifact implementation; later documentation changes do not alter its code. 63 final CI contracts passed. Hosted candidate results are separate.",
+  "compatibility_real_roundtrip": {
+    "source_sha": "f13793694da99306948023028bdfaafd7435c5da",
+    "scope": "local actual payload; artificial ImageVersion difference; actual OS and runtime unchanged; not hosted timing",
+    "producer_steps": [
+      {
+        "name": "install",
+        "returncode": 0,
+        "elapsed_seconds": 1.499
+      },
+      {
+        "name": "typecheck",
+        "returncode": 0,
+        "elapsed_seconds": 3.318
+      },
+      {
+        "name": "build",
+        "returncode": 0,
+        "elapsed_seconds": 3.653
+      },
+      {
+        "name": "tests",
+        "returncode": 0,
+        "elapsed_seconds": 5.841
+      }
+    ],
+    "producer": {
+      "archive_sha256": "0bdc369860bbe6b7efd83c8e946560d470faa86eab70e4790c55d7b59e433982",
+      "manifest_sha256": "5c57e814cfa8d6f4ea90eb667b2b330824885b8ccd762cbc054921fcc0554a93",
+      "build_input_hash": "df087d0462c16a54599f4ea50ea4c36c92b83aa22060d65196943845fe5f98a5",
+      "producer_attempt": "1"
+    },
+    "pack_seconds": 0.476,
+    "restore": {
+      "restored": true,
+      "build_input_hash": "df087d0462c16a54599f4ea50ea4c36c92b83aa22060d65196943845fe5f98a5",
+      "entries": 3358,
+      "producer_attempt": "1",
+      "consumer_attempt": "2",
+      "compatibility": {
+        "policy": "linux-js-ts-text-v1",
+        "producer_image_version": "local-producer-compatibility-fixture-a",
+        "consumer_image_version": "local-consumer-compatibility-fixture-b",
+        "image_version_difference_accepted": true,
+        "os_release": {
+          "id": "debian",
+          "version_id": "13"
+        },
+        "node_abi": {
+          "modules": "127",
+          "v8": "12.4.254.21-node.22",
+          "openssl": "3.0.15+quic",
+          "uv": "1.49.2"
+        },
+        "payload": "utf8-text-only-without-native-extensions-or-signatures"
+      },
+      "production_eligible": false
+    },
+    "restore_seconds": 0.495,
+    "consumer_test_returncode": 0,
+    "consumer_test_seconds": 6.096,
+    "consumer_test_counts": {
+      "tests": "150",
+      "pass": "150",
+      "fail": "0",
+      "skipped": "0"
+    },
+    "dist_index_sha256": "95e462f291e021b6431372348b770f0a598c309fcd488d7a2d25a1a0d05a440b",
+    "tsc_executable": true
+  },
+  "hosted_first_candidate": {
+    "head_sha": "23d3bfea33e1026766433cd3f6b21a0e9b538f9e",
+    "actual_merge_sha_from_checkout_logs": "f626b1a850847fc3c29db7c8e1cec14a6efcb4f5",
+    "workflow_counts": {
+      "success": 11,
+      "failure": 3
+    },
+    "job_counts": {
+      "success": 34,
+      "failure": 4
+    },
+    "successful_backend_producers": 6,
+    "producer_backend_tests_each": 150,
+    "control_tests_passed": 58,
+    "restore_success": 8,
+    "restore_failure": 4,
+    "failure_cause": "different GitHub runner ImageVersion with otherwise matching reported provenance; stopped before later business tests",
+    "corrective_policy": "linux-js-ts-text-v1",
+    "net_efficiency_claimed": false
+  }
 }
