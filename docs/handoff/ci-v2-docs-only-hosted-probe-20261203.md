@@ -15,3 +15,5 @@ includes per-workflow fallback selection. This documentation update leaves
 that candidate implementation unchanged.
 
 The synchronized PR event on this comparison base is the acceptance probe.
+
+The final comparison includes the empty Website matrix placeholder fix.
