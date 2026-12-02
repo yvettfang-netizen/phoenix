@@ -157,6 +157,57 @@ BEGIN
   <<decision>>
   BEGIN
     IF NOT auth.write_context_is_live() OR student IS NULL OR family IS NULL THEN EXIT decision; END IF;
+    -- Collection reads are intentionally family-only for now.  Staff retain
+    -- the existing single-snapshot GET gate below; a collection must not
+    -- become a project-wide enumeration primitive for advisor sessions.
+    IF p_operation='LIST' THEN
+      IF auth.current_channel()<>'FAMILY'
+        OR NOT education.student_hub_family_can_access(student)
+        OR NOT EXISTS (SELECT FROM service.student_hub_project_basis(p_project,family,student) b)
+        OR NOT service.student_hub_grant_current(NULL,family,student,auth.current_actor_person_id(),'EDUCATION_CASE')
+      THEN EXIT decision; END IF;
+      SELECT jsonb_build_object(
+        'items',coalesce(jsonb_agg(listed.item ORDER BY listed.created_at DESC,listed.snapshot_id DESC),'[]'::jsonb)
+      ) INTO payload
+      FROM (
+        SELECT s.created_at,s.snapshot_id,
+          jsonb_build_object(
+            'id',s.snapshot_id,
+            'projectId',p_project,
+            'studentId',p_student_public_id,
+            'profileRevision',s.profile_revision,
+            'sharedAt',s.created_at,
+            'materials',coalesce((
+              SELECT jsonb_agg(jsonb_build_object(
+                'versionId',pin.version_id,'category',material.category,'sha256',pin.sha256
+              ) ORDER BY pin.version_id)
+              FROM service.student_hub_project_snapshot_materials pin
+              CROSS JOIN LATERAL service.student_hub_project_material(pin.version_id,s.family_id,s.student_person_id) material
+              WHERE pin.snapshot_id=s.snapshot_id
+            ),'[]'::jsonb)
+          ) AS item
+        FROM service.student_hub_project_snapshots s
+        WHERE s.project_id=p_project AND s.family_id=family AND s.student_person_id=student
+          AND NOT EXISTS (SELECT FROM service.student_hub_project_snapshot_revocations revoked
+            WHERE revoked.snapshot_id=s.snapshot_id)
+          AND service.student_hub_sharer_current(s)
+          AND (s.document_grant_id IS NULL OR education.student_hub_document_access(student))
+          AND EXISTS (SELECT FROM service.student_hub_project_basis(p_project,family,student) b
+            WHERE (b.subject_id,b.party_id,b.organization_id)=(s.project_subject_id,s.project_party_id,s.organization_id))
+          -- A replaced, withdrawn, expired, or otherwise unavailable pinned
+          -- version invalidates the whole immutable snapshot, matching GET.
+          AND NOT EXISTS (
+            SELECT FROM service.student_hub_project_snapshot_materials pin
+            WHERE pin.snapshot_id=s.snapshot_id AND NOT EXISTS (
+              SELECT FROM service.student_hub_project_material(pin.version_id,family,student) material
+              WHERE material.sha256=pin.sha256
+            )
+          )
+        ORDER BY s.created_at DESC,s.snapshot_id DESC
+        LIMIT 20
+      ) listed;
+      result:='ALLOW'; reason:='STUDENT_HUB_PROJECT_SNAPSHOT_LIST'; EXIT decision;
+    END IF;
     IF p_operation='CREATE' THEN
       IF NOT education.student_hub_family_can_access(student) THEN EXIT decision; END IF;
       PERFORM pg_advisory_xact_lock(hashtextextended('student-hub:'||student::text,0));
@@ -259,7 +310,7 @@ BEGIN
     RAISE EXCEPTION 'STUDENT_HUB_SHARE_CHANGED' USING ERRCODE='40001';
   END IF;
   PERFORM audit.record_write_decision(CASE WHEN p_operation IN ('CREATE','REVOKE') THEN 'WRITE' ELSE 'READ' END,
-    'STUDENT_HUB_PROJECT_SNAPSHOT',coalesce(snapshot.snapshot_id,p_snapshot),result='ALLOW',reason);
+    'STUDENT_HUB_PROJECT_SNAPSHOT',CASE WHEN p_operation='LIST' THEN p_project ELSE coalesce(snapshot.snapshot_id,p_snapshot) END,result='ALLOW',reason);
   RETURN jsonb_build_object('status',result,'data',payload);
 END
 $fn$;

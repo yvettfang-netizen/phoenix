@@ -106,7 +106,8 @@ try {
       try { await connection.query(sql) }
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
-    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql', 'project-delivery.sql']) {
+    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql',
+      'project-delivery.sql', 'project-checklist.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -269,6 +270,10 @@ try {
     verifyRecovery: createProjectRecoveryVerifier(recovery, { version, uri, startHttp, parent, external, fflate: require('fflate') }),
     fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
   })
+  if (process.env.STUDENT_HUB_TEST_FAMILY_WEB === '1') {
+    const { exerciseFamilyWeb } = await import('./family-web-http-cases.mjs')
+    await exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate: require('fflate') })
+  }
   tokens.delete(parent)
   await status(call(parent, 3), 401)
   const audit = await seed.query("SELECT count(*)::int AS denied FROM audit.access_events WHERE resource_kind='STUDENT_HUB_PROFILE' AND decision='DENY'")

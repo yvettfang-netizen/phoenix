@@ -241,6 +241,17 @@ export async function exerciseProjectSnapshots(deps) {
     })
     return read(Promise.resolve(response), expected)
   }
+  const listSnapshots = async (token, studentPublicId, projectId, expected = 200) => {
+    const response = await fetch(snapshotUrl(studentPublicId, projectId), {
+      headers: { Authorization: 'Bearer ' + token }
+    })
+    const body = await read(Promise.resolve(response), expected)
+    if (expected === 200) {
+      assert.ok(body && Array.isArray(body.items), 'snapshot list must return items')
+      assert.deepEqual(Object.keys(body).sort(), ['items'])
+    }
+    return body
+  }
 
   const makeDocx = label => Buffer.from(fflate.zipSync({
     '[Content_Types].xml': fflate.strToU8('<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
@@ -323,6 +334,49 @@ export async function exerciseProjectSnapshots(deps) {
   const reviewSnapshot = await read(request(parent, studentId(student), project, 'POST', {
     profileRevision: 2, versionIds: [replacement.versionId]
   }, 'snapshot-for-review-0001'), 201)
+  // Collection reads are bounded and contain only current, family-authorized
+  // snapshots.  The replaced material snapshot and explicitly revoked profile
+  // snapshot must not reappear, and the response must not expose sections or
+  // any staff/private metadata.
+  const listed = await listSnapshots(parent, studentId(student), project)
+  assert.deepEqual(listed.items.map(item => item.id), [reviewSnapshot.id, current.id])
+  for (const item of listed.items) {
+    assert.deepEqual(Object.keys(item).sort(), ['id', 'materials', 'profileRevision', 'projectId', 'sharedAt', 'studentId'])
+    assert.equal(item.projectId, project)
+    assert.equal(item.studentId, studentId(student))
+    assert.ok(!('sections' in item) && !('report' in item) && !('requestKey' in item))
+    for (const material of item.materials) {
+      assert.deepEqual(Object.keys(material).sort(), ['category', 'sha256', 'versionId'])
+      assert.equal(material.versionId, replacement.versionId)
+      assert.equal(material.sha256, replacement.sha256)
+    }
+  }
+  assert.equal(listed.items.some(item => item.id === created.id), false)
+  assert.equal(listed.items.some(item => item.id === profilePinned.id), false)
+  // Foreign family, wrong subject, and a non-education project are denials,
+  // not empty collections.  Advisor list enumeration is deliberately not part
+  // of this family-only contract; the existing staff single GET remains tested.
+  await listSnapshots(external, studentId(student), project, 403)
+  await listSnapshots(parent, studentId(2), project, 403)
+  await listSnapshots(parent, studentId(student), healthProject, 403)
+  const checklist = (token, status, expected = 200) => read(fetch(
+    uri() + '/' + studentId(student) + '/projects/' + project + '/checklist/' + status,
+    { headers: { Authorization: 'Bearer ' + token } }), expected)
+  assert.deepEqual(await checklist(parent, 'enrolled'), { configured: false, schoolStatus: 'ENROLLED', items: [] })
+  await seed.query(`INSERT INTO service.student_hub_project_material_requirements
+    (project_id,category,required,school_status) VALUES
+      ($1,'ENROLLMENT',true,'ENROLLED'),($1,'GRADUATION',true,'GRADUATED'),
+      ($1,'RESUME',true,NULL),($1,'PORTFOLIO',false,NULL)`, [project])
+  const enrolled = await checklist(parent, 'enrolled')
+  assert.equal(enrolled.configured, true)
+  assert.deepEqual(enrolled.items, [
+    { category: 'ENROLLMENT', required: true, when: 'ENROLLED', status: 'MISSING' },
+    { category: 'PORTFOLIO', required: false, status: 'MISSING' },
+    { category: 'RESUME', required: true, status: 'AWAITING_REVIEW' }
+  ])
+  assert.equal((await checklist(parent, 'graduated')).items[0].category, 'GRADUATION')
+  assert.equal((await checklist(parent, 'undetermined')).items[0].status, 'AWAITING_SCHOOL_STATUS')
+  await checklist(external, 'enrolled', 403)
   const { exerciseProjectReviews } = await import('./project-review-http-cases.mjs')
   await exerciseProjectReviews({
     version, uri, seed, id, studentId, parent, external, project, snapshot: reviewSnapshot.id, student,
@@ -343,7 +397,12 @@ export async function exerciseProjectSnapshots(deps) {
     else await response.arrayBuffer()
   }
   await readCurrentMaterial(parent, 200)
+  const noDocuments = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 2, versionIds: []
+  }, 'snapshot-no-documents-0001'), 201)
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [documentGrant])
+  assert.deepEqual((await listSnapshots(parent, studentId(student), project)).items.map(item => item.id), [noDocuments.id])
+  assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'MISSING')
   await readCurrentMaterial(parent, 403)
   await readSnapshot(parent, project, current.id, 403)
   await readSnapshot(staffToken, project, current.id, 403)

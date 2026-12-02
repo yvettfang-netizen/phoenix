@@ -6,6 +6,16 @@ on:
       - 'database/canonical/forward-candidates/student-application-hub/**'
       - 'database/canonical/verification/student-hub/**'
       - 'Phoenix Compass/education compass/server/**'
+      - 'website/phoenix-nova-website-v5/lib/student-application-hub-bff.ts'
+      - 'website/phoenix-nova-website-v5/lib/customer-canonical-bridge.ts'
+      - 'website/phoenix-nova-website-v5/lib/family-p1-session.ts'
+      - 'website/phoenix-nova-website-v5/app/**/family-center/page.tsx'
+      - 'website/phoenix-nova-website-v5/app/**/student-application/**'
+      - 'website/phoenix-nova-website-v5/app/api/student-application-hub/**'
+      - 'website/phoenix-nova-website-v5/components/family-center-v2.tsx'
+      - 'website/phoenix-nova-website-v5/components/student-application-hub*'
+      - 'website/phoenix-nova-website-v5/tests/student-application-hub*'
+      - 'website/phoenix-nova-website-v5/tests/typescript-loader.mjs'
       - '.github/workflows/student-application-hub.yml'
   workflow_dispatch:
 permissions:
@@ -54,10 +64,54 @@ jobs:
           tar -xzf "$archive"
           # npm omits symlinks; restore them from the integrity-checked package.
           node package/scripts/hydrate-symlinks.js
-      - name: Real TLS PostgreSQL profiles, materials, project reviews, and delivery
+      - name: Real TLS PostgreSQL Hub and Family OS HTTP bridge
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PG_MAJOR: ${{ matrix.pg }}
+          STUDENT_HUB_TEST_FAMILY_WEB: '1'
+          WEBSITE_TEST_TYPESCRIPT_MODULE: ${{ github.workspace }}/Phoenix Compass/education compass/server/node_modules/typescript
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          node database/canonical/verification/student-hub/profile-http.mjs "$PG_MAJOR" "$RUNNER_TEMP/student-hub-pg/package/native/bin"
+          node --import ./website/phoenix-nova-website-v5/tests/register-typescript.mjs database/canonical/verification/student-hub/profile-http.mjs "$PG_MAJOR" "$RUNNER_TEMP/student-hub-pg/package/native/bin"
+  family-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    defaults:
+      run:
+        working-directory: website/phoenix-nova-website-v5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Verify and build the exact Family OS candidate
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/workerd/install.js
+          npm run typecheck
+          npm run build
+      - name: Scoped bridge and default-disabled Worker tests
+        run: node --import ./tests/register-typescript.mjs --test tests/customer-canonical-bridge.test.mjs tests/student-application-hub-bff.test.mjs tests/student-application-hub-entry.test.mjs
+      - name: Synthetic browser interactions
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/student-hub-browser-tools/node_modules/playwright
+          STUDENT_HUB_EVIDENCE_DIR: ${{ runner.temp }}/student-hub-web-evidence
+          STUDENT_HUB_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/student-hub-browser-tools" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$PLAYWRIGHT_MODULE/cli.js" install --with-deps chromium
+          node tests/student-application-hub-browser.mjs
+      - name: Archive synthetic Family OS browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: student-hub-synthetic-web-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/student-hub-web-evidence/**
+          if-no-files-found: warn
+          retention-days: 14

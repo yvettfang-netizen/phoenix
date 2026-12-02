@@ -30,6 +30,7 @@ type Props = {
   workbench?: boolean;
   learningP1?: boolean;
   reviewOnly?: boolean;
+  studentApplicationHub?: boolean;
   identityJourneyPreview?: boolean;
   identityInbox?: boolean;
   identityConsultation?: boolean;
@@ -73,7 +74,7 @@ function ScopedCenter({
   learningP1=false, reviewOnly=false, identityJourneyPreview=false, identityInbox=false,
   identityConsultation=false, identityTimeline=false, identityResidence=false, identityProfile=false,
   identityMemberResidence=false, identityReviewPlanning=false, identityDelegationManagement=false,
-  identityStationConsent=false,
+  identityStationConsent=false, studentApplicationHub=false,
 }: Props) {
   const en=locale==='en', t=(zh:string,english:string)=>en?english:zh;
   const [view,setView]=useState('overview'), [scenario,setScenario]=useState<Scenario>('multi');
@@ -232,6 +233,10 @@ function ScopedCenter({
       </section>}
       {view==='access'&&<button className="fc-gold" type="button" onClick={()=>go('profile')}>{t('查看家庭成员','View household members')}</button>}
       {learningP1&&view==='learning'&&<FamilyLearningP1 locale={locale} reviewOnly={reviewOnly}/>}
+      {p1AccountWorkbench&&studentApplicationHub&&(view==='overview'||view==='services')&&<section className="fc-panel">
+        <div className="fc-heading"><h2><GraduationCap aria-hidden="true"/>{t('学生申请资料中心','Student Application Hub')}</h2></div>
+        <Link href={`/${locale}/family-center/student-application`}>{t('管理档案与申请材料','Manage profiles and application materials')} <ArrowRight size={16} aria-hidden="true"/></Link>
+      </section>}
       {reviewOnly&&(view==='overview'||view==='services')&&<section className="fc-panel">
         <div className="fc-heading"><h2><Layers aria-hidden="true"/>{t('我的服务','My Services')}</h2></div>
         <p>{t('账号接通后，可在这里查看项目进度、重要节点和分派给你的待办。','Once account access is connected, you can see project progress, key dates and tasks assigned to you here.')}</p>

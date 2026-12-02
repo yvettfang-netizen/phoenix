@@ -11,7 +11,7 @@ import { FamilyCenterV2 } from "@/components/family-center-v2";
 import { centerV2Enabled, centerDemoEnabled } from "@/lib/family-center-v2";
 import { sessionFamilyPreviewEnabled } from "@/lib/canonical-family-projection";
 import {workbenchEnabled} from "@/lib/service-workbench-bff";
-import {customerBridgeEnabled} from "@/lib/customer-canonical-bridge";
+import {customerBridgeEnabled,type CustomerCanonicalProvider} from "@/lib/customer-canonical-bridge";
 import {identityInboxEnabled} from "@/lib/identity-journey-inbox";
 import {identityConsultationEnabled} from "@/lib/identity-journey-consultation";
 import {identityTimelineEnabled} from "@/lib/identity-journey-timeline";
@@ -21,12 +21,15 @@ import {identityMemberResidenceEnabled} from "@/lib/identity-journey-member-resi
 import {identityReviewPlanningEnabled} from "@/lib/identity-journey-review-planning";
 import {identityDelegationManagementEnabled} from "@/lib/identity-journey-delegations";
 import {identityStationConsentEnabled} from "@/lib/identity-journey-station-consent";
+import {studentApplicationHubEnabled} from "@/lib/student-application-hub-bff";
 
 function NewCenter({locale,account=false,learningP1=false}:{locale:"zh"|"en";account?:boolean;learningP1?:boolean}) {
   const values=env as unknown as Record<string,unknown>;
   const demo=centerDemoEnabled(values,process.env.NODE_ENV,account);
+  const hubProvider=values.CUSTOMER_CANONICAL_PROVIDER as CustomerCanonicalProvider|undefined;
   return <FamilyCenterV2 locale={locale} account={account} learningP1={learningP1} workbench={account?customerBridgeEnabled(values,process.env.NODE_ENV):workbenchEnabled(values,process.env.NODE_ENV)}
     demo={demo}
+    studentApplicationHub={account && !demo && typeof hubProvider?.resolve==='function' && studentApplicationHubEnabled(values,process.env.NODE_ENV)}
     identityInbox={account && !demo && identityInboxEnabled(values)}
     identityConsultation={account && !demo && identityConsultationEnabled(values)}
     identityTimeline={account && !demo && identityTimelineEnabled(values)}

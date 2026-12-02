@@ -14,9 +14,10 @@ export interface CustomerCanonicalProvider {
 export function customerBridgeEnabled(env:WorkbenchEnv,mode:string|undefined){
  return workbenchEnabled(env,mode)&&env.CUSTOMER_CANONICAL_BRIDGE_ENABLED==="true";
 }
+const fail=(status:number,code:string)=>Response.json({error:{code}},{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+
 export async function handleCustomerServices(request:Request,env:WorkbenchEnv,mode:string|undefined,resource:string,
  config:AuthConfig|null,provider:CustomerCanonicalProvider|undefined):Promise<Response>{
- const fail=(status:number,code:string)=>Response.json({error:{code}},{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
  if(!customerBridgeEnabled(env,mode))return fail(404,"NOT_FOUND");
  const url=new URL(request.url);
  if(!["localhost","127.0.0.1"].includes(url.hostname)||(resource==="summary"?summarySearch(url)===null:!!url.search)||
@@ -25,6 +26,14 @@ export async function handleCustomerServices(request:Request,env:WorkbenchEnv,mo
   return fail(403,"ACCESS_DENIED");
  if(resource==="dev-session")return fail(404,"NOT_FOUND");
  if(resource==="summary"&&request.method!=="GET")return fail(405,"METHOD_NOT_ALLOWED");
+ return withCustomerCanonicalSession(request,config,provider,token=>handleServiceWorkbench(request,env,mode,resource,token));
+}
+
+/** Only call after an adapter has checked its route, origin and feature gate.
+ * The forwarded response must be fully buffered before preparing its release. */
+export async function withCustomerCanonicalSession(request:Request,config:AuthConfig|null,
+ provider:CustomerCanonicalProvider|undefined,forward:(token:string)=>Promise<Response>):Promise<Response>{
+ const url=new URL(request.url);
  if(!config||config.origin!==url.origin)return fail(503,"IDENTITY_BRIDGE_UNAVAILABLE");
  const unavailable=()=>fail(503,"IDENTITY_BRIDGE_UNAVAILABLE");
  try{
@@ -47,7 +56,7 @@ export async function handleCustomerServices(request:Request,env:WorkbenchEnv,mo
    if(!mapped||!/^[A-Za-z0-9_-]{32,256}$/.test(mapped.token)||typeof mapped.assertCurrent!=="function")
     return recordFailure(fail(403,"IDENTITY_MAPPING_REQUIRED"));
    await mapped.assertCurrent();
-   const response=await handleServiceWorkbench(request,env,mode,resource,mapped.token);
+   const response=await forward(mapped.token);
    if(!response.ok)return recordFailure(response);
    // The upstream response is buffered. This audit row precedes the final
    // release check and records preparation, not delivery.
