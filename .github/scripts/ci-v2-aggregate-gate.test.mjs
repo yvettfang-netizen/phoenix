@@ -175,7 +175,7 @@ test('missing Website fallback cannot be replaced by a successful caller or anot
   for (let i = f.jobs.length - 1; i >= 0; i--) if (f.jobs[i].name.includes('website-pr-checks.yml')) f.jobs.splice(i, 1);
   const gate = f.evaluate(await f.collect());
   assert.equal(gate.status, 'CI_BLOCKED');
-  assert.equal(gate.counts.MISSING_EVIDENCE, 5);
+  assert.ok(gate.problems.includes('collector:missing-required-fallback-call:website-pr-checks.yml'));
 });
 
 test('called Website summary cannot invent provenance when its router annotation is missing or wrong', async () => {

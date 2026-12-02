@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
+import { fallbackWorkflowsForChanges, inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
 import { fullFallbackWorkflows } from './ci-v2-gate.mjs';
 
 const route = file => routeChanges([{ status: 'M', paths: [file] }]);
@@ -166,12 +166,14 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
     const plan = routeChanges([change]);
     assert.equal(plan.classification.kind, 'FULL_FALLBACK');
     assert.equal(plan.requires_workflow_fallback, true);
+    assert.deepEqual(plan.fallback_workflows, [...fullFallbackWorkflows].sort());
     assert.deepEqual(plan.modules, moduleNames);
   }
   for (const file of ['.github/ci/modules.json', 'package.json']) {
     const plan = route(file);
     assert.equal(plan.classification.kind, 'FULL_FALLBACK');
     assert.equal(plan.requires_workflow_fallback, false, 'existing path filters already start every applicable workflow');
+    assert.deepEqual(plan.fallback_workflows, []);
   }
   assert.equal(routeChanges([
     { status: 'M', paths: ['.github/ci/modules.json'] },
@@ -181,6 +183,28 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
   const mixed = routeChanges([{ status: 'M', paths: ['.github/ci/modules.json'] }, { status: 'A', paths: ['unknown-runtime.json'] }]);
   assert.equal(mixed.classification.kind, 'FULL_FALLBACK');
   assert.equal(mixed.requires_workflow_fallback, false, 'a shared trigger already starts every retained workflow even with an unknown path');
+});
+
+test('mixed unknown and known paths call only workflows absent from direct PR triggers', () => {
+  const unknown = { status: 'A', paths: ['new-service/runtime.ts'] };
+  const mixed = path => routeChanges([unknown, { status: 'M', paths: [path] }]);
+  const family = mixed('Phoenix Family OS/phoenix-family-os-mvp/src/app.ts');
+  assert.equal(family.requires_workflow_fallback, true);
+  assert.ok(!family.fallback_workflows.includes('family-os-foundation.yml'));
+  assert.ok(family.fallback_workflows.includes('academic-studio-b0.yml'));
+  assert.ok(family.fallback_workflows.includes('website-pr-checks.yml'));
+  const migration = mixed('database/canonical/migrations/0038_test.sql');
+  assert.ok(!migration.fallback_workflows.includes('academic-studio-b0.yml'));
+  assert.ok(migration.fallback_workflows.includes('identity-page-validation.yml'));
+  const academy = mixed('website/phoenix-nova-website-v5/app/en/academy/demo/page.tsx');
+  assert.ok(!academy.fallback_workflows.includes('academy-online-teaching-pilot.yml'));
+  const east = mixed('website/phoenix-east/src/app.ts');
+  assert.ok(!east.fallback_workflows.includes('canonical-only-legacy-boundary.yml'));
+  assert.ok(east.fallback_workflows.includes('family-os-foundation.yml'));
+  assert.ok(east.fallback_workflows.includes('website-pr-checks.yml'));
+  const rename = routeChanges([unknown, { status: 'R100', paths: ['Phoenix Family OS/phoenix-family-os-mvp/src/app.ts', 'website/phoenix-east/src/app.ts'] }]);
+  assert.ok(rename.fallback_workflows.includes('family-os-foundation.yml'), 'old rename path cannot authorize a direct trigger');
+  assert.deepEqual(fallbackWorkflowsForChanges([{ status: 'A', paths: ['new-service/runtime.ts'] }]), [...fullFallbackWorkflows].sort());
 });
 
 test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
@@ -197,6 +221,7 @@ test('every fallback target is callable and joined to the existing Canonical agg
     const id = `fallback_${file.slice(0, -4).replaceAll('-', '_')}`;
     assert.match(source, /^  workflow_call:\r?\n    inputs:\r?\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
     assert.ok(canonical.includes(`uses: ./.github/workflows/${file}`), `${file} must be scheduled by the existing entry`);
+    assert.ok(canonical.includes(`contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), '${file}')`), `${file} must use per-workflow fallback selection`);
     assert.ok(canonical.includes(`- ${id}\n`), `${file} must complete before the aggregate Gate`);
   }
   const website = readFileSync(path.join(workflowDirectory, 'website-pr-checks.yml'), 'utf8');

@@ -74,6 +74,9 @@ function planProblems(plan, context) {
   const problems = [];
   if (!plan || plan.schema_version !== 1 || plan.mode !== 'shadow' || plan.may_skip_existing_checks !== false) return ['invalid-router-schema-or-mode'];
   if (plan.website_matrix_mode !== 'active') problems.push('website-matrix-not-active');
+  if (!Array.isArray(plan.fallback_workflows) || plan.fallback_workflows.some(workflow => !fullFallbackWorkflows.includes(workflow))) {
+    problems.push('invalid-fallback-workflow-selection');
+  }
   if (plan.routing_digest !== planDigest(plan)) problems.push('router-digest-mismatch');
   if (!Array.isArray(plan.modules) || plan.modules.some(module => !moduleNames.includes(module))) problems.push('invalid-router-modules');
   if (!Array.isArray(plan.changed_files) || !plan.classification || typeof plan.classification.reliable !== 'boolean') problems.push('missing-router-classification');
@@ -95,6 +98,9 @@ function planProblems(plan, context) {
     const pathDerived = routeChanges(plan.changed_files);
     if (Boolean(plan.requires_workflow_fallback) !== requiresWorkflowFallback(pathDerived)) {
       problems.push('fallback-schedule-does-not-match-paths');
+    }
+    if (JSON.stringify(plan.fallback_workflows) !== JSON.stringify(pathDerived.fallback_workflows)) {
+      problems.push('fallback-targets-do-not-match-pr-path-filters');
     }
   }
   return problems;

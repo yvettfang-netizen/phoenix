@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       requires_workflow_fallback: ${{ steps.route.outputs.requires_workflow_fallback }}
+      fallback_workflows: ${{ steps.route.outputs.fallback_workflows }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -43,119 +44,119 @@ jobs:
           retention-days: 14
   fallback_academic_studio_b0:
     name: "CI V2 fallback call: academic-studio-b0.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-b0.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/academic-studio-b0.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/academic-studio-b0.yml
   fallback_academic_studio_c0:
     name: "CI V2 fallback call: academic-studio-c0.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-c0.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/academic-studio-c0.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/academic-studio-c0.yml
   fallback_academic_studio_p01_package_a:
     name: "CI V2 fallback call: academic-studio-p01-package-a.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-p01-package-a.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/academic-studio-p01-package-a.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/academic-studio-p01-package-a.yml
   fallback_academy_online_teaching_pilot:
     name: "CI V2 fallback call: academy-online-teaching-pilot.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academy-online-teaching-pilot.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/academy-online-teaching-pilot.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/academy-online-teaching-pilot.yml
   fallback_canonical_0037_read_audit:
     name: "CI V2 fallback call: canonical-0037-read-audit.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-0037-read-audit.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/canonical-0037-read-audit.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/canonical-0037-read-audit.yml
   fallback_canonical_only_legacy_boundary:
     name: "CI V2 fallback call: canonical-only-legacy-boundary.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-only-legacy-boundary.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/canonical-only-legacy-boundary.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/canonical-only-legacy-boundary.yml
   fallback_education_assessment_candidate:
     name: "CI V2 fallback call: education-assessment-candidate.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-assessment-candidate.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/education-assessment-candidate.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/education-assessment-candidate.yml
   fallback_education_page_validation:
     name: "CI V2 fallback call: education-page-validation.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-page-validation.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/education-page-validation.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/education-page-validation.yml
   fallback_family_os_foundation:
     name: "CI V2 fallback call: family-os-foundation.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-os-foundation.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/family-os-foundation.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/family-os-foundation.yml
   fallback_family_service_p1:
     name: "CI V2 fallback call: family-service-p1.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-service-p1.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/family-service-p1.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/family-service-p1.yml
   fallback_family_student_projection:
     name: "CI V2 fallback call: family-student-projection.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-student-projection.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/family-student-projection.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/family-student-projection.yml
   fallback_health_compass_validation:
     name: "CI V2 fallback call: health-compass-validation.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'health-compass-validation.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/health-compass-validation.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/health-compass-validation.yml
   fallback_identity_page_validation:
     name: "CI V2 fallback call: identity-page-validation.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'identity-page-validation.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/identity-page-validation.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/identity-page-validation.yml
   fallback_p0_learning_catalog:
     name: "CI V2 fallback call: p0-learning-catalog.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'p0-learning-catalog.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/p0-learning-catalog.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/p0-learning-catalog.yml
   fallback_service_project_workbench:
     name: "CI V2 fallback call: service-project-workbench.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'service-project-workbench.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/service-project-workbench.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/service-project-workbench.yml
   fallback_website_consultation_candidate:
     name: "CI V2 fallback call: website-consultation-candidate.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-consultation-candidate.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/website-consultation-candidate.yml
     with:
       ci_v2_fallback_consumer: .github/workflows/website-consultation-candidate.yml
   fallback_website_pr_checks:
     name: "CI V2 fallback call: website-pr-checks.yml"
-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-pr-checks.yml') }}
     needs: ci-v2-control
     uses: ./.github/workflows/website-pr-checks.yml
     with:

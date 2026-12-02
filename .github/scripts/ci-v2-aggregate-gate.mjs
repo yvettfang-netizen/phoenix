@@ -309,10 +309,14 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
   const integrityProblems = [];
   const knownChecks = new Set(checks.map(item => item.id));
   const fallbackJobsByWorkflow = new Map();
+  const fallbackTargets = new Set(plan.fallback_workflows ?? []);
   const directEvidenceChecks = new Set();
   let callerRun = null;
 
   for (const [workflow, run] of runsByWorkflow) {
+    if (fallbackTargets.has(workflow) && workflow !== 'website-pr-checks.yml') {
+      integrityProblems.push(`unexpected-direct-run-for-fallback-target:${workflow}`);
+    }
     const jobs = await readers.listJobs({ owner, repo, run, token });
     if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(currentRunId)) callerRun = run;
     workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled);
@@ -385,6 +389,9 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
   }
 
   if (fallbackJobsByWorkflow.size && !callerRun) integrityProblems.push('fallback-jobs-without-current-canonical-pull-request-run');
+  for (const workflow of fallbackTargets) {
+    if (!fallbackJobsByWorkflow.has(workflow)) integrityProblems.push(`missing-required-fallback-call:${workflow}`);
+  }
   if (callerRun) {
     for (const [workflow, entries] of fallbackJobsByWorkflow) {
       if (workflow === 'website-pr-checks.yml') {
@@ -406,13 +413,8 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
         }
         if (directEvidenceChecks.has(item.check)) {
           const existing = evidence.find(record => record.check === item.check);
-          const acceptedDisabledProducer = sharedBackendWorkflows.has(workflow)
-            && workflowExpectations[workflow].shared_backend_enabled === false
-            && item.status === 'skipped' && existing?.status === 'skipped';
-          if (!acceptedDisabledProducer && (item.status !== 'success'
-            || item.tested_sha !== workflowExpectations[workflow].tested_sha
-            || existing?.tested_sha !== item.tested_sha)) {
-            integrityProblems.push(`fallback-duplicate-source-did-not-pass:${item.check}`);
+          if (item.status !== 'skipped' || existing?.status !== 'skipped') {
+            integrityProblems.push(`duplicate-direct-and-fallback-execution:${item.check}`);
           }
           continue;
         }
@@ -436,6 +438,7 @@ async function main() {
   const plan = eventPlan(event);
   const fallbackActive = requiresWorkflowFallback(plan);
   const requiredWorkflows = new Set(applicableChecks(plan).map(item => item.id.split('::')[0]));
+  const requiredDirectWorkflows = new Set([...requiredWorkflows].filter(workflow => !plan.fallback_workflows.includes(workflow)));
   const branch = event.pull_request.head.ref;
   const sharedBackendEnabled = sharedBackendIsEnabled(branch, process.env.CI_V2_SHARED_BACKEND_OVERRIDE);
   const currentRunId = process.env.GITHUB_RUN_ID;
@@ -448,7 +451,7 @@ async function main() {
   while (Date.now() - startedAt < TIMEOUT_MS) {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
-    unresolved = unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId, fallbackActive);
+    unresolved = unresolvedWorkflows(requiredDirectWorkflows, runsByWorkflow, currentRunId, false);
     const currentRun = runsByWorkflow.get('canonical-0035-premerge.yml');
     if (currentRun && String(currentRun.id) === String(currentRunId)) {
       const jobs = await listJobs({ owner, repo, run: currentRun, token });
@@ -482,7 +485,7 @@ async function main() {
     required_workflows: [...requiredWorkflows].sort(),
     fallback_scheduling: {
       required: fallbackActive,
-      workflow_paths: fallbackActive ? fullFallbackWorkflows.map(name => `.github/workflows/${name}`) : [],
+      workflow_paths: plan.fallback_workflows.map(name => `.github/workflows/${name}`),
       evidence_source: fallbackActive ? 'reusable_workflow_jobs_in_current_canonical_pull_request_run' : null
     },
     observed_workflows: [...runsByWorkflow.keys()].sort(),

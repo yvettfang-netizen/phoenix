@@ -93,6 +93,15 @@ test('a tampered full-fallback schedule cannot turn required calls into legal N/
   assert.ok(result.problems.includes('fallback-schedule-does-not-match-paths'));
 });
 
+test('a tampered per-workflow fallback list cannot hide an unscheduled consumer', () => {
+  const plan = planFor('new-service/runtime.ts');
+  plan.fallback_workflows = plan.fallback_workflows.filter(workflow => workflow !== 'website-pr-checks.yml');
+  plan.routing_digest = planDigest(plan);
+  const result = evaluateGate(plan, evidenceFor(plan), context);
+  assert.equal(result.status, 'CI_BLOCKED');
+  assert.ok(result.problems.includes('fallback-targets-do-not-match-pr-path-filters'));
+});
+
 test('unknown changes select every policy check and cannot produce not-applicable', () => {
   const plan = planFor('unknown/interface.json');
   const result = evaluateGate(plan, evidenceFor(plan), context);

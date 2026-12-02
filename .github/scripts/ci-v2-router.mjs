@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -14,6 +14,58 @@ const STATIC_FULL_FANOUT_REASONS = new Set([
   'ci-or-governance-change',
   'repository-shared-configuration'
 ]);
+const workflowDirectory = new URL('../workflows/', import.meta.url);
+const fallbackWorkflowNames = readdirSync(workflowDirectory)
+  .filter(name => name.endsWith('.yml') && name !== 'canonical-0035-premerge.yml').sort();
+
+function workflowGlob(pattern) {
+  if (/[!{}\[\]]/.test(pattern)) throw new Error(`Unsupported PR path pattern: ${pattern}`);
+  let source = '^';
+  for (let index = 0; index < pattern.length; index++) {
+    const char = pattern[index];
+    if (char === '*' && pattern[index + 1] === '*') {
+      if (pattern[index + 2] === '/') { source += '(?:.*/)?'; index += 2; }
+      else { source += '.*'; index++; }
+    } else if (char === '*') source += '[^/]*';
+    else if (char === '?') source += '[^/]';
+    else source += char.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+  }
+  return new RegExp(`${source}$`);
+}
+
+function directPrPaths(workflow) {
+  const source = readFileSync(new URL(workflow, workflowDirectory), 'utf8');
+  const block = source.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1];
+  if (block === undefined) throw new Error(`Missing pull_request entry: ${workflow}`);
+  if (/^    paths-ignore:/m.test(block)) throw new Error(`Unsupported paths-ignore: ${workflow}`);
+  if (!/^    paths:/m.test(block)) return null;
+  const patterns = [];
+  let inPaths = false;
+  for (const line of block.split(/\r?\n/)) {
+    if (/^    paths:\s*$/.test(line)) { inPaths = true; continue; }
+    if (!inPaths) continue;
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    const item = line.match(/^      - (.+?)\s*$/)?.[1];
+    if (!item) break;
+    const quote = item[0];
+    const pattern = (quote === '"' || quote === "'") && item.endsWith(quote) ? item.slice(1, -1) : item;
+    patterns.push(workflowGlob(pattern));
+  }
+  if (!patterns.length) throw new Error(`Missing PR path filters: ${workflow}`);
+  return patterns;
+}
+
+const directWorkflowPaths = new Map(fallbackWorkflowNames.map(name => [name, directPrPaths(name)]));
+
+export function fallbackWorkflowsForChanges(changes) {
+  const changedPaths = changes.flatMap(change => /^[RC]/.test(change.status) ? change.paths.slice(-1) : change.paths);
+  return fallbackWorkflowNames.filter(workflow => {
+    const patterns = directWorkflowPaths.get(workflow);
+    // The unfiltered Website entry is deliberately route-only during fallback.
+    if (patterns === null) return true;
+    return !changedPaths.some(file => patterns.some(pattern => pattern.test(file)));
+  });
+}
 
 export function requiresWorkflowFallback(plan) {
   return plan?.classification?.kind === 'FULL_FALLBACK'
@@ -160,6 +212,7 @@ export function routeChanges(changes, context = {}) {
       reasons: [...new Set(fallback)].sort()
     },
     requires_workflow_fallback: false,
+    fallback_workflows: [],
     changed_files: changes,
     reasons,
     modules,
@@ -169,6 +222,7 @@ export function routeChanges(changes, context = {}) {
     required_legacy_contexts: policy.required_legacy_contexts
   };
   plan.requires_workflow_fallback = requiresWorkflowFallback(plan);
+  plan.fallback_workflows = plan.requires_workflow_fallback ? fallbackWorkflowsForChanges(changes) : [];
   plan.routing_digest = planDigest(plan);
   return plan;
 }
@@ -231,7 +285,7 @@ function main(args) {
   if (options.output) writeFileSync(options.output, output);
   else process.stdout.write(output);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nrouting_digest=${plan.routing_digest}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\n`);
   }
 }
 
