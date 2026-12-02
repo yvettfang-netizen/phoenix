@@ -34,6 +34,15 @@ jobs:
           version: '11.19.0'
           package_json_file: 'Phoenix Family OS/phoenix-family-os-mvp/package.json'
           run_install: false
+      - name: Identify the pnpm download store and toolchain
+        id: pnpm-cache
+        run: |
+          printf 'store=%s\nnode=%s\npnpm=%s\n' "$(pnpm store path --silent)" "$(node --version)" "$(pnpm --version)" >> "$GITHUB_OUTPUT"
+      - name: Cache locked pnpm downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ steps.pnpm-cache.outputs.store }}
+          key: ci-v2-pnpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.pnpm-cache.outputs.node }}-pnpm${{ steps.pnpm-cache.outputs.pnpm }}-${{ hashFiles('Phoenix Family OS/phoenix-family-os-mvp/pnpm-lock.yaml') }}
       - name: Install existing locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Check architecture and documentation links

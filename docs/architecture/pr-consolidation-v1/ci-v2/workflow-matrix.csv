@@ -1,0 +1,19 @@
+workflow,family,decision,implementation,remaining_gate
+canonical-0035-premerge.yml,Canonical,OPTIMIZE,Shadow route and contract evidence added; all existing required PG/security checks execute,BLOCKED: unfiltered heavy routing and required-check cutover
+canonical-0037-read-audit.yml,Canonical,OPTIMIZE,Source and secret guards before experimental shared Backend prepare; independent PG16/17 acceptance,Net execution-minute comparison pending
+canonical-only-legacy-boundary.yml,Canonical / ASKWISE,OPTIMIZE,Cancel superseded PR validation,BLOCKED: split unaffected ASKWISE work and repair monitoring trigger dependency
+website-pr-checks.yml,Website,OPTIMIZE,Cancel superseded PR; strict V5 audit retained,BLOCKED: consume dynamic 3-site routing matrix
+website-consultation-candidate.yml,Website / CRM,OPTIMIZE,Cancel superseded PR; complete CRM and PG16/17 preserved,BLOCKED: education candidate dependency trigger; Node24 build is not Node22 artifact compatible
+education-page-validation.yml,Website / Education,OPTIMIZE,PR concurrency; pip and browser downloads cached with toolchain key,BLOCKED: precise domain routing and Website build reuse
+identity-page-validation.yml,Website / Identity,OPTIMIZE,PR concurrency; pip and browser downloads cached with toolchain key,BLOCKED: precise domain routing and Website build reuse
+health-compass-validation.yml,Website / Health / Wealth,OPTIMIZE,PR concurrency; pip and browser cache; both switch states and Wealth browser retained,BLOCKED: proven Health/Wealth responsibility split
+family-os-foundation.yml,Family OS,OPTIMIZE,Locked pnpm store cached with actual Node and pnpm versions,Existing architecture/client checks retained
+family-student-projection.yml,Family OS,OPTIMIZE,Experimental shared Backend artifact and download cache; real LOGIN ticket RLS browser restore kept,Net execution-minute comparison pending
+family-service-p1.yml,Family OS / Service,OPTIMIZE,Source and secret guards before experimental shared Backend; both PG and family learning browser kept,Website Build Once requires compatible environment evidence
+p0-learning-catalog.yml,Nova Hall / Family OS,OPTIMIZE,Experimental shared Backend artifact; PG16/17 catalog LOGIN/browser/restore kept,Net execution-minute comparison pending
+service-project-workbench.yml,Service Project,OPTIMIZE,Source and secret guards before experimental shared Backend; negative/grants/drift/atomicity/restore kept,Net execution-minute comparison pending
+academic-studio-b0.yml,Nova Hall,KEEP,Independent teacher scheduling candidate and permission coverage,No equivalence evidence supports retirement
+academic-studio-c0.yml,Nova Hall,KEEP,Independent assessment scale immutability and student ownership coverage,No equivalence evidence supports retirement
+academic-studio-p01-package-a.yml,Nova Hall,KEEP,Package A runtime and independent LOGIN authorization preserved,BLOCKED: formal migration and Backend trigger dependencies
+academy-online-teaching-pilot.yml,Nova Hall / ASKWISE,KEEP,Pinned PG16/17 binaries; distinct engine and teaching/cold-recovery/browser semantics,Preserve PR130 family-learning and worker dependency correction; no retirement proof
+education-assessment-candidate.yml,Education,OPTIMIZE,Experimental shared Backend prepare; both client contracts and fail-closed HOLD evidence gates retained,Net execution-minute comparison pending

@@ -1,0 +1,65 @@
+name: Prepare the existing backend once
+description: Build and test the backend, then export an input-bound artifact for this CI run only.
+outputs:
+  artifact-id:
+    description: Immutable GitHub artifact ID
+    value: ${{ steps.upload.outputs.artifact-id }}
+  artifact-digest:
+    description: GitHub artifact archive digest
+    value: ${{ steps.upload.outputs.artifact-digest }}
+  archive-sha256:
+    description: Verified payload SHA-256
+    value: ${{ steps.pack.outputs.archive_sha256 }}
+  manifest-sha256:
+    description: Verified provenance manifest SHA-256
+    value: ${{ steps.pack.outputs.manifest_sha256 }}
+  build-input-hash:
+    description: Complete build input fingerprint
+    value: ${{ steps.pack.outputs.build_input_hash }}
+  producer-attempt:
+    description: Explicit producing attempt for safe failed-job retries
+    value: ${{ steps.pack.outputs.producer_attempt }}
+runs:
+  using: composite
+  steps:
+    - name: Identify the actual dependency toolchain
+      id: toolchain
+      shell: bash
+      run: |
+        printf 'node=%s\nnpm=%s\n' "$(node --version)" "$(npm --version)" >> "$GITHUB_OUTPUT"
+    - name: Cache npm downloads with exact toolchain and lockfile
+      uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ~/.npm
+        key: ci-v2-backend-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.node }}-npm${{ steps.toolchain.outputs.npm }}-${{ hashFiles('Phoenix Compass/education compass/server/package-lock.json') }}
+    - name: Existing backend installation, typecheck, build and tests
+      shell: bash
+      working-directory: Phoenix Compass/education compass/server
+      run: |
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run typecheck
+        npm run build
+        npm test
+    - name: Bind backend payload to its exact source and environment
+      id: pack
+      shell: bash
+      env:
+        CI_V2_ARTIFACT_DIR: ${{ runner.temp }}/ci-v2-backend-export
+      run: node 'Phoenix Compass/education compass/server/.ci/artifact.mjs' pack
+    - name: Share only within this CI run
+      id: upload
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ci-v2-backend-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/ci-v2-backend-export/
+        if-no-files-found: error
+        retention-days: 7
+        compression-level: 6
+    - name: Record artifact identity
+      shell: bash
+      env:
+        ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        BUILD_INPUT_HASH: ${{ steps.pack.outputs.build_input_hash }}
+      run: |
+        printf '## CI V2 backend artifact\n- Artifact ID: %s\n- Artifact digest: %s\n- Build input hash: %s\n- Scope: same run, explicitly identified producer attempt; synthetic tests only\n' "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$BUILD_INPUT_HASH" >> "$GITHUB_STEP_SUMMARY"

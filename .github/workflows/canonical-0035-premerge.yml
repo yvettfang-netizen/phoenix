@@ -7,6 +7,36 @@ concurrency:
   group: canonical-0035-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  ci-v2-control:
+    name: CI V2 routing and artifact contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Validate conservative routing and fail-closed artifact and gate contracts
+        shell: bash
+        run: |
+          node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs \
+            'Phoenix Compass/education compass/server/.ci/artifact.test.mjs' \
+            | tee "$RUNNER_TEMP/ci-v2-contracts.tap"
+      - name: Record affected modules without skipping existing checks
+        run: node .github/scripts/ci-v2-router.mjs --output "$RUNNER_TEMP/ci-v2-route.json"
+      - name: Preserve routing and contract evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ci-v2-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ci-v2-route.json
+            ${{ runner.temp }}/ci-v2-contracts.tap
+          if-no-files-found: error
+          retention-days: 14
   public-candidate-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10

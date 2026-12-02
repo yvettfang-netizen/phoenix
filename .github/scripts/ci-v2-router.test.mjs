@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
+
+const route = file => routeChanges([{ status: 'M', paths: [file] }]);
+const v5 = 'website/phoenix-nova-website-v5/';
+
+test('allowlisted documentation retains the fast gate and all legacy required checks', () => {
+  const plan = route('docs/archives/chat-handoffs/2026-12-02/notes.md');
+  assert.equal(plan.classification.kind, 'DOCS_ONLY');
+  assert.deepEqual(plan.modules, []);
+  assert.equal(plan.fast_gate_required, true);
+  assert.equal(plan.required_legacy_contexts.length, 5);
+  assert.equal(plan.mode, 'shadow');
+  assert.equal(plan.may_skip_existing_checks, false);
+});
+
+test('V5 homepage does not select independent East or Digital World sites', () => {
+  const plan = route(`${v5}app/[locale]/page.tsx`);
+  assert.deepEqual(plan.website_matrix.site, [v5.slice(0, -1)]);
+  assert.ok(plan.modules.includes('education_compass'));
+});
+
+for (const [domain, file, module] of [
+  ['Education', 'app/[locale]/education/page.tsx', 'education_compass'],
+  ['Identity', 'lib/identity-journey.ts', 'identity'],
+  ['Health', 'app/[locale]/health/page.tsx', 'health'],
+  ['Wealth', 'lib/wealth-content.ts', 'wealth']
+]) test(`${domain} selects its business domain and the shared V5 build`, () => {
+  const plan = route(`${v5}${file}`);
+  assert.ok(plan.modules.includes(module));
+  assert.ok(plan.modules.includes('website_v5'));
+  assert.equal(plan.domain_flags.phoenix_east, false);
+});
+
+test('CRM changes preserve CRM, service and family consumers', () => {
+  const plan = route('database/canonical/forward-candidates/website-consultation/staff-workbench.mjs');
+  for (const module of ['corporate_crm', 'service_project', 'family_os']) assert.ok(plan.modules.includes(module));
+});
+
+test('Family OS changes preserve family, teaching and service integration', () => {
+  const plan = route('Phoenix Family OS/phoenix-family-os-mvp/services/session.js');
+  for (const module of ['family_os', 'nova_hall', 'service_project']) assert.ok(plan.modules.includes(module));
+});
+
+test('Service Project candidate changes preserve independent CRM and family coverage', () => {
+  const plan = route('database/canonical/forward-candidates/service-workbench/0038_service_project_workbench.sql');
+  for (const module of ['service_project', 'corporate_crm', 'family_os']) assert.ok(plan.modules.includes(module));
+});
+
+test('Canonical migrations fan out to all genuine database consumers', () => {
+  const plan = route('database/canonical/migrations/0037_scoped_public_id_projection_read_audit.sql');
+  for (const module of ['canonical', 'education_backend', 'education_compass', 'corporate_crm', 'family_os', 'service_project', 'nova_hall']) assert.ok(plan.modules.includes(module));
+  assert.equal(plan.domain_flags.phoenix_east, false);
+});
+
+test('shared backend lock and script changes reach all backend consumers', () => {
+  for (const file of ['server/package-lock.json', 'scripts/run-server-tests.js']) {
+    const plan = route(`Phoenix Compass/education compass/${file}`);
+    for (const module of ['education_backend', 'education_compass', 'family_os', 'service_project', 'corporate_crm', 'nova_hall']) assert.ok(plan.modules.includes(module));
+  }
+});
+
+test('V5 lockfile and security/session runtime changes fan out across every V5 domain', () => {
+  for (const file of ['package-lock.json', 'lib/customer-auth.ts', 'worker/index.ts']) {
+    const plan = route(`${v5}${file}`);
+    for (const module of ['education_compass', 'identity', 'health', 'wealth', 'corporate_crm', 'family_os', 'service_project', 'nova_hall']) assert.ok(plan.modules.includes(module));
+  }
+});
+
+test('CI configuration changes conservatively select the complete matrix', () => {
+  const plan = route('.github/ci/modules.json');
+  assert.deepEqual(plan.modules, moduleNames);
+  assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+  assert.equal(plan.website_matrix.site.length, 3);
+});
+
+test('governed database documentation is never mistaken for harmless documentation', () => {
+  const plan = route('docs/database/premerge-0035/CANONICAL_0035_SOURCE_MANIFEST.md');
+  assert.ok(plan.modules.includes('canonical'));
+  assert.notEqual(plan.classification.kind, 'DOCS_ONLY');
+});
+
+test('unclassified and cross-repository interface changes conservatively run all modules', () => {
+  for (const file of ['new-service/runtime.ts', 'interfaces/phoenix-meta/customer-contract.json']) {
+    const plan = route(file);
+    assert.deepEqual(plan.modules, moduleNames);
+    assert.equal(plan.classification.reliable, false);
+  }
+});
+
+test('NUL parsing preserves spaces, newlines, deletes and both rename/copy paths', () => {
+  const changes = parseNameStatus('M\0a b\nfile.ts\0D\0removed.ts\0R100\0old name\0new name\0C080\0source\0copy\0');
+  assert.deepEqual(changes, [
+    { status: 'M', paths: ['a b\nfile.ts'] },
+    { status: 'D', paths: ['removed.ts'] },
+    { status: 'R100', paths: ['old name', 'new name'] },
+    { status: 'C080', paths: ['source', 'copy'] }
+  ]);
+  assert.throws(() => parseNameStatus('M\0truncated'), /Truncated/);
+  assert.throws(() => parseNameStatus('R100\0old\0'), /Missing/);
+  assert.equal(routeChanges([{ status: 'R100', paths: ['README.md'] }]).classification.kind, 'FULL_FALLBACK');
+});
+
+function fixture(t) {
+  const root = mkdtempSync(path.join(tmpdir(), 'phoenix-ci-router-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  git('init', '-b', 'main'); git('config', 'user.email', 'ci-fixture@example.invalid'); git('config', 'user.name', 'CI fixture');
+  const write = (name, body = `${name}\n`) => { mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); writeFileSync(path.join(root, name), body); };
+  const commit = name => { git('add', '.'); git('commit', '-m', name); return git('rev-parse', 'HEAD'); };
+  return { root, git, write, commit };
+}
+
+test('real Git rename across sites and deletion selects source and destination consumers', t => {
+  const f = fixture(t);
+  f.write('website/phoenix-east/src/old.ts', 'identical preserved source\n'.repeat(50));
+  f.write(`${v5}lib/health-route.ts`, 'health\n');
+  const base = f.commit('base');
+  mkdirSync(path.join(f.root, `${v5}lib`), { recursive: true });
+  renameSync(path.join(f.root, 'website/phoenix-east/src/old.ts'), path.join(f.root, `${v5}lib/moved.ts`));
+  rmSync(path.join(f.root, `${v5}lib/health-route.ts`));
+  const head = f.commit('rename and delete');
+  const plan = inspectRepository({ root: f.root, base, head, expected: head, env: {} });
+  assert.ok(plan.changed_files.some(change => /^R/.test(change.status) && change.paths.length === 2));
+  assert.ok(plan.changed_files.some(change => change.status === 'D'));
+  assert.ok(plan.modules.includes('phoenix_east'));
+  assert.ok(plan.modules.includes('website_v5'));
+  assert.ok(plan.modules.includes('health'));
+  assert.equal(plan.tested_sha, head);
+  assert.equal(plan.source_mode, 'head');
+});
+
+test('real merge checkout records base, head and actual merge SHA independently', t => {
+  const f = fixture(t);
+  f.write('README.md'); const base = f.commit('base');
+  f.git('checkout', '-b', 'feature'); f.write(`${v5}lib/wealth-content.ts`); const head = f.commit('wealth');
+  f.git('checkout', 'main'); f.write('docs/handoff/base-update.md'); const latestBase = f.commit('base update');
+  f.git('merge', '--no-ff', 'feature', '-m', 'synthetic merge'); const merge = f.git('rev-parse', 'HEAD');
+  const plan = inspectRepository({ root: f.root, base: latestBase, head, expected: merge, env: {} });
+  assert.equal(plan.base_sha, latestBase);
+  assert.equal(plan.merge_base_sha, base);
+  assert.equal(plan.source_head_sha, head);
+  assert.equal(plan.merge_sha, merge);
+  assert.equal(plan.tested_sha, merge);
+  assert.ok(plan.modules.includes('wealth'));
+});
+
+test('missing commit, dirty tracked files and wrong checkout fail conservatively', t => {
+  const f = fixture(t); f.write('README.md'); const base = f.commit('base');
+  f.write(`${v5}app/page.tsx`); const head = f.commit('website');
+  for (const input of [
+    { base: 'a'.repeat(40), head, expected: head },
+    { base: null, head, expected: head },
+    { base, head: base, expected: base }
+  ]) {
+    const plan = inspectRepository({ root: f.root, ...input, env: {} });
+    assert.deepEqual(plan.modules, moduleNames);
+    assert.equal(plan.classification.reliable, false);
+  }
+  f.write('README.md', 'dirty\n');
+  const dirty = inspectRepository({ root: f.root, base, head, expected: head, env: {} });
+  assert.ok(dirty.classification.reasons.includes('tracked-working-tree-dirty'));
+  assert.deepEqual(dirty.modules, moduleNames);
+});
+
+test('non-Git checkout and empty diff cannot authorize skipping', t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'phoenix-ci-no-git-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(inspectRepository({ root, env: {} }).modules, moduleNames);
+  assert.deepEqual(routeChanges([]).modules, moduleNames);
+});

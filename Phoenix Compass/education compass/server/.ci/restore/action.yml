@@ -1,0 +1,43 @@
+name: Restore the exact backend CI artifact
+description: Fail closed on missing provenance, different inputs, or payload corruption before extracting.
+inputs:
+  artifact-id:
+    description: Immutable ID returned by the prerequisite build
+    required: true
+  archive-sha256:
+    description: Payload hash returned by the prerequisite build
+    required: true
+  manifest-sha256:
+    description: Manifest hash returned by the prerequisite build
+    required: true
+  producer-attempt:
+    description: Explicit producing attempt returned by the prerequisite build
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Require upstream evidence
+      shell: bash
+      env:
+        ARTIFACT_ID: ${{ inputs.artifact-id }}
+        ARCHIVE_SHA: ${{ inputs.archive-sha256 }}
+        MANIFEST_SHA: ${{ inputs.manifest-sha256 }}
+      run: |
+        [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+        [[ "$ARCHIVE_SHA" =~ ^[0-9a-f]{64}$ ]]
+        [[ "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+    - name: Download only the prerequisite artifact in this run
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        artifact-ids: ${{ inputs.artifact-id }}
+        path: ${{ runner.temp }}/ci-v2-backend-import
+        # v4 ID selection otherwise adds an artifact-name subdirectory, even for one ID.
+        merge-multiple: true
+    - name: Verify source, environment and digests before extraction
+      shell: bash
+      env:
+        CI_V2_ARTIFACT_DIR: ${{ runner.temp }}/ci-v2-backend-import
+        CI_V2_EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive-sha256 }}
+        CI_V2_EXPECTED_MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
+        CI_V2_PRODUCER_ATTEMPT: ${{ inputs.producer-attempt }}
+      run: node 'Phoenix Compass/education compass/server/.ci/artifact.mjs' restore

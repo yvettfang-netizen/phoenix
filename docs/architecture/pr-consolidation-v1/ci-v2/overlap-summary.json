@@ -1,0 +1,410 @@
+{
+  "label": "Theoretical upper bound if outdated validation could be cancelled instantly when the first newer different-head run is created",
+  "window": {
+    "start_inclusive_utc": "2026-11-04T07:27:11+00:00",
+    "end_exclusive_utc": "2026-12-02T07:27:11+00:00",
+    "start_inclusive_asia_shanghai": "2026-11-04T15:27:11+08:00",
+    "end_exclusive_asia_shanghai": "2026-12-02T15:27:11+08:00",
+    "days": 28,
+    "cohort": "workflow run created_at within window; all retrieved attempts of those runs"
+  },
+  "method": "Group by head repository, head branch, attributed PR number and workflow path. Sort unique run IDs by created_at then ID. For each old run choose only the earliest later run with a different head SHA. For each assigned old job add max(0, completed_at-max(started_at,new_run.created_at)). Every job ID contributes at most once. Unassigned jobs, skipped/negative intervals and rerun attempts launched after the cutoff are excluded. Initial-attempt jobs scheduled after the cutoff are counted because cancellation of that then-existing run could have prevented them.",
+  "limitations": [
+    "This is a counterfactual theoretical upper bound, not observed cancellation latency, guaranteed savings or net savings.",
+    "Real cancellation has scheduling/shutdown delay and may require non-cancellable cleanup.",
+    "Historical PR associations may be inferred by unique head branch and PR lifetime as recorded separately.",
+    "No savings are claimed merely because the old run and new run have different head SHAs.",
+    "Boundary successors outside this created-run cohort are not included.",
+    "Different workflows never cancel one another in this calculation."
+  ],
+  "target_workflow_count": 6,
+  "target_runs": 2083,
+  "group_count": 225,
+  "unmapped_target_run_ids": [],
+  "old_runs_with_any_later_different_head": 1854,
+  "old_runs_with_positive_overlap": 660,
+  "unique_assigned_jobs_with_positive_overlap": 886,
+  "total_upper_seconds": 125826,
+  "total_upper_minutes": 2097.1,
+  "by_old_run_latest_conclusion_minutes": {
+    "cancelled": 56.966667,
+    "success": 1903.566667,
+    "failure": 136.566667
+  },
+  "by_job_conclusion_minutes": {
+    "cancelled": 56.966667,
+    "success": 1916.0,
+    "failure": 124.133333
+  },
+  "future_rerun_jobs_excluded": 0,
+  "future_rerun_seconds_excluded": 0,
+  "same_head_successors_ignored_during_search": 8,
+  "workflow_rows": [
+    {
+      "workflow_path": ".github/workflows/canonical-only-legacy-boundary.yml",
+      "baseline_runs": 380,
+      "old_runs_with_positive_overlap": 101,
+      "unique_assigned_jobs_with_positive_overlap": 167,
+      "theoretical_instant_cancel_upper_seconds": 5567,
+      "theoretical_instant_cancel_upper_minutes": 92.783333,
+      "upper_minutes_old_run_success": 90.516667,
+      "upper_minutes_old_run_failure": 2.266667,
+      "upper_minutes_old_run_cancelled": 0.0,
+      "upper_minutes_job_success": 92.6,
+      "upper_minutes_job_failure": 0.183333,
+      "upper_minutes_job_cancelled": 0.0
+    },
+    {
+      "workflow_path": ".github/workflows/website-pr-checks.yml",
+      "baseline_runs": 405,
+      "old_runs_with_positive_overlap": 97,
+      "unique_assigned_jobs_with_positive_overlap": 237,
+      "theoretical_instant_cancel_upper_seconds": 15472,
+      "theoretical_instant_cancel_upper_minutes": 257.866667,
+      "upper_minutes_old_run_success": 229.65,
+      "upper_minutes_old_run_failure": 28.216667,
+      "upper_minutes_old_run_cancelled": 0.0,
+      "upper_minutes_job_success": 240.0,
+      "upper_minutes_job_failure": 17.866667,
+      "upper_minutes_job_cancelled": 0.0
+    },
+    {
+      "workflow_path": ".github/workflows/website-consultation-candidate.yml",
+      "baseline_runs": 86,
+      "old_runs_with_positive_overlap": 24,
+      "unique_assigned_jobs_with_positive_overlap": 44,
+      "theoretical_instant_cancel_upper_seconds": 3322,
+      "theoretical_instant_cancel_upper_minutes": 55.366667,
+      "upper_minutes_old_run_success": 13.866667,
+      "upper_minutes_old_run_failure": 21.133333,
+      "upper_minutes_old_run_cancelled": 20.366667,
+      "upper_minutes_job_success": 13.866667,
+      "upper_minutes_job_failure": 21.133333,
+      "upper_minutes_job_cancelled": 20.366667
+    },
+    {
+      "workflow_path": ".github/workflows/education-page-validation.yml",
+      "baseline_runs": 404,
+      "old_runs_with_positive_overlap": 160,
+      "unique_assigned_jobs_with_positive_overlap": 160,
+      "theoretical_instant_cancel_upper_seconds": 30765,
+      "theoretical_instant_cancel_upper_minutes": 512.75,
+      "upper_minutes_old_run_success": 491.7,
+      "upper_minutes_old_run_failure": 19.133333,
+      "upper_minutes_old_run_cancelled": 1.916667,
+      "upper_minutes_job_success": 491.7,
+      "upper_minutes_job_failure": 19.133333,
+      "upper_minutes_job_cancelled": 1.916667
+    },
+    {
+      "workflow_path": ".github/workflows/identity-page-validation.yml",
+      "baseline_runs": 404,
+      "old_runs_with_positive_overlap": 97,
+      "unique_assigned_jobs_with_positive_overlap": 97,
+      "theoretical_instant_cancel_upper_seconds": 11200,
+      "theoretical_instant_cancel_upper_minutes": 186.666667,
+      "upper_minutes_old_run_success": 182.916667,
+      "upper_minutes_old_run_failure": 1.45,
+      "upper_minutes_old_run_cancelled": 2.3,
+      "upper_minutes_job_success": 182.916667,
+      "upper_minutes_job_failure": 1.45,
+      "upper_minutes_job_cancelled": 2.3
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "baseline_runs": 404,
+      "old_runs_with_positive_overlap": 181,
+      "unique_assigned_jobs_with_positive_overlap": 181,
+      "theoretical_instant_cancel_upper_seconds": 59500,
+      "theoretical_instant_cancel_upper_minutes": 991.666667,
+      "upper_minutes_old_run_success": 894.916667,
+      "upper_minutes_old_run_failure": 64.366667,
+      "upper_minutes_old_run_cancelled": 32.383333,
+      "upper_minutes_job_success": 894.916667,
+      "upper_minutes_job_failure": 64.366667,
+      "upper_minutes_job_cancelled": 32.383333
+    }
+  ],
+  "largest_10_overlap_groups": [
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/p1-family-service-integration-20261106",
+      "pr_number": 61,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 42079592297,
+      "old_head_sha": "2e2569819b352136f170b39ebdec6eabd6cda846",
+      "old_run_latest_conclusion": "cancelled",
+      "new_run_id": 42080293915,
+      "new_head_sha": "d380c859b47f48e639431c6a4bf412880dcdd259",
+      "new_run_created_at": "2026-11-05T18:01:42Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 952,
+      "job_records": [
+        {
+          "job_id": 127428833323,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "cancelled",
+          "job_started_at": "2026-11-05T17:57:18Z",
+          "job_completed_at": "2026-11-05T18:17:34Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 952
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/website-consultation-candidate.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/education-canonical-boot-20261118",
+      "pr_number": 74,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 46808557972,
+      "old_head_sha": "b3cc0ba59a6ad2affa81fae86e0b1e37478e7ac4",
+      "old_run_latest_conclusion": "cancelled",
+      "new_run_id": 46810277236,
+      "new_head_sha": "e9bd41afc4e3720639a94245ea50c90abc8f5e3c",
+      "new_run_created_at": "2026-12-02T04:30:00Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 933,
+      "job_records": [
+        {
+          "job_id": 143212651037,
+          "run_attempt": 1,
+          "job_name": "synthetic-postgres (16)",
+          "job_conclusion": "cancelled",
+          "job_started_at": "2026-12-02T04:17:11Z",
+          "job_completed_at": "2026-12-02T04:37:26Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 446
+        },
+        {
+          "job_id": 143212651432,
+          "run_attempt": 1,
+          "job_name": "synthetic-postgres (17)",
+          "job_conclusion": "cancelled",
+          "job_started_at": "2026-12-02T04:17:49Z",
+          "job_completed_at": "2026-12-02T04:38:07Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 487
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/academic-studio-v21-p0-20261120",
+      "pr_number": 83,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 44719560151,
+      "old_head_sha": "0784c99be37de3e8e3004a246cc3ea866471fcd5",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 44719571412,
+      "new_head_sha": "46b5966d74805f2933f570e542e28c22023c3ee7",
+      "new_run_created_at": "2026-11-20T10:28:47Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 891,
+      "job_records": [
+        {
+          "job_id": 136231520653,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-20T10:28:56Z",
+          "job_completed_at": "2026-11-20T10:43:47Z",
+          "job_started_after_new_run": true,
+          "overlap_seconds": 891
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/p1-family-service-integration-20261106",
+      "pr_number": 61,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 42077738256,
+      "old_head_sha": "3e727e0e87e2d55f10dac680e65b43ef0addb635",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 42078383754,
+      "new_head_sha": "0b35c0ff569461d5bb0fd2f04b2e36b83433334c",
+      "new_run_created_at": "2026-11-05T17:49:36Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 813,
+      "job_records": [
+        {
+          "job_id": 127422321410,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-05T17:45:37Z",
+          "job_completed_at": "2026-11-05T18:03:09Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 813
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/family-os-brand-name-unification-20261123",
+      "pr_number": 109,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 45163404397,
+      "old_head_sha": "35568737e05bd39259838499a583361829d927e1",
+      "old_run_latest_conclusion": "cancelled",
+      "new_run_id": 45164652500,
+      "new_head_sha": "51d37a5a631f0fd884bc1f2f97c4f2a26791bc8f",
+      "new_run_created_at": "2026-11-23T11:22:47Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 733,
+      "job_records": [
+        {
+          "job_id": 137654194582,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "cancelled",
+          "job_started_at": "2026-11-23T11:14:46Z",
+          "job_completed_at": "2026-11-23T11:35:00Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 733
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/identity-page-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/family-center-drills-20261105",
+      "pr_number": 58,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 42045171355,
+      "old_head_sha": "0754ded62265fee00b9d7d420e2fcee6178300cc",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 42045813146,
+      "new_head_sha": "a0123c7f39292274962b72b73c06828b85770599",
+      "new_run_created_at": "2026-11-05T14:31:22Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 703,
+      "job_records": [
+        {
+          "job_id": 127306050939,
+          "run_attempt": 1,
+          "job_name": "identity",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-05T14:27:25Z",
+          "job_completed_at": "2026-11-05T14:43:05Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 703
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/canonical-only-legacy-db-cleanup-20261110",
+      "pr_number": 68,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 44268555384,
+      "old_head_sha": "0e66239f479d6ebd5c0eeb6be16ca651d52584fb",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 44268833101,
+      "new_head_sha": "9ce484570ec5b9a494fba4da4e79e4f2f2582f81",
+      "new_run_created_at": "2026-11-18T08:39:06Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 635,
+      "job_records": [
+        {
+          "job_id": 134679079843,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-18T08:37:13Z",
+          "job_completed_at": "2026-11-18T08:49:41Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 635
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/education-page-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/family-os-p1-learning-20261124",
+      "pr_number": 111,
+      "pr_attribution_method": "run_pull_requests_reference",
+      "old_run_id": 45236290053,
+      "old_head_sha": "bd81435391322e779f18bbe02a862592d0a492f3",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 45236692709,
+      "new_head_sha": "8f1364a4121b074ebf1af5659f50ed9c81a2d187",
+      "new_run_created_at": "2026-11-23T18:16:54Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 594,
+      "job_records": [
+        {
+          "job_id": 137908792259,
+          "run_attempt": 1,
+          "job_name": "education",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-23T18:14:47Z",
+          "job_completed_at": "2026-11-23T18:26:48Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 594
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/family-os-v2-real-activation-gate-20261123",
+      "pr_number": 106,
+      "pr_attribution_method": "run_pull_requests_reference",
+      "old_run_id": 45143091647,
+      "old_head_sha": "07b1fd86ea0e4b280496490320c7563a08a33f4c",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 45143117873,
+      "new_head_sha": "2a869990dad0053c730bb99ac8558c17f5d2bc05",
+      "new_run_created_at": "2026-11-23T08:59:50Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 572,
+      "job_records": [
+        {
+          "job_id": 137585659897,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-23T08:59:44Z",
+          "job_completed_at": "2026-11-23T09:09:22Z",
+          "job_started_after_new_run": false,
+          "overlap_seconds": 572
+        }
+      ]
+    },
+    {
+      "workflow_path": ".github/workflows/health-compass-validation.yml",
+      "head_repository": "yvettfang-netizen/phoenix",
+      "head_branch": "codex/crm-p0-a-e-20261125",
+      "pr_number": 116,
+      "pr_attribution_method": "inferred_unique_head_branch_and_pr_lifetime",
+      "old_run_id": 45590140786,
+      "old_head_sha": "1c9a1200c11af3af2e69fa58b6fb5c06f3a77036",
+      "old_run_latest_conclusion": "success",
+      "new_run_id": 45590257713,
+      "new_head_sha": "daf89b168efb5f1902aacfda5b28ecc01024e4b2",
+      "new_run_created_at": "2026-11-25T09:57:00Z",
+      "new_run_latest_conclusion": "success",
+      "overlap_seconds": 546,
+      "job_records": [
+        {
+          "job_id": 139121848620,
+          "run_attempt": 1,
+          "job_name": "health",
+          "job_conclusion": "success",
+          "job_started_at": "2026-11-25T09:57:14Z",
+          "job_completed_at": "2026-11-25T10:06:20Z",
+          "job_started_after_new_run": true,
+          "overlap_seconds": 546
+        }
+      ]
+    }
+  ]
+}

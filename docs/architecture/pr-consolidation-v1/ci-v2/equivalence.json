@@ -1,0 +1,561 @@
+{
+  "base_sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "local_code_snapshot": "94eb5490b8153e07a44786ad464b19df081cbe92",
+  "scope": "Static workflow equivalence and local actual tests; hosted PG E2E not inferred",
+  "workflows": [
+    {
+      "workflow": "academic-studio-b0.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "candidate-isolated-pg"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "candidate-isolated-pg",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "academic-studio-c0.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "candidate-isolated-pg"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "candidate-isolated-pg",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "academic-studio-p01-package-a.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "candidate-isolated-pg"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "candidate-isolated-pg",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "academy-online-teaching-pilot.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "synthetic-teaching"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "synthetic-teaching",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "canonical-0035-premerge.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "public-candidate-scan",
+        "isolated-postgres",
+        "website-regression",
+        "education-client-regression",
+        "wealth-compass-regression"
+      ],
+      "added_job_ids": [
+        "ci-v2-control"
+      ],
+      "jobs": [
+        {
+          "id": "public-candidate-scan",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        },
+        {
+          "id": "isolated-postgres",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        },
+        {
+          "id": "website-regression",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        },
+        {
+          "id": "education-client-regression",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        },
+        {
+          "id": "wealth-compass-regression",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "canonical-0037-read-audit.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "scoped-read-audit"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "scoped-read-audit",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "canonical-only-legacy-boundary.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "no-parallel-database",
+        "askwise-retirement"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "no-parallel-database",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        },
+        {
+          "id": "askwise-retirement",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "education-assessment-candidate.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "candidate"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "candidate",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "education-page-validation.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "education"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "education",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "family-os-foundation.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "validate"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "validate",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "family-service-p1.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "synthetic-d1-bff-postgres"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "synthetic-d1-bff-postgres",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "family-student-projection.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "family-projection-e2e"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "family-projection-e2e",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "health-compass-validation.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "health"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "health",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "identity-page-validation.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "identity"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "identity",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "p0-learning-catalog.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "catalog-e2e"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "catalog-e2e",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "service-project-workbench.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "synthetic-workbench"
+      ],
+      "added_job_ids": [
+        "backend-build"
+      ],
+      "jobs": [
+        {
+          "id": "synthetic-workbench",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "website-consultation-candidate.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "synthetic-postgres"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "synthetic-postgres",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    },
+    {
+      "workflow": "website-pr-checks.yml",
+      "event_trigger_equal": true,
+      "permissions_equal": true,
+      "original_job_ids": [
+        "validate"
+      ],
+      "added_job_ids": [],
+      "jobs": [
+        {
+          "id": "validate",
+          "equal": {
+            "name": true,
+            "strategy": true,
+            "runs-on": true,
+            "timeout-minutes": true,
+            "services": true
+          }
+        }
+      ]
+    }
+  ],
+  "ci_contract_tests": {
+    "router": 20,
+    "gate": 26,
+    "artifact": 12,
+    "pass": 58,
+    "fail": 0,
+    "skipped": 0,
+    "node": "22.13.0",
+    "npm": "10.9.2"
+  },
+  "backend_tests": {
+    "unique_test_count": 150,
+    "producer_validation_pass": 150,
+    "restored_consumer_1_pass": 150,
+    "restored_consumer_2_pass": 150,
+    "same_tests_repeated_for_equivalence": true
+  },
+  "backend-validation": [
+    {
+      "name": "typecheck",
+      "returncode": 0,
+      "elapsed_seconds": 3.185
+    },
+    {
+      "name": "build",
+      "returncode": 0,
+      "elapsed_seconds": 3.104
+    },
+    {
+      "name": "unit-tests",
+      "returncode": 0,
+      "elapsed_seconds": 5.605
+    }
+  ],
+  "real-roundtrip-producer": {
+    "archive_sha256": "244a6721a8c185b0bd29832122520f8f20132ca2eb37aaf8e250f9d5d9edfdd6",
+    "manifest_sha256": "6705ed27a0ad9f65e98cf6d307aa86a48c40a6be51f47ecabddb667eb2f0a1b6",
+    "build_input_hash": "b48a96bdf5fed2f420126d6d866cc0d7bb7b3427cfd25fa935243c7f04d960b0",
+    "producer_attempt": "1",
+    "pack_seconds": 0.986,
+    "source_sha": "94eb5490b8153e07a44786ad464b19df081cbe92",
+    "archive_bytes": 46028800,
+    "deflate6_bytes": 7155903,
+    "deflate6_seconds": 1.207
+  },
+  "real-roundtrip-consumers": [
+    {
+      "consumer": 1,
+      "restore": {
+        "restored": true,
+        "build_input_hash": "b48a96bdf5fed2f420126d6d866cc0d7bb7b3427cfd25fa935243c7f04d960b0",
+        "entries": 3358,
+        "producer_attempt": "1",
+        "consumer_attempt": "1",
+        "production_eligible": false
+      },
+      "restore_seconds": 0.853,
+      "test_returncode": 0,
+      "test_seconds": 6.28,
+      "dist_index_sha256": "95e462f291e021b6431372348b770f0a598c309fcd488d7a2d25a1a0d05a440b",
+      "tsc_executable": true
+    },
+    {
+      "consumer": 2,
+      "restore": {
+        "restored": true,
+        "build_input_hash": "b48a96bdf5fed2f420126d6d866cc0d7bb7b3427cfd25fa935243c7f04d960b0",
+        "entries": 3358,
+        "producer_attempt": "1",
+        "consumer_attempt": "2",
+        "production_eligible": false
+      },
+      "restore_seconds": 0.705,
+      "test_returncode": 0,
+      "test_seconds": 5.808,
+      "dist_index_sha256": "95e462f291e021b6431372348b770f0a598c309fcd488d7a2d25a1a0d05a440b",
+      "tsc_executable": true
+    }
+  ],
+  "actionlint": {
+    "version": "1.7.12",
+    "workflows": 18,
+    "exit_code": 0,
+    "shellcheck_executed": false,
+    "pyflakes_executed": false
+  },
+  "hosted_pg_e2e": "PENDING_CANDIDATE_RUN",
+  "shared_backend_rollout": {
+    "default": "off outside exact candidate branch",
+    "override_variable": "PHOENIX_CI_V2_SHARED_BACKEND",
+    "disabled_override_priority": true,
+    "variable_modified": false,
+    "net_benefit": "UNPROVEN"
+  },
+  "validated_ci_code_sha256": {
+    ".github/scripts/ci-v2-router.mjs": "adfe105d93c60f369da8ca6e331382fdf9c38855008ab6565ad2f9b3a3a531d6",
+    ".github/scripts/ci-v2-gate.test.mjs": "ea2bfb7eaa756e6e87b1b6bcd7325822fffdb58f6c8d4b47b6334e27ff11f84c",
+    ".github/scripts/ci-v2-gate.mjs": "1d4c0b32a4c8712c6abb2aa32d241e96635a31baead3d6a746da6efe73676f6e",
+    ".github/scripts/ci-v2-router.test.mjs": "28ffccb6bf9d143f50855cebddd160ee6b374193de2528e73801e9c606ec6218",
+    ".github/ci/modules.json": "5b474a8af81828954fdf159afa52248c8e546daf2ccc89579912a27aec346c59",
+    "Phoenix Compass/education compass/server/.ci/artifact.mjs": "ab4a24850b1c70b76111e1c60a5f5c0b4488f459ddb3e20d468efd1660823904",
+    "Phoenix Compass/education compass/server/.ci/artifact.test.mjs": "3b6f60e5b6bcf2a58a7744f8b9980b82c6ae004ac5393fa4e567ac4e8a96a267",
+    "Phoenix Compass/education compass/server/.ci/prepare/action.yml": "bc8eb01523786cf118dd17ec462781fdd4859dca45d3d253952b3ead05425ea8",
+    "Phoenix Compass/education compass/server/.ci/restore/action.yml": "27e1878c86366f4ff04c7ed42b03c47b4552e256bce4e44a108bc26ce477b4a0",
+    "Phoenix Compass/education compass/server/.ci/download-cache/action.yml": "60a1f908b311035bf97fb1fbe214a8acfb2e502aa41774ef7a168ff23730036a"
+  },
+  "local_roundtrip_scope": "Real package payload roundtrip was run on local_code_snapshot; later input-fingerprint and mode refinements are covered by the final 58 CI contract tests. Hosted candidate evidence remains separate."
+}

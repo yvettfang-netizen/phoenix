@@ -17,14 +17,25 @@ concurrency:
   group: education-assessment-candidate-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CI_V2_SHARED_BACKEND: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
+  CI_V2_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+  CI_V2_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  CI_V2_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  CI_V2_MERGE_SHA: ${{ github.sha }}
 jobs:
-  candidate:
-    strategy:
-      fail-fast: false
-      matrix:
-        pg: ['16', '17']
+  backend-build:
+    if: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
+    name: Prepare backend once
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.backend.outputs.artifact-id }}
+      artifact-digest: ${{ steps.backend.outputs.artifact-digest }}
+      archive-sha256: ${{ steps.backend.outputs.archive-sha256 }}
+      manifest-sha256: ${{ steps.backend.outputs.manifest-sha256 }}
+      build-input-hash: ${{ steps.backend.outputs.build-input-hash }}
+      producer-attempt: ${{ steps.backend.outputs.producer-attempt }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -33,15 +44,54 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.13.0'
-      - name: Build existing Education backend
+      - id: backend
+        uses: ./Phoenix Compass/education compass/server/.ci/prepare
+  candidate:
+    needs: backend-build
+    # A failed prerequisite must fail the existing check, not turn it into a skipped success.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['16', '17']
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Require the explicitly selected preparation path
+        env:
+          PREPARATION_RESULT: ${{ needs.backend-build.result }}
+        shell: bash
+        run: |
+          printf '## Backend preparation mode\n- Shared experiment: %s\n- Producer result: %s\n' "$CI_V2_SHARED_BACKEND" "$PREPARATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          case "$CI_V2_SHARED_BACKEND:$PREPARATION_RESULT" in
+            true:success|false:skipped) ;;
+            *) echo 'FAIL: preparation mode and producer evidence disagree'; exit 1 ;;
+          esac
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Build existing Education backend (established path)
+        if: env.CI_V2_SHARED_BACKEND == 'false'
         working-directory: Phoenix Compass/education compass/server
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run typecheck
           npm run build
-      - name: Regress Education backend and Mini Program contracts
+          npm test
+      - name: Restore the verified backend build and dependencies
+        if: env.CI_V2_SHARED_BACKEND == 'true'
+        uses: ./Phoenix Compass/education compass/server/.ci/restore
+        with:
+          artifact-id: ${{ needs.backend-build.outputs.artifact-id }}
+          archive-sha256: ${{ needs.backend-build.outputs.archive-sha256 }}
+          manifest-sha256: ${{ needs.backend-build.outputs.manifest-sha256 }}
+          producer-attempt: ${{ needs.backend-build.outputs.producer-attempt }}
+      - name: Regress existing Mini Program contracts
         run: |
-          npm --prefix 'Phoenix Compass/education compass/server' test
           npm --prefix 'Phoenix Compass/education compass' run test:client
       - name: Verify candidate manifest and fail-closed evidence gate
         shell: bash

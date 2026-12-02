@@ -1,0 +1,176 @@
+# Phoenix Nova CI V2 — executable engineering candidate
+
+Date: 2026-12-02 (Asia/Shanghai). Base: `51eccfdf5d19c2d75204b97f280c3a50f921726e`.
+
+**Status: DRAFT / VALIDATION HOLD.** This is an implementation candidate for independent review. It does not authorize a main merge, a ruleset change, a product acceptance decision or a production release. The reduction targets remain **30–40% workflow runs and 20–30% execution minutes**; no achieved 28-day reduction is claimed.
+
+This evidence belongs to the existing [PR consolidation governance, #126](https://github.com/yvettfang-netizen/phoenix/pull/126). It does not create a second retirement register. Related teaching trigger corrections in [#130](https://github.com/yvettfang-netizen/phoenix/pull/130) remain relevant; in particular, `lib/family-learning.ts` and `worker/index.ts` are teaching dependencies.
+
+## A. Measured baseline and evidence boundaries
+
+The fixed run-creation window is `[2026-11-04T07:27:11Z, 2026-12-02T07:27:11Z)`, or **November 4 15:27:11 through December 2 15:27:11, Asia/Shanghai**. Complete timestamp partitioning and pagination returned **5,304 distinct run IDs**. The user's initial 5,237 refers to a snapshot whose exact window and counting method were not supplied; its difference is not assumed to be a saving or growth measurement.
+
+An initial whole-window response exposed only `total_count: 2500`. It was not used as the baseline. Thirty-two disjoint subwindows and 72 result pages were checked against their reported counts, including splitting the busiest date below the endpoint's search limit. Individual workflow runs, attempts, matrix jobs, build invocations and elapsed job minutes are separate quantities.
+
+`baseline.json` and `workflow-consumption.csv` contain the completed audit totals and resource ranking. Raw run/job pages, pagination receipts and local validation logs are retained in the accompanying evidence package. Elapsed job minutes sum nonnegative `completed_at - started_at` only where a runner was actually allocated; 899 unallocated job records and their 523.78 lifecycle minutes are excluded. The result is 23,755.42 observed execution minutes. These exclude unallocated queue time and are **not rounded billed minutes or monetary cost**. Runs are attributed by creation time; a billing-period ledger may include other cohorts or late retries. A sampled GitHub timing response returned zero billable duration despite nonzero execution time, so no bill or price is inferred.
+
+Historical `run.head_sha` alone does not establish the source actually checked out. Some workflows test a PR head and others the merge result. Historical cross-workflow identical-build-input counts remain unproven without checkout/configuration/provenance evidence. Current per-matrix repeated backend steps provide a narrower, inspectable optimization opportunity.
+
+## Resource priority from the complete baseline
+
+| Rank | Workflow | Runs | Allocated job execution minutes |
+|---|---|---:|---:|
+| 1 | `canonical-0037-read-audit.yml` | 498 | 3,854.90 |
+| 2 | `health-compass-validation.yml` | 404 | 3,025.33 |
+| 3 | `service-project-workbench.yml` | 393 | 2,817.53 |
+| 4 | `canonical-0035-premerge.yml` | 612 | 2,762.10 |
+| 5 | `family-service-p1.yml` | 391 | 1,996.58 |
+| 6 | `education-page-validation.yml` | 404 | 1,965.22 |
+| 7 | `p0-learning-catalog.yml` | 499 | 1,722.48 |
+| 8 | `family-student-projection.yml` | 499 | 1,578.25 |
+| 9 | `website-pr-checks.yml` | 405 | 1,512.07 |
+| 10 | `identity-page-validation.yml` | 404 | 962.50 |
+
+The run outcomes are 3,856 success (72.70%), 306 failure (5.77%) and 1,142 cancellation (21.53%). Actual allocated cancelled jobs consumed 2,996.28 minutes; this is observed past work, not a claim that all of it could have been prevented. There are 5,331 reported attempts and 27 retried runs. Of 609 CI-observed head SHAs, the mean fan-out is 8.71 workflow runs; different workflows can represent necessary distinct validation. Only 40 repeated workflow/head-SHA groups were identified, and head equality does not prove identical build inputs.
+
+Historical PR attribution is explicit: 1,809 runs reference their PR directly; 3,495 require a unique head-repository/branch and PR-lifetime inference. PR commit counts in these tables are CI-observed unique head SHAs, not a complete Git history or push-event ledger.
+
+The main snapshot contains 18 workflow files, while the window includes 29 historical/candidate paths. Those additional paths remain audit evidence and are not deleted by this PR. Existing `service-project-build-package.yml` uses source hashes and a staging Worker/API package; it does not share an installed Backend between these PG jobs. That separate staging/release entry remains distinct from this test-only artifact.
+
+## B. Implemented changes
+
+### Build once within six existing workflows
+
+The following workflows now offer one experimental `Prepare backend once` producer followed by their original independent PG16 and PG17 consumers:
+
+- Canonical 0037 read audit.
+- Education assessment candidate.
+- Family Service P1.
+- Family Student projection.
+- P0 learning catalog.
+- Service Project workbench.
+
+The experiment is enabled for the exact candidate PR branch `codex/ci-v2-build-efficiency`, or an explicitly enabled repository variable `PHOENIX_CI_V2_SHARED_BACKEND=enabled`. An explicit `disabled` value takes priority. For ordinary PRs the unset default retains the established independent preparation path. No repository variable has been changed. Each PG job accepts only `true:success` or `false:skipped` for mode/producer state; failure in the shared path never falls back to rebuilding and hiding the failure. The selected mode is printed in the job summary and must be supplied independently to the evidence gate.
+
+The producer runs the original `npm ci --ignore-scripts --no-audit --no-fund`, typecheck, production TypeScript build and backend unit suite once. Existing source-integrity guards and scoped secret scans for Canonical 0037, P1 and Service Project execute **before** the producer builds code. Their source scope and scan commands are retained.
+
+Each original PG job retains its check name, runner, matrix entry, service configuration and real database/browser acceptance commands. It verifies the producer result before doing work: a failed prerequisite fails the existing check instead of silently turning it into a skipped success. Education client contracts still execute in both PG consumers. PG-dependent fresh/upgrade, authorization, RLS, sessions, negative cases, drift, atomicity and restore tests are not treated as duplicate builds.
+
+Shared code lives under `Phoenix Compass/education compass/server/.ci/`. All six workflows already watch `server/**`, so changes to the shared code continue to trigger every consumer **without editing event paths**.
+
+### Exact artifact identity and failed-job retries
+
+The producer packages only `node_modules` and `dist`. A manifest records repository, workflow/ref, run, producer attempt, head/base/merge/tested SHA, full source tree, backend tree, lock/package hashes, actual Node/npm/OS/architecture/runner image, relevant build environment and fixed build commands. The Build Input Hash excludes run/attempt/workflow provenance so identical inputs can be compared across executions; restoring still requires matching execution provenance. Actual checkout must equal the declared source, and tracked source must be clean.
+
+The consumer downloads the immutable artifact ID from the prerequisite job. Payload and manifest SHA-256 must match independent job outputs; missing evidence, wrong source/environment, malformed archives and traversal attempts fail before extraction. Internal npm executable links are preserved. The artifact is explicitly ineligible for production.
+
+Rerunning a failed PG job can reuse an explicitly identified successful producer from an earlier attempt **of the same run**, with unchanged source, environment and digests. An omitted producer attempt, a future attempt, a different run or stale SHA is rejected. Expired artifacts require a deliberate rerun of the producer; there is no unbounded retry loop.
+
+### Cancellation and download caches
+
+Six previously missing PR concurrency policies were added: Canonical boundary, Website PR, consultation candidate, Education page, Identity page and Health. Their PR runs are grouped by workflow and PR number. Manual dispatches use their own run ID and do not cancel another dispatch. Existing twelve cancellation policies remain in place.
+
+New caches hold npm/pnpm/pip download resources and exact pinned browser downloads. Keys contain applicable OS, architecture, actual runtime/package-manager versions, lockfile hashes and browser versions. Locked installers and browser OS dependency installation still run. Cache hits do not stand for passing tests, a fresh vulnerability audit or a deployable build. The strict V5 high/critical audit remains blocking.
+
+### Conservative routing and evidence evaluation
+
+`.github/scripts/ci-v2-router.mjs` reads real Git base/head/merge context and NUL-delimited diffs, including both sides of renames and deleted paths. `.github/ci/modules.json` describes dependency propagation across V5, East, Digital World, Education, Backend, Identity, Health, Wealth, Family OS, CRM, Service Project, Nova Hall, ASKWISE, Canonical and operations/integrations. Unknown paths or unreliable context select the full candidate scope.
+
+The router produces a dynamic website matrix and domain flags in **shadow mode**. `may_skip_existing_checks` is always false. The unfiltered Canonical workflow runs the router, artifact and evidence-gate contract tests and archives the routing result. Existing event triggers, site matrices and five required Canonical checks remain authoritative.
+
+`.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false.
+
+## C. Architecture and activation boundary
+
+| Layer | Candidate implementation | Activation state |
+|---|---|---|
+| 0 Change Router | Git-aware dependency routing, dynamic matrix output, conservative fallback | Executed for evidence; skipping disabled |
+| 1 Fast Gate | Existing security/integrity checks plus new route/artifact/gate tests | Candidate workflow implementation |
+| 2 Affected modules | Versioned dependency policy and tested domain/site selection | Formal selection BLOCKED |
+| 3 Shared preparation | Six experimental producers, verified consumers, exact download caches | Shared build defaults off outside the candidate branch; net benefit requires hosted measurement |
+| 4 Domain integration | Existing independent PG/browser/security/restore suites | Preserved; hosted candidate results required |
+| 5 Release evidence | Fail-closed evaluator with workflow-specific source expectations | Tested engine; not an enrolled required check |
+
+Current files: **18 workflows before and after**. Declared expanded job graph: **39 before, 46 after** (six producers and one control job added). With the shared experiment disabled, six producer records are skipped without allocating runners, and the established preparations still execute. The one new control job remains. All **26 PostgreSQL matrix jobs** remain. Thus this initial safe candidate does not itself reduce workflow-run creation. Fewer backend executions are a separate metric from fewer jobs or net minutes.
+
+Full Branch Protection returned **403 Resource not accessible by integration**. Rulesets returned `[]`; the readable branch summary identifies these five required checks, expected app ID 15368:
+
+```
+public-candidate-scan
+isolated-postgres (16, fresh)
+isolated-postgres (16, upgrade)
+isolated-postgres (17, fresh)
+isolated-postgres (17, upgrade)
+```
+
+The connection could not read Actions permissions or Environments through its supported endpoints. Merge queue and full review/strictness/environment requirements are not established by historical prose. Under Founder directive section 08, **path reduction, current required-check replacement and workflow retirement remain blocked** until the complete settings are supplied and the cutover is approved. This candidate does not edit any `on`/`paths`, repository rules or permissions.
+
+Activation must also close existing dependency holes, including academic Package A's formal migrations/backend dependencies, the boundary workflow's monitoring scripts, consultation's education candidate, and the teaching paths documented by #130. A shared-file change must reach its real consumers. Merely renaming or calling reusable YAML does not prove runtime deduplication.
+
+## D. Equivalence and local validation
+
+`equivalence.json` records the static workflow comparison and test receipts. Validation performed on Node **22.13.0** / npm **10.9.2**:
+
+- Router 20, evidence gate 26 and artifact 12 tests: **58/58 pass**, zero skipped/cancelled.
+- Existing Backend typecheck and build pass; existing unit suite **150/150 pass**.
+- Real Backend payload round-trip into two independent clean worktrees: both restored consumers pass the same **150/150** suite. The second uses consumer attempt 2 with explicitly authorized producer attempt 1.
+- Both restored `dist/index.js` hashes equal the original. Executable npm links remain functional.
+- Actionlint **1.7.12** passes all 18 workflows (`shellcheck`/`pyflakes` integrations not run).
+- All existing event triggers, permissions, job identities, PG matrices, runners, services and checkout source modes compare equal to the fixed main baseline. Formal migrations 0001–0037 have no changes.
+
+The routing/gate fixtures cover documentation, independent sites, domain edits, CRM, Family OS, Service Project, Canonical, shared dependencies, CI changes, rename/delete, unknown paths, cross-system contracts, cancellation and failures. These are code/fixture validations. They do not claim that 17 different hosted PR scenarios or real PostgreSQL/browser acceptance runs have already passed.
+
+## E. Efficiency acceptance
+
+For a successfully reached six-workflow matrix, the backend preparation sequence changes from two identical copies to one. Three workflows also execute their identical source guards/secret scan once before building. The 1,333 successful historical Backend step pairs represent 274.97–334.43 minutes for one observed copy (about 1.16–1.41% of the baseline). This is only the Backend component; source/secret scan savings are counted separately, and new producer startup and transport cost have not been deducted.
+
+The real local archive was **46,028,800 bytes / 3,358 entries**; a level-6 deflate sample was about **7.16 MB**. Local packaging, hashing and two restores were validated, but local timings are not GitHub runner measurements. Count upload/compression/download/verification/extra-job startup costs in the hosted comparison. **Do not promote shared preparation if net job execution minutes or feedback latency regress without a justified quality benefit.** In that case retain the independently useful caches, cancellation and control-plane tests, and revise artifact granularity in this same implementation PR.
+
+After a separately approved merge, compare an initial 7-day and full 28-day cohort against the baseline. Normalize by distinct PR heads and change category; separately report cold/warm cache, failures, cancellations, retries, p50/p95 feedback time, build counts, tests actually executed and elapsed job minutes. A lower change volume alone is not an efficiency result. Savings from cancelling superseded jobs must not also be counted as removed full builds. Billing and price require their own usage evidence.
+
+### Data-led priority
+
+1. **Cancel superseded validation and batch related commits.** The six previously ungrouped workflows generated 2,083 runs. In 660 older runs, 886 allocated jobs continued after a later different-head run was created. Instant cancellation at that creation instant would cap removable overlap at **2,097.10 minutes (8.83%)**. Actual scheduler/cancellation behavior and work that must complete reduce this theoretical bound. The per-workflow estimate is in `overlap-summary.json`; it is not observed savings.
+2. **Narrow unrelated website/module work after the formal gate review.** Health, Education, Identity and Website together consumed 7,465.12 minutes. Their shared V5 path coverage is a priority for source-and-dependency-aware equivalence experiments. The entire amount is not removable: browser/security/business checks have distinct semantics.
+3. **Measure the shared-prepare experiment before enabling it broadly.** Repeated Backend preparation contributes the observed 274.97–334.43 minute interval; repeated source/secret guards add 80.03–104.30 minutes. Subtract every new producer/transport cost. Do not add these intervals to the cancellation bound because the underlying executions can overlap.
+4. **Retirement requires evidence.** Eleven additional historical/candidate workflow paths account for only 172 runs (3.24% of this cohort), and some remain actively used in open PRs. They contain distinct Identity/Enterprise/teaching/staging authorization tests. No retirement is authorized by this audit.
+
+## F. Founder / Jimson decision sheet
+
+| Owner | Concrete evidence or decision needed | What it blocks |
+|---|---|---|
+| Jimson | Timestamped full protection, applicable rulesets, required checks, merge queue, token defaults and environment protection | Formal routing/required-check cutover |
+| Engineering | Exact candidate hosted PG/E2E results, artifact restore/retry evidence and matched elapsed-minute comparison | Declaring equivalence or net savings |
+| Founder | Review of this single candidate and its actual evidence | Main merge |
+| Founder | Coverage/consumer/required-check handoff for any future retirement | Deleting or disabling historical workflows |
+| Engineering + Founder | Separate product/human/release acceptance | RELEASE_READY or production approval |
+
+Jimson can collect read-only settings using the existing account with repository administration visibility:
+
+```bash
+gh api repos/yvettfang-netizen/phoenix/branches/main/protection
+gh api 'repos/yvettfang-netizen/phoenix/rulesets?includes_parents=true'
+gh api repos/yvettfang-netizen/phoenix/actions/permissions
+gh api repos/yvettfang-netizen/phoenix/actions/permissions/workflow
+gh api repos/yvettfang-netizen/phoenix/environments
+```
+
+No secret values are needed. If merge queue is enabled, its required `merge_group` coverage must be designed before enrollment. Status may become `READY_FOR_FOUNDER_REVIEW` only when the candidate's validation evidence is complete, and `CI_V2_RELEASE_READY` only after approved cutover validation. CI_PASS alone is insufficient.
+
+## G. Rollback and reproduction
+
+Before merge, restore the changed workflows from the recorded base in the same candidate branch if an experiment regresses. After an authorized merge, propose a single revert of the implementation commit through normal review. Because event paths, required checks, formal migrations, production secrets and environment permissions are not changed here, this rollback does not require a database rollback or permission weakening. Keep evidence and branches available for review.
+
+Reproduce local contracts with the pinned CI toolchain:
+
+```bash
+node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs \
+  'Phoenix Compass/education compass/server/.ci/artifact.test.mjs'
+npm --prefix 'Phoenix Compass/education compass/server' ci --ignore-scripts --no-audit --no-fund
+npm --prefix 'Phoenix Compass/education compass/server' run typecheck
+npm --prefix 'Phoenix Compass/education compass/server' run build
+npm --prefix 'Phoenix Compass/education compass/server' test
+node .github/scripts/ci-v2-router.mjs --base BASE_SHA --head HEAD_SHA --expected CHECKOUT_SHA --output route.json
+```
+
+Source behavior references: [required checks and skipped jobs](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks), [workflow-run pagination limit](https://docs.github.com/en/rest/actions/workflow-runs), [artifact verification](https://docs.github.com/en/actions/tutorials/store-and-share-data). GitHub's artifact digest mismatch warning is supplemented here by mandatory local digest verification that fails the job.
