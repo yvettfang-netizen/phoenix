@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "database/canonical/forward-candidates/website-consultation/**"
+      - "database/canonical/forward-candidates/education-assessment-report/**"
+      - "database/canonical/verification/education-assessment-report/**"
+      - "database/canonical/verification/education-isolated-e2e.mjs"
+      - "docs/database/education-assessment-report-20261118/**"
       - "database/canonical/migrations/**"
       - "website/phoenix-nova-website-v5/lib/website-consultation-intake.ts"
       - "website/phoenix-nova-website-v5/lib/website-privacy-policy.mjs"
@@ -12,7 +16,7 @@ on:
       - "website/phoenix-nova-website-v5/components/public-privacy-page.tsx"
       - "website/phoenix-nova-website-v5/components/public-legal-layout.tsx"
       - "website/phoenix-nova-website-v5/components/website-consultation-page.tsx"
-      - "Phoenix Compass/education compass/server/package-lock.json"
+      - "Phoenix Compass/education compass/server/**"
       - ".github/workflows/website-consultation-candidate.yml"
   workflow_dispatch:
 

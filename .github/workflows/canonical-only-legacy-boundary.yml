@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "database/**"
+      - "ops/**"
       - "Phoenix Compass/education compass/**"
       - "Phoenix Family OS/phoenix-family-os-mvp/**"
       - "askwise/**"
