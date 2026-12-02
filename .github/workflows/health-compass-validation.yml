@@ -37,6 +37,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.0

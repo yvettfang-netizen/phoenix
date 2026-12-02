@@ -123,6 +123,11 @@ export function adaptWorkflowJobs(workflow, jobs, testedShasByJobId = {}) {
 
 export function evaluateGate(plan, evidence, context) {
   const problems = planProblems(plan, context ?? {});
+  if (context && Array.isArray(context.collector_problems)) {
+    problems.push(...context.collector_problems.map(problem => `collector:${String(problem)}`));
+  } else if (context && Object.hasOwn(context, 'collector_problems')) {
+    problems.push('collector-problems-is-not-an-array');
+  }
   const rows = [];
   const records = new Map();
   if (!Array.isArray(evidence)) problems.push('evidence-is-not-an-array');

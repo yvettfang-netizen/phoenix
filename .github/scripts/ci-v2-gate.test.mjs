@@ -241,3 +241,12 @@ test('Website routing requires the affected site job and stable fail-closed aggr
   failedAggregate.find(item => item.check === 'website-pr-checks.yml::Website routed checks').status = 'failure';
   assert.equal(evaluateGate(plan, failedAggregate, context).status, 'CI_BLOCKED');
 });
+
+test('collector API problems fail closed and remain visible in the evaluator result', () => {
+  const plan = doc();
+  const result = evaluateGate(plan, evidenceFor(plan), { ...context, collector_problems: ['workflow-results-timeout'] });
+  assert.equal(result.status, 'CI_BLOCKED');
+  assert.equal(result.candidate_evaluation_passed, false);
+  assert.deepEqual(result.problems, ['collector:workflow-results-timeout']);
+  assert.equal(evaluateGate(plan, evidenceFor(plan), { ...context, collector_problems: 'invalid' }).status, 'CI_BLOCKED');
+});

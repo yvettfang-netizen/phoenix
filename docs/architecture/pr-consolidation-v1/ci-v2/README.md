@@ -80,7 +80,7 @@ New caches hold npm/pnpm/pip download resources and exact pinned browser downloa
 
 The router produces a dynamic website matrix and domain flags. In this PR candidate, `.github/workflows/website-pr-checks.yml` now runs the router first and consumes its matrix for the three Website site jobs. Router or policy-file changes, shared/security paths, unknown paths and unreliable Git context conservatively fan out to all three sites. The selected site's original npm install, typecheck, lint, test and V5 high/critical audit remain intact. An always-run `Website routed checks` aggregate fails closed on a missing route, malformed matrix, or any failed selected site. The global module router remains in shadow mode and cannot skip the five Canonical required contexts; branch protection, other workflow triggers and required-check enrollment remain unchanged pending complete administrator evidence. The unfiltered Canonical workflow still runs the router, artifact and evidence-gate contract tests and archives routing output.
 
-`.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false. The current implementation remains a contract-tested evaluator; retained workflows do not yet publish the full evidence contract into an enrolled aggregate check.
+`.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false. The PR-only `.github/workflows/canonical-0035-premerge.yml` aggregate candidate queries matching workflow runs and jobs, reads checked-source annotations, and evaluates the routed check set. Its token is read-only (`contents`, `actions`, `checks`); it is not an enrolled required check, does not cover `merge_group`, and has not yet passed hosted validation. Collection errors block evaluation.
 
 ## C. Architecture and activation boundary
 
@@ -91,7 +91,7 @@ The router produces a dynamic website matrix and domain flags. In this PR candid
 | 2 Affected modules | Versioned dependency policy and tested domain/site selection | Formal selection BLOCKED |
 | 3 Shared preparation | Six experimental producers, verified consumers, exact download caches | Shared build defaults off outside the candidate branch; net benefit requires hosted measurement |
 | 4 Domain integration | Existing independent PG/browser/security/restore suites | Preserved; hosted candidate results required |
-| 5 Release evidence | Fail-closed evaluator with workflow-specific source expectations | Tested engine; not an enrolled required check |
+| 5 Release evidence | Read-only PR aggregate candidate with workflow-specific run/attempt/source evidence | Hosted validation pending; not enrolled as a required check |
 
 The repository contains **18 workflow files**. The declared expanded job graph is **39 before, 48 after** (six producers and three CI V2 control jobs added: Canonical contract control, Website route, and Website aggregate). This file-level graph is distinct from the Founder-designated hosted snapshot below (**14 workflows, 40 jobs**). With the shared experiment disabled, six producer records are skipped without allocating runners; the established preparations still execute. All **26 PostgreSQL matrix jobs** remain. Website validation has up to three site jobs, with selection recorded by the route artifact/output. This candidate has not yet demonstrated the overall 30%–40% workflow-run or 20%–30% runner-minute goals.
 
@@ -114,11 +114,11 @@ The candidate branch closes the identified trigger holes for academic Package A'
 ### Codex activation and convergence design
 
 1. Keep the current router in SHADOW: calculate the proposed module/site set while every existing security, permissions, database, product and domain acceptance job continues to run.
-2. Implement one read-only CI V2 Gate for `pull_request` and `merge_group`. It waits for the run set dictated by the route artifact, checks each expected workflow/job/attempt and independently recorded checked-out SHA, and fails closed on missing, skipped, stale, cancelled or failed evidence. Its token receives only the read permissions needed to inspect Actions/checks and gets no write permission. The Gate does not infer tested source from `run.head_sha`.
+2. Validate the read-only CI V2 Gate candidate on `pull_request`; add `merge_group` coverage only if the repository enables a merge queue. It waits for the route-selected runs and any observed runs, checks each expected workflow/job/attempt and independently recorded checked-out SHA, and fails closed on missing, skipped, stale, cancelled or failed evidence. Its token receives only read permissions for contents/Actions/checks and gets no write permission. The Gate does not infer tested source from `run.head_sha`.
 3. Converge Education, Identity, Health and Wealth only by mapping each unique acceptance suite into a routed domain job and proving equivalence against its current workflow. Keep every existing workflow and required context until the Gate observes the full unchanged test set across pull requests and merge groups. Reusable YAML or shared preparation alone does not count as convergence.
 4. Add the stable Gate to formal required checks and switch the router from SHADOW only after the Founder approves the exact branch-protection change and the recorded administrator evidence matches the active settings. Jimson supplies configuration evidence or reports access limits; Jimson does not design or approve the CI plan. Retire old workflows only after separate Founder-approved coverage handoff.
 
-Current state: step 1 is implemented and its `.github/**` fan-out passed Hosted CI. Steps 2–4 are not complete; the unified Gate is not enrolled, domain workflows remain separate, and the global router stays SHADOW. No formal gate was changed.
+Current state: step 1 is implemented and its `.github/**` fan-out passed Hosted CI. Step 2 now has an unvalidated PR-only candidate in this worktree; its first hosted run must confirm annotation/API behavior, complete evidence, failure behavior, and measured waiting overhead. Steps 2–4 are not complete; the Gate is not enrolled, domain workflows remain separate, and the global router stays SHADOW. No formal gate was changed.
 
 ## D. Equivalence and local validation
 
@@ -185,7 +185,7 @@ Before merge, restore the changed workflows from the recorded base in the same c
 Reproduce local contracts with the pinned CI toolchain:
 
 ```bash
-node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs \
+node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs .github/scripts/ci-v2-aggregate-gate.test.mjs \
   'Phoenix Compass/education compass/server/.ci/artifact.test.mjs'
 npm --prefix 'Phoenix Compass/education compass/server' ci --ignore-scripts --no-audit --no-fund
 npm --prefix 'Phoenix Compass/education compass/server' run typecheck
