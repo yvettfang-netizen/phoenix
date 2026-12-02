@@ -229,6 +229,7 @@ test('disabled preparation requires the current skipped record, rejects unexpect
 test('Website routing requires the affected site job and stable fail-closed aggregate', () => {
   const plan = planFor('website/phoenix-east/src/app.ts');
   const ids = applicableChecks(plan).map(item => item.id);
+  assert.ok(ids.includes('website-pr-checks.yml::Route Website checks'));
   assert.ok(ids.includes('website-pr-checks.yml::website/phoenix-east'));
   assert.ok(ids.includes('website-pr-checks.yml::Website routed checks'));
   assert.ok(!ids.includes('website-pr-checks.yml::website/phoenix-nova-website-v5'));
@@ -236,6 +237,8 @@ test('Website routing requires the affected site job and stable fail-closed aggr
 
   const missingAggregate = evidenceFor(plan).filter(item => item.check !== 'website-pr-checks.yml::Website routed checks');
   assert.equal(evaluateGate(plan, missingAggregate, context).status, 'CI_BLOCKED');
+  const missingRoute = evidenceFor(plan).filter(item => item.check !== 'website-pr-checks.yml::Route Website checks');
+  assert.equal(evaluateGate(plan, missingRoute, context).status, 'CI_BLOCKED');
 
   const failedAggregate = evidenceFor(plan);
   failedAggregate.find(item => item.check === 'website-pr-checks.yml::Website routed checks').status = 'failure';

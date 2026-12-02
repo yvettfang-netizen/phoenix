@@ -29,6 +29,7 @@ export const workflowSourceModes = Object.freeze(Object.fromEntries([
 export const checks = [
   ...policy.required_legacy_contexts.map(name => check(`canonical-0035-premerge.yml::${name}`, [], true)),
   check('canonical-0035-premerge.yml::CI V2 routing and artifact contracts', [], true),
+  check('website-pr-checks.yml::Route Website checks', Object.keys(policy.sites)),
   check('canonical-0035-premerge.yml::website-regression', ['website_v5']),
   check('canonical-0035-premerge.yml::education-client-regression', ['education_compass', 'education_backend']),
   check('canonical-0035-premerge.yml::wealth-compass-regression', ['wealth']),
