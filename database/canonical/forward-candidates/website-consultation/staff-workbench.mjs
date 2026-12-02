@@ -17,7 +17,7 @@ function runWorkbench() {
   let generation = 0;
   const labels = { EDUCATION: "教育", IDENTITY: "身份", WEALTH: "财富", HEALTH: "健康" };
 
-  async function request(path = "", body) {
+  async function request(path = "", body, unavailableMessage) {
     const epoch = generation;
     const response = await fetch(endpoint + path, body === undefined ? {
       cache: "no-store", signal: requests.signal,
@@ -29,6 +29,7 @@ function runWorkbench() {
     if (!response.ok) {
       clearContacts();
       if ([401, 403].includes(response.status)) clearData();
+      if (response.status === 404 && unavailableMessage) throw new Error(unavailableMessage);
       throw new Error(response.status === 401 ? "员工会话已失效，请通过统一员工入口重新登录。" :
         response.status === 403 ? "当前视图授权不可用。请刷新授权。" : "当前操作未完成。请刷新队列后重试。");
     }
@@ -194,7 +195,7 @@ function runWorkbench() {
             button.textContent = "查看邮箱";
             return;
           }
-          const result = await request(path + "/contact", {});
+          const result = await request(path + "/contact", {}, "当前无法查看邮箱，负责关系、授权或有效期可能已变化；请刷新队列后重试。");
           email.textContent = result.email;
           button.textContent = "隐藏邮箱";
         }));

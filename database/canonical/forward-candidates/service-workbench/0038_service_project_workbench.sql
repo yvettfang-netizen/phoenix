@@ -337,8 +337,9 @@ BEGIN
    SELECT * INTO t FROM service.tasks WHERE task_id=(p_body->>'id')::uuid AND service_project_id=p_project FOR UPDATE;
    SELECT s.subject_person_id,s.audience INTO subject,audience FROM service.workbench_task_scope s WHERE s.task_id=t.task_id;
    n:=p_body->>'status';
+   -- A writer is not a manager: only current project managers/owners may override task scope or cancel.
    IF t.task_id IS NULL OR service.workbench_subject(p_project,subject) IS NOT TRUE
-     OR NOT is_staff AND (t.assigned_principal_id IS DISTINCT FROM auth.current_principal_id() OR audience<>'CLIENT' OR n='CANCELLED')
+     OR (NOT manage AND (t.assigned_principal_id IS DISTINCT FROM auth.current_principal_id() OR audience<>'CLIENT' OR n='CANCELLED'))
      THEN RAISE EXCEPTION 'TASK_DENIED' USING ERRCODE='42501'; END IF;
    IF NOT ((t.task_status='PENDING' AND n IN('IN_PROGRESS','BLOCKED','CANCELLED'))
     OR(t.task_status='IN_PROGRESS' AND n IN('BLOCKED','COMPLETED','CANCELLED'))

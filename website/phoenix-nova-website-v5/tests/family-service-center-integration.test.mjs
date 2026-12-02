@@ -21,7 +21,7 @@ test("one canonical Family OS retains the existing Service Project summary and o
  assert.match(center,/p1AccountWorkbench\?<FamilyServiceOverview locale=\{locale\}\/>/);
  assert.match(center,/p1AccountWorkbench&&\(view==='access'\|\|view==='updates'\|\|view==='assistant'\)/);
  assert.match(center,/FamilyServiceCenterPanels key=.*locale=\{locale\} panel=\{view\}/);
- assert.match(center,/!p1AccountWorkbench&&<div className="fc-lower">/);
+ assert.match(center,/!p1AccountWorkbench&&\(demo\|\|canonical\)&&<div className="fc-lower">/);
  assert.doesNotMatch(center,/FamilyServiceCenterTarget|synthetic-preview/);
 });
 

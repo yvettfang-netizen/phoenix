@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { createV5Worker } from "./worker-fixture.mjs";
+import { websitePrivacyContent, websitePrivacyContentSha256 } from "../lib/website-privacy-content.mjs";
 const worker = createV5Worker();
 after(() => worker.dispose());
 
@@ -10,6 +11,28 @@ async function get(path) {
     redirect: "manual",
   });
 }
+
+test("legal routes render one bilingual privacy source and keep unapproved publication in draft", async () => {
+  for (const locale of ["zh", "en"]) {
+    const privacy = await get(`/${locale}/privacy`);
+    assert.equal(privacy.status, 200);
+    const html = await privacy.text();
+    assert.ok(html.includes(websitePrivacyContent[locale].introduction));
+    assert.ok(html.includes(`data-privacy-content-sha256="${websitePrivacyContentSha256}"`));
+    assert.match(html, /data-publication-state="draft"/);
+    assert.match(html, /name="robots" content="[^"]*noindex/i);
+    for (const section of websitePrivacyContent[locale].sections) assert.ok(html.includes(`id="${section.id}"`));
+    for (const kind of ["privacy", "terms"]) assert.ok(html.includes(`href="/${locale}/${kind}"`));
+    const terms = await get(`/${locale}/terms`);
+    assert.equal(terms.status, 200);
+    const termsHtml = await terms.text();
+    assert.match(termsHtml, /data-publication-state="draft"/);
+    assert.match(termsHtml, /name="robots" content="[^"]*noindex/i);
+    assert.ok(termsHtml.includes(`href="/${locale}/privacy"`));
+  }
+  assert.equal((await get("/fr/privacy")).status, 404);
+  assert.equal((await get("/fr/terms")).status, 404);
+});
 
 test("redirects the root to the Chinese master route", async () => {
   const response = await get("/");
@@ -62,7 +85,7 @@ test("links each homepage to a bilingual consultation page that fails closed whe
 });
 
 test("renders every bilingual candidate destination", async () => {
-  const pages = ["compass", "lighthouse", "services", "insights", "oriental", "about", "family-center", "admissions", "application"];
+  const pages = ["compass", "lighthouse", "services", "insights", "oriental", "about", "contact", "family-center", "admissions", "application"];
   for (const locale of ["zh", "en"]) {
     for (const page of pages) {
       const response = await get(`/${locale}/${page}`);
@@ -84,12 +107,11 @@ test("keeps the three admissions goals together and exposes no real intake endpo
   assert.match(intake, /name="robots" content="noindex, nofollow, nocache"/i);
 });
 
-test("Family OS foregrounds document milestones and keeps the prototype honest", async () => {
+test("Family OS serves the seven-entry V3 navigation and keeps the prototype honest", async () => {
   const html = await (await get("/zh/family-center")).text();
-  for (const label of ["证件与节点", "学业与报告", "我的服务", "我的资料", "获准逗留期限", "回乡证"]) assert.ok(html.includes(label), label);
-  assert.match(html, /未接通真实账户/);
-  assert.match(html, /换领节点待核验/);
-  assert.match(html, /\/zh\/application/);
+  for (const label of ["总览", "我的身份", "我的学习", "我的服务", "通知与待办", "我的家人", "账户与授权"]) assert.ok(html.includes(label), label);
+  assert.match(html, /新版家序已开放浏览/);
+  assert.match(html, /家庭账号与个人资料接入中/);
   assert.match(html, /name="robots" content="noindex, nofollow, nocache"/i);
 });
 
@@ -106,4 +128,29 @@ test("keeps the serial novel inside Insights", async () => {
   const home = await get("/zh");
   assert.match(await insights.text(), /《维港之上》/);
   assert.match(await home.text(), /凤启洞察/);
+});
+
+test("separates About and Contact with bilingual routes and verified contact details", async () => {
+  for (const locale of ["zh", "en"]) {
+    const aboutResponse = await get(`/${locale}/about`);
+    const contactResponse = await get(`/${locale}/contact`);
+    assert.equal(aboutResponse.status, 200);
+    assert.equal(contactResponse.status, 200);
+    const about = await aboutResponse.text();
+    const contact = await contactResponse.text();
+    assert.match(about, new RegExp(`/${locale}/contact`));
+    assert.match(contact, /nova@phoenixnova\.com\.cn/);
+    assert.match(contact, /mailto:nova@phoenixnova\.com\.cn/);
+    assert.match(contact, /2201/);
+    assert.match(contact, /智富家办/);
+    assert.doesNotMatch(about, /深圳办公地址/);
+    assert.doesNotMatch(contact, /<form\b/i);
+    if (locale === "zh") {
+      for (const label of ["香港总部", "深圳运营", "北京代表处", "潮州代表处"]) assert.match(contact, new RegExp(label));
+      assert.match(contact, /联系我们/);
+    } else {
+      for (const label of ["Hong Kong Headquarters", "Shenzhen Operations", "Beijing Representative Office", "Chaozhou Representative Office"]) assert.ok(contact.includes(label), label);
+      assert.match(contact, /Contact Us/);
+    }
+  }
 });

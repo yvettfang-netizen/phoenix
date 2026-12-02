@@ -1,7 +1,7 @@
 export type SiteLocale = "zh" | "en";
 export const localeRouteMap = {
   home: "", education: "/education", identity: "/identity", health: "/health",
-  wealth: "/compass#wealth", family: "/account", insights: "/insights", about: "/about",
+  wealth: "/compass#wealth", family: "/account", insights: "/insights", about: "/about", contact: "/contact",
 } as const;
 
 /** Explicit URL locale is authoritative. No cookie or browser-language override. */
@@ -27,9 +27,9 @@ export function getDocumentLocale(pathname: string): SiteLocale | null {
   const match = /^\/(zh|en)\/([^/?#]+)(?:\/|$)/.exec(pathname);
   if (!match) return null;
   const localizedSections = new Set([
-    "about", "account", "admissions", "application", "compass", "consultation",
+    "about", "account", "admissions", "application", "compass", "consultation", "contact",
     "education", "family-center", "health", "identity", "insights", "lighthouse",
-    "my-services", "oriental", "privacy", "services", "wealth",
+    "my-services", "oriental", "privacy", "terms", "services", "wealth",
   ]);
   return localizedSections.has(match[2]) ? match[1] as SiteLocale : null;
 }

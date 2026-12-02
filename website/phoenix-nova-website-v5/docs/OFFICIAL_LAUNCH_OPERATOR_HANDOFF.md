@@ -8,7 +8,7 @@
 - 正式域名的首页 canonical 和双语元数据已加入候选代码。待确认线上运行时、部署提交、移动端及完整索引策略。
 - 正式域名只读复查中，HTTP 返回 308 并跳到 HTTPS。中英文首页返回 200，canonical 和文档语言正确。双方的咨询和隐私地址均返回 404，索引仍关闭。发布后使用 `node scripts/official-launch-preflight.mjs` 复跑这些检查。只有 Founder 明确批准首页索引后才使用 `--index-approved` 验收索引开放状态。
 - 统计候选仅记录官方主站白名单页面的成功文档请求，按页面和语言计数。不采集访客标识、URL 参数、来源地址或表单内容。Worker 使用可选 `WEBSITE_TRAFFIC` 数据集绑定。生产如果使用其他运行时，要在对应入口确认同一计数逻辑。
-- `/zh/privacy` 和 `/en/privacy` 从运行环境读取批准的双语纯文本。以空行分隔段落，设置 `WEBSITE_PRIVACY_POLICY_ZH`、`WEBSITE_PRIVACY_POLICY_EN` 及 `WEBSITE_PRIVACY_VERSION=website-consultation.v1`。上线时将真实公开上线日期（Asia/Shanghai，YYYY-MM-DD）记录为 `WEBSITE_PRIVACY_LAUNCH_DATE`，保留发布回执，不得回填。法律复核、处理地点披露、实机验收及 Founder 发布批准完成前，保持 `WEBSITE_PRIVACY_APPROVED=false` 和 `WEBSITE_CONSULTATION_ENABLED=false`。使用这些内建隐私页时，任何一版缺失都会关闭咨询提交。验收夹具里的政策正文是合成文本。
+- `/zh/privacy` 和 `/en/privacy` 只呈现 `lib/website-privacy-content.mjs` 的双语正文（源自 #114 固定 SHA `43ecf9d873727e8a6e2bc898647cc2c25621141b`）。不得配置第二份环境变量正文；必须移除 `WEBSITE_PRIVACY_POLICY_ZH`、`WEBSITE_PRIVACY_POLICY_EN`，其存在会关闭接收。正式批准后配置 `WEBSITE_PRIVACY_VERSION=website-consultation.v1` 以及与唯一正文精确绑定的 `WEBSITE_PRIVACY_CONTENT_SHA256`；门禁在运行时重新计算正文摘要。上线时将真实公开上线日期（Asia/Shanghai，YYYY-MM-DD）记录为 `WEBSITE_PRIVACY_LAUNCH_DATE`，保留候选 SHA、正文摘要、批准及发布回执，不得回填。法律复核、处理地点披露、实机验收及 Founder 发布批准完成前，保持 `WEBSITE_PRIVACY_APPROVED=false` 和 `WEBSITE_CONSULTATION_ENABLED=false`。未批准时法律页为可读的 noindex 审阅稿，咨询保持准备模式且 POST 返回 503。仅可配置同源的 `/zh/privacy`、`/en/privacy`；任何正文变化必须重新批准。合成夹具使用同一源码正文和隔离环境测试批准，不代表真实发布批准。
 - 联系方式保留期限随 Canonical 接收契约配置。由有权限的配置角色调用 `crm.configure_website_contact_retention`，输入 180 天及该契约已登记的隐私保留政策摘要。没有配置时拒绝创建线索。仅为清理调度账号授予 `phoenix_website_contact_retention`，按批准频率调用 `crm.erase_expired_website_contacts()` 并记录批次结果。员工读取会即时拒绝过期数据，清理会去除加密邮箱、请求核验摘要和重复匹配摘要，留下线索、关联请求编号和清理时间。
 
 ## Jimson 人工操作
@@ -20,13 +20,13 @@
 | 1 | 确认目标站点的实际托管平台、正式域名、环境配置权限及可回滚发布版本 | 20–30 分钟 | 提供部署提交或版本、域名与证书核验结果。保存当前环境配置及上一个健康版本的引用。 |
 | 2 | 通过环境机密管理配置接收服务的凭据、独立 binder/writer 账号、加密及 HMAC 密钥，并登记已批准的官网接收契约 | 45–90 分钟 | 使用测试环境确认角色、契约、限流和合成回执。异常时关闭 `WEBSITE_CONSULTATION_ENABLED`，保留已有线索与审计，按凭据生命周期处理密钥。 |
 | 2a | 确认现有员工登录的会话读取入口、已批准签名来源和具备调度或顾问权限的验收账户 | 20–40 分钟 | 由 Codex接线并验收有效、无权限及撤权会话。异常时停用员工网关入口并撤销测试授权。 |
-| 3 | 将已批准的双语隐私政策放到正式主站对应语言的隐私页，配置咨询链接及正式流量统计数据集 | 20–40 分钟 | 以 `/zh/privacy`、`/en/privacy` 为首发地址，执行发布验收脚本并确认政策内容和语言。合成访问应落到预期环境的数据集。停用统计可移除绑定。 |
+| 3 | 将唯一源码正文的批准摘要与版本绑定至候选部署，配置同源固定隐私链接及正式流量统计数据集 | 20–40 分钟 | 以 `/zh/privacy`、`/en/privacy` 为首发地址，执行发布验收脚本并确认政策内容和语言。合成访问应落到预期环境的数据集。停用统计可移除绑定。 |
 | 4 | 仅当核对发现 DNS、证书或域名绑定确需调整时，在 Founder 批准的发布窗口执行 | 20–40 分钟 | 检查 HTTPS、证书域名及 HTTP 到 HTTPS 跳转。保留调整前记录和回切指引。 |
 
 ## Founder 发布批准
 
 - 确认实际处理咨询资料的主体、隐私联系渠道、保存期限和权利申请路径，批准双语隐私政策。
-- [双语官网咨询隐私说明审阅稿](WEBSITE_CONSULTATION_PRIVACY_FOUNDER_REVIEW.md) 按候选接收流程整理了已知事实和待确认信息。发布前需填写全部占位内容。
+- [隐私正文唯一来源与发布门禁](WEBSITE_CONSULTATION_PRIVACY_FOUNDER_REVIEW.md) 记录了完整双语正文来源、摘要绑定和待验收条件。Founder 需审批当前完整正文及摘要，历史参数确认不能代替本次发布批准。
 - 审阅完整的员工权限和跟进验收、移动端、统计、发布版本和回滚证据。
 - 批准生产发布窗口。公开索引范围和启用时间须一并明确。
 
