@@ -14,6 +14,19 @@ const uuid7 = () => {
   return `${time.slice(0,8)}-${time.slice(8)}-7${salt.slice(15,18)}-${salt.slice(19)}`;
 };
 const flags = ["CORRECT", "NEEDS_REVISION", "INCORRECT"] as const;
+// Reusable public-facing prompts only; no student data or teacher answer keys.
+const lesson09 = [
+  {
+    "key": "year8-entry-09-class-v1",
+    "title": "Lesson 09 | Class practice (60 min)",
+    "question": "Warm-up (5 min): Say how you feel and describe one thing at school.\n\nA. Interview (17 min)\nTell me about something you found difficult to learn. How did you improve? Give a reason and an example. What would you do differently next time?\nIf you disagreed with a classmate during a group project, what would you do? Explain how you would listen and find a solution.\n\nB. Maths (15 min) — show your working.\n1. Find 1/2 of 18.\n2. Find 1/4 of 28.\n3. Find 3/4 of 20.\n4. Find 25% of 40.\n5. Find 50% of 26.\n6. A book costs £20. It has a 10% discount. How much is the discount?\n\nC. Verbal reasoning (15 min) — explain your rule.\n1. Hot : cold :: early : ___\n2. Book : read :: music : ___\n3. Which word is closest to careful: careless, cautious, noisy, hurried?\n4. Seed : plant :: egg : ___\n5. Continue C, F, I, L, ___.\n\nReview (5 min): retry one question with your teacher.\nExit ticket (3 min): What did you learn? What will you practise next?"
+  },
+  {
+    "key": "year8-entry-09-homework-v1",
+    "title": "Lesson 09 | Homework (30 min)",
+    "question": "A. Speaking (10 min)\nPrepare a 30–45 second answer: Tell me about something you found difficult to learn. How did you improve? Then answer: What would you do differently next time? Write brief notes here; share any recording only through your teacher's approved channel.\n\nB. Maths (10 min) — show your working.\n1. Find 1/2 of 32.\n2. Find 1/4 of 36.\n3. Find 25% of 60.\n\nC. Verbal reasoning (10 min) — explain your rule.\n1. Big : small :: tall : ___\n2. Which does not belong: violin, piano, guitar, carrot?\n3. Continue 5, 10, 15, 20, ___.\n\nReflection: Which question was hardest? What would you like your teacher to explain?"
+  }
+];
 const localizedErrors: Record<string, [string,string]> = {
   ASSIGNMENT_ACCESS_DENIED: ["当前会话无权执行此操作。", "This session cannot perform this action."],
   AUTH_REQUIRED: ["请重新登录后继续。", "Sign in again to continue."],
@@ -36,6 +49,7 @@ async function academy<T>(path: string, body?: object, signal?: AbortSignal): Pr
 export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale; workspace: "teacher"|"student"}) {
   const en = locale === "en";
   const wording = (zh: string, english: string) => en ? english : zh;
+  const [exerciseDraft, setExerciseDraft] = useState({key:"",title:"",question:""});
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -141,7 +155,7 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         setResult(wording("作答已提交：", "Submitted with attempt reference ")+outcome.attemptId);
       })}>
         <h3>{task.title}</h3>
-        <p>{task.question}</p>
+        <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{task.question}</p>
         <label>{wording("你的独立作答", "Your independent response")}<textarea name="answer" required maxLength={5000}/></label>
         <label>{wording("最终数值（适用时）", "Final number, if applicable")}<input name="finalValue" type="number" step="any"/></label>
         <label>{wording("单位（适用时）", "Unit, if applicable")}<input name="finalUnit" maxLength={50}/></label>
@@ -193,9 +207,12 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         setResult(wording("题目版本已保存。", "Exercise version saved."));
       })}>
         <h3>{wording("创建题目", "Create an exercise")}</h3>
-        <label>{wording("题目标识", "Exercise key")}<input name="key" required maxLength={200}/></label>
-        <label>{wording("标题", "Title")}<input name="title" required maxLength={300}/></label>
-        <label>{wording("题目", "Question")}<textarea name="question" required maxLength={5000}/></label>
+        <div aria-label={wording("课程练习模板", "Lesson practice templates")}>
+          {lesson09.map((preset,index) => <button key={preset.key} type="button" disabled={saving} onClick={() => {setExerciseDraft({...preset});setVersion("");setVersionCourse("");}}>{index===0 ? wording("第09课课堂练习（60分钟）", "Lesson 09 class template (60 min)") : wording("第09课课后作业（30分钟）", "Lesson 09 homework template (30 min)")}</button>)}
+        </div>
+        <label>{wording("题目标识", "Exercise key")}<input name="key" value={exerciseDraft.key} onChange={event=>setExerciseDraft(current=>({...current,key:event.target.value}))} required maxLength={200}/></label>
+        <label>{wording("标题", "Title")}<input name="title" value={exerciseDraft.title} onChange={event=>setExerciseDraft(current=>({...current,title:event.target.value}))} required maxLength={300}/></label>
+        <label>{wording("题目", "Question")}<textarea name="question" value={exerciseDraft.question} onChange={event=>setExerciseDraft(current=>({...current,question:event.target.value}))} required maxLength={5000}/></label>
         <label>{wording("复用 ASKWISE 题型", "Reuse an ASKWISE topic")}
           <select name="historical">
             <option value="">{wording("不用已有题型", "None")}</option>

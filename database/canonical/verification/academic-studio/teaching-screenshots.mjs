@@ -86,7 +86,7 @@ export async function prepareTeachingScreenshots() {
         });
         const [response] = await Promise.all([
           createResponse,
-          page.getByRole('button',{name:'Create 90-minute lesson',exact:true}).click(),
+          page.getByRole('button',{name:'Create lesson',exact:true}).click(),
         ]);
         assert.equal(response.status(),201,'browser lesson creation must return HTTP 201');
         const payload = await response.json();
@@ -204,6 +204,10 @@ export async function prepareTeachingScreenshots() {
           await roster.selectOption(await rosterOption.getAttribute('value'));
 
           const createForm = page.locator('form').filter({hasText:'Create an exercise'}).first();
+          await createForm.getByRole('button',{name:'Lesson 09 class template (60 min)',exact:true}).click();
+          assert.match(await createForm.getByLabel('Question').inputValue(), /A\. Interview/);
+          await createForm.getByRole('button',{name:'Lesson 09 homework template (30 min)',exact:true}).click();
+          assert.match(await createForm.getByLabel('Question').inputValue(), /A\. Speaking/);
           await createForm.getByLabel('Exercise key').fill(exerciseKey);
           await createForm.getByLabel('Title').fill(exerciseTitle);
           await createForm.getByLabel('Question').fill(browserQuestion);

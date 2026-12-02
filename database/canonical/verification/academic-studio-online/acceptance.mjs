@@ -54,10 +54,10 @@ ${onlineSource}`);
   check(sql("SELECT relrowsecurity::text||':'||relforcerowsecurity::text FROM pg_class WHERE oid='learning.online_pilot_teacher_availability'::regclass")==='true:true','teacher availability forced RLS');
   check(sql("SELECT has_table_privilege('phoenix_canonical_app','learning.online_pilot_detail','SELECT')")==='f','app has no direct online detail SELECT');
   check(sql("SELECT has_table_privilege('phoenix_canonical_app','learning.online_pilot_teacher_availability','SELECT')")==='f','app has no direct availability SELECT');
-  check(sql("SELECT has_function_privilege('phoenix_canonical_app','learning.create_online_pilot_slot(uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text)','EXECUTE')")==='t','app may call bounded create API');
+  check(sql("SELECT has_function_privilege('phoenix_canonical_app','learning.create_online_pilot_slot(uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text,integer)','EXECUTE')")==='t','app may call bounded create API');
   check(sql("SELECT has_function_privilege('phoenix_canonical_app','learning.set_online_pilot_availability(uuid,timestamptz,timestamptz)','EXECUTE')")==='t','app may call availability API');
   check(sql("SELECT has_function_privilege('phoenix_canonical_app','learning.read_online_pilot_student_calendar(timestamptz,timestamptz)','EXECUTE')")==='t','app may call student calendar API');
-  check(sql("SELECT EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl WHERE p.oid='learning.create_online_pilot_slot(uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text)'::regprocedure AND acl.grantee=0 AND acl.privilege_type='EXECUTE')")==='f','PUBLIC cannot call bounded create API');
+  check(sql("SELECT EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl WHERE p.oid='learning.create_online_pilot_slot(uuid,uuid,timestamptz,text,text,uuid,uuid,uuid,uuid,text,integer)'::regprocedure AND acl.grantee=0 AND acl.privilege_type='EXECUTE')")==='f','PUBLIC cannot call bounded create API');
   check(sql(`SET phoenix.academic_scheduling_online_candidate='isolated';
 ${onlineSource}`,true),'duplicate online candidate installation rejected');
 
@@ -184,10 +184,12 @@ INSERT INTO learning.enrollment_class(enrollment_id,class_id,family_id,student_p
   check(outsideWindow==='0','student join is withheld outside the live join window after reschedule');
 
   const createCancel=sql(teacherContext+
-    "SELECT learning.create_online_pilot_slot('01920000-0000-7000-8000-000000000409','01920000-0000-7000-8000-000000000413',clock_timestamp()+interval '4 hours','Asia/Hong_Kong','https://meeting.tencent.com/dm/synthetic-cancel','01920000-0000-7000-8000-000000000531','01920000-0000-7000-8000-000000000532','01920000-0000-7000-8000-000000000533','01920000-0000-7000-8000-000000000534','ONLINE_CANCEL');\n"+
+    "SELECT learning.create_online_pilot_slot('01920000-0000-7000-8000-000000000409','01920000-0000-7000-8000-000000000413',clock_timestamp()+interval '4 hours','Asia/Hong_Kong','https://meeting.tencent.com/dm/synthetic-cancel','01920000-0000-7000-8000-000000000531','01920000-0000-7000-8000-000000000532','01920000-0000-7000-8000-000000000533','01920000-0000-7000-8000-000000000534','ONLINE_CANCEL',60);\n"+
+    "SELECT learning.reschedule_online_pilot_slot('01920000-0000-7000-8000-000000000409',clock_timestamp()+interval '5 hours','MOVE_60M');\n"+
     "SELECT learning.cancel_online_pilot_slot('01920000-0000-7000-8000-000000000409','01920000-0000-7000-8000-000000000535','CANCEL_BEFORE_START');\n"+
     'SELECT auth.clear_context();');
-  check(createCancel==='t\nt','LEAD teacher creates then cancels a future online slot');
+  check(createCancel==='t\nt\nt','LEAD teacher creates, reschedules and cancels a 60-minute slot');
+  check(sql("SELECT extract(epoch FROM (ends_at-starts_at))::int FROM learning.schedule_slot WHERE slot_id='01920000-0000-7000-8000-000000000409'")==='3600','rescheduled 60-minute slot preserves its duration');
   check(sql("SELECT s.status||':'||sp.status FROM learning.schedule_slot s JOIN learning.schedule_slot_participant sp ON sp.slot_id=s.slot_id WHERE s.slot_id='01920000-0000-7000-8000-000000000409'")==='CANCELLED:CANCELLED','B0 cancellation trigger releases online participant');
   check(sql("SELECT count(*) FROM learning.schedule_slot_event WHERE slot_id='01920000-0000-7000-8000-000000000409' AND event_kind='SLOT_CANCELLED'")==='1','cancellation appends the existing B0 cancellation event');
 

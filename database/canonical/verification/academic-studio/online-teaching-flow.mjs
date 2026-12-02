@@ -126,8 +126,9 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const startsAt = new Date(Math.ceil((Date.now()+10*60_000)/60_000)*60_000).toISOString();
     const meetingUrl = 'https://meeting.tencent.com/dm/synthetic-fixture';
     const lessonInput = {
-      classId: refs.classId, startsAt, timezone: 'Asia/Hong_Kong', meetingUrl,
+      classId: refs.classId, startsAt, timezone: 'Asia/Hong_Kong', meetingUrl, durationMinutes: 60,
     };
+    await call('teacher','/lessons/create',400,{...lessonInput,durationMinutes:45});
     await call('teacher','/lessons/create',409,lessonInput);
     await call('teacher','/lessons/availability',200,{
       from:startsAt,until:new Date(Date.parse(startsAt)+3*60*60_000).toISOString(),
@@ -141,7 +142,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const lessons = (await call('teacher','/lessons/calendar?'+calendar,200)).lessons;
     const scheduled = lessons.find(lesson => lesson.id === slot.id);
     assert(scheduled);
-    assert.equal((Date.parse(scheduled.endsAt)-Date.parse(scheduled.startsAt))/60_000,90);
+    assert.equal((Date.parse(scheduled.endsAt)-Date.parse(scheduled.startsAt))/60_000,60);
     const studentCalendar = await call('student','/lessons/student-calendar?'+calendar,200);
     assert(studentCalendar.lessons.some(lesson => lesson.id === slot.id));
     assert(!JSON.stringify(studentCalendar).includes(meetingUrl));
@@ -149,7 +150,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     const join = await call('student','/lessons/join?id='+slot.id,200);
     assert.equal(join.joinUrl,meetingUrl);
     await call('guardian','/lessons/join?id='+slot.id,403);
-    console.log('PASS synthetic Teacher HTTP schedules 90 minutes; Student receives scoped join link');
+    console.log('PASS synthetic Teacher HTTP schedules 60 minutes; Student receives scoped join link');
 
     const exerciseId = academyRecordId();
     const versionId = academyRecordId();
