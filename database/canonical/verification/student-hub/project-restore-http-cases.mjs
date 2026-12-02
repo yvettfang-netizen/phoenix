@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import { restoreEncryptedBackup } from './material-http-cases.mjs'
+
+export function createProjectRecoveryVerifier(recovery, { version, uri, startHttp, parent, external, fflate }) {
+  return async ({ project, snapshot, student, approvedReview, currentVersionId, currentBytes,
+    staffToken, otherStaffToken, oldSnapshotId, revokedSnapshotId }) => {
+    assert.ok(snapshot && oldSnapshotId && revokedSnapshotId && new Set([snapshot, oldSnapshotId, revokedSnapshotId]).size === 3)
+    const snapshotPath = id => uri() + '/' + student + '/projects/' + project + '/snapshots/' + id
+    const fetchAs = (token, id, path = '') => fetch(snapshotPath(id) + path, { headers: { Authorization: 'Bearer ' + token } })
+    const history = '/review/exports/' + approvedReview.id
+    const readSheet = async () => {
+      const response = await fetchAs(parent, snapshot, history + '.xlsx')
+      assert.equal(response.status, 200)
+      const archive = fflate.unzipSync(new Uint8Array(await response.arrayBuffer()))
+      return Buffer.from(archive['xl/worksheets/sheet1.xml']).toString('utf8')
+    }
+    const source = await fetchAs(parent, snapshot)
+    assert.equal(source.status, 200)
+    const sourceSnapshot = await source.json()
+    const sourceSheet = await readSheet()
+    assert.ok(sourceSheet.includes(approvedReview.id))
+    const backup = await restoreEncryptedBackup(recovery, true)
+    await startHttp(backup)
+    try {
+      const restored = await fetchAs(parent, snapshot)
+      assert.equal(restored.status, 200)
+      assert.deepEqual(await restored.json(), sourceSnapshot)
+      const review = await fetchAs(staffToken, snapshot, '/review')
+      assert.equal(review.status, 200)
+      assert.deepEqual(await review.json(), approvedReview)
+      assert.equal(await readSheet(), sourceSheet)
+
+      const download = '/materials/' + currentVersionId + '/download'
+      const original = await fetchAs(staffToken, snapshot, download)
+      assert.equal(original.status, 200)
+      assert.deepEqual(Buffer.from(await original.arrayBuffer()), currentBytes)
+
+      for (const [token, id, path] of [
+        [otherStaffToken, snapshot, history + '.xlsx'], [external, snapshot, download],
+        [parent, oldSnapshotId, ''], [parent, revokedSnapshotId, '']
+      ]) {
+        const denied = await fetchAs(token, id, path)
+        assert.equal(denied.status, 403)
+        await denied.arrayBuffer()
+      }
+      console.log(`PASS PG${version} clean encrypted project recovery preserved approved report, original bytes, stale and revoked shares, and organization scope`)
+    } finally {
+      await startHttp()
+    }
+  }
+}

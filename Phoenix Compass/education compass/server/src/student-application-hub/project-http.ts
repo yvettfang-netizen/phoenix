@@ -3,10 +3,13 @@ import { AppError, errorEnvelope, invariant } from '../domain/errors'
 import { workbenchUuid } from '../services/service-workbench'
 import { readHubJson } from './profile-http'
 import { createStudentHubContextExecutor, type StudentHubProfileDependencies } from './profile-store'
+import { createStudentHubProjectDelivery } from './project-delivery'
 
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}'
 const versionId = new RegExp(`^${uuid}$`)
-const route = new RegExp(`^/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})/snapshots(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
+const prefix = `/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})/snapshots`
+const route = new RegExp(`^${prefix}(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
+const deliveryRoute = new RegExp(`^${prefix}/(${uuid})/(?:review/exports/(${uuid})\\.(pdf|xlsx)|materials/(${uuid})/download)$`)
 const deny = () => new AppError(403, 'STUDENT_HUB_PROJECT_DENIED', '无法访问该项目的学生资料')
 const invalid = () => new AppError(422, 'STUDENT_HUB_PROJECT_INPUT_INVALID', '请核对档案和材料版本')
 const invalidReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_REVIEW_INVALID', '请核对方案版本、内容和来源链接')
@@ -47,8 +50,10 @@ async function readReviewChange(request: IncomingMessage, approval: boolean) {
   return { expectedRevision, reviewId: workbenchUuid(), content: JSON.stringify({ summary, items }) }
 }
 
-export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies) {
+export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies, keyring: ReadonlyMap<string, Buffer>) {
   const execute = createStudentHubContextExecutor(deps, 'project')
+  const deliver = createStudentHubProjectDelivery(execute, keyring)
+  let activeDeliveries = 0
   return {
     async handle(request: IncomingMessage, response: ServerResponse) {
       response.setHeader('Cache-Control', 'private, no-store')
@@ -64,6 +69,23 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
             .some(name => request.headers[name] !== undefined)) throw deny()
         const url = new URL(request.url ?? '/', 'http://127.0.0.1')
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
+        const delivery = deliveryRoute.exec(url.pathname)
+        if (delivery) {
+          invariant(request.method === 'GET', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          invariant(activeDeliveries < 3, 429, 'DOWNLOAD_BUSY', '当前正在准备其他文件，请稍后重试')
+          const [, student, project, snapshot, reviewId, format, materialId] = delivery
+          activeDeliveries++
+          try {
+            const file = await deliver(request.headers.authorization, { student, project, snapshot },
+              reviewId ?? materialId, materialId ? 'MATERIAL' : format === 'pdf' ? 'PDF' : 'XLSX')
+            response.writeHead(200, {
+              'Content-Type': file.mimeType, 'Content-Length': file.bytes.length,
+              'Content-Disposition': 'attachment; filename="' + file.filename + '"'
+            })
+            response.end(file.bytes)
+            return
+          } finally { activeDeliveries-- }
+        }
         const match = route.exec(url.pathname)
         invariant(match, 404, 'ROUTE_NOT_FOUND', '接口不存在')
         const [, student, project, snapshot, review, approval] = match

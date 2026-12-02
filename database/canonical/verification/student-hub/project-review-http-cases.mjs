@@ -19,7 +19,9 @@ export async function exerciseProjectReviews(deps) {
   const {
     version, uri, seed, id, studentId, parent, project, snapshot, student,
     organization, staffAPrincipal, parentPrincipal,
-    staffToken, otherStaffToken, managerToken
+    staffToken, otherStaffToken, managerToken, external, fflate,
+    currentVersionId, currentBytes, oldVersionId, oldBytes,
+    verifyRecovery, oldSnapshotId, revokedSnapshotId
   } = deps
   assert.equal(typeof project, 'string', 'project id is required')
   assert.equal(typeof snapshot, 'string', 'snapshot id is required')
@@ -84,6 +86,12 @@ export async function exerciseProjectReviews(deps) {
   await get(parent, 404)
   const staffDraft = await get(staffToken)
   assert.deepEqual(staffDraft, first)
+  const unapprovedExport = await fetch(snapshotPath + '/review/exports/' + first.id + '.pdf', {
+    headers: { Authorization: 'Bearer ' + staffToken }
+  })
+  assert.equal(unapprovedExport.status, 404)
+  assert.equal(unapprovedExport.headers.get('cache-control'), 'private, no-store')
+  await unapprovedExport.arrayBuffer()
   await get(otherStaffToken, 403)
 
   // Ordinary advisors cannot approve, even when they authored a valid review.
@@ -134,6 +142,13 @@ export async function exerciseProjectReviews(deps) {
   assert.equal(approvedFourth.snapshotId, snapshot)
   assert.equal(approvedFourth.projectId, project)
   assert.equal(approvedFourth.profileRevision, 2)
+  const { exerciseProjectDeliveries } = await import('./project-delivery-http-cases.mjs')
+  await exerciseProjectDeliveries({
+    version, uri, studentId, parent, external, project, snapshot, student,
+    staffToken, otherStaffToken, managerToken, approvedReview: approvedFourth,
+    currentVersionId, currentBytes, oldVersionId, oldBytes, fflate, seed,
+    verifyRecovery, oldSnapshotId, revokedSnapshotId, staleReviewId: first.id
+  })
   const history = await seed.query(
     'SELECT r.revision,a.review_id IS NOT NULL AS approved FROM service.student_hub_project_reviews r LEFT JOIN service.student_hub_project_review_approvals a USING(review_id) WHERE r.snapshot_id=$1 ORDER BY r.revision',
     [snapshot])
@@ -148,14 +163,7 @@ export async function exerciseProjectReviews(deps) {
     'DELETE FROM service.student_hub_project_review_approvals WHERE review_id=$1', [first.id]
   ), /EDUCATION_RECORD_APPEND_ONLY/)
 
-  // Revoking the underlying project share immediately denies both family and
-  // staff review reads; no cached approved report is retained.
-  const revokeResponse = await fetch(snapshotPath, {
-    method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
-  })
-  const revoke = await read(Promise.resolve(revokeResponse), 200)
-  assert.deepEqual(revoke, { revoked: true })
-  await get(parent, 403)
-  await get(managerToken, 403)
+  // Delivery cases perform the single explicit share revoke and verify that
+  // both family and staff review reads remain denied afterward.
   console.log(`PASS PG${version} project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation`)
 }

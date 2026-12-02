@@ -54,7 +54,7 @@ jobs:
           tar -xzf "$archive"
           # npm omits symlinks; restore them from the integrity-checked package.
           node package/scripts/hydrate-symlinks.js
-      - name: Real TLS PostgreSQL profiles, materials, project sharing, and approvals
+      - name: Real TLS PostgreSQL profiles, materials, project reviews, and delivery
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PG_MAJOR: ${{ matrix.pg }}

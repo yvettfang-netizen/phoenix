@@ -170,16 +170,24 @@ export async function exerciseMaterials(deps) {
   console.log(`PASS PG${version} encrypted backup and clean database restore, profile/material digest and access state retained`)
 }
 
-async function restoreEncryptedBackup({ db, bootstrap, work, seed, schemaFor }) {
+export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schemaFor }, includeProjects = false) {
   assert.match(db, /^phoenix_student_hub_test_[a-f0-9]{12}$/)
-  const restored = db + '_restore'
+  const restored = db + (includeProjects ? '_project_restore' : '_restore')
   // A scoped, ordered logical backup of the Hub data and its Canonical references.
   // No session contexts, pending tickets, environment secrets or storage keys are exported separately.
   const tables = [
     'core.families', 'core.people', 'auth.principals', 'core.family_memberships', 'core.student_profiles',
     'integration.public_ids', 'core.civil_capacity_history', 'core.guardian_authorities', 'consent.grants',
     'education.student_hub_profile_revisions', 'docs.documents', 'docs.document_versions', 'docs.student_hub_private_objects',
-    'education.student_hub_material_reviews'
+    'education.student_hub_material_reviews',
+    ...(includeProjects ? [
+      'core.organizations', 'crm.clients', 'service.projects', 'service.project_parties',
+      'service.project_subjects', 'service.project_assignments', 'casework.cases', 'casework.advisor_assignments',
+      'service.student_hub_assignment_org', 'service.student_hub_project_snapshots',
+      'service.student_hub_project_snapshot_materials', 'service.student_hub_project_snapshot_revocations',
+      'service.student_hub_project_approval_assignments', 'service.student_hub_project_reviews',
+      'service.student_hub_project_review_approvals'
+    ] : [])
   ]
   const connection = await seed.connect()
   const contents = []
@@ -204,7 +212,7 @@ async function restoreEncryptedBackup({ db, bootstrap, work, seed, schemaFor }) 
   const ciphertext = Buffer.concat([enc.update(dump), enc.final()])
   const checksum = digest(dump)
   dump.fill(0)
-  const backupPath = path.join(work, 'student-hub.dump.aes')
+  const backupPath = path.join(work, includeProjects ? 'student-hub-projects.dump.aes' : 'student-hub.dump.aes')
   writeFileSync(backupPath, Buffer.concat([nonce, enc.getAuthTag(), ciphertext]), { mode: 0o600 })
   const open = archive => {
     const dec = createDecipheriv('aes-256-gcm', backupKey, archive.subarray(0, 12))

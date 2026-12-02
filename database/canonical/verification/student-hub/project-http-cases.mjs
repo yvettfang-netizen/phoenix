@@ -10,8 +10,8 @@ const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml
 // runtime.  It does not use the FileStore or insert snapshot rows directly.
 export async function exerciseProjectSnapshots(deps) {
   const {
-    version, uri, seed, id, studentId, parent, status, profile, fflate,
-    addStaffToken
+    version, uri, seed, id, studentId, parent, external, status, profile, fflate,
+    addStaffToken, verifyRecovery
   } = deps
   assert.equal(typeof addStaffToken, 'function', 'staff resolver must be provided by the fixture')
   assert.equal(typeof profile, 'function', 'profile HTTP helper must be provided by the fixture')
@@ -290,7 +290,8 @@ export async function exerciseProjectSnapshots(deps) {
   await read(request(parent, studentId(2), project, 'POST', { profileRevision: 1, versionIds: [] }, 'snapshot-subject-deny-0001'), 403)
 
   // Replacing the document invalidates a pinned old version immediately.
-  const replacement = await upload(makeDocx('v2'), 'snapshot-material-v2', firstMaterial.documentId, 1)
+  const replacementBytes = makeDocx('v2')
+  const replacement = await upload(replacementBytes, 'snapshot-material-v2', firstMaterial.documentId, 1)
   assert.equal(replacement.documentId, firstMaterial.documentId)
   assert.equal(replacement.revision, 2)
   await readSnapshot(parent, project, created.id, 403)
@@ -306,6 +307,11 @@ export async function exerciseProjectSnapshots(deps) {
   const stillPinned = await readSnapshot(parent, project, profilePinned.id)
   assert.deepEqual(stillPinned, profilePinned)
   assert.equal(stillPinned.sections.education[0].school, 'Synthetic Snapshot School')
+  const profileRevokeResponse = await fetch(snapshotUrl(studentId(student), project, profilePinned.id), {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
+  })
+  await read(Promise.resolve(profileRevokeResponse), 200)
+  await readSnapshot(parent, project, profilePinned.id, 403)
 
   // A current material snapshot is used for an immediate family Consent
   // revocation check.  The old snapshot remains revoked by replacement above.
@@ -319,21 +325,28 @@ export async function exerciseProjectSnapshots(deps) {
   }, 'snapshot-for-review-0001'), 201)
   const { exerciseProjectReviews } = await import('./project-review-http-cases.mjs')
   await exerciseProjectReviews({
-    version, uri, seed, id, studentId, parent, project, snapshot: reviewSnapshot.id, student,
-    organization, staffAPrincipal, parentPrincipal,
+    version, uri, seed, id, studentId, parent, external, project, snapshot: reviewSnapshot.id, student,
+    organization, staffAPrincipal, parentPrincipal, fflate,
+    currentVersionId: replacement.versionId, currentBytes: replacementBytes,
+    oldVersionId: firstMaterial.versionId, oldBytes: firstBytes,
+    verifyRecovery, oldSnapshotId: created.id, revokedSnapshotId: profilePinned.id,
     staffToken, otherStaffToken, managerToken
   })
+  const readCurrentMaterial = async (token, expected) => {
+    const response = await fetch(snapshotUrl(studentId(student), project, current.id) +
+      '/materials/' + replacement.versionId + '/download', {
+        headers: { Authorization: 'Bearer ' + token }
+      })
+    assert.equal(response.status, expected)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    if (expected === 200) assert.deepEqual(Buffer.from(await response.arrayBuffer()), replacementBytes)
+    else await response.arrayBuffer()
+  }
+  await readCurrentMaterial(parent, 200)
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [documentGrant])
+  await readCurrentMaterial(parent, 403)
   await readSnapshot(parent, project, current.id, 403)
   await readSnapshot(staffToken, project, current.id, 403)
-
-  // Revoke the first share through the HTTP endpoint only after the grant
-  // assertion; DELETE is a share revocation, not a direct database cleanup.
-  const deleteResponse = await fetch(snapshotUrl(studentId(student), project, profilePinned.id), {
-    method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
-  })
-  await read(Promise.resolve(deleteResponse), 200)
-  await readSnapshot(parent, project, profilePinned.id, 403)
 
   // Leave no active source material for this synthetic student in the later
   // material counts, while preserving immutable versions and snapshot audit.

@@ -27,15 +27,50 @@ const unavailable = () => new AppError(503, 'STUDENT_HUB_OBJECT_UNAVAILABLE', 'æ
 const aad = (version: string, sha256: string, key: string) => Buffer.from(`phoenix/student-hub/v1/${version}/${sha256}/${key}`, 'utf8')
 const metadataLimit = 250 * 1024
 
+function copyKeyring(keyring: ReadonlyMap<string, Buffer>) {
+  const keys = new Map([...keyring].map(([id, value]) => [id, Buffer.from(value)]))
+  if ([...keys].some(([id, bytes]) => !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || bytes.length !== 32)) throw unavailable()
+  return keys
+}
+
+function openOriginal(keys: ReadonlyMap<string, Buffer>, versionId: string,
+  data: Record<string, unknown> | undefined, sealed: Buffer | undefined) {
+  if (!data || !sealed) throw unavailable()
+  const { keyId, sha256, mimeType, sizeBytes, parserStatus } = data
+  try {
+    invariant(typeof keyId === 'string' && typeof sha256 === 'string' && typeof mimeType === 'string' &&
+      Object.hasOwn(mimeExtensions, mimeType) && typeof sizeBytes === 'number' && Number.isSafeInteger(sizeBytes) &&
+      sizeBytes > 0 && sizeBytes <= MAX_DOCUMENT_BYTES && sealed.length >= sizeBytes + 32, 503, 'STUDENT_HUB_OBJECT_UNAVAILABLE', '')
+    const key = keys.get(keyId)
+    if (!key) throw unavailable()
+    const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12))
+    decipher.setAAD(aad(versionId, sha256, keyId))
+    decipher.setAuthTag(sealed.subarray(12, 28))
+    const plain = Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()])
+    const length = plain.readUInt32BE(0)
+    if (!length || length > metadataLimit || plain.length !== length + sizeBytes + 4) throw unavailable()
+    const metadata: Metadata = JSON.parse(plain.subarray(4, 4 + length).toString('utf8'))
+    const bytes = plain.subarray(4 + length)
+    if (hash(bytes) !== sha256 || metadata.inspection?.mimeType !== mimeType ||
+      metadata.inspection.status !== parserStatus || typeof metadata.originalName !== 'string') throw unavailable()
+    return { metadata, bytes, extension: mimeExtensions[mimeType] }
+  } catch { throw unavailable() }
+}
+
+export function createStudentHubOriginalReader(keyring: ReadonlyMap<string, Buffer>) {
+  const keys = copyKeyring(keyring)
+  return (versionId: string, data: Record<string, unknown> | undefined, sealed: Buffer | undefined) =>
+    openOriginal(keys, versionId, data, sealed)
+}
+
 /** Encryption keys come only from trusted server composition. Canonical commits
  * the sealed original and its version together, including on idempotent retries. */
 export function createStudentHubMaterialService(deps: StudentHubMaterialDependencies,
   execute: ReturnType<typeof createStudentHubContextExecutor>) {
-  const keys = new Map([...deps.keyring].map(([id, value]) => [id, Buffer.from(value)]))
+  const keys = copyKeyring(deps.keyring)
   const { activeKeyId, retentionDays } = deps
   const activeKey = keys.get(activeKeyId)
-  if (!activeKey || !Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365 ||
-    [...keys].some(([id, bytes]) => !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || bytes.length !== 32)) throw unavailable()
+  if (!activeKey || !Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) throw unavailable()
 
   const command = async (authorization: string | undefined, student: string, op: Operation,
     document?: string, version?: string, input?: object, sealed?: Buffer) => {
@@ -101,30 +136,9 @@ export function createStudentHubMaterialService(deps: StudentHubMaterialDependen
     },
     async read(authorization: string | undefined, student: string, documentId: string, versionId: string) {
       const result = await command(authorization, student, 'READ', documentId, versionId)
-      const data = result.data
-      const sealed = result.sealed
-      if (!data || Array.isArray(data) || !sealed) throw unavailable()
-      const { keyId, sha256, mimeType, sizeBytes, parserStatus } = data
-      let bytes: Buffer, metadata: Metadata
-      try {
-        invariant(typeof keyId === 'string' && typeof sha256 === 'string' && typeof mimeType === 'string' &&
-          Object.hasOwn(mimeExtensions, mimeType) && typeof sizeBytes === 'number' && Number.isSafeInteger(sizeBytes) &&
-          sizeBytes > 0 && sizeBytes <= MAX_DOCUMENT_BYTES && sealed.length >= sizeBytes + 32, 503, 'STUDENT_HUB_OBJECT_UNAVAILABLE', '')
-        const key = keys.get(keyId)
-        if (!key) throw unavailable()
-        const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12))
-        decipher.setAAD(aad(versionId, sha256, keyId))
-        decipher.setAuthTag(sealed.subarray(12, 28))
-        const plain = Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()])
-        const length = plain.readUInt32BE(0)
-        if (!length || length > metadataLimit || plain.length !== length + sizeBytes + 4) throw unavailable()
-        metadata = JSON.parse(plain.subarray(4, 4 + length).toString('utf8'))
-        bytes = plain.subarray(4 + length)
-        if (hash(bytes) !== sha256 || metadata.inspection?.mimeType !== mimeType ||
-          metadata.inspection.status !== parserStatus || typeof metadata.originalName !== 'string') throw unavailable()
-      } catch { throw unavailable() }
+      const original = openOriginal(keys, versionId, Array.isArray(result.data) ? undefined : result.data, result.sealed)
       await command(authorization, student, 'CHECK', documentId, versionId)
-      return { metadata, bytes, extension: mimeExtensions[mimeType as string] }
+      return original
     },
     async withdraw(authorization: string | undefined, student: string, documentId: string, versionId: string) {
       return (await command(authorization, student, 'WITHDRAW', documentId, versionId)).data

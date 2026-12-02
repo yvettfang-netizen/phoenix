@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { exerciseMaterials } from './material-http-cases.mjs'
+import { createProjectRecoveryVerifier } from './project-restore-http-cases.mjs'
 
 const [version, bin] = process.argv.slice(2)
 assert(['16', '17'].includes(version) && path.isAbsolute(bin ?? ''), 'Usage: profile-http.mjs 16|17 absolute-postgres-bin-directory')
@@ -105,7 +106,7 @@ try {
       try { await connection.query(sql) }
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
-    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql']) {
+    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql', 'project-delivery.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -184,13 +185,14 @@ try {
       return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
     } }
     const execute = createStudentHubContextExecutor(canonical)
+    const keyring = new Map([['acceptance-v1', key]])
     const deps = {
       isolatedCanonical: true,
       studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor(canonical, execute)),
       studentHubMaterials: createStudentHubMaterialHandler(createStudentHubMaterialServiceFromCore({
-        ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring: new Map([['acceptance-v1', key]])
+        ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring
       }, execute)),
-      studentHubProjects: createStudentHubProjectHandler(canonical)
+      studentHubProjects: createStudentHubProjectHandler(canonical, keyring)
     }
     http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
     await once(http, 'listening')
@@ -247,14 +249,15 @@ try {
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [id(1702)])
   await status(call(studentSession, 2), 403)
   assert.equal((await status(call(parent, 3), 200)).revision, 1)
+  async function schemaFor(database) {
+    const connection = pool(config(migrationRole, migrationPassword, database))
+    await populateSchema(connection, false)
+    await connection.query(gatewayPrivileges)
+    return connection
+  }
+  const recovery = { db, bootstrap, work, seed, schemaFor }
   await exerciseMaterials({
-    version, uri, startHttp, db, bootstrap, seed, id, studentId, parent, external, adult, work,
-    async schemaFor(database) {
-      const connection = pool(config(migrationRole, migrationPassword, database))
-      await populateSchema(connection, false)
-      await connection.query(gatewayPrivileges)
-      return connection
-    }, status,
+    ...recovery, version, uri, startHttp, id, studentId, parent, external, adult, status,
     fflate: require('fflate'), PNG: require('pngjs').PNG, profile: call
   })
   // The previous recovery case has selected the restored database. Use a fresh
@@ -263,6 +266,7 @@ try {
   const { exerciseProjects } = await import('./project-http-cases.mjs')
   await exerciseProjects({
     version, uri, seed, id, studentId, parent, external, adult, status, profile: call,
+    verifyRecovery: createProjectRecoveryVerifier(recovery, { version, uri, startHttp, parent, external, fflate: require('fflate') }),
     fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
   })
   tokens.delete(parent)
