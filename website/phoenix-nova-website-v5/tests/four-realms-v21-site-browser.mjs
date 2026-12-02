@@ -79,6 +79,21 @@ try {
     assert.equal(response.status(),404,route+' must stay closed without Academy provider');
     pass(route+': existing teaching gate denies without provider');
   }
+  // A typed 404 from the existing handler is required. A generic framework
+  // 404 would mean the UI's residence endpoint was never mounted.
+  for(const [route,method] of [
+    ['/api/family-services/identity-timeline','GET'],
+    ['/api/family-services/identity-residence','GET'],
+    ['/api/family-services/identity-residence','POST'],
+    ['/api/family-services/identity-member-residence','POST']
+  ]){
+    const response=await request.request.fetch(origin+route,{method,
+      ...(method==='POST'?{headers:{Origin:origin,'Content-Type':'application/json'},data:{}}:{})});
+    assert.equal(response.status(),404,route+' stays closed without its provider');
+    assert.match(response.headers()['cache-control']??'',/private.*no-store/);
+    assert.equal((await response.json()).error.code,'NOT_FOUND',route+' must reach the gated real handler');
+    pass(method+' '+route+': real HTTP adapter present, closed without provider, private no-store');
+  }
   await request.close();
   success=true;
 } finally {
