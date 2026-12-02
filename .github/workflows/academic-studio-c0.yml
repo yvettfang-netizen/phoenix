@@ -3,6 +3,18 @@ on:
   pull_request:
     paths:
       - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/assessments-c0.sql'
       - 'database/canonical/verification/academic-studio-c0/**'
       - '.github/workflows/academic-studio-c0.yml'

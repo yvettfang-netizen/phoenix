@@ -4,6 +4,18 @@ on:
   pull_request:
     paths:
       - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'Phoenix Family OS/phoenix-family-os-mvp/**'
       - '.github/workflows/family-os-foundation.yml'
   workflow_dispatch:

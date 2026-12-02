@@ -3,6 +3,18 @@ on:
   pull_request:
     paths:
       - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - "website/phoenix-nova-website-v5/**"
       - ".github/workflows/identity-page-validation.yml"
 permissions:

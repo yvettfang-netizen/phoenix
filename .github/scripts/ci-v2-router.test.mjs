@@ -1,13 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
 
 const route = file => routeChanges([{ status: 'M', paths: [file] }]);
 const v5 = 'website/phoenix-nova-website-v5/';
+const workflowDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../workflows');
+
+test('every path-filtered outer workflow wakes for router-wide shared repository configuration', () => {
+  const required = [
+    '.github/**', 'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+    'yarn.lock', 'tsconfig*.json', '.nvmrc', '.node-version', '.npmrc', '.gitleaks*', 'Dockerfile', 'Makefile'
+  ];
+  const workflows = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml'));
+  let filtered = 0;
+  for (const file of workflows) {
+    const source = readFileSync(path.join(workflowDirectory, file), 'utf8');
+    const pullRequest = source.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1];
+    if (!pullRequest) continue;
+    const paths = pullRequest.match(/^    paths:\s*\r?\n((?:      - [^\r\n]*\r?\n?)+)/m)?.[1];
+    if (!paths) continue;
+    filtered++;
+    const entries = paths.split(/\r?\n/).filter(Boolean).map(line => line.trim().slice(2).replace(/^(["'])(.*)\1$/, '$2'));
+    for (const pattern of required) {
+      assert.ok(entries.includes(pattern), `${file} must trigger on ${pattern}`);
+    }
+  }
+  assert.equal(filtered, 17, 'all retained path-filtered workflows must be covered; the remaining workflow is intentionally unfiltered');
+});
 
 test('allowlisted documentation retains the fast gate and all legacy required checks', () => {
   const plan = route('docs/archives/chat-handoffs/2026-12-02/notes.md');

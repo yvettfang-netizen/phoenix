@@ -4,6 +4,18 @@ on:
   pull_request:
     paths:
       - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - "website/phoenix-nova-website-v5/**"
       - "Phoenix Compass/education compass/models/free-education-*.js"
       - ".github/workflows/education-page-validation.yml"
