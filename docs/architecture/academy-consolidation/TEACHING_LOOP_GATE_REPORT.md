@@ -26,6 +26,10 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 
 
 作答修复随后应用到主分支基线 `51eccfdf5d19c2d75204b97f280c3a50f921726e`，并按该基线锁文件重新安装依赖。PG16.16 和 PG17.12 的教学流程、作业授权、Package A 身份与撤权回归，以及归档恢复在本地审核分支通过，PG17 重新生成五张浏览器截图。网站 TypeScript、改动组件的 ESLint 和 `vinext build` 通过。受控身份及腾讯会议验收仍待外部环境。
 
+同一审核分支通过家序、家序学习、服务摘要和 Identity Journey 的 50 项定向测试。家序学习栏浏览器用例验证了双语名称、手机端学生本人视图、教师已发布摘要、未登录和无授权拒绝、服务恢复与撤权后下一次请求清空数据。该浏览器测试使用合成会话。
+
+Windows 的完整家序页面复跑停在 Workers 启动。仓库锁定的 `workerd 2026-11-01` 在 Vite Dev 与仅返回 HTTP 204 的独立 Miniflare Worker 中都因 `0xc0000005` 退出。独立 Worker 未加载项目业务代码、账号或数据库。当前候选的完整页面需在可运行 Workers 的隔离环境重验。#125 合并前的全量 CI 对应 `043bfbf88b31a04079ccf23f778c732beeee085e`。
+
 该流程访问真实的 HTTP 请求处理、Core 访问上下文和隔离 Canonical 数据。合成会话签发由测试夹具提供。缺少或过期的会话经网站请求处理器拒绝。真实受控 Core 登录、Identity Journey 持久化和腾讯会议仍是合并门禁。
 
 ## Gate 与负责人
