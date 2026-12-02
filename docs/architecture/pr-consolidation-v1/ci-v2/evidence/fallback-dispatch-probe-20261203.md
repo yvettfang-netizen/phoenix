@@ -8,3 +8,5 @@ Website V5, Phoenix East, and Digital World, followed by the aggregate Gate.
 
 This note alone is not proof that Hosted jobs ran. Run IDs, attempts, source
 SHAs, results, and costs belong in the final acceptance report.
+
+The fixed-candidate synchronized PR event compares against `c63293c`.
