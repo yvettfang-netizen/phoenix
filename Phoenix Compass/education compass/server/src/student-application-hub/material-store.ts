@@ -4,6 +4,7 @@ import { workbenchUuid } from '../services/service-workbench'
 import { MAX_DOCUMENT_BYTES, prepareApplicationMaterial, type FileInspection, type UploadedFile } from './documents'
 import type { MaterialCategory } from './material-requirements'
 import { createStudentHubContextExecutor, type StudentHubProfileDependencies } from './profile-store'
+import { previewFieldReview, prepareFieldReview, type parseFieldReviewRequest, type ReviewState } from './field-review'
 
 export interface StudentHubMaterialDependencies {
   activeKeyId: string
@@ -52,7 +53,22 @@ export function createStudentHubMaterialService(deps: StudentHubMaterialDependen
     return result
   }
 
-  return {
+  const reviewState = async (authorization: string | undefined, student: string, document: string, version: string,
+    input?: ReturnType<typeof prepareFieldReview>) => {
+    const result = await execute<{ status: string; data?: ReviewState }>(authorization, { status: 'DENY' }, async client => {
+      const { rows: [{ result }] } = await client.query(
+        'SELECT education.student_hub_material_review($1,$2,$3,$4::jsonb) AS result',
+        [student, document, version, input ? JSON.stringify(input) : null]
+      )
+      return result
+    })
+    if (result.status === 'DENY') throw new AppError(403, 'STUDENT_HUB_DOCUMENT_DENIED', '无法访问该学生材料')
+    if (result.status === 'CONFLICT') throw new AppError(409, 'STUDENT_HUB_REVIEW_CONFLICT', '资料已更新，请重新核对')
+    if (result.status === 'INVALID') throw new AppError(422, 'STUDENT_HUB_REVIEW_INVALID', '字段确认请求无效')
+    if (result.status !== 'ALLOW' || !result.data) throw unavailable()
+    return result.data
+  }
+  const service = {
     async authorize(authorization: string | undefined, student: string) {
       await command(authorization, student, 'PREFLIGHT')
     },
@@ -112,6 +128,21 @@ export function createStudentHubMaterialService(deps: StudentHubMaterialDependen
     },
     async withdraw(authorization: string | undefined, student: string, documentId: string, versionId: string) {
       return (await command(authorization, student, 'WITHDRAW', documentId, versionId)).data
+    }
+  }
+  return {
+    ...service,
+    async fields(authorization: string | undefined, student: string, document: string, version: string) {
+      const { metadata } = await service.read(authorization, student, document, version)
+      return previewFieldReview(metadata.inspection, await reviewState(authorization, student, document, version))
+    },
+    async confirmFields(authorization: string | undefined, student: string, document: string, version: string,
+      input: ReturnType<typeof parseFieldReviewRequest>) {
+      const { metadata } = await service.read(authorization, student, document, version)
+      const before = await reviewState(authorization, student, document, version)
+      const prepared = prepareFieldReview(input, metadata.inspection, before)
+      const confirmed = await reviewState(authorization, student, document, version, prepared)
+      return previewFieldReview(metadata.inspection, confirmed)
     }
   }
 }

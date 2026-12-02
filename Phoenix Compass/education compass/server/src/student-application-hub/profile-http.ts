@@ -39,7 +39,7 @@ export function createStudentHubProfileHandler(execute: StudentHubExecutor) {
             invariant(request.method === 'PUT', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
             invariant(/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''),
               415, 'JSON_REQUIRED', '请提交 JSON 格式的资料')
-            const body = await readProfileBody(request)
+            const body = await readHubJson(request)
             invariant(body && typeof body === 'object' && !Array.isArray(body) &&
               Object.keys(body).sort().join(',') === 'entryMode,expectedRevision,sections', 422, 'INVALID_PROFILE', '学生资料格式无效')
             const { expectedRevision, entryMode, sections } = body as Record<string, unknown>
@@ -63,8 +63,7 @@ export function createStudentHubProfileHandler(execute: StudentHubExecutor) {
   }
 }
 
-async function readProfileBody(request: IncomingMessage): Promise<unknown> {
-  const maxBytes = 72 * 1024
+export async function readHubJson(request: IncomingMessage, maxBytes = 72 * 1024): Promise<unknown> {
   invariant(Number(request.headers['content-length'] ?? 0) <= maxBytes, 413, 'BODY_TOO_LARGE', '学生资料超过限制')
   const start = Date.now()
   const chunks: Buffer[] = []

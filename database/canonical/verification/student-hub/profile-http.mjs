@@ -104,7 +104,7 @@ try {
       try { await connection.query(sql) }
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
-    for (const candidate of ['profile.sql', 'materials.sql']) {
+    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -132,6 +132,7 @@ try {
     await undo.query('SET ROLE phoenix_canonical_student_hub')
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_profile_revisions'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM docs.student_hub_private_objects'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT * FROM education.student_hub_material_reviews'), { code: '42501' })
     await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
   } finally { await undo.query('RESET ROLE'); undo.release() }
   console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
@@ -247,7 +248,7 @@ try {
       await connection.query(gatewayPrivileges)
       return connection
     }, status,
-    fflate: require('fflate'), profile: call
+    fflate: require('fflate'), PNG: require('pngjs').PNG, profile: call
   })
   tokens.delete(parent)
   await status(call(parent, 3), 401)

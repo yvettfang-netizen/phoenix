@@ -3,11 +3,13 @@ import { AppError, errorEnvelope, invariant } from '../domain/errors'
 import { readApplicationMaterial } from './documents'
 import { readMaterialCategory } from './material-requirements'
 import type { createStudentHubMaterialService } from './material-store'
+import { parseFieldReviewRequest } from './field-review'
+import { readHubJson } from './profile-http'
 
 type MaterialService = ReturnType<typeof createStudentHubMaterialService>
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 const base = '/v1/student-application-hub/students/'
-const route = new RegExp(`^${base}(stu_[a-f0-9]{32})/materials(?:/(${uuid})(?:/versions/(${uuid})(/download)?)?)?$`)
+const route = new RegExp(`^${base}(stu_[a-f0-9]{32})/materials(?:/(${uuid})(?:/versions/(${uuid})(?:/(download|field-review))?)?)?$`)
 
 export function createStudentHubMaterialHandler(service: MaterialService) {
   let activeUploads = 0
@@ -28,7 +30,7 @@ export function createStudentHubMaterialHandler(service: MaterialService) {
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
         const match = route.exec(url.pathname)
         invariant(match, 404, 'ROUTE_NOT_FOUND', '接口不存在')
-        const [, student, documentId, versionId, isDownload] = match
+        const [, student, documentId, versionId, subresource] = match
         const auth = request.headers.authorization
         if (request.method === 'GET' && !documentId) return json(200, await service.list(auth, student))
         if ((request.method === 'POST' && !documentId) || (request.method === 'PUT' && documentId && !versionId)) {
@@ -52,9 +54,17 @@ export function createStudentHubMaterialHandler(service: MaterialService) {
             return json(documentId ? 200 : 201, await service.upload(auth, student, file, category, requestKey, target))
           } finally { activeUploads-- }
         }
+        if (documentId && versionId && subresource === 'field-review') {
+          if (request.method === 'GET') return json(200, await service.fields(auth, student, documentId, versionId))
+          invariant(request.method === 'POST', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          invariant(/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''),
+            415, 'JSON_REQUIRED', '请提交 JSON 格式的资料')
+          const input = parseFieldReviewRequest(await readHubJson(request, 16 * 1024))
+          return json(200, await service.confirmFields(auth, student, documentId, versionId, input))
+        }
         if (documentId && versionId && request.method === 'GET') {
           const data = await service.read(auth, student, documentId, versionId)
-          if (!isDownload) return json(200, data.metadata)
+          if (!subresource) return json(200, data.metadata)
           response.writeHead(200, {
             'Content-Type': 'application/octet-stream', 'Content-Length': data.bytes.length,
             'Content-Disposition': `attachment; filename="material-${versionId}.${data.extension}"`
@@ -62,7 +72,7 @@ export function createStudentHubMaterialHandler(service: MaterialService) {
           response.end(data.bytes)
           return
         }
-        if (documentId && versionId && !isDownload && request.method === 'DELETE') {
+        if (documentId && versionId && !subresource && request.method === 'DELETE') {
           return json(200, await service.withdraw(auth, student, documentId, versionId))
         }
         throw new AppError(405, 'METHOD_NOT_ALLOWED', '请求方式无效')

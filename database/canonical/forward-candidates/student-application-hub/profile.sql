@@ -9,7 +9,7 @@ CREATE TABLE education.student_hub_profile_revisions (
   revision integer NOT NULL CHECK (revision > 0),
   family_id uuid NOT NULL REFERENCES core.families,
   entry_mode text NOT NULL CHECK (entry_mode IN ('RESUME_FIRST','GUIDED')),
-  source_kind text NOT NULL DEFAULT 'SELF_REPORTED' CHECK (source_kind = 'SELF_REPORTED'),
+  source_kind text NOT NULL DEFAULT 'SELF_REPORTED' CHECK (source_kind IN ('SELF_REPORTED','MATERIAL_CONFIRMED')),
   review_status text NOT NULL DEFAULT 'UNVERIFIED' CHECK (review_status = 'UNVERIFIED'),
   sections jsonb NOT NULL,
   authored_by uuid NOT NULL REFERENCES auth.principals,
@@ -55,7 +55,7 @@ BEGIN
   IF jsonb_typeof(p_sections) IS DISTINCT FROM 'object' OR octet_length(p_sections::text)>65536 THEN RETURN false; END IF;
   FOR section,items IN SELECT * FROM jsonb_each(p_sections) LOOP
     CASE section
-      WHEN 'education' THEN allowed:=ARRAY['school','level','program','start','end']; required:='school';
+      WHEN 'education' THEN allowed:=ARRAY['school','level','program','qualification','start','end']; required:='school';
       WHEN 'scores' THEN allowed:=ARRAY['subject','score','scale','date']; required:='subject';
       WHEN 'languages' THEN allowed:=ARRAY['exam','score','scale','date']; required:='exam';
       WHEN 'experiences' THEN allowed:=ARRAY['title','organization','start','end','description']; required:='title';
