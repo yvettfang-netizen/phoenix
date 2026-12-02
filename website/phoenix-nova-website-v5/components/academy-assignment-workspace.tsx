@@ -3,7 +3,7 @@
 import {useEffect, useState, type FormEvent} from "react";
 import styles from "./academy-online-workspace.module.css";
 
-type Assignment = {id: string; versionId: string; version: number; title: string; question?: string};
+type Assignment = {id: string; versionId: string; version: number; title: string; question?: string; latestAttemptId: string|null};
 type RosterEntry = {classId: string; classLabel: string; courseVersionId: string; enrollmentId: string; studentName: string};
 type PendingWork = {attemptId: string; exerciseTitle: string; courseTitle: string; studentName: string; submittedAt: string};
 type TeacherWorkspace = {roster: RosterEntry[]; work: PendingWork[]};
@@ -18,6 +18,7 @@ const localizedErrors: Record<string, [string,string]> = {
   ASSIGNMENT_ACCESS_DENIED: ["当前会话无权执行此操作。", "This session cannot perform this action."],
   AUTH_REQUIRED: ["请重新登录后继续。", "Sign in again to continue."],
   ASSIGNMENT_VERSION_CONFLICT: ["作业版本已变化，请刷新后核对。", "Refresh to check the current assignment version."],
+  ASSIGNMENT_ATTEMPT_CHANGED: ["已有更新的作答。请刷新作业后再继续。", "A newer response is saved. Refresh assignments to continue."],
   ASSIGNMENT_CHANGE_CONFLICT: ["记录与本次请求冲突，请核对后重试。", "This request conflicts with a saved record. Check it before retrying."],
   ASSIGNMENT_HINT_UNAVAILABLE: ["本题请等教师复核。", "This assignment uses teacher review."],
   ACADEMY_UNAVAILABLE: ["启明堂作业暂不可用，请稍后重试。", "Nova Hall assignments are unavailable. Try again later."],
@@ -49,8 +50,7 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
   const [attempt, setAttempt] = useState<{attemptId:string;versionId:string;answer:{response?:string}}>();
   const [suggestion, setSuggestion] = useState<{source:string;nextPractice?:string|null}>();
   const [pendingIds,setPendingIds] = useState(() => new Map<string,string>());
-  const [studentAttempt,setStudentAttempt] = useState("");
-  const [submissionLane,setSubmissionLane] = useState("initial");
+  const [retryFrom,setRetryFrom] = useState<string>();
   const [hint,setHint] = useState<{level:number;hint:string|null}>();
   const [refreshVersion,setRefreshVersion] = useState(0);
   const rosterTarget = teacher?.roster.find(item => `${item.classId}:${item.enrollmentId}` === rosterKey);
@@ -112,47 +112,59 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
     };
   const field = (form: FormData, key: string) => String(form.get(key) ?? "");
   const task = assignments.find(item => item.id === selected);
+  const studentAttempt = task?.latestAttemptId ?? null;
   const messages = localizedErrors[error];
 
   return <section className={styles.assignments} aria-label={wording("ASKWISE 作业", "ASKWISE assignments")}>
     <h2>{wording("ASKWISE 作业", "ASKWISE assignments")}</h2>
     {workspace === "student" ? <>
-      <button type="button" disabled={saving} onClick={() => {setAssignments([]);setRefreshVersion(value => value+1);}}>{wording("刷新作业", "Refresh assignments")}</button>
+      <button type="button" disabled={saving} onClick={() => {
+        setAssignments([]);setRetryFrom(undefined);setHint(undefined);setResult("");
+        setRefreshVersion(value => value+1);
+      }}>{wording("刷新作业", "Refresh assignments")}</button>
       <label>
         {wording("已发布作业", "Published work")}
         <select value={selected} disabled={saving} onChange={event => {
-          setSelected(event.target.value);setResult("");setStudentAttempt("");setSubmissionLane("initial");setHint(undefined);
+          setSelected(event.target.value);setResult("");setRetryFrom(undefined);setHint(undefined);
         }}>
           <option value="">{wording("选择作业", "Choose an assignment")}</option>
           {assignments.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
       </label>
-      {task && <form key={task.id} onSubmit={handle(async (form,request) => {
+      {task && <><h3>{task.title}</h3><p>{task.question}</p></>}
+      {task && (!studentAttempt || retryFrom === studentAttempt) &&
+      <form key={studentAttempt ?? task.id} onSubmit={handle(async (form,request) => {
         const value = field(form,"finalValue");
         const unit = field(form,"finalUnit").trim();
         const answer = {response:field(form,"answer"), ...(value && unit ? {finalValue:Number(value),finalUnit:unit} : {})};
         if (!!value !== !!unit) throw new Error("ANSWER_FIELDS_REQUIRED");
-        const payload = {assignmentId:task.id,versionId:task.versionId,answer};
+        const payload = {assignmentId:task.id,versionId:task.versionId,previousAttemptId:studentAttempt,answer};
         const outcome = await academy<{attemptId:string}>("/assignments/submit", {
-          ...payload,requestId:request("submit:"+submissionLane,payload),
+          ...payload,requestId:request("submit",payload),
         });
-        setStudentAttempt(outcome.attemptId);
+        setAssignments(current => current.map(item => item.id === task.id
+          ? {...item,latestAttemptId:outcome.attemptId} : item));
+        setRetryFrom(undefined);
         setHint(undefined);
         setResult(wording("作答已提交：", "Submitted with attempt reference ")+outcome.attemptId);
       })}>
-        <h3>{task.title}</h3>
-        <p>{task.question}</p>
         <label>{wording("你的独立作答", "Your independent response")}<textarea name="answer" required maxLength={5000}/></label>
         <label>{wording("最终数值（适用时）", "Final number, if applicable")}<input name="finalValue" type="number" step="any"/></label>
         <label>{wording("单位（适用时）", "Unit, if applicable")}<input name="finalUnit" maxLength={50}/></label>
-        <button disabled={saving}>{submissionLane === "initial"
+        <button disabled={saving}>{!studentAttempt
           ? wording("提交作答", "Submit response") : wording("提交重试", "Submit revision")}</button>
       </form>}
-      {task && studentAttempt && <form onSubmit={handle(async () => {
-        const current = await academy<{level:number;hint:string|null}>("/attempts/hint",{attemptId:studentAttempt});
-        setHint(current);
-        if (current.level > 0) setSubmissionLane(studentAttempt);
-      })}><button disabled={saving}>{wording("请求提示", "Request a hint")}</button></form>}
+      {studentAttempt && <>
+        <p>{wording("最近一次作答已保存。", "Your latest response is saved.")}</p>
+        <form onSubmit={handle(async () => {
+          const current = await academy<{level:number;hint:string|null}>("/attempts/hint",{attemptId:studentAttempt});
+          setHint(current);
+          if (current.level > 0) setRetryFrom(studentAttempt);
+        })}><button disabled={saving}>{wording("请求提示", "Request a hint")}</button></form>
+        {retryFrom !== studentAttempt && <button type="button" disabled={saving} onClick={() => {
+          setRetryFrom(studentAttempt);setResult("");setError("");
+        }}>{wording("独立重试", "Try again")}</button>}
+      </>}
       {hint && <p role="status">{hint.hint ?? wording("目前无提示，请等待教师复核。", "No hint is available. Wait for teacher review.")}</p>}
     </> : <>
       <button type="button" onClick={() => {

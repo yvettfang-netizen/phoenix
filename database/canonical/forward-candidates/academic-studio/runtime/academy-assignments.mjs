@@ -19,6 +19,9 @@ const mutate = (channel, keys, validate, execute) => ({
 async function write(client, query, args, success, project) {
   const result = (await client.query(query, args)).rows[0];
   if (result?.outcome === 'VERSION_CONFLICT') return conflict('ASSIGNMENT_VERSION_CONFLICT');
+  if (result?.outcome === 'CONFLICT' && result.reason_code === 'ATTEMPT_CHANGED') {
+    return conflict('ASSIGNMENT_ATTEMPT_CHANGED');
+  }
   if (result?.outcome === 'CONFLICT') return conflict('ASSIGNMENT_CHANGE_CONFLICT');
   if (result?.outcome === 'REPLAY' || success.includes(result?.outcome)) {
     return output(result.outcome === 'REPLAY' ? 200 : 201, {...project(result), replayed: result.outcome === 'REPLAY'});
@@ -37,7 +40,7 @@ function validRubric(value) {
 
 const assignment = row => ({
   id: row.assignment_id, versionId: row.exercise_version_id, version: row.version_no, title: row.title,
-  question: row.student_prompt_payload?.question, publishedAt: row.published_at,
+  question: row.student_prompt_payload?.question, publishedAt: row.published_at, latestAttemptId: row.latest_attempt_id,
 });
 
 export function createAcademyAssignmentOperations(suggestFeedback) { return {
@@ -94,12 +97,13 @@ export function createAcademyAssignmentOperations(suggestFeedback) { return {
       [academyRecordId(), p.versionId, p.classId, p.enrollmentId, p.requestId], ['PUBLISHED'],
       row => ({assignmentId: row.assignment_id, versionId: row.exercise_version_id}))),
   '/api/academy/assignments/submit': mutate('STUDENT',
-    ['assignmentId','versionId','requestId','answer'],
+    ['assignmentId','versionId','requestId','previousAttemptId','answer'],
     p => ids(p, ['assignmentId','versionId','requestId']) && record(p.answer) &&
+      (p.previousAttemptId === null || id(p.previousAttemptId)) &&
       (has(p.answer, ['response']) || (has(p.answer, ['response','finalValue','finalUnit']) &&
         Number.isFinite(p.answer.finalValue) && text(p.answer.finalUnit, 50))) && text(p.answer.response, 5000),
-    (client, p) => write(client, 'SELECT * FROM academy.submit_askwise_attempt($1,$2,$3,$4,$5)',
-      [academyRecordId(), p.assignmentId, p.versionId, p.requestId, JSON.stringify(p.answer)], ['SUBMITTED'],
+    (client, p) => write(client, 'SELECT * FROM academy.submit_askwise_attempt($1,$2,$3,$4,$5,$6)',
+      [academyRecordId(), p.assignmentId, p.versionId, p.requestId, JSON.stringify(p.answer), p.previousAttemptId], ['SUBMITTED'],
       row => ({attemptId: row.attempt_id, assignmentId: row.assignment_id, versionId: row.exercise_version_id}))),
   '/api/academy/attempts/hint': mutate('STUDENT', ['attemptId'], p => id(p.attemptId),
     async (client, p) => {

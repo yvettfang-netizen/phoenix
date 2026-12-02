@@ -113,7 +113,7 @@ try {
       ('${id(56)}','${id(57)}','${id(101)}','${id(4)}','${id(52)}','ACTIVE');
   `);
   const connection = {host:'127.0.0.1', port:native.port,database:'phoenix_canonical_dev',
-    max:1, connectionTimeoutMillis:8000, statement_timeout:15000};
+    max:2, connectionTimeoutMillis:8000, statement_timeout:15000};
   appPool = new Pool({...connection,user:'academy_pilot_app',password:appPassword});
   binderPool = new Pool({...connection,user:'academy_pilot_binder',password:binderPassword,
     options:'-c role=phoenix_canonical_context_binder'});

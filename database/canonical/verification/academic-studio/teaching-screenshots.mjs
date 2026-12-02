@@ -242,6 +242,12 @@ export async function prepareTeachingScreenshots() {
           const text = await submitted.textContent();
           browserAttemptId = text?.match(/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
           assert(browserAttemptId,'the synthetic browser submission must return an attempt reference');
+          await page.reload();
+          await published.selectOption({label:exerciseTitle});
+          await page.getByText('Your latest response is saved.',{exact:true}).waitFor();
+          assert.equal(await page.getByRole('button',{name:'Submit response',exact:true}).count(),0);
+          await page.getByRole('button',{name:'Try again',exact:true}).click();
+          await page.getByRole('button',{name:'Submit revision',exact:true}).waitFor();
         });
 
         await withDesktopActor('teacher', async page => {

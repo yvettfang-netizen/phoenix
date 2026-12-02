@@ -168,7 +168,9 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
       versionId,classId:refs.otherClassId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
     });
     const studentList = await call('student','/assignments',200);
-    assert.equal(studentList.assignments.find(item => item.id === assignment.assignmentId)?.question,task.prompt);
+    const initialAssignment = studentList.assignments.find(item => item.id === assignment.assignmentId);
+    assert.equal(initialAssignment?.question,task.prompt);
+    assert.equal(initialAssignment.latestAttemptId,null);
     assert(!studentList.assignments.some(item => item.id === otherAssignment.assignmentId),
       'student A cannot read student B assignment');
     assert(!JSON.stringify(studentList).includes('expectedValue'));
@@ -177,7 +179,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
       'authorized student B can read their own assignment');
     assert(!otherStudentList.assignments.some(item => item.id === assignment.assignmentId),
       'student B cannot read student A assignment');
-    const request = {assignmentId: assignment.assignmentId,versionId,requestId:academyRecordId(),
+    const request = {assignmentId: assignment.assignmentId,versionId,requestId:academyRecordId(),previousAttemptId:null,
       answer:{response:'6 ÷ 2 = 3. 250 × 3 = 750 L.',finalValue:750,finalUnit:'L'}};
     await call('otherStudent','/assignments/submit',403,request);
     await call('student','/assignments/submit',409,{...request,versionId:academyRecordId()});
@@ -190,6 +192,11 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.equal(repeated.attemptId,attempt.attemptId);
     assert.equal(repeated.replayed,true);
     await call('student','/assignments/submit',409,{...request,answer:{response:'A different response.'}});
+    assert.deepEqual(await call('student','/assignments/submit',409,{...request,requestId:academyRecordId()}),
+      {error:'ASSIGNMENT_ATTEMPT_CHANGED'});
+    const resumed = (await call('student','/assignments',200)).assignments.find(item => item.id===assignment.assignmentId);
+    assert.equal(resumed.latestAttemptId,attempt.attemptId);
+    assert(!JSON.stringify(resumed).includes(request.answer.response));
 
     const hintVersion = academyRecordId();
     await call('teacher','/exercises/create',201,{
@@ -205,7 +212,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
       versionId:hintVersion,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
     });
     const hintAttempt = {assignmentId:hinted.assignmentId,versionId:hintVersion,
-      requestId:academyRecordId(),answer:{response:'不会。'}};
+      requestId:academyRecordId(),previousAttemptId:null,answer:{response:'不会。'}};
     const otherHinted = await call('teacher','/assignments/publish',201,{
       versionId:hintVersion,classId:refs.otherClassId,enrollmentId:refs.otherEnrollmentId,requestId:academyRecordId(),
     });
@@ -219,20 +226,33 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.equal(hintOne.level,1);
     assert(hintOne.hint && !hintOne.hint.includes('韦达'));
     assert.deepEqual(await call('student','/attempts/hint',200,hintRequest),{...hintOne,replayed:true});
-    const retry = await call('student','/assignments/submit',201,{
-      ...hintAttempt,requestId:academyRecordId(),answer:{response:'看到了已知条件，还是不会。'},
+    const retryRequest = {...hintAttempt,requestId:academyRecordId(),previousAttemptId:first.attemptId,
+      answer:{response:'看到了已知条件，还是不会。'}};
+    const competing = {...retryRequest,requestId:academyRecordId(),answer:{response:'另一个页面提交了同一轮作答。'}};
+    const requestFromTab = payload => fetch(origin+'/api/academy/assignments/submit',{
+      method:'POST',headers:{cookie:'academy_fixture='+tokens.student,origin,'content-type':'application/json'},
+      body:JSON.stringify(payload),
     });
+    const fromTabs = await Promise.all([retryRequest,competing].map(requestFromTab));
+    assert.deepEqual(fromTabs.map(response=>response.status).sort(),[201,409]);
+    const acceptedIndex = fromTabs.findIndex(response=>response.status===201);
+    const retry = await fromTabs[acceptedIndex].json();
+    assert.deepEqual(await fromTabs[1-acceptedIndex].json(),{error:'ASSIGNMENT_ATTEMPT_CHANGED'});
     assert.notEqual(first.attemptId,retry.attemptId);
     const hintTwo = await call('student','/attempts/hint',200,{attemptId:retry.attemptId});
     assert.equal(hintTwo.level,2);
     assert(hintTwo.hint && !hintTwo.hint.includes('韦达'));
     await call('student','/attempts/hint',403,hintRequest);
     const recognized = await call('student','/assignments/submit',201,{
-      ...hintAttempt,requestId:academyRecordId(),answer:{response:'代入直线，得到一元二次方程，再使用韦达关系。'},
+      ...hintAttempt,requestId:academyRecordId(),previousAttemptId:retry.attemptId,
+      answer:{response:'代入直线，得到一元二次方程，再使用韦达关系。'},
     });
+    const recoveredRetry = await call('student','/assignments/submit',200,[retryRequest,competing][acceptedIndex]);
+    assert.equal(recoveredRetry.attemptId,retry.attemptId);
     assert.deepEqual(await call('student','/attempts/hint',200,{attemptId:recognized.attemptId}),
       {level:0,hint:null,replayed:false});
     console.log('PASS persistent Hint 1, replay without escalation, independent retry, Hint 2 and no Hint 0 row');
+    console.log('PASS one initial attempt, a single retry across competing tabs, and exact replay after a subsequent attempt');
 
     const suggestionRequest = {attemptId:attempt.attemptId,requestId:academyRecordId()};
     await call('guardian','/attempts/suggest',403,suggestionRequest);

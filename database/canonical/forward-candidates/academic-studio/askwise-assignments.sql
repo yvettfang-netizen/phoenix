@@ -304,7 +304,8 @@ RETURNS TABLE(
   title text,
   student_prompt_payload jsonb,
   class_id uuid,
-  published_at timestamptz
+  published_at timestamptz,
+  latest_attempt_id uuid
 )
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, auth, core, learning, academy, audit
@@ -330,7 +331,8 @@ BEGIN
   IF v_allowed THEN
     RETURN QUERY
     SELECT a.assignment_id,e.exercise_id,v.exercise_version_id,v.version_no,
-      e.exercise_key,v.title,v.student_prompt_payload,a.class_id,a.published_at
+      e.exercise_key,v.title,v.student_prompt_payload,a.class_id,a.published_at,
+      latest.attempt_id
     FROM academy.askwise_assignment a
     JOIN academy.askwise_exercise_version v
       ON v.exercise_version_id=a.exercise_version_id
@@ -344,6 +346,17 @@ BEGIN
      AND en.course_version_id=a.course_version_id
     JOIN learning.enrollment_class ec
       ON ec.enrollment_id=a.enrollment_id AND ec.class_id=a.class_id
+    LEFT JOIN LATERAL (
+      SELECT at.attempt_id
+      FROM academy.askwise_attempt at
+      WHERE at.assignment_id=a.assignment_id
+        AND at.exercise_version_id=a.exercise_version_id
+        AND at.family_id=a.family_id
+        AND at.student_person_id=a.student_person_id
+        AND at.status='SUBMITTED'
+      ORDER BY at.submitted_at DESC,at.attempt_id DESC
+      LIMIT 1
+    ) latest ON true
     WHERE a.student_person_id=auth.current_actor_person_id()
       AND a.status='PUBLISHED'
       AND en.status='ACTIVE'
@@ -707,7 +720,8 @@ CREATE FUNCTION academy.submit_askwise_attempt(
   p_assignment_id uuid,
   p_exercise_version_id uuid,
   p_request_id uuid,
-  p_answer_payload jsonb
+  p_answer_payload jsonb,
+  p_previous_attempt_id uuid DEFAULT NULL
 ) RETURNS TABLE(
   outcome text,
   attempt_id uuid,
@@ -728,6 +742,8 @@ DECLARE
   v_digest text;
   v_at timestamptz;
   v_reason text;
+  v_latest_attempt_id uuid;
+  v_request_predecessor_id uuid;
 BEGIN
   v_actor_valid := coalesce(
     auth.write_context_is_live()
@@ -737,6 +753,7 @@ BEGIN
     AND core.is_uuid_v7(p_assignment_id)
     AND core.is_uuid_v7(p_exercise_version_id)
     AND core.is_uuid_v7(p_request_id)
+    AND (p_previous_attempt_id IS NULL OR core.is_uuid_v7(p_previous_attempt_id))
     AND p_answer_payload IS NOT NULL
     AND EXISTS (
       SELECT 1 FROM auth.principals p
@@ -811,6 +828,27 @@ BEGIN
     WHERE a.assignment_id=p_assignment_id AND a.request_id=p_request_id;
   IF FOUND THEN
     IF v_existing.exercise_version_id=p_exercise_version_id AND v_existing.answer_digest=v_digest THEN
+      -- Replay is checked against the predecessor that immediately preceded
+      -- the retained request row, not against the current head. This keeps an
+      -- exact retry idempotent even after a later independent attempt exists.
+      SELECT previous_attempt.attempt_id
+        INTO v_request_predecessor_id
+        FROM academy.askwise_attempt previous_attempt
+        WHERE previous_attempt.assignment_id=v_existing.assignment_id
+          AND previous_attempt.exercise_version_id=v_existing.exercise_version_id
+          AND previous_attempt.family_id=v_existing.family_id
+          AND previous_attempt.student_person_id=v_existing.student_person_id
+          AND (previous_attempt.submitted_at,previous_attempt.attempt_id)
+            < (v_existing.submitted_at,v_existing.attempt_id)
+          AND previous_attempt.status='SUBMITTED'
+        ORDER BY previous_attempt.submitted_at DESC,previous_attempt.attempt_id DESC
+        LIMIT 1;
+      IF v_request_predecessor_id IS DISTINCT FROM p_previous_attempt_id THEN
+        PERFORM audit.record_write_decision('SUBMIT','ASKWISE_ATTEMPT',p_attempt_id,false,'ATTEMPT_CHANGED');
+        RETURN QUERY SELECT 'CONFLICT',p_attempt_id,p_assignment_id,p_exercise_version_id,
+          NULL::text,NULL::timestamptz,'ATTEMPT_CHANGED';
+        RETURN;
+      END IF;
       PERFORM audit.record_write_decision('SUBMIT','ASKWISE_ATTEMPT',v_existing.attempt_id,true,'IDEMPOTENT_REPLAY');
       RETURN QUERY SELECT 'REPLAY',v_existing.attempt_id,v_existing.assignment_id,
         v_existing.exercise_version_id,v_existing.status,v_existing.submitted_at,'IDEMPOTENT_REPLAY';
@@ -819,6 +857,25 @@ BEGIN
       RETURN QUERY SELECT 'CONFLICT',p_attempt_id,p_assignment_id,p_exercise_version_id,
         NULL::text,NULL::timestamptz,'IDEMPOTENCY_CONFLICT';
     END IF;
+    RETURN;
+  END IF;
+
+  -- A new request key must name the current latest submitted attempt as its
+  -- predecessor. NULL is the only valid predecessor for the initial lane.
+  SELECT latest_attempt.attempt_id
+    INTO v_latest_attempt_id
+    FROM academy.askwise_attempt latest_attempt
+    WHERE latest_attempt.assignment_id=p_assignment_id
+      AND latest_attempt.exercise_version_id=p_exercise_version_id
+      AND latest_attempt.family_id=v_assignment.family_id
+      AND latest_attempt.student_person_id=v_assignment.student_person_id
+      AND latest_attempt.status='SUBMITTED'
+    ORDER BY latest_attempt.submitted_at DESC,latest_attempt.attempt_id DESC
+    LIMIT 1;
+  IF v_latest_attempt_id IS DISTINCT FROM p_previous_attempt_id THEN
+    PERFORM audit.record_write_decision('SUBMIT','ASKWISE_ATTEMPT',p_attempt_id,false,'ATTEMPT_CHANGED');
+    RETURN QUERY SELECT 'CONFLICT',p_attempt_id,p_assignment_id,p_exercise_version_id,
+      NULL::text,NULL::timestamptz,'ATTEMPT_CHANGED';
     RETURN;
   END IF;
 
@@ -1493,7 +1550,7 @@ GRANT EXECUTE ON FUNCTION academy.create_askwise_exercise_version(uuid,uuid,uuid
   academy.publish_askwise_exercise(uuid,uuid,uuid,uuid,uuid),
   academy.list_askwise_student_assignments(),
   academy.read_askwise_assignment(uuid),
-  academy.submit_askwise_attempt(uuid,uuid,uuid,uuid,jsonb),
+  academy.submit_askwise_attempt(uuid,uuid,uuid,uuid,jsonb,uuid),
   academy.read_askwise_attempt_for_teacher(uuid),
   academy.review_askwise_attempt(uuid,uuid,uuid,uuid,text,text),
   academy.publish_askwise_review(uuid,uuid,uuid),
