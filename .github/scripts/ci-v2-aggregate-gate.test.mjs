@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { completeDerivedTestedShas, makeWorkflowExpectation, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations } from './ci-v2-aggregate-gate.mjs';
+import { completeDerivedTestedShas, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations } from './ci-v2-aggregate-gate.mjs';
 import { workflowSourceModes } from './ci-v2-gate.mjs';
 
 const headSha = 'a'.repeat(40);
@@ -36,6 +36,26 @@ test('workflow expectations use configured source mode and independently supplie
     base_sha: baseSha, merge_sha: mergeSha, run_id: '123', run_attempt: '2', check_attempts: { identity: '2' }
   });
   assert.throws(() => makeWorkflowExpectation('unknown.yml', run, jobs, plan), /Invalid workflow expectation/);
+});
+
+test('partial workflow reruns retain the exact earlier attempt for untouched jobs', () => {
+  const selected = selectExecutedJobsByAttempt([
+    { attempt: 1, run_started_at: '2026-12-02T12:00:00Z', jobs: [
+      { id: 1, name: 'scan', status: 'completed', conclusion: 'success', started_at: '2026-12-02T12:00:05Z' },
+      { id: 2, name: 'database', status: 'completed', conclusion: 'failure', started_at: '2026-12-02T12:00:06Z' }
+    ] },
+    { attempt: 2, run_started_at: '2026-12-02T12:10:00Z', jobs: [
+      { id: 11, name: 'scan', status: 'completed', conclusion: 'success', started_at: '2026-12-02T12:00:05Z' },
+      { id: 12, name: 'database', status: 'completed', conclusion: 'success', started_at: '2026-12-02T12:10:03Z' }
+    ] }
+  ]);
+  assert.deepEqual(selected.map(({ name, id, run_attempt }) => [name, id, run_attempt]), [
+    ['scan', 1, 1], ['database', 12, 2]
+  ]);
+});
+
+test('partial reruns fail closed when attempt history is malformed', () => {
+  assert.throws(() => selectExecutedJobsByAttempt([{ attempt: 2, run_started_at: 'invalid', jobs: [] }]), /Invalid workflow attempt evidence/);
 });
 
 test('shared backend enablement follows explicit disable precedence and exact branch opt-in', () => {

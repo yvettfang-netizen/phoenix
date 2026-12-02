@@ -48,6 +48,26 @@ export function makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackend
   };
 }
 
+export function selectExecutedJobsByAttempt(attempts) {
+  if (!Array.isArray(attempts)) throw new Error('Invalid workflow attempt history');
+  const selected = new Map();
+  for (const attempt of [...attempts].sort((a, b) => Number(a.attempt) - Number(b.attempt))) {
+    const startedAt = Date.parse(attempt.run_started_at);
+    if (!Number.isInteger(Number(attempt.attempt)) || Number(attempt.attempt) < 1 || !Number.isFinite(startedAt) || !Array.isArray(attempt.jobs)) {
+      throw new Error('Invalid workflow attempt evidence');
+    }
+    for (const job of attempt.jobs) {
+      const jobStartedAt = Date.parse(job.started_at);
+      const actuallyStartedThisAttempt = Number.isFinite(jobStartedAt) && jobStartedAt >= startedAt;
+      const failedBeforeRunner = !job.started_at && job.status === 'completed' && job.conclusion !== 'success';
+      if (actuallyStartedThisAttempt || failedBeforeRunner) {
+        selected.set(job.name, { ...job, run_attempt: Number(attempt.attempt) });
+      }
+    }
+  }
+  return [...selected.values()];
+}
+
 export function completeDerivedTestedShas(workflow, jobs, testedShasByJobId) {
   const testedShas = { ...testedShasByJobId };
   if (workflow !== 'website-pr-checks.yml') return testedShas;
@@ -86,8 +106,17 @@ async function listWorkflowRuns({ owner, repo, branch, token }) {
 }
 
 async function listJobs({ owner, repo, run, token }) {
-  const result = await apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`, token);
-  return result.jobs ?? [];
+  const attempts = [];
+  const runAttempt = Number(run.run_attempt ?? 1);
+  if (!Number.isInteger(runAttempt) || runAttempt < 1) throw new Error(`Invalid run attempt for ${run.id}`);
+  for (let attempt = 1; attempt <= runAttempt; attempt++) {
+    const [metadata, result] = await Promise.all([
+      apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}`, token),
+      apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`, token)
+    ]);
+    attempts.push({ attempt, run_started_at: metadata.run_started_at, jobs: result.jobs ?? [] });
+  }
+  return selectExecutedJobsByAttempt(attempts);
 }
 
 async function listAnnotations({ owner, repo, job, token }) {
