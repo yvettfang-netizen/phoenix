@@ -17,6 +17,9 @@ on:
       - "Dockerfile"
       - "Makefile"
       - 'database/canonical/forward-candidates/education-assessment-report/**'
+      - 'database/canonical/migrations/**'
+      - 'database/canonical/verification/migrate.sh'
+      - 'database/canonical/verification/v0038/cluster.mjs'
       - 'database/canonical/verification/education-assessment-report/**'
       - 'database/canonical/verification/education-isolated-e2e.mjs'
       - 'docs/database/education-assessment-report-20261118/**'

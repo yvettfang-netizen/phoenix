@@ -6,15 +6,27 @@ const API = 'https://api.github.com';
 const SHA = /^[a-f0-9]{40}$/;
 const PROVENANCE_TITLE = 'CI V2 tested source';
 const GATE_JOB_NAME = 'CI V2 aggregate gate';
+const ACTIONS_APP_ID = 15368;
 const POLL_MS = 15_000;
 const TIMEOUT_MS = 45 * 60_000;
 
-export function selectPullRequestRun(runs, { workflow, pullRequestNumber, headSha, baseSha }) {
+export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId, headRepositoryId, headBranch, pullRequestNumber, headSha, baseSha }) {
   return runs
     .filter(run => {
-      const file = String(run.path ?? '').split('@')[0].split('/').at(-1);
-      return file === workflow && run.event === 'pull_request' && (run.pull_requests ?? []).some(pr =>
+      const runPath = String(run.path ?? '').split('@')[0];
+      const prMetadataMatches = (run.pull_requests ?? []).some(pr =>
         Number(pr.number) === Number(pullRequestNumber) && pr.head?.sha === headSha && pr.base?.sha === baseSha);
+      return runPath === `.github/workflows/${workflow}`
+        && String(run.workflow_id) === String(workflowId)
+        && run.event === 'pull_request'
+        && String(run.repository?.id) === String(repositoryId)
+        && String(run.head_repository?.id) === String(headRepositoryId)
+        && run.head_branch === headBranch
+        && run.head_sha === headSha
+        && Number.isInteger(Number(run.run_attempt)) && Number(run.run_attempt) > 0
+        // PR metadata is corroboration; run identity is independently pinned by
+        // repository, workflow ID/path, source repository, branch and immutable SHA.
+        && prMetadataMatches;
     })
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] ?? null;
 }
@@ -25,6 +37,17 @@ export function testedShaFromAnnotations(annotations) {
   if (matches.length !== 1) return null;
   const sha = String(matches[0].message ?? '').trim();
   return SHA.test(sha) ? sha : null;
+}
+
+export function checkRunIdentityProblem(job, checkRun, run) {
+  if (!job || !checkRun || !run) return 'missing-check-run-identity';
+  if (String(checkRun.id) !== String(job.id)) return 'check-run-id-mismatch';
+  if (checkRun.name !== job.name) return 'check-run-name-mismatch';
+  if (Number(checkRun.app?.id) !== ACTIONS_APP_ID) return 'check-run-app-mismatch';
+  if (checkRun.head_sha !== run.head_sha) return 'check-run-source-sha-mismatch';
+  if (checkRun.status !== job.status || (job.status === 'completed' && checkRun.conclusion !== job.conclusion)) return 'check-run-result-mismatch';
+  if (String(job.run_id) !== String(run.id)) return 'job-run-id-mismatch';
+  return null;
 }
 
 export function sharedBackendIsEnabled(headBranch, configuredValue) {
@@ -105,6 +128,28 @@ async function listWorkflowRuns({ owner, repo, branch, token }) {
   return runs;
 }
 
+async function listWorkflowIds({ owner, repo, token }) {
+  const byPath = new Map();
+  for (let page = 1; ; page++) {
+    const result = await apiJson(`/repos/${owner}/${repo}/actions/workflows?per_page=100&page=${page}`, token);
+    const workflows = result.workflows ?? [];
+    for (const workflow of workflows) {
+      if (workflow.state !== 'active') continue;
+      const previous = byPath.get(workflow.path);
+      if (previous && String(previous) !== String(workflow.id)) throw new Error(`Ambiguous workflow identity for ${workflow.path}`);
+      byPath.set(workflow.path, workflow.id);
+    }
+    if (workflows.length < 100 || byPath.size >= result.total_count) break;
+  }
+  const ids = {};
+  for (const workflow of Object.keys(workflowSourceModes)) {
+    const path = `.github/workflows/${workflow}`;
+    if (!byPath.has(path)) throw new Error(`Missing active workflow identity for ${path}`);
+    ids[workflow] = byPath.get(path);
+  }
+  return ids;
+}
+
 async function listJobs({ owner, repo, run, token }) {
   const attempts = [];
   const runAttempt = Number(run.run_attempt ?? 1);
@@ -123,15 +168,59 @@ async function listAnnotations({ owner, repo, job, token }) {
   return apiJson(`/repos/${owner}/${repo}/check-runs/${job.id}/annotations?per_page=100`, token);
 }
 
+async function getCheckRun({ owner, repo, job, token }) {
+  return apiJson(`/repos/${owner}/${repo}/check-runs/${job.id}`, token);
+}
+
 function eventPlan(event) {
   return inspectRepository({ event, env: process.env });
 }
 
-function matchingRuns(allRuns, { event, branch, plan }) {
+export function buildFailureReceipt(error, runId, runAttempt) {
+  const problem = `collector-exception:${String(error?.message ?? error)}`;
+  return {
+    schema_version: 1,
+    evaluator: {
+      schema_version: 1,
+      mode: 'shadow',
+      status: 'CI_BLOCKED',
+      candidate_evaluation_passed: false,
+      product_acceptance: 'NOT_EVALUATED',
+      human_gate: 'HUMAN_GATE_PENDING',
+      release_ready: false,
+      production_release_approved: false,
+      problems: [problem],
+      counts: { PASSED: 0, FAILED: 0, CANCELLED: 0, NOT_APPLICABLE: 0, MISSING_EVIDENCE: 1 },
+      checks: []
+    },
+    required_workflows: [],
+    observed_workflows: [],
+    collector_problems: [problem],
+    run_id: runId ?? null,
+    run_attempt: runAttempt ?? null
+  };
+}
+
+function persistFailureReceipt(error) {
+  const outputPath = process.env.CI_V2_GATE_SUMMARY ?? `${process.env.RUNNER_TEMP ?? '.'}/ci-v2-gate-summary.json`;
+  const receipt = buildFailureReceipt(error, process.env.GITHUB_RUN_ID, process.env.GITHUB_RUN_ATTEMPT);
+  try {
+    writeFileSync(outputPath, `${JSON.stringify(receipt, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+  } catch (writeError) {
+    process.stderr.write(`Unable to persist CI V2 failure receipt: ${writeError.message}\n`);
+  }
+}
+
+function matchingRuns(allRuns, { event, branch, plan, workflowIds }) {
   const byWorkflow = new Map();
   for (const workflow of Object.keys(workflowSourceModes)) {
     const run = selectPullRequestRun(allRuns, {
       workflow,
+      workflowId: workflowIds[workflow],
+      repositoryId: event.repository?.id,
+      headRepositoryId: event.pull_request.head.repo?.id,
+      headBranch: branch,
       pullRequestNumber: event.pull_request.number,
       headSha: plan.source_head_sha,
       baseSha: plan.base_sha
@@ -174,6 +263,9 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
     }
     const testedShas = {};
     await Promise.all(mapped.map(async job => {
+      const checkRun = await getCheckRun({ owner, repo, job, token });
+      const identityProblem = checkRunIdentityProblem(job, checkRun, run);
+      if (identityProblem) integrityProblems.push(`${identityProblem}:${workflow}::${job.name}`);
       if (job.status === 'completed' && job.conclusion === 'skipped') return;
       const annotations = await listAnnotations({ owner, repo, job, token });
       const sha = testedShaFromAnnotations(annotations);
@@ -200,13 +292,14 @@ async function main() {
   const sharedBackendEnabled = sharedBackendIsEnabled(branch, process.env.CI_V2_SHARED_BACKEND_OVERRIDE);
   const currentRunId = process.env.GITHUB_RUN_ID;
   const startedAt = Date.now();
+  const workflowIds = await listWorkflowIds({ owner, repo, token });
   let allRuns = [];
   let runsByWorkflow = new Map();
   let unresolved = [];
 
   while (Date.now() - startedAt < TIMEOUT_MS) {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
-    runsByWorkflow = matchingRuns(allRuns, { event, branch, plan });
+    runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
     unresolved = unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId);
     const currentRun = runsByWorkflow.get('canonical-0035-premerge.yml');
     if (currentRun && String(currentRun.id) === String(currentRunId)) {
@@ -222,7 +315,7 @@ async function main() {
   const timedOut = unresolved.length > 0;
   if (!runsByWorkflow.size) {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
-    runsByWorkflow = matchingRuns(allRuns, { event, branch, plan });
+    runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
   }
   const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled });
   if (timedOut) integrityProblems.push(`workflow-results-timeout:${unresolved.join(',')}`);
@@ -250,5 +343,5 @@ async function main() {
 }
 
 if (process.argv[1] && new URL(import.meta.url).pathname.toLowerCase().endsWith(process.argv[1].replaceAll('\\', '/').toLowerCase())) {
-  main().catch(error => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });
+  main().catch(error => { persistFailureReceipt(error); process.stderr.write(`${error.message}\n`); process.exitCode = 1; });
 }

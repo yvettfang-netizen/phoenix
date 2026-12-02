@@ -33,6 +33,24 @@ test('every path-filtered outer workflow wakes for router-wide shared repository
   assert.equal(filtered, 17, 'all retained path-filtered workflows must be covered; the remaining workflow is intentionally unfiltered');
 });
 
+test('Canonical migration and shared migration harness wake every direct database consumer', () => {
+  const expected = new Map([
+    ['database/canonical/migrations/0037_example.sql', ['family-service-p1.yml', 'service-project-workbench.yml', 'education-assessment-candidate.yml', 'academy-online-teaching-pilot.yml']],
+    ['database/canonical/verification/migrate.sh', ['family-service-p1.yml', 'service-project-workbench.yml', 'education-assessment-candidate.yml']],
+    ['database/canonical/verification/v0038/cluster.mjs', ['family-service-p1.yml', 'education-assessment-candidate.yml', 'service-project-workbench.yml']]
+  ]);
+  for (const [changedPath, consumers] of expected) {
+    for (const workflow of consumers) {
+      const source = readFileSync(path.join(workflowDirectory, workflow), 'utf8');
+      const pullRequest = source.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1] ?? '';
+      const paths = pullRequest.match(/^    paths:\s*\r?\n((?:      - [^\r\n]*\r?\n?)+)/m)?.[1] ?? '';
+      const entries = paths.split(/\r?\n/).filter(Boolean).map(line => line.trim().slice(2).replace(/^("|')(.*)\1$/, '$2'));
+      const matched = entries.some(pattern => pattern.endsWith('/**') ? changedPath.startsWith(pattern.slice(0, -2)) : pattern === changedPath);
+      assert.ok(matched, `${workflow} must trigger for ${changedPath}`);
+    }
+  }
+});
+
 test('allowlisted documentation retains the fast gate and all legacy required checks', () => {
   const plan = route('docs/archives/chat-handoffs/2026-12-02/notes.md');
   assert.equal(plan.classification.kind, 'DOCS_ONLY');

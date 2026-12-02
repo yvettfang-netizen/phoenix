@@ -91,5 +91,13 @@
     "total_count": 0,
     "environments": []
   },
-  "limitation": "This is repository-side evidence collected by the authenticated owner identity, not evidence supplied by Jimson under an administrator account. Jimson currently has read permission in this repository."
+  "pro_live_cross_check": {
+    "observed_at_utc": "2026-12-02T11:53:52Z",
+    "source": "Pro read-only live cross-check accepted by Founder",
+    "repository_permission_jimson": "write",
+    "applicable_rulesets": [],
+    "merge_queue_main": null,
+    "interpretation": "Separate observation from the owner snapshot at 2026-12-02T10:47:08Z, which reported read. The source/time difference is preserved; its cause is unknown. No permission change is inferred or requested."
+  },
+  "limitation": "This owner-side repository snapshot is a timestamped observation, not a complete organization-wide guarantee. It is retained unchanged as the Founder-approved snapshot. Jimson's repository permission was reported as read at this observation time; a later Pro live read-only cross-check reported write. The source/time difference is recorded separately and its cause is unknown. No permission change or elevation is implied."
 }

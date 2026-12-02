@@ -16,6 +16,7 @@ on:
       - "Dockerfile"
       - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/**'
+      - 'database/canonical/migrations/**'
       - 'database/canonical/verification/academic-studio*/**'
       - 'Phoenix Compass/education compass/server/**'
       - 'askwise/**'

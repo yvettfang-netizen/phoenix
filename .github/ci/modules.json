@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "mode": "shadow",
-  "activation": "BLOCKED_JIMSON_ADMIN_EVIDENCE_AND_FOUNDER_APPROVAL",
-  "description": "Candidate dependency policy only. Existing workflow triggers and required checks remain authoritative until Jimson's repository gate evidence is verified and the Founder approves cutover.",
+  "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+  "description": "Candidate dependency policy only. Existing workflow triggers and required checks remain authoritative until T2/T3 hosted acceptance is complete and the Founder approves any formal cutover. The accepted owner snapshot and Pro live cross-check are the current gate evidence; Jimson Admin access is not an engineering prerequisite.",
   "modules": {
     "website_v5": [],
     "phoenix_east": [],

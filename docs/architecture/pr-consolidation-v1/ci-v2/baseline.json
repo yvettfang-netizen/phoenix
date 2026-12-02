@@ -25,6 +25,20 @@
     "transport_errors_resolved_by_one_read_retry": 7,
     "unresolved_errors": 0
   },
+  "attempt_record_calibration": {
+    "raw_api_job_records": 13317,
+    "carried_forward_success_job_records": 38,
+    "runs_with_carried_forward_records": 19,
+    "calibrated_job_records": 13279,
+    "raw_runner_assigned_job_records": 12418,
+    "calibrated_runner_executions": 12380,
+    "raw_observed_job_elapsed_seconds": 1425325,
+    "carried_forward_elapsed_seconds_removed_from_execution_measure": 3954,
+    "calibrated_observed_job_elapsed_seconds": 1421371,
+    "raw_observed_job_elapsed_minutes": 23755.416667,
+    "calibrated_observed_job_elapsed_minutes": 23689.516667,
+    "interpretation": "Preserves the original API-record cohort and adds a deduplicated execution measure. The 65.9-minute difference corrects duplicate accounting; it is not an optimization saving. Carried-forward records are same-run successful job executions from an earlier attempt, not new runner work."
+  },
   "totals": {
     "workflow_runs": 5304,
     "reported_run_attempts": 5331,
