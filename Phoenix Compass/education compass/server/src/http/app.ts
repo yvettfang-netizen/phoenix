@@ -23,6 +23,8 @@ interface CanonicalRoutes {
   readiness?: () => Promise<void>
   learningCatalog?: LearningCatalog
   familyProjection?: FamilyProjection
+  /** Explicit private composition with Core identity and Canonical profile SQL. */
+  studentHubProfile?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
   logger?: { error(message: string, context?: Record<string, unknown>): void }
 }
 
@@ -227,6 +229,11 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
       if (route.startsWith('/v1/service-workbench/')) {
         invariant(!deps.isolatedCanonical && deps.serviceWorkbench, 404, 'ROUTE_NOT_FOUND', '接口不存在')
         return deps.serviceWorkbench.handle(request, response)
+      }
+      if (route.startsWith('/v1/student-application-hub/')) {
+        invariant(deps.studentHubProfile, 404, 'ROUTE_NOT_FOUND', '接口不存在')
+        invariant(await rateLimiter.consume('student-hub-profile', 120, 60_000), 429, 'RATE_LIMITED', '请求过于频繁')
+        return deps.studentHubProfile.handle(request, response)
       }
       if (url.pathname.startsWith('/v1/canonical/projections/') || url.pathname.startsWith('/v1/canonical/session-projections/')) {
         const sessionMode = url.pathname.startsWith('/v1/canonical/session-projections/')

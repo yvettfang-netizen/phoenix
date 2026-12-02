@@ -87,8 +87,15 @@ const roleFunctions={
   'service.workbench_staging_staff_mixed_health(uuid)'
  ]
 }
-async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<void>{
- const schemas=role==='workbench'?['auth','service']:['auth']
+const studentHubRole='phoenix_canonical_student_hub'
+const studentHubFunctions=[
+ 'auth.clear_context()','auth.redeem_context_ticket(uuid,uuid)','education.student_hub_list()',
+ 'education.student_hub_profile(text)','education.student_hub_save(text,integer,text,jsonb)'
+]
+async function guard(client:PoolClient,role:keyof typeof roleFunctions,gateway:'workbench'|'studentHub'='workbench'):Promise<void>{
+ const schemas=role==='workbench'?['auth',gateway==='workbench'?'service':'education']:['auth']
+ const expectedRole=gateway==='workbench'?workbenchRole:studentHubRole
+ const functions=role==='workbench'&&gateway==='studentHub'?studentHubFunctions:roleFunctions[role]
  const result=await client.query(`
   WITH app_schemas AS (
    SELECT oid,nspname,nspowner FROM pg_catalog.pg_namespace
@@ -130,10 +137,13 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<
         OR NOT EXISTS (SELECT FROM allowed_functions f WHERE f.oid=p.oid)))
    ) AS ok
   FROM pg_catalog.pg_roles r WHERE rolname=current_user
- `,[role,workbenchRole,schemas,roleFunctions[role]])
+ `,[role,expectedRole,schemas,functions])
  if(result.rows[0]?.ok!==true)throw failure()
 }
 export {guard as verifyWorkbenchDatabaseRole}
+export function verifyStudentHubDatabaseRole(client:PoolClient,role:keyof typeof roleFunctions){
+ return guard(client,role,'studentHub')
+}
 export function createServiceWorkbench(deps:WorkbenchDependencies){
  if(!['test','development','private-staging'].includes(deps.mode))throw failure()
  const privateStaging=deps.mode==='private-staging'

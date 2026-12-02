@@ -1,0 +1,61 @@
+name: Student Application Hub synthetic PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'database/canonical/migrations/**'
+      - 'database/canonical/forward-candidates/student-application-hub/**'
+      - 'database/canonical/verification/student-hub/**'
+      - 'Phoenix Compass/education compass/server/**'
+      - '.github/workflows/student-application-hub.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: student-application-hub-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  profile-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg: '16'
+            package: '16.16.0-beta.19'
+            integrity: 'sha512-99xFwRl+/dokUUBDjUC42CKUrWU+o9iJlbk4U7/S0RJ3fN3I2g3Dmcj1SBgKllrgvFXPRboqMB+SsApm6/W9EQ=='
+          - pg: '17'
+            package: '17.12.0-beta.19'
+            integrity: 'sha512-8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.19.0'
+      - name: Build server and run material and profile unit regressions
+        working-directory: Phoenix Compass/education compass/server
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm test -- --test=student-application-hub.test.js
+      - name: Fetch and check the pinned portable PostgreSQL binary
+        env:
+          PG_PACKAGE: ${{ matrix.package }}
+          PG_INTEGRITY: ${{ matrix.integrity }}
+        run: |
+          dir="$RUNNER_TEMP/student-hub-pg"
+          mkdir -p "$dir"
+          cd "$dir"
+          archive="$(npm pack --ignore-scripts --silent "@embedded-postgres/linux-x64@$PG_PACKAGE")"
+          node -e 'const fs=require("node:fs"), crypto=require("node:crypto"); const got="sha512-"+crypto.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64"); if(got!==process.env.PG_INTEGRITY) process.exit(1)' "$archive"
+          tar -xzf "$archive"
+      - name: Real TLS PostgreSQL profile HTTP and authorization
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PG_MAJOR: ${{ matrix.pg }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node database/canonical/verification/student-hub/profile-http.mjs "$PG_MAJOR" "$RUNNER_TEMP/student-hub-pg/package/native/bin"

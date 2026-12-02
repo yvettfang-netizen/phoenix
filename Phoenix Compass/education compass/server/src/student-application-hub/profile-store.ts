@@ -1,0 +1,72 @@
+import type { Pool, PoolClient } from 'pg'
+import { AppError } from '../domain/errors'
+import { verifyStudentHubDatabaseRole, workbenchUuid, type WorkbenchIdentity } from '../services/service-workbench'
+import type { StudentHubExecutor } from './profile-http'
+
+export interface StudentHubProfileDependencies {
+  app: Pool
+  binder: Pool
+  resolve(authorization: string | undefined): Promise<WorkbenchIdentity>
+}
+
+/** Uses the existing Core resolver and a separate execute-only Canonical role. */
+export function createStudentHubProfileExecutor(deps: StudentHubProfileDependencies): StudentHubExecutor {
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
+  const unavailable = () => new AppError(503, 'STUDENT_HUB_UNAVAILABLE', '学生资料暂不可用')
+  for (const pool of [deps.app, deps.binder]) {
+    pool.on('error', () => undefined)
+    pool.on('connect', client => client.on('error', () => undefined))
+  }
+  return async (authorization, command) => {
+    const identity = await deps.resolve(authorization)
+    if (identity.profile !== 'CUSTOMER' || identity.channel !== 'FAMILY' ||
+      ![identity.principalId, identity.actorPersonId, identity.familyId].every(id => uuid.test(id))) return { status: 'DENY' }
+    await identity.assertCurrent()
+    let app: PoolClient | undefined, binder: PoolClient | undefined
+    let appClean = false, binderClean = false, transaction = false
+    try {
+      binder = await deps.binder.connect()
+      await verifyStudentHubDatabaseRole(binder, 'binder')
+      app = await deps.app.connect()
+      await verifyStudentHubDatabaseRole(app, 'app')
+      await app.query('SET ROLE phoenix_canonical_student_hub')
+      await verifyStudentHubDatabaseRole(app, 'workbench')
+      await app.query('SELECT auth.clear_context()')
+      const { rows: [{ ticket }] } = await binder.query(
+        "SELECT auth.issue_context_ticket($1,$2,$3,'FAMILY',clock_timestamp()+interval '30 seconds',$4,$1) AS ticket",
+        [identity.principalId, identity.actorPersonId, identity.familyId, workbenchUuid()]
+      )
+      await app.query('SELECT auth.redeem_context_ticket($1,$2)', [ticket, identity.principalId])
+      await app.query('BEGIN')
+      transaction = true
+      await app.query("SET LOCAL statement_timeout='3000ms'")
+      const statement = command.kind === 'list' ? 'SELECT education.student_hub_list() AS result' :
+        command.kind === 'read' ? 'SELECT education.student_hub_profile($1) AS result' :
+          'SELECT education.student_hub_save($1,$2,$3,$4::jsonb) AS result'
+      const values = command.kind === 'list' ? [] : command.kind === 'read' ? [command.studentId] :
+        [command.studentId, command.expectedRevision, command.entryMode, JSON.stringify(command.sections)]
+      const { rows: [{ result }] } = await app.query(statement, values)
+      await identity.assertCurrent()
+      await app.query('COMMIT')
+      transaction = false
+      await identity.assertCurrent()
+      return result
+    } catch (error) {
+      if (app && transaction) await app.query('ROLLBACK').catch(() => undefined)
+      throw error instanceof AppError ? error : unavailable()
+    } finally {
+      if (app) {
+        try {
+          await app.query('SELECT auth.clear_context()')
+          await app.query('DISCARD ALL')
+          appClean = true
+        } catch { /* Drop any connection whose context could not be cleared. */ }
+        app.release(!appClean)
+      }
+      if (binder) {
+        try { await binder.query('DISCARD ALL'); binderClean = true } catch { /* Drop the connection. */ }
+        binder.release(!binderClean)
+      }
+    }
+  }
+}

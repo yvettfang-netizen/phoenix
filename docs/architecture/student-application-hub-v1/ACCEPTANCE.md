@@ -17,12 +17,28 @@ This implementation increment is based on [Draft #122](https://github.com/yvettf
 - The 0038 Forward Candidate's project-scoped Workbench only accepts small text/PDF objects under `mock/workbench/`. The 0039 v2 summary depends on 0038 and intentionally excludes materials. Neither forward candidate was changed or installed. Keep the existing title and homepage summary free of private material fields.
 - Bind the new transport to an authorized Family OS student route only after Canonical policies and object storage are ready. The adapter takes byte input, validates/inspects once and returns a digest and review evidence. Persist the verified bytes and structured evidence under a Canonical version. Resolve conflicts explicitly with an expected revision and pin the grant/profile/document revisions when creating a project snapshot. Revalidate grants before download/export, including after restore. Wire the same workflow through native WeChat with its Core session.
 
+## Canonical profile increment
+
+The existing Family OS HTTP server can explicitly compose the Hub profile routes at `/v1/student-application-hub/students`. List results use existing `stu_…` public IDs. Each profile has one revision chain keyed by the existing Canonical student person ID. `GET` reads the current revision and `PUT` appends a revision with optimistic concurrency. The same draft supports resume-first and guided entry and keeps submitted education, scores, language, experiences, certificates and essays marked self-reported and unverified. Official education records remain authoritative in their existing tables.
+
+The SQL candidate in `database/canonical/forward-candidates/student-application-hub/profile.sql` relies on formal migrations 0001–0037. It has no dependency on 0038 or 0039. A live bound Core Family session must have the existing Canonical Education consent and verified capacity and guardianship. Upon verified adulthood, the guardian no longer has access. The adult student can continue the same record after granting their own consent in the owning Family context. Switching to another Family context does not open the same chain. Staff access and sharing require the subsequent project-scoped grant integration.
+
+To run the profile acceptance on either PostgreSQL major, build the Education server and run from the repository root:
+
+```sh
+node database/canonical/verification/student-hub/profile-http.mjs 16 /absolute/path/to/pg16/bin
+node database/canonical/verification/student-hub/profile-http.mjs 17 /absolute/path/to/pg17/bin
+```
+
+The harness initializes a new localhost-only cluster and a randomly named Hub test database. It verifies trusted TLS plus hostname binding and refuses plaintext. It uses separate migration, app and ticket binder credentials, verified synthetic Core mappings and no real records. It applies only the formal inventory and this candidate to the disposable database, then cleans up. The existing Core authorization and execution-only roles are exercised; a named real-user login through the Family OS site or mini-program remains external acceptance.
+
 ## Acceptance coverage
 
 | Area | State for this increment |
 | --- | --- |
 | Multipart, PDF/DOCX/JPG/PNG, field evidence, conflicting versions, configurable checklist | Covered by `server/tests/student-application-hub.test.ts`, including a real loopback multipart transfer above 512 KiB. PDF parsing uses an isolated child, no OCR or external AI. Image-only input needs human review. |
-| Canonical storage, version and review persistence, snapshots, scoped upload/download | Integration pending. The loopback test does not expose a product route or persist student data. |
-| PostgreSQL 16/17 Hub flow, distinct students/families, adult/guardian transitions, cross-org Advisor denial and recovery | Pending Hub-specific tests. Existing Workbench and Family projection CI covers existing contracts. |
+| Canonical profile listing and immutable revisions, two students per guardian, cross-family denial, adulthood and consent withdrawal | Tested by the dedicated real PostgreSQL HTTP harness above. Candidate composition only. |
+| Canonical material storage, attachment version and review persistence, snapshots, scoped upload/download | Integration pending. The multipart-only test does not persist materials. |
+| Cross-org Advisor denial and backup/restore of material and project data | Pending Hub-specific tests. Existing Workbench and Family projection CI covers existing contracts. |
 | Family OS / native WeChat, staff workflow and version-bound PDF/XLSX export | Pending Hub integration and acceptance. |
 | Current business approval and retirement | Pending. `RELEASE_READY = NO`. |

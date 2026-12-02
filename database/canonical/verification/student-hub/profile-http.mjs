@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const [version, bin] = process.argv.slice(2)
+assert(['16', '17'].includes(version) && path.isAbsolute(bin ?? ''), 'Usage: profile-http.mjs 16|17 absolute-postgres-bin-directory')
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const serverRoot = path.join(root, 'Phoenix Compass/education compass/server')
+const require = createRequire(path.join(serverRoot, 'package.json'))
+const { Pool } = require('pg')
+const { AppError } = require('./dist/domain/errors.js')
+const { createHttpHandler } = require('./dist/http/app.js')
+const { createStudentHubProfileHandler } = require('./dist/student-application-hub/profile-http.js')
+const { createStudentHubProfileExecutor } = require('./dist/student-application-hub/profile-store.js')
+const postgres = name => path.join(bin, name + (process.platform === 'win32' ? '.exe' : ''))
+const openssl = process.env.STUDENT_HUB_TEST_OPENSSL || 'openssl'
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)))
+function run(file, args, options) {
+  const result = spawnSync(file, args, { ...options, env, encoding: 'utf8', windowsHide: true, timeout: 60000 })
+  if (result.status !== 0) throw Error(path.basename(file) + ' failed: ' + (result.error?.code || result.stderr.trim().slice(0, 500)))
+  return result.stdout
+}
+assert.match(run(postgres('initdb'), ['--version']), new RegExp('PostgreSQL\\) ' + version + '\\.'))
+const temp = realpathSync(tmpdir())
+const work = mkdtempSync(path.join(temp, 'phoenix-student-hub-test-'))
+const data = path.join(work, 'data')
+const log = path.join(work, 'postgres.log')
+const unique = randomBytes(6).toString('hex')
+const db = `phoenix_student_hub_test_${unique}`
+const secrets = Array.from({ length: 6 }, () => randomBytes(32).toString('hex'))
+const [migrationPassword, appPassword, binderPassword] = secrets
+const pools = []
+const pool = config => { const p = new Pool(config); pools.push(p); return p }
+const id = n => '01920000-0000-7000-8000-' + n.toString(16).padStart(12, '0')
+const studentId = n => 'stu_' + n.toString(16).padStart(32, '0')
+let started = false, http
+try {
+  if (process.platform === 'win32') {
+    const sid = run('whoami.exe', ['/user', '/fo', 'csv', '/nh']).match(/S-1-5-[0-9-]+/)?.[0]
+    assert(sid)
+    run('icacls.exe', [work, '/inheritance:r', '/grant:r', '*' + sid + ':(OI)(CI)F'])
+  }
+  mkdirSync(data)
+  writeFileSync(path.join(work, 'pw'), migrationPassword + '\n', { mode: 0o600 })
+  run(postgres('initdb'), ['-D', data, '-U', 'hub_test_migrator', '--auth=scram-sha-256',
+    '--encoding=UTF8', '--locale=C', '--pwfile=' + path.join(work, 'pw')])
+  run(openssl, ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=Student Hub synthetic CA',
+    '-keyout', 'ca.key', '-out', 'ca.crt'], { cwd: work })
+  run(openssl, ['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost',
+    '-keyout', 'server.key', '-out', 'server.csr'], { cwd: work })
+  writeFileSync(path.join(work, 'ext'), 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n')
+  run(openssl, ['x509', '-req', '-in', 'server.csr', '-CA', 'ca.crt', '-CAkey', 'ca.key', '-CAcreateserial',
+    '-days', '1', '-extfile', 'ext', '-out', 'server.crt'], { cwd: work })
+  for (const n of ['server.key', 'server.crt']) {
+    writeFileSync(path.join(data, n), readFileSync(path.join(work, n)), { mode: 0o600 })
+  }
+  const slot = createServer().listen(0, '127.0.0.1')
+  await once(slot, 'listening')
+  const port = slot.address().port
+  await new Promise((resolve, reject) => slot.close(error => error ? reject(error) : resolve()))
+  writeFileSync(path.join(data, 'pg_hba.conf'),
+    'hostssl all all 127.0.0.1/32 scram-sha-256\nhostnossl all all 127.0.0.1/32 reject\n', { mode: 0o600 })
+  writeFileSync(path.join(data, 'postgresql.auto.conf'),
+    `listen_addresses='127.0.0.1'\nport=${port}\nssl=on\nunix_socket_directories=''\n`)
+  started = true
+  run(postgres('pg_ctl'), ['-D', data, '-l', log, '-w', 'start'])
+  const ca = readFileSync(path.join(work, 'ca.crt'), 'utf8')
+  const config = (user, password, database = db, ssl = { ca, servername: 'localhost', rejectUnauthorized: true }) => ({
+    host: '127.0.0.1', port, user, password, database, ssl, max: 3, connectionTimeoutMillis: 5000
+  })
+  const migrationRole = 'hub_test_migrator'
+  const bootstrap = pool(config(migrationRole, migrationPassword, 'postgres'))
+  await bootstrap.query(`CREATE DATABASE "${db}"`)
+  const seed = pool(config(migrationRole, migrationPassword))
+  const tls = await seed.query('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()')
+  assert.equal(tls.rows[0].ssl, true)
+  await assert.rejects(pool(config(migrationRole, migrationPassword, db, false)).query('SELECT 1'), /pg_hba.conf/)
+  await assert.rejects(pool(config(migrationRole, migrationPassword, db, {
+    ca, rejectUnauthorized: true, servername: 'invalid.synthetic'
+  })).query('SELECT 1'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })
+  console.log(`PASS PG${version} startup, TLS hostname rejection and plaintext denial`)
+  const migrations = path.join(root, 'database/canonical/migrations')
+  const files = readdirSync(migrations).filter(f => /^\d{4}_.*\.sql$/.test(f)).sort()
+  assert.equal(files.length, 37)
+  for (const file of files) {
+    try { await seed.query(readFileSync(path.join(migrations, file), 'utf8')) }
+    catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
+  }
+  await seed.query(readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub/profile.sql'), 'utf8'))
+  await seed.query(`
+    CREATE ROLE hub_app LOGIN NOINHERIT PASSWORD '${appPassword}';
+    CREATE ROLE hub_binder LOGIN NOINHERIT PASSWORD '${binderPassword}';
+    GRANT CONNECT ON DATABASE "${db}" TO hub_app,hub_binder;
+    GRANT USAGE ON SCHEMA auth TO hub_app,hub_binder;
+    GRANT phoenix_canonical_student_hub TO hub_app WITH INHERIT FALSE,SET TRUE;
+    GRANT EXECUTE ON FUNCTION auth.issue_context_ticket(uuid,uuid,uuid,text,timestamptz,uuid,uuid) TO hub_binder;
+  `)
+  const app = pool(config('hub_app', appPassword))
+  const binder = pool(config('hub_binder', binderPassword))
+  await assert.rejects(app.query('SELECT count(*) FROM education.student_hub_profile_revisions'), { code: '42501' })
+  await assert.rejects(app.query('SELECT education.student_hub_list()'), { code: '42501' })
+  await assert.rejects(binder.query('SELECT education.student_hub_list()'), { code: '42501' })
+  const undo = await app.connect()
+  try {
+    await undo.query('SET ROLE phoenix_canonical_student_hub')
+    await assert.rejects(undo.query('SELECT * FROM education.student_hub_profile_revisions'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
+  } finally { await undo.query('RESET ROLE'); undo.release() }
+  console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
+
+  for (const f of [100, 101]) await seed.query('INSERT INTO core.families(family_id,display_name) VALUES($1,$2)', [id(f), 'Synthetic Family ' + f])
+  for (const [n, f, name, capacity] of [
+    [1, 100, 'Synthetic Parent A', 'ADULT_VERIFIED'],
+    [2, 100, 'Synthetic Student A', 'MINOR_VERIFIED'],
+    [3, 100, 'Synthetic Student B', 'MINOR_VERIFIED'],
+    [4, 101, 'Synthetic External Parent', 'ADULT_VERIFIED'],
+    [5, 101, 'Synthetic External Student', 'MINOR_VERIFIED'],
+    [6, 100, 'Synthetic Adult Student', 'ADULT_VERIFIED'],
+    [7, 100, 'Synthetic Ungranted Student', 'MINOR_VERIFIED']
+  ]) {
+    await seed.query('INSERT INTO core.people(person_id,display_name) VALUES($1,$2)', [id(n), name])
+    await seed.query("INSERT INTO auth.principals(principal_id,person_id,principal_kind,status) VALUES($1,$2,'FAMILY','ACTIVE')", [id(200 + n), id(n)])
+    await seed.query("INSERT INTO core.family_memberships(membership_id,family_id,person_id,membership_role,valid_from) VALUES($1,$2,$3,'MEMBER',now()-interval '1 day')", [id(1000 + n), id(f), id(n)])
+    if (![1, 4].includes(n)) {
+      await seed.query('INSERT INTO core.student_profiles(person_id) VALUES($1)', [id(n)])
+      await seed.query("INSERT INTO integration.public_ids(entity_kind,public_id,canonical_id) VALUES('STUDENT_PROFILE',$1,$2)", [studentId(n), id(n)])
+    }
+    await seed.query("INSERT INTO core.civil_capacity_history(capacity_record_id,person_id,capacity_status,evidence_ref,verified_by_principal_id) VALUES($1,$2,$3,'synthetic://capacity',$4)", [id(1200 + n), id(n), capacity, id(200 + n)])
+  }
+  for (const [n, family, parent] of [[2, 100, 1], [3, 100, 1], [5, 101, 4]]) {
+    await seed.query("INSERT INTO core.guardian_authorities(authority_id,family_id,guardian_person_id,subject_person_id,evidence_level,scope,valid_from,valid_until) VALUES($1,$2,$3,$4,'VERIFIED','EDUCATION',now()-interval '1 day',now()+interval '1 day')", [id(1400 + n), id(family), id(parent), id(n)])
+  }
+  for (const [n, family, grantor] of [[2, 100, 1], [3, 100, 1], [5, 101, 4], [6, 100, 6]]) {
+    await seed.query("INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$3,$4,'EDUCATION_CASE','EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day')", [id(1500 + n), id(family), id(grantor), id(n)])
+  }
+  const tokens = new Map(secrets.slice(3).map((token, i) => [token, [[1, 100], [4, 101], [6, 100]][i]]))
+  const [parent, external, adult] = secrets.slice(3)
+  const deps = {
+    isolatedCanonical: true,
+    studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor({ app, binder, async resolve(header) {
+      const token = header?.startsWith('Bearer ') && header.slice(7)
+      const assertCurrent = async () => {
+        if (!tokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
+      }
+      await assertCurrent()
+      const [n, family] = tokens.get(token)
+      return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
+    } }))
+  }
+  http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
+  await once(http, 'listening')
+  const uri = `http://127.0.0.1:${http.address().port}/v1/student-application-hub/students`
+  const call = (token, n, body, headers = {}) => fetch(uri + (n ? '/' + studentId(n) + '/profile' : ''), {
+    method: body === undefined ? 'GET' : 'PUT',
+    headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  })
+  const save = (expectedRevision, entryMode = 'GUIDED', sections = { education: [{ school: 'Synthetic School', level: 'SECONDARY' }] }) =>
+    ({ expectedRevision, entryMode, sections })
+  const status = async (response, expected) => {
+    const result = await response
+    const body = await result.json()
+    assert.equal(result.status, expected, 'unexpected HTTP status: ' + result.status + '/' + (body.error?.code ?? 'success'))
+    assert.equal(result.headers.get('cache-control'), 'private, no-store')
+    return body
+  }
+  assert.deepEqual((await status(call(parent), 200)).map(s => s.studentId), [studentId(2), studentId(3)])
+  assert.deepEqual((await status(call(external), 200)).map(s => s.studentId), [studentId(5)])
+  await status(call(undefined), 401)
+  await status(call(external, 2), 403)
+  await status(call(parent, 7), 403)
+  await status(call(parent, 2, undefined, { 'x-family-id': id(101) }), 403)
+  assert.equal((await status(call(parent, 2), 200)).revision, 0)
+  const duplicate = await Promise.all([call(parent, 2, save(0)), call(parent, 2, save(0, 'RESUME_FIRST'))])
+  assert.deepEqual(duplicate.map(r => r.status).sort(), [200, 409])
+  for (const r of duplicate) await r.json()
+  assert.equal((await status(call(parent, 2, save(1, 'RESUME_FIRST')), 200)).revision, 2)
+  assert.equal((await status(call(parent, 3, save(0)), 200)).revision, 1)
+  const adultRecord = await status(call(adult, 6, save(0)), 200)
+  assert.equal(adultRecord.review, 'UNVERIFIED')
+  assert.equal(adultRecord.source, 'SELF_REPORTED')
+  await status(call(parent, 6), 403)
+  await status(call(adult, 6, save(1, 'GUIDED', { essays: [{ title: 'Synthetic', reviewed: true }] })), 422)
+  await status(call(external, 2, save(2)), 403)
+  await assert.rejects(seed.query('UPDATE education.student_hub_profile_revisions SET sections=sections'),
+    { code: 'P0001', message: 'EDUCATION_RECORD_APPEND_ONLY' })
+  assert.deepEqual((await seed.query('SELECT revision FROM education.student_hub_profile_revisions WHERE student_person_id=$1 ORDER BY revision', [id(2)])).rows.map(r => r.revision), [1, 2])
+  console.log(`PASS PG${version} real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes`)
+
+  await seed.query("INSERT INTO core.civil_capacity_history(capacity_record_id,person_id,capacity_status,evidence_ref,verified_by_principal_id) VALUES($1,$2,'ADULT_VERIFIED','synthetic://transition',$3)", [id(1692), id(2), id(202)])
+  await status(call(parent, 2), 403)
+  await status(call(parent, 2, save(2)), 403)
+  const studentSession = randomBytes(32).toString('hex')
+  tokens.set(studentSession, [2, 100])
+  await status(call(studentSession, 2), 403)
+  await seed.query("INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$3,$3,'EDUCATION_CASE','EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day')", [id(1702), id(100), id(2)])
+  assert.equal((await status(call(studentSession, 2), 200)).revision, 2)
+  assert.equal((await status(call(studentSession, 2, save(2)), 200)).revision, 3)
+  await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [id(1702)])
+  await status(call(studentSession, 2), 403)
+  assert.equal((await status(call(parent, 3), 200)).revision, 1)
+  tokens.delete(parent)
+  await status(call(parent, 3), 401)
+  const audit = await seed.query("SELECT count(*)::int AS denied FROM audit.access_events WHERE resource_kind='STUDENT_HUB_PROFILE' AND decision='DENY'")
+  assert.ok(audit.rows[0].denied >= 6)
+  console.log(`PASS PG${version} verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access`)
+} finally {
+  if (http) await new Promise(resolve => http.close(resolve))
+  await Promise.allSettled(pools.map(connection => connection.end()))
+  if (started) run(postgres('pg_ctl'), ['-D', data, '-m', 'fast', '-w', 'stop'])
+  assert.equal(path.dirname(realpathSync(work)), temp)
+  assert.match(path.basename(work), /^phoenix-student-hub-test-/)
+  rmSync(work, { recursive: true, force: true })
+}
