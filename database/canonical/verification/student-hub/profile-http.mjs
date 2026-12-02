@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { exerciseMaterials } from './material-http-cases.mjs'
 
 const [version, bin] = process.argv.slice(2)
 assert(['16', '17'].includes(version) && path.isAbsolute(bin ?? ''), 'Usage: profile-http.mjs 16|17 absolute-postgres-bin-directory')
@@ -19,6 +20,9 @@ const { AppError } = require('./dist/domain/errors.js')
 const { createHttpHandler } = require('./dist/http/app.js')
 const { createStudentHubProfileHandler } = require('./dist/student-application-hub/profile-http.js')
 const { createStudentHubProfileExecutor } = require('./dist/student-application-hub/profile-store.js')
+const { createStudentHubContextExecutor } = require('./dist/student-application-hub/profile-store.js')
+const { createStudentHubMaterialHandler } = require('./dist/student-application-hub/material-http.js')
+const { createStudentHubMaterialServiceFromCore } = require('./dist/student-application-hub/material-store.js')
 const postgres = name => path.join(bin, name + (process.platform === 'win32' ? '.exe' : ''))
 const openssl = process.env.STUDENT_HUB_TEST_OPENSSL || 'openssl'
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)))
@@ -89,18 +93,34 @@ try {
   const migrations = path.join(root, 'database/canonical/migrations')
   const files = readdirSync(migrations).filter(f => /^\d{4}_.*\.sql$/.test(f)).sort()
   assert.equal(files.length, 37)
-  for (const file of files) {
-    try { await seed.query(readFileSync(path.join(migrations, file), 'utf8')) }
-    catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
+  async function populateSchema(connection, installRoles) {
+    for (const file of files) {
+      let sql = readFileSync(path.join(migrations, file), 'utf8')
+      if (!installRoles) {
+        // Schema restore runs in a separate database in this same isolated cluster.
+        // Cluster roles are already present; preserve the object grants and policies.
+        sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
+      }
+      try { await connection.query(sql) }
+      catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
+    }
+    for (const candidate of ['profile.sql', 'materials.sql']) {
+      let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
+      if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
+      await connection.query(sql)
+    }
   }
-  await seed.query(readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub/profile.sql'), 'utf8'))
+  await populateSchema(seed, true)
+  const gatewayPrivileges = `
+    GRANT USAGE ON SCHEMA auth TO hub_app,hub_binder;
+    GRANT EXECUTE ON FUNCTION auth.issue_context_ticket(uuid,uuid,uuid,text,timestamptz,uuid,uuid) TO hub_binder;
+  `
   await seed.query(`
     CREATE ROLE hub_app LOGIN NOINHERIT PASSWORD '${appPassword}';
     CREATE ROLE hub_binder LOGIN NOINHERIT PASSWORD '${binderPassword}';
     GRANT CONNECT ON DATABASE "${db}" TO hub_app,hub_binder;
-    GRANT USAGE ON SCHEMA auth TO hub_app,hub_binder;
     GRANT phoenix_canonical_student_hub TO hub_app WITH INHERIT FALSE,SET TRUE;
-    GRANT EXECUTE ON FUNCTION auth.issue_context_ticket(uuid,uuid,uuid,text,timestamptz,uuid,uuid) TO hub_binder;
+    ${gatewayPrivileges}
   `)
   const app = pool(config('hub_app', appPassword))
   const binder = pool(config('hub_binder', binderPassword))
@@ -111,6 +131,7 @@ try {
   try {
     await undo.query('SET ROLE phoenix_canonical_student_hub')
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_profile_revisions'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT * FROM docs.student_hub_private_objects'), { code: '42501' })
     await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
   } finally { await undo.query('RESET ROLE'); undo.release() }
   console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
@@ -142,9 +163,11 @@ try {
   }
   const tokens = new Map(secrets.slice(3).map((token, i) => [token, [[1, 100], [4, 101], [6, 100]][i]]))
   const [parent, external, adult] = secrets.slice(3)
-  const deps = {
-    isolatedCanonical: true,
-    studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor({ app, binder, async resolve(header) {
+  const materialKey = randomBytes(32)
+  async function startHttp(database = db, key = materialKey) {
+    if (http) await new Promise(resolve => http.close(resolve))
+    const canonical = { app: database === db ? app : pool(config('hub_app', appPassword, database)),
+      binder: database === db ? binder : pool(config('hub_binder', binderPassword, database)), async resolve(header) {
       const token = header?.startsWith('Bearer ') && header.slice(7)
       const assertCurrent = async () => {
         if (!tokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
@@ -152,12 +175,21 @@ try {
       await assertCurrent()
       const [n, family] = tokens.get(token)
       return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
-    } }))
+    } }
+    const execute = createStudentHubContextExecutor(canonical)
+    const deps = {
+      isolatedCanonical: true,
+      studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor(canonical, execute)),
+      studentHubMaterials: createStudentHubMaterialHandler(createStudentHubMaterialServiceFromCore({
+        ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring: new Map([['acceptance-v1', key]])
+      }, execute))
+    }
+    http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
+    await once(http, 'listening')
   }
-  http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
-  await once(http, 'listening')
-  const uri = `http://127.0.0.1:${http.address().port}/v1/student-application-hub/students`
-  const call = (token, n, body, headers = {}) => fetch(uri + (n ? '/' + studentId(n) + '/profile' : ''), {
+  await startHttp()
+  const uri = () => `http://127.0.0.1:${http.address().port}/v1/student-application-hub/students`
+  const call = (token, n, body, headers = {}) => fetch(uri() + (n ? '/' + studentId(n) + '/profile' : ''), {
     method: body === undefined ? 'GET' : 'PUT',
     headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
@@ -207,6 +239,16 @@ try {
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [id(1702)])
   await status(call(studentSession, 2), 403)
   assert.equal((await status(call(parent, 3), 200)).revision, 1)
+  await exerciseMaterials({
+    version, uri, startHttp, db, bootstrap, seed, id, studentId, parent, external, adult, work,
+    async schemaFor(database) {
+      const connection = pool(config(migrationRole, migrationPassword, database))
+      await populateSchema(connection, false)
+      await connection.query(gatewayPrivileges)
+      return connection
+    }, status,
+    fflate: require('fflate'), profile: call
+  })
   tokens.delete(parent)
   await status(call(parent, 3), 401)
   const audit = await seed.query("SELECT count(*)::int AS denied FROM audit.access_events WHERE resource_kind='STUDENT_HUB_PROFILE' AND decision='DENY'")

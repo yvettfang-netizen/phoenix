@@ -10,17 +10,19 @@ export interface StudentHubProfileDependencies {
 }
 
 /** Uses the existing Core resolver and a separate execute-only Canonical role. */
-export function createStudentHubProfileExecutor(deps: StudentHubProfileDependencies): StudentHubExecutor {
+export function createStudentHubContextExecutor(deps: StudentHubProfileDependencies) {
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
   const unavailable = () => new AppError(503, 'STUDENT_HUB_UNAVAILABLE', '学生资料暂不可用')
   for (const pool of [deps.app, deps.binder]) {
     pool.on('error', () => undefined)
     pool.on('connect', client => client.on('error', () => undefined))
   }
-  return async (authorization, command) => {
+  return async function execute<T>(
+    authorization: string | undefined, denied: T, run: (client: PoolClient) => Promise<T>
+  ): Promise<T> {
     const identity = await deps.resolve(authorization)
     if (identity.profile !== 'CUSTOMER' || identity.channel !== 'FAMILY' ||
-      ![identity.principalId, identity.actorPersonId, identity.familyId].every(id => uuid.test(id))) return { status: 'DENY' }
+      ![identity.principalId, identity.actorPersonId, identity.familyId].every(id => uuid.test(id))) return denied
     await identity.assertCurrent()
     let app: PoolClient | undefined, binder: PoolClient | undefined
     let appClean = false, binderClean = false, transaction = false
@@ -40,12 +42,7 @@ export function createStudentHubProfileExecutor(deps: StudentHubProfileDependenc
       await app.query('BEGIN')
       transaction = true
       await app.query("SET LOCAL statement_timeout='3000ms'")
-      const statement = command.kind === 'list' ? 'SELECT education.student_hub_list() AS result' :
-        command.kind === 'read' ? 'SELECT education.student_hub_profile($1) AS result' :
-          'SELECT education.student_hub_save($1,$2,$3,$4::jsonb) AS result'
-      const values = command.kind === 'list' ? [] : command.kind === 'read' ? [command.studentId] :
-        [command.studentId, command.expectedRevision, command.entryMode, JSON.stringify(command.sections)]
-      const { rows: [{ result }] } = await app.query(statement, values)
+      const result = await run(app)
       await identity.assertCurrent()
       await app.query('COMMIT')
       transaction = false
@@ -69,4 +66,17 @@ export function createStudentHubProfileExecutor(deps: StudentHubProfileDependenc
       }
     }
   }
+}
+
+export function createStudentHubProfileExecutor(deps: StudentHubProfileDependencies,
+  execute = createStudentHubContextExecutor(deps)): StudentHubExecutor {
+  return (authorization, command) => execute(authorization, { status: 'DENY' }, async app => {
+    const statement = command.kind === 'list' ? 'SELECT education.student_hub_list() AS result' :
+      command.kind === 'read' ? 'SELECT education.student_hub_profile($1) AS result' :
+        'SELECT education.student_hub_save($1,$2,$3,$4::jsonb) AS result'
+    const values = command.kind === 'list' ? [] : command.kind === 'read' ? [command.studentId] :
+      [command.studentId, command.expectedRevision, command.entryMode, JSON.stringify(command.sections)]
+    const { rows: [{ result }] } = await app.query(statement, values)
+    return result
+  })
 }

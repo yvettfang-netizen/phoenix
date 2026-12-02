@@ -34,11 +34,16 @@ The harness initializes a new localhost-only cluster and a randomly named Hub te
 
 ## Acceptance coverage
 
+The Family OS backend candidate now accepts multipart materials under `/v1/student-application-hub/students/{stu_id}/materials`. A resume-first user can initialize an empty Canonical draft before uploading. The document's category, digest, size, current version and retention window use the existing `docs.documents` and `docs.document_versions` authorities. A candidate private relation stores only AES-256-GCM ciphertext for the original, filename and parser evidence. The version and its private object commit in the same transaction. The trusted service supplies the active key and prior decryption keys by ID. A missing or incorrect key fails closed. A dedicated Education document grant is required in addition to Family Hub authorization. Identity proofs remain outside this Education storage scope.
+
+The HTTP harness tests replacement and replay, authorized and denied downloads, and scoped encrypted logical backup. Canonical withdrawal stays available to the student or still-authorized guardian after read consent ends. Restore recreates the Canonical schema in a clean test database and imports profile/document records and their grant dependencies. It excludes live sessions and pending context tickets. It exercises the original bytes and the restored authorization state. This is a candidate recovery drill for the Hub data, separate from a full target-host database disaster recovery rehearsal. The production storage choice, key custody, retention/purge operation and release authorization remain open.
+
 | Area | State for this increment |
 | --- | --- |
 | Multipart, PDF/DOCX/JPG/PNG, field evidence, conflicting versions, configurable checklist | Covered by `server/tests/student-application-hub.test.ts`, including a real loopback multipart transfer above 512 KiB. PDF parsing uses an isolated child, no OCR or external AI. Image-only input needs human review. |
 | Canonical profile listing and immutable revisions, two students per guardian, cross-family denial, adulthood and consent withdrawal | Tested by the dedicated real PostgreSQL HTTP harness above. Candidate composition only. |
-| Canonical material storage, attachment version and review persistence, snapshots, scoped upload/download | Integration pending. The multipart-only test does not persist materials. |
-| Cross-org Advisor denial and backup/restore of material and project data | Pending Hub-specific tests. Existing Workbench and Family projection CI covers existing contracts. |
+| Canonical material storage, current-version download, replacement, withdrawal and consent revocation | Isolated material HTTP harness. The persisted parser output includes field provenance and confirmation status. Field confirmation, human review transitions and project snapshots remain pending. |
+| Encrypted backup and clean restore | Scoped Hub profile, materials, original bytes and grant state in the same isolated test cluster. Full target-host recovery and project snapshots remain pending. |
+| Cross-org Advisor denial | Pending Hub-specific project tests. Existing Workbench and Family projection CI covers existing contracts. |
 | Family OS / native WeChat, staff workflow and version-bound PDF/XLSX export | Pending Hub integration and acceptance. |
 | Current business approval and retirement | Pending. `RELEASE_READY = NO`. |
