@@ -9,3 +9,7 @@ not on this note or a local Router result.
 
 The second documentation commit creates the synchronize event after PR #131
 has been retargeted to the candidate comparison base.
+
+The follow-up acceptance pass compares against candidate `4ac7618`, which
+includes per-workflow fallback selection. This documentation update leaves
+that candidate implementation unchanged.
