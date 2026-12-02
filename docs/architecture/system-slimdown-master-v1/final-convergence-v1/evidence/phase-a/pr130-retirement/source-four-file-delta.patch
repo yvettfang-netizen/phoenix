@@ -1,0 +1,55 @@
+diff --git a/.github/workflows/academy-online-teaching-pilot.yml b/.github/workflows/academy-online-teaching-pilot.yml
+index 4ba1c2c99..61b41241c 100644
+--- a/.github/workflows/academy-online-teaching-pilot.yml
++++ b/.github/workflows/academy-online-teaching-pilot.yml
+@@ -7,6 +7,8 @@ on:
+       - 'askwise/askwise-learning-engine/src/lib/engine/**'
+       - 'website/phoenix-nova-website-v5/app/api/academy/**'
+       - 'website/phoenix-nova-website-v5/lib/academy-pilot-request.ts'
++      - 'website/phoenix-nova-website-v5/lib/family-learning.ts'
++      - 'website/phoenix-nova-website-v5/worker/index.ts'
+       - '.github/workflows/academy-online-teaching-pilot.yml'
+ permissions:
+   contents: read
+diff --git a/docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md b/docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md
+index 24cbb1f9e..ee6fc495a 100644
+--- a/docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md
++++ b/docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md
+@@ -14,3 +14,7 @@ DRAFT / RELEASE HOLD
+ - 含新增记录的回滚与保全方案、评估读写授权和排课的后续操作。
+ 
+ Founder 根据固定 Head、CI 和替代清单分别决定合并与退役。共享数据库迁移、真实学生及生产环境仍需单独批准。现有分支和旧 PR 保留用于复核和恢复。
++
++## 2026-12-02 下游 #122 核对
++
++精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的同一候选包含 V3 七入口、五个移动快捷入口及六个身份子页。隔离 PG16/17 浏览器均执行跨家庭隔离和撤权清屏。Family Learning 合成浏览器也已通过。当前 14 个工作流未包含完整教学试点 PG16/17。待共享 Worker 与家序学习路由变更能触发教学试点工作流后，在待审候选上取得新的完整教学回执。发布门禁仍为 HOLD。[V3 审计](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924579/job/143220623037) · [P1 PG16/17](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376)
+diff --git a/docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md b/docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md
+index c9a10441b..ad602aca4 100644
+--- a/docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md
++++ b/docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md
+@@ -26,4 +26,10 @@
+ 
+ 修复后的 CI 只以 [Draft #125 当前检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 显示的精确 Head 为准。历史 32 项成功仅适用于收敛基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d`。
+ 
++## 2026-12-02 同一候选的浏览器复核
++
++- #122 精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的审阅 Worker 在中文和英文各四档视口走通七个入口，并记录 20 张截图。Canonical 0037 浏览器逐项核对七个桌面入口、五个移动快捷入口、A–F 场景及家人与主体切换。 [审阅 Worker 截图](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/artifacts/15572040056) · [Canonical 0037 浏览器](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924579/job/143220623037)
++- 同一 Head 的 P1 PG16/17 均核对跨家庭读取拒绝、会话过期后清空助理投影，以及撤权后清空旧项目进度。Family Learning 浏览器同时通过已发布摘要、家长与学生权限、无关账号拒绝、故障重试和撤权清理。 [PG16 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/job/143220622292) · [PG17 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/job/143220621858)
++- 此 Head 的检查未运行完整教学试点。共享 Worker 或家序学习处理器变更需要触发既有 Academy 工作流，复验排课、分派、作业、发布和冷恢复。待后续待审 Head 的新工作流结果。
++
+ **DRAFT / RELEASE HOLD**
+diff --git a/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md b/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md
+index 76e8643b4..58d7764c4 100644
+--- a/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md
++++ b/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md
+@@ -6,6 +6,10 @@ Draft PR [#125](https://github.com/yvettfang-netizen/phoenix/pull/125) · `RELEA
+ 
+ 本报告适用于现有整合分支的教学增量。基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d` 的 32 项 GitHub 检查是历史证据。教学增量的 SHA、各项结果和截图以 [当前 PR 检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 的同一提交记录为准。
+ 
++## 2026-12-02 下游候选的教学回归
++
++#122 精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的 Family Learning 浏览器覆盖已发布摘要、角色隔离、未授权访问及撤权清理。完整 Academy PG16/17 工程在该 Head 尚无同版本工作流结果。共享 Worker 或 Family Learning 处理器更新时，复用 `academy-online-teaching-pilot.yml` 验排课、分派、作业、教师发布与冷恢复，并以实际运行 Head 记录结果。真实身份、课堂和会议仍由下文 Gate A–E 验收。 [#122 P1 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376) · [#125 历史教学检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks)
++
+ ## 合成试点
+ 
+ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 分钟课堂，独立练习 30 分钟，评估目标日为 2027-01-11。试点文件包含原创英语阅读、口语、写作、数学比例与单位，以及四类推理练习。推理练习只产生完成记录和教师观察，不出具官方 CAT4 标准分。

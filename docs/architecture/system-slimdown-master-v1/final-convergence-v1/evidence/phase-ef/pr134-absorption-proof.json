@@ -1,0 +1,539 @@
+{
+  "reviewed_at_utc": "2026-12-02T20:22:22.008936+00:00",
+  "repository": "yvettfang-netizen/phoenix",
+  "review_disposition": "QUALIFIED_CLOSE_ONLY_NO_ACTION_EXECUTED",
+  "source": {
+    "pr": 134,
+    "commit": "449d4cd21d5a5bb54d3e7ef97751b2f61f89f313",
+    "tree": "b8bf0623950f3305a683f6df8bb414532487d5f1",
+    "base": "51eccfdf5d19c2d75204b97f280c3a50f921726e"
+  },
+  "target": {
+    "pr": 132,
+    "commit": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+    "tree": "0d5c47f840bac2dee0f242754434a61a26a59537"
+  },
+  "local_tested_combination": {
+    "commit": "22540f63297a4f48b39798c7c55fc748178beb9d",
+    "tree": "0d5c47f840bac2dee0f242754434a61a26a59537",
+    "source134_is_ancestor": true
+  },
+  "source134_is_ancestor_of_remote132": false,
+  "full_tree_comparison": {
+    "source_paths": 2239,
+    "target_paths": 2239,
+    "identical_entries": 2231,
+    "missing_source_paths": [],
+    "added_paths": [],
+    "changed_paths": [
+      "database/canonical/forward-candidates/academic-studio/askwise-assignments.sql",
+      "database/canonical/forward-candidates/academic-studio/runtime/academy-assignments.mjs",
+      "database/canonical/verification/academic-studio/native-fixture.mjs",
+      "database/canonical/verification/academic-studio/online-teaching-flow.mjs",
+      "database/canonical/verification/academic-studio/teaching-screenshots.mjs",
+      "database/canonical/verification/academic-studio/verify-online-teaching.mjs",
+      "docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md",
+      "website/phoenix-nova-website-v5/components/academy-assignment-workspace.tsx"
+    ]
+  },
+  "source_pr_changed_paths": [
+    {
+      "path": "database/canonical/forward-candidates/academic-studio/runtime/academy-scheduling.mjs",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "e94eefdb0a5c4b2f4b681bf9196a6aa314e3ad09"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "e94eefdb0a5c4b2f4b681bf9196a6aa314e3ad09"
+      },
+      "exact_same_blob": true,
+      "semantic_review": "EXACT_RETENTION"
+    },
+    {
+      "path": "database/canonical/forward-candidates/academic-studio/scheduling-online-pilot.sql",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "e22c9d1efe7dcce0157613e45d292881605db346"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "e22c9d1efe7dcce0157613e45d292881605db346"
+      },
+      "exact_same_blob": true,
+      "semantic_review": "EXACT_RETENTION"
+    },
+    {
+      "path": "database/canonical/verification/academic-studio-online/acceptance.mjs",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "95ae2926394e8b6dfe7ae858831067be6184e1e9"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "95ae2926394e8b6dfe7ae858831067be6184e1e9"
+      },
+      "exact_same_blob": true,
+      "semantic_review": "EXACT_RETENTION"
+    },
+    {
+      "path": "database/canonical/verification/academic-studio/online-teaching-flow.mjs",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "13f8138476b42d14a3dbef85a3b7700c630b81b5"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "6c435dc58600b3838fa637c49f86c49fe14405b5"
+      },
+      "exact_same_blob": false,
+      "semantic_review": "RETAINED_AND_EXTENDED_BY_ASKWISE_RECOVERY"
+    },
+    {
+      "path": "database/canonical/verification/academic-studio/teaching-screenshots.mjs",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "910e6253c3516f6d8ac9a7d48fc981569273cd2a"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "5eaba45d0a35df86de7725cb523c9c4b58e0f062"
+      },
+      "exact_same_blob": false,
+      "semantic_review": "RETAINED_AND_EXTENDED_BY_ASKWISE_RECOVERY"
+    },
+    {
+      "path": "database/canonical/verification/academic-studio/verify-online-teaching.mjs",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "7e59393201f4af3fdf1fd55e6fc3ec508ca48c66"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "5c52ebc74a63b84b8572d5536df3d1bf8c265157"
+      },
+      "exact_same_blob": false,
+      "semantic_review": "RETAINED_AND_EXTENDED_BY_ASKWISE_RECOVERY"
+    },
+    {
+      "path": "website/phoenix-nova-website-v5/components/academy-assignment-workspace.tsx",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "6b81042504fe0a48ca23117753989cf1af24eac1"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "610045969b34c4f6df8343e1825eb5c7e3c023c6"
+      },
+      "exact_same_blob": false,
+      "semantic_review": "RETAINED_AND_EXTENDED_BY_ASKWISE_RECOVERY"
+    },
+    {
+      "path": "website/phoenix-nova-website-v5/components/academy-online-workspace.tsx",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "8f8cd5a56cb85bdc0b40135bab609576a13f366f"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "8f8cd5a56cb85bdc0b40135bab609576a13f366f"
+      },
+      "exact_same_blob": true,
+      "semantic_review": "EXACT_RETENTION"
+    },
+    {
+      "path": "website/phoenix-nova-website-v5/lib/academy-lesson-templates.ts",
+      "source": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "63be1177aa8c3bf81436793cb6659bf2a1fa1257"
+      },
+      "target": {
+        "mode": "100644",
+        "type": "blob",
+        "oid": "63be1177aa8c3bf81436793cb6659bf2a1fa1257"
+      },
+      "exact_same_blob": true,
+      "semantic_review": "EXACT_RETENTION"
+    }
+  ],
+  "documents": {
+    "source_doc_paths": 136,
+    "changed_doc_paths": [
+      "docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md"
+    ],
+    "changed_document": "docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md",
+    "removed_lines": [],
+    "diff": "diff --git a/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md b/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md\nindex 76e8643b4..9e858cb55 100644\n--- a/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md\n+++ b/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md\n@@ -22,0 +23,10 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90\n+学生刷新后从 Canonical 读取自己作业的最新作答引用。打开重试时，前端随作答发送此前记录的引用。服务端在同一作业锁内校验该引用与当前记录，对重复发送的同一请求返回原作答，对来自旧页面的新请求返回冲突。学生列表只返回自己的最新作答引用，作答正文仍由原授权边界保护。\n+\n+本地作答恢复验证以 #125 的功能树 `043bfbf88b31a04079ccf23f778c732beeee085e` 为基线。PG16.16 和 PG17.12 均执行并通过 `verify-online-teaching.mjs` 与 `academic-studio-assignments/verify-native.mjs`。PG17 同时执行浏览器刷新和恢复测试。网站 TypeScript 与改动组件的 ESLint 均通过。本地作答恢复补丁的结果与已合入 #125 的 GitHub 检查分别记录。\n+\n+作答修复随后应用到主分支基线 `51eccfdf5d19c2d75204b97f280c3a50f921726e`，并按该基线锁文件重新安装依赖。PG16.16 和 PG17.12 的教学流程、作业授权、Package A 身份与撤权回归，以及归档恢复在本地审核分支通过，PG17 重新生成五张浏览器截图。网站 TypeScript、改动组件的 ESLint 和 `vinext build` 通过。受控身份及腾讯会议验收仍待外部环境。\n+\n+同一审核分支通过家序、家序学习、服务摘要和 Identity Journey 的 50 项定向测试。家序学习栏浏览器用例验证了双语名称、手机端学生本人视图、教师已发布摘要、未登录和无授权拒绝、服务恢复与撤权后下一次请求清空数据。该浏览器测试使用合成会话。\n+\n+Windows 的完整家序页面复跑停在 Workers 启动。仓库锁定的 `workerd 2026-11-01` 在 Vite Dev 与仅返回 HTTP 204 的独立 Miniflare Worker 中都因 `0xc0000005` 退出。独立 Worker 未加载项目业务代码、账号或数据库。当前候选的完整页面需在可运行 Workers 的隔离环境重验。#125 合并前的全量 CI 对应 `043bfbf88b31a04079ccf23f778c732beeee085e`。\n+\n@@ -60,0 +71,2 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90\n+隔离演练将冷备打包为 `tar.gz` 并解包到新的数据目录，使用同一 PostgreSQL 大版本启动。恢复前后比较作业分派、原始作答、提示、建议、正式评语和发布记录的内容 SHA-256，并确认 Canonical 临时会话上下文为空。该物理归档供同版本恢复，跨大版本迁移仍需独立演练。归档由隔离脚本生成，保存在工作树忽略目录。\n+\n@@ -62,0 +75,2 @@ Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90\n+作答恢复版本的前端、API 和未编号 SQL 候选需按同一版本验收。回退时保持作业写入关闭，保留回退前已接受的作答。从候选副本前移时，按现有作业、题库版本、作答和发布主键逐项核对；目标环境确认一致后再恢复写入。\n+"
+  },
+  "hosted_snapshot": {
+    "observed_at_utc": "2026-12-02T19:58:54.086Z",
+    "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+    "check_total": 30,
+    "counts": {
+      "success": 30
+    },
+    "workflow_run_count": 13,
+    "check_runs": [
+      {
+        "id": 143704046431,
+        "name": "synthetic-d1-bff-postgres (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:14:58Z",
+        "completed_at": "2026-12-02T19:18:33Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751347/job/143704046431",
+        "app_id": 15368
+      },
+      {
+        "id": 143704046330,
+        "name": "isolated-postgres (17, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:30:00Z",
+        "completed_at": "2026-12-02T19:30:42Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704046330",
+        "app_id": 15368
+      },
+      {
+        "id": 143704046244,
+        "name": "education-client-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:29:21Z",
+        "completed_at": "2026-12-02T19:29:37Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704046244",
+        "app_id": 15368
+      },
+      {
+        "id": 143704046225,
+        "name": "isolated-postgres (16, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:25:41Z",
+        "completed_at": "2026-12-02T19:26:26Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704046225",
+        "app_id": 15368
+      },
+      {
+        "id": 143704046147,
+        "name": "isolated-postgres (17, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:20:40Z",
+        "completed_at": "2026-12-02T19:21:25Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704046147",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045989,
+        "name": "isolated-postgres (16, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:24:46Z",
+        "completed_at": "2026-12-02T19:25:22Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704045989",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045986,
+        "name": "wealth-compass-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:19:07Z",
+        "completed_at": "2026-12-02T19:20:09Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704045986",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045937,
+        "name": "public-candidate-scan",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:29:09Z",
+        "completed_at": "2026-12-02T19:29:26Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704045937",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045926,
+        "name": "family-projection-e2e (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:20:17Z",
+        "completed_at": "2026-12-02T19:22:52Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750771/job/143704045926",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045700,
+        "name": "catalog-e2e (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:15:33Z",
+        "completed_at": "2026-12-02T19:17:30Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750616/job/143704045700",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045648,
+        "name": "synthetic-d1-bff-postgres (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:02Z",
+        "completed_at": "2026-12-02T19:15:54Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751347/job/143704045648",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045622,
+        "name": "candidate-isolated-pg (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:15:35Z",
+        "completed_at": "2026-12-02T19:16:32Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750952/job/143704045622",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045545,
+        "name": "Synthetic teaching PG16",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:16:14Z",
+        "completed_at": "2026-12-02T19:17:38Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751080/job/143704045545",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045420,
+        "name": "website-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:12:44Z",
+        "completed_at": "2026-12-02T19:14:36Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751112/job/143704045420",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045373,
+        "name": "scoped-read-audit (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:30Z",
+        "completed_at": "2026-12-02T19:20:24Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750820/job/143704045373",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045267,
+        "name": "website/phoenix-digital-world",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:20:33Z",
+        "completed_at": "2026-12-02T19:21:18Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751043/job/143704045267",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045266,
+        "name": "website/phoenix-east",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:15:10Z",
+        "completed_at": "2026-12-02T19:16:09Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751043/job/143704045266",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045204,
+        "name": "no-parallel-database",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:21:36Z",
+        "completed_at": "2026-12-02T19:22:05Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750781/job/143704045204",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045096,
+        "name": "family-projection-e2e (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:06Z",
+        "completed_at": "2026-12-02T19:15:08Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750771/job/143704045096",
+        "app_id": 15368
+      },
+      {
+        "id": 143704045035,
+        "name": "askwise-retirement",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:14:41Z",
+        "completed_at": "2026-12-02T19:16:26Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750781/job/143704045035",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044919,
+        "name": "catalog-e2e (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:14:38Z",
+        "completed_at": "2026-12-02T19:18:46Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750616/job/143704044919",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044878,
+        "name": "Synthetic teaching PG17",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:00Z",
+        "completed_at": "2026-12-02T19:16:37Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751080/job/143704044878",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044802,
+        "name": "candidate-isolated-pg (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:12:49Z",
+        "completed_at": "2026-12-02T19:13:52Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750952/job/143704044802",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044733,
+        "name": "scoped-read-audit (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:00Z",
+        "completed_at": "2026-12-02T19:19:02Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750820/job/143704044733",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044485,
+        "name": "synthetic-workbench (16)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:15:31Z",
+        "completed_at": "2026-12-02T19:21:53Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750750/job/143704044485",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044462,
+        "name": "website/phoenix-nova-website-v5",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:54Z",
+        "completed_at": "2026-12-02T19:15:41Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751043/job/143704044462",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044287,
+        "name": "education",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:14:13Z",
+        "completed_at": "2026-12-02T19:19:43Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948751006/job/143704044287",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044197,
+        "name": "health",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:12:53Z",
+        "completed_at": "2026-12-02T19:25:23Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750877/job/143704044197",
+        "app_id": 15368
+      },
+      {
+        "id": 143704044069,
+        "name": "synthetic-workbench (17)",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:12:53Z",
+        "completed_at": "2026-12-02T19:18:43Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750750/job/143704044069",
+        "app_id": 15368
+      },
+      {
+        "id": 143704043802,
+        "name": "identity",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c",
+        "started_at": "2026-12-02T19:13:32Z",
+        "completed_at": "2026-12-02T19:18:07Z",
+        "details_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46948750833/job/143704043802",
+        "app_id": 15368
+      }
+    ]
+  },
+  "prior_local_evidence": [
+    "evidence/phase-bc/engineering-provenance.json",
+    "evidence/phase-bc/validation-manifest.json",
+    "evidence/phase-bc/PHASE_BC_REPORT.md"
+  ],
+  "new_tests_run": false,
+  "remote_write_performed": false,
+  "gates_not_passed_by_this_review": [
+    "CODE_MERGED",
+    "PRODUCT_ACCEPTED",
+    "RELEASE_READY",
+    "PRODUCTION_VERIFIED"
+  ]
+}
