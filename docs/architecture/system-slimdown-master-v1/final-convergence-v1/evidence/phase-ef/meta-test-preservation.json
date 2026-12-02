@@ -1,0 +1,17 @@
+[
+  {
+    "path": "tests/meta-work.test.mjs",
+    "unchanged_test_names": true,
+    "count": 4
+  },
+  {
+    "path": "tests/rendered-html.test.mjs",
+    "unchanged_test_names": true,
+    "count": 9
+  },
+  {
+    "path": "tests/ui-components.test.mjs",
+    "unchanged_test_names": true,
+    "count": 4
+  }
+]

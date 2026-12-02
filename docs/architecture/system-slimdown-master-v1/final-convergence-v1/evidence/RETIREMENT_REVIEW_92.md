@@ -27,6 +27,6 @@ PG16 job 142127966910、PG17 job 142127966385 均 success。
 建议将 #92 作为已被 main/#125 吸收的历史候选 close-only。
 来源分支和完整 SHA 保留；原始测试、回滚和权限记录保留。
 真实Core身份、实际课堂、许可、当前私有备份恢复、产品签收与发布批准仍在现有 Nova Hall 门禁
-（既有受限门禁，私有引用不公开）
+（受限门禁引用不公开）
 及 Phoenix Nova 统一上线门禁中保持 HOLD，Owner分别为Jimson、Sophia、Founder和Codex。
 关闭不代表正式SQL安装、生产发布或真实学生验收；不执行分支删除。

@@ -1,0 +1,159 @@
+{
+  "createdAtUtc": "2026-12-02T20:22:10.095976+00:00",
+  "base": "401990297d3b3527e736a4327898f014903ba8ba",
+  "commit": "c0826a61972595a1b075bea64ab3e7e5e65753f8",
+  "tree": "78da2df77cf5c9a6bf953b05e5c5a64468ea794f",
+  "parent": "401990297d3b3527e736a4327898f014903ba8ba",
+  "worktree": "/workspace/scratch/e0eb0a633109/work/student-hub-recovery-401",
+  "branch": "convergence/student-hub-recovery-401",
+  "workingTreeClean": true,
+  "scope": "Synthetic verification only; controlled integration on exact401; no later remote head followed",
+  "patch": "project-review-recovery-401.patch",
+  "patchSha256": "0b55389442585fd6642e9705178b41c76dc0c79335f39eee476fa9fa1f754d3f",
+  "source": [
+    {
+      "path": "database/canonical/verification/student-hub/material-http-cases.mjs",
+      "baseBlob": "39c1e6c0a3b804f44360adee9a0ccdd47e659ce5",
+      "candidateBlob": "0647b418effc5e874c60c679036f3bf05e03f926",
+      "baseAssertionLines": 58,
+      "candidateAssertionLines": 58,
+      "missingBaseAssertionOccurrences": []
+    },
+    {
+      "path": "database/canonical/verification/student-hub/profile-http.mjs",
+      "baseBlob": "bc0c2f273da829f41b0d17eea4c159c30500c81e",
+      "candidateBlob": "121cba7e4501edc2d8e11d82973e2d56198a0955",
+      "baseAssertionLines": 31,
+      "candidateAssertionLines": 31,
+      "missingBaseAssertionOccurrences": []
+    },
+    {
+      "path": "database/canonical/verification/student-hub/project-http-cases.mjs",
+      "baseBlob": "bb79432468113de3f4d2d49254174a364fd8f5f2",
+      "candidateBlob": "da117e12c5c177cae0e3722d814bccc7ee7bd230",
+      "baseAssertionLines": 19,
+      "candidateAssertionLines": 30,
+      "missingBaseAssertionOccurrences": []
+    },
+    {
+      "path": "database/canonical/verification/student-hub/project-review-http-cases.mjs",
+      "baseBlob": "ae7cddc96e9a616f26b01bc93660bd7286444ac2",
+      "candidateBlob": "21f6a02dbe11a497e0d8c750fcad1d6386e0871b",
+      "baseAssertionLines": 33,
+      "candidateAssertionLines": 42,
+      "missingBaseAssertionOccurrences": []
+    }
+  ],
+  "originalAssertionLinesRetained": 141,
+  "finalAssertionLines": 161,
+  "backupTablesAdded": [
+    "core.organizations",
+    "crm.clients",
+    "service.projects",
+    "service.project_parties",
+    "service.project_subjects",
+    "service.project_assignments",
+    "casework.cases",
+    "casework.advisor_assignments",
+    "service.student_hub_assignment_org",
+    "service.student_hub_project_approval_assignments",
+    "service.student_hub_project_snapshots",
+    "service.student_hub_project_snapshot_materials",
+    "service.student_hub_project_snapshot_revocations",
+    "service.student_hub_project_reviews",
+    "service.student_hub_project_review_approvals"
+  ],
+  "verification": [
+    {
+      "postgresMajor": 16,
+      "path": "project-review-recovery-401-final-pg16.log",
+      "sha256": "85cd33e8ee10d8f7c79cfec3313663129111be531f1a20a98388ae264a7c2fb2",
+      "exitCode": 0,
+      "passGroups": 11,
+      "passes": [
+        "PASS PG16 startup, TLS hostname rejection and plaintext denial",
+        "PASS PG16 all 37 formal migrations, isolated profile candidate and execute-only roles",
+        "PASS PG16 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+        "PASS PG16 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+        "PASS PG16 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+        "PASS PG16 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation",
+        "PASS PG16 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+        "PASS PG16 encrypted backup and clean database restore, profile/material digest and access state retained",
+        "PASS PG16 restored project snapshot and original digest, pinned profile, organization scope, idempotency and revocations retained",
+        "PASS PG16 restored approved review identity/content, independent approval capability, stale fencing, organization scope and revoked-share denial",
+        "PASS PG16 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+      ]
+    },
+    {
+      "postgresMajor": 17,
+      "path": "project-review-recovery-401-final-pg17.log",
+      "sha256": "49b3d148292e8d199aa9c97915ff756344a290a7c435c0bfe79af61e0a811e95",
+      "exitCode": 0,
+      "passGroups": 11,
+      "passes": [
+        "PASS PG17 startup, TLS hostname rejection and plaintext denial",
+        "PASS PG17 all 37 formal migrations, isolated profile candidate and execute-only roles",
+        "PASS PG17 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+        "PASS PG17 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+        "PASS PG17 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+        "PASS PG17 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation",
+        "PASS PG17 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+        "PASS PG17 encrypted backup and clean database restore, profile/material digest and access state retained",
+        "PASS PG17 restored project snapshot and original digest, pinned profile, organization scope, idempotency and revocations retained",
+        "PASS PG17 restored approved review identity/content, independent approval capability, stale fencing, organization scope and revoked-share denial",
+        "PASS PG17 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+      ]
+    }
+  ],
+  "serverBuild": {
+    "exitCode": 0,
+    "path": "recovery-401-build.log",
+    "sha256": "c0be45a8d26ee0d79b890d7108ba277f746652eb2ab0c4c8594fb0276d2a649f"
+  },
+  "preservedUpstreamReviewChecks": [
+    "OBSERVER draft denial; SPECIALIST allowed",
+    "Evidence URL validation",
+    "Family sees only latest approved review",
+    "Cross-organization denial",
+    "No approval via manager title alone",
+    "Independent explicitly permitted approver required; self-approval denied",
+    "Stale expected revision/wrong review ID rejected",
+    "Four immutable review versions and approvals history",
+    "Share revocation blocks family/manager review reads"
+  ],
+  "addedReviewRecoveryCoverage": [
+    "Same independently approved review ID, revision2, content, timestamps and pinned profile2 before/after restore",
+    "Family, author and approval manager all read identical approved review",
+    "Cross-org and ordinary/unpermitted staff approvals remain denied",
+    "Stale review revision1 against revision2 returns409 before/after restore",
+    "Idempotent re-approval requires restored approval assignment",
+    "Old revoked review share remains denied despite fresh consent"
+  ],
+  "addedSnapshotRecoveryCoverage": [
+    "Same snapshot and original bytes/digest before/after restore",
+    "Current profile3 with snapshot profile2",
+    "Live fresh grants distinguish positive scope from all-denied tests",
+    "Wrong family/organization/project/student refusal",
+    "Explicit share revocation and revoked pinned consent remain denied",
+    "Idempotency key returns existing snapshot"
+  ],
+  "firstIntegrationProbe": {
+    "result": "New recovery probe initially supplied invalid approval revision0; both HTTP handlers correctly returned422. Test input corrected to real revisions1/2; stale1 returns409. No business code changed or assertion relaxed.",
+    "logs": [
+      "project-review-recovery-401-pg16.log",
+      "project-review-recovery-401-pg17.log"
+    ]
+  },
+  "remoteWritten": false,
+  "productionOrFormalSqlChanged": false,
+  "businessApiChanged": false,
+  "workflowChanged": false,
+  "realDataUsed": false,
+  "followedFurtherRemoteHeads": false,
+  "limitations": [
+    "Local exact-tree verification; target published Hosted must run independently",
+    "Scoped encrypted logical backup in same isolated cluster, not whole target-host disaster recovery",
+    "Runtime staff token mappings and keys are retained trusted test inputs, not restored from backup",
+    "No production composition, report export/UI or unrelated feature expansion"
+  ]
+}

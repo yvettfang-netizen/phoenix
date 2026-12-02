@@ -1,3 +1,5 @@
+> 当前权威更新（2026-12-03）：执行以[Final Convergence总台账](final-convergence-v1/FINAL_CONVERGENCE_REGISTER.md)、[Jimson交接](final-convergence-v1/JIMSON_HANDOFF.md)和[发布门禁](final-convergence-v1/PRODUCTION_RELEASE_GATE.md)为准。以下旧时点任务/候选/待验证状态保留历史语境，不覆盖当前8条关闭、39开放及各精确SHA的最新证据。
+
 # 唯一工程执行队列
 
 日期：2026-12-01。以下是可执行建议，不是本轮已修改远端。把任务附着在现有候选/工程文档上；不再创建全系统大整合PR。两个不同目录任务可以并行，同一共享路径只设一个写入者。

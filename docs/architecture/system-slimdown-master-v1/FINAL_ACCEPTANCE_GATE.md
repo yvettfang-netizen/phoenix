@@ -1,5 +1,18 @@
 # 最终验收标准
 
+<!-- PHOENIX_NOVA_FINAL_CONVERGENCE_V1_CURRENT -->
+## 当前权威：Final Convergence V1.0（2026-12-03）
+
+本轮最新总记录：[FINAL_CONVERGENCE_REGISTER](final-convergence-v1/FINAL_CONVERGENCE_REGISTER.md)；[逐PR承接矩阵](final-convergence-v1/PR_ABSORPTION_MATRIX.csv)；[发布门禁](final-convergence-v1/PRODUCTION_RELEASE_GATE.md)。以下旧专项记录及旧“当前”字样保留其原日期语境，不覆盖本轮。
+
+- main为51eccfdf5d19c2d75204b97f280c3a50f921726e；#74/#125已合main，#129只合#126。
+- 初始42+5=47开放；#25/#26/#92/#106/#111/#114/#130/#134已close-only且NOT MERGED，实际34+5=39；源分支8/8保留。25条以内目标尚未达成。
+- 既有#131/#132/#122/#121/#128/Meta#6已保存本轮修复和证据，无新PR。正常CI、局部测试、产品与生产状态按精确SHA分列，不继承旧绿灯。
+- 本轮无PR合并、生产部署、正式数据库变更、Rulesets修改或历史分支删除。真实Core/Canonical业务接驳、产品签收和发布决定保持HOLD。
+- 历史关闭固定审查见[RETIREMENT_EVIDENCE_INDEX](final-convergence-v1/RETIREMENT_EVIDENCE_INDEX.md)，第二批见[RETIREMENT_SECOND_PASS](final-convergence-v1/RETIREMENT_SECOND_PASS.md)；完整回执、来源分支和版本在证据包内保留。
+
+<!-- END_PHOENIX_NOVA_FINAL_CONVERGENCE_V1_CURRENT -->
+
 <!-- CRM_SINGLE_AUTHORITY_V1_CURRENT_START -->
 ## CRM Single Authority V1.0 — 当前专项记录
 

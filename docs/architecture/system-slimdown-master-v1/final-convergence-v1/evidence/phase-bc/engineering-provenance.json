@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-02T18:54:10.466018+00:00",
+  "main": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "academy_review": "22540f63297a4f48b39798c7c55fc748178beb9d",
+  "academy_review_tree": "0d5c47f840bac2dee0f242754434a61a26a59537",
+  "previous_combination": "a3b681263f5b74f55062ab9504a148ea8551c1d7",
+  "previous_combination_tree": "1ac59dead8bae7c1ce2f8b1c8fc466cf6d3795dc",
+  "formal_migration_diff": [],
+  "source_heads_are_ancestors": {
+    "6e39ef640ce8ef3af60a9a70702f39191da53ff1": true,
+    "449d4cd21d5a5bb54d3e7ef97751b2f61f89f313": true
+  },
+  "final_combination": "eff82a557ae762fca9711b0f4a736110072bef5d",
+  "final_combination_tree": "4549fb0c2bc8890ce9b5dd53319f7e8184db4fc1"
+}

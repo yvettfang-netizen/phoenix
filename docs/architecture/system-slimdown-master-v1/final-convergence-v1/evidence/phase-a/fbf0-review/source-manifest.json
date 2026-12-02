@@ -1,0 +1,183 @@
+{
+  "source_head": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+  "scope": "Complete .github subtree only; not a recreated whole-repository commit",
+  "construction": "Clean c517-equivalent local .github plus verified c517-to-4ac API patch and exact c632 patch. 4ac-to-700 is docs-only; 700-to-fbf0 changes only two .github files. All resulting blob OIDs checked against Git/API.",
+  "files": [
+    {
+      "path": ".github/CANONICAL_GOVERNANCE_BOOTSTRAP.md",
+      "git_blob_oid": "798a0c38aa4048f41f4677c13954aeed6829e56d",
+      "sha256": "021975574fd9e3ce3ce3fffef43b34debce7e1bda24ab5d07c8d103c47a67eb7"
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "git_blob_oid": "7c058dc4f18616fcbe712888eec03b1bffe74980",
+      "sha256": "9dab9dd6c7082cbb48daeac7376ab823be512ac8aa20240ceaa43644aaa11a52"
+    },
+    {
+      "path": ".github/actions/ci-v2-provenance/action.yml",
+      "git_blob_oid": "bebd9a702dd89f1d650c5a81b9f26395874ec6ec",
+      "sha256": "c4dbf116e774af4ec88c604df7942289f4918f2551ee12c7763b2cbd6009ba2c"
+    },
+    {
+      "path": ".github/ci/modules.json",
+      "git_blob_oid": "b804f2e4c3fe88e5fd60a9f5a0acbc285250e650",
+      "sha256": "00aceb11c0da8d032ac1ccb441c1aac9e259d2e3368927fedd7bb892997f9401"
+    },
+    {
+      "path": ".github/scripts/ci-v2-aggregate-gate.mjs",
+      "git_blob_oid": "ac0eade7939ed6210eb8fa27bbcdbfccd6450d9b",
+      "sha256": "22ae77db17c47ae64e21270d82ed5719ded8bb83269fd58ee3f78d45cf4dcca2"
+    },
+    {
+      "path": ".github/scripts/ci-v2-aggregate-gate.test.mjs",
+      "git_blob_oid": "255422792d40ae93048789a98eab2a0ef4144840",
+      "sha256": "eeab6fa3014cbf5244d597b825955e2dbe72d1cc5dd5e4ab94a26017a248c2b5"
+    },
+    {
+      "path": ".github/scripts/ci-v2-gate.mjs",
+      "git_blob_oid": "bde1482a643873cecf1f1bbdf8f2780ce89a967d",
+      "sha256": "ce6e58f032afd4b742e4c011df33b3c7e084e3be9dc42e552684a580962f3ebb"
+    },
+    {
+      "path": ".github/scripts/ci-v2-gate.test.mjs",
+      "git_blob_oid": "bc3212accda09289a6a510f52e7821c26d3568d2",
+      "sha256": "77ee3989d05195b7c9cea60235eadd8a3236f5ee369c0f6581c664cebf5096f3"
+    },
+    {
+      "path": ".github/scripts/ci-v2-router.mjs",
+      "git_blob_oid": "e318e71aeeaa9983dd5b2453ceee9758f5ac7814",
+      "sha256": "37c7c85a31a475fe0559b0d0129a90fdaae0f8018c4b29c86e84cb3024fef4b9"
+    },
+    {
+      "path": ".github/scripts/ci-v2-router.test.mjs",
+      "git_blob_oid": "1756f2265ff8bd3696fa0475f2148763916ba96a",
+      "sha256": "f4b8f6865ed7308c1dd93072face66e8703f28d281c204cb9e0ae981c691fe04"
+    },
+    {
+      "path": ".github/scripts/verify-canonical-only.mjs",
+      "git_blob_oid": "eba90d04380476d942c05c95045262714b4679b4",
+      "sha256": "7d619e084f4e3d64e5b03d1f353b779780a4eadf432c765ae2eaf2fccc69fb5a"
+    },
+    {
+      "path": ".github/workflows/academic-studio-b0.yml",
+      "git_blob_oid": "73b62aa07b5158a53ba2ace9fb9a13c117d1a4ad",
+      "sha256": "cb6d82d2a999adac9f7af90d75a700fd9071fbe1710ef94ba8d10f915296d375"
+    },
+    {
+      "path": ".github/workflows/academic-studio-c0.yml",
+      "git_blob_oid": "741bde55f6a700fa9bfec8d3c6706fb430c4dab1",
+      "sha256": "4615c8b31bbcf63b09d07204141ba418b05f08c5d8f9a1d630febcb45deccfd9"
+    },
+    {
+      "path": ".github/workflows/academic-studio-p01-package-a.yml",
+      "git_blob_oid": "24549c43a1ff204e2f529e5c7b031ec606d3fbdc",
+      "sha256": "5e9bb903082d7bd0fd55f184e6e8a4badb8e36858734c2b809bc6e0b5d768e48"
+    },
+    {
+      "path": ".github/workflows/academy-online-teaching-pilot.yml",
+      "git_blob_oid": "1b81cc47d4211334f29886d3e66853725d001952",
+      "sha256": "1242f959f70d1a12b81c9199538b1a47ba07acb4e73e9adb45e9fcb5a6d684b8"
+    },
+    {
+      "path": ".github/workflows/canonical-0035-premerge.yml",
+      "git_blob_oid": "1dc0eebd3ba35ed9dbea0955bbd4face541381ab",
+      "sha256": "c2f7a9920f9ec01c82128abd23d51689139cbe01da76af9cbb6f90950bc5613d"
+    },
+    {
+      "path": ".github/workflows/canonical-0037-read-audit.yml",
+      "git_blob_oid": "4cf5c7430a5dd672050039717f763d045f35ceec",
+      "sha256": "369c4d4839a2612f689062c5f16e32237f538833a2f978306017e2215b50dcf5"
+    },
+    {
+      "path": ".github/workflows/canonical-only-legacy-boundary.yml",
+      "git_blob_oid": "c598eec6fca60e62d28e2ffab31ed0933aaf587d",
+      "sha256": "9c6f210664db5030d5627473872f2821d73080b088e6b7b5cf37dd3dd6fad00d"
+    },
+    {
+      "path": ".github/workflows/education-assessment-candidate.yml",
+      "git_blob_oid": "54c71e950aec33f4b7b1ea33785133860c905b69",
+      "sha256": "828424a14dea778322e49505df14c2799a8058ac35c4d03d7f6438ac3f238d14"
+    },
+    {
+      "path": ".github/workflows/education-page-validation.yml",
+      "git_blob_oid": "c6fb76b67e7499392169dff8af84b6f217bfdb9a",
+      "sha256": "9d3c07eb2d8d155849a37ba22ed4ea207123eefe68b9ef7160dd9d2b91bac89c"
+    },
+    {
+      "path": ".github/workflows/family-os-foundation.yml",
+      "git_blob_oid": "9636e23f074046c857545c5e1f69f4ae8a7dfca4",
+      "sha256": "3d6bdd03172629e7de44f9e6612727134779f4b681b8eef4e543c802f15f8f4a"
+    },
+    {
+      "path": ".github/workflows/family-service-p1.yml",
+      "git_blob_oid": "e6748f2c85d0f8cd6facb321aea66f29d927ddaa",
+      "sha256": "6a1c00e9a6a492aad536600a0e33e1ae1843693c34bcbb197f02a0896d44cbef"
+    },
+    {
+      "path": ".github/workflows/family-student-projection.yml",
+      "git_blob_oid": "55cd4ec1babdac005fe90ce92821f4647d64af85",
+      "sha256": "337fa3def125f00bfb1a60f1f13af1ebe13480a99edfd3a976fa2e90854f1ed1"
+    },
+    {
+      "path": ".github/workflows/health-compass-validation.yml",
+      "git_blob_oid": "8dfc8ef060584d4f0f55ac200c537c3c6f72348d",
+      "sha256": "e98fff0b411f9f5fd2883cc3a49fd2901bdb09069786eaad5a329524f754437d"
+    },
+    {
+      "path": ".github/workflows/identity-page-validation.yml",
+      "git_blob_oid": "776da175758959d1b7b71f8d880ec4a68949b1d0",
+      "sha256": "96f35e17b660026c9d3b792aab1732f5464623eacecd88bcf553514207926d6f"
+    },
+    {
+      "path": ".github/workflows/p0-learning-catalog.yml",
+      "git_blob_oid": "ab296bc19e883de064f59171944f9189f81e73e1",
+      "sha256": "236cfe8bd241187c87526a11e24111e3fdb19bf1f35020abc90cf2be9d3ecc7d"
+    },
+    {
+      "path": ".github/workflows/service-project-workbench.yml",
+      "git_blob_oid": "42b7ee2f0bda6ab5623a5ec95532a4fd554f07d7",
+      "sha256": "10e7bca02af00660ddc0c5507303601364f3ba5595f87bda7404d6932bfe9a87"
+    },
+    {
+      "path": ".github/workflows/website-consultation-candidate.yml",
+      "git_blob_oid": "65e7604844db8bd742e7fe9441583d4be3b5803e",
+      "sha256": "6d703db277e23e52a5621780d0db716aa4b90b8beb665805e9def0479245a174"
+    },
+    {
+      "path": ".github/workflows/website-pr-checks.yml",
+      "git_blob_oid": "9bc916944c1725979a5f4831d1f959ca0f12396d",
+      "sha256": "59464920b79a5275f73bfe57689423e6c4eff73f9bfd630091af7d16dacedbef"
+    }
+  ],
+  "count": 29,
+  "all_blob_oids_verified": true,
+  "node_version": "v24.22.3",
+  "artifact_contract_files": [
+    {
+      "path": "Phoenix Compass/education compass/server/.ci/artifact.mjs",
+      "git_blob_oid": "d05a293d6c1138d3db8c40b3b6b1c101d59712e3",
+      "sha256": "4d4fc700b5de40a1e1d722c93f0fd2fc9a01c9053900fb14f62be2416a28bb70"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/.ci/artifact.test.mjs",
+      "git_blob_oid": "600719b2c09105694f609039f706b7345e7a4383",
+      "sha256": "d409759fd03a83f5fb82ae00ebab045aa8b591ee06ee21652144dbb403a9b7e3"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/.ci/download-cache/action.yml",
+      "git_blob_oid": "8a3a255c863f66b3b938b53b5b1ab3bbbe3c9498",
+      "sha256": "60a1f908b311035bf97fb1fbe214a8acfb2e502aa41774ef7a168ff23730036a"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/.ci/prepare/action.yml",
+      "git_blob_oid": "ebc2ea36107ecb127a2fc18fcad10fda3b29cb4c",
+      "sha256": "2994793965744a0d21c223efc86c6db10411dbf416d6180d43089b138dcf9953"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/.ci/restore/action.yml",
+      "git_blob_oid": "32c8fe2fb3ba70f77ddcea0ad4594a0051522060",
+      "sha256": "27e1878c86366f4ff04c7ed42b03c47b4552e256bce4e44a108bc26ce477b4a0"
+    }
+  ],
+  "artifact_scope": "The preserved backend .ci files are unchanged throughout 4ac-to-700-to-fbf0."
+}

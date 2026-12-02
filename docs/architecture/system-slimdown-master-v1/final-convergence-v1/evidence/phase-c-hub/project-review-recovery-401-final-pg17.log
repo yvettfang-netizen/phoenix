@@ -1,0 +1,11 @@
+PASS PG17 startup, TLS hostname rejection and plaintext denial
+PASS PG17 all 37 formal migrations, isolated profile candidate and execute-only roles
+PASS PG17 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes
+PASS PG17 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit
+PASS PG17 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope
+PASS PG17 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation
+PASS PG17 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation
+PASS PG17 encrypted backup and clean database restore, profile/material digest and access state retained
+PASS PG17 restored project snapshot and original digest, pinned profile, organization scope, idempotency and revocations retained
+PASS PG17 restored approved review identity/content, independent approval capability, stale fencing, organization scope and revoked-share denial
+PASS PG17 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access

@@ -1,0 +1,2418 @@
+{
+  "scope": "GitHub Git tree API + compare commits; patch repository only",
+  "rows": [
+    {
+      "number": 2,
+      "title": "docs: Phoenix Meta V3.1 文本设计归档、历史基线与 Codex 交接",
+      "url": "https://github.com/yvettfang-netizen/phoenix-meta/pull/2",
+      "state": "open",
+      "draft": true,
+      "updated_at": "2026-11-22T18:22:14Z",
+      "head": "cda509363330ab7759f8563f2f27c5e3fe9f90e3",
+      "head_ref": "docs/v31-source-import-20261122",
+      "base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "base_ref": "main",
+      "repository": "phoenix-meta",
+      "changed_path_count": 103,
+      "merge_base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "tree_comparisons": {
+        "main": {
+          "sha": "7b914ba8decd22d4496529569659e71370431bbc",
+          "source_is_ancestor": false,
+          "counts": {
+            "different": 1,
+            "absent": 102
+          },
+          "git_status": "behind"
+        },
+        "#6": {
+          "sha": "21855ce8f19a4e5594c986f4e5d70571ce2fe8ab",
+          "source_is_ancestor": false,
+          "counts": {
+            "different": 1,
+            "absent": 102
+          },
+          "git_status": "diverged"
+        }
+      },
+      "path_comparisons": {
+        "main": {
+          "README.md": {
+            "before": {
+              "oid": "53f21b0d454d37e60c78aff259982f9e7b1e7578",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "source": {
+              "oid": "98761063431db10523d20accce8f4a3403b76c18",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": {
+              "oid": "53f21b0d454d37e60c78aff259982f9e7b1e7578",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "state": "different"
+          },
+          "docs/DECISIONS_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "73811b16ac0c7fa739799d0b7a9f282f79dfdcc3",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/ENGINEERING_STATUS_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "f41e450dc6d6e98c0fe0eb422706d815d97c685c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/INDEX.md": {
+            "before": null,
+            "source": {
+              "oid": "1e63fe326aed098a8dbf138987b1d679b4a32140",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/SOURCE_IMPORT_REGISTER.md": {
+            "before": null,
+            "source": {
+              "oid": "6a3cce750ee7bcf19f5d5a98669b749407d5af9b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/SOURCE_SHA256.md": {
+            "before": null,
+            "source": {
+              "oid": "2881a45d662f035622307fe57ef5945963f53e12",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/decisions/FOUNDER_SEVEN_SPIRITS_DANQING_PATTERN_20261123.md": {
+            "before": null,
+            "source": {
+              "oid": "8a52900181bcb982950da07bc86d6f8dd6ed2f47",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/engineering/META_P1_TWO_PAGE_CANDIDATE_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "6aef6d6faa2f0a0fc32b94890daafc67d25461f2",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/governance/FOUNDER_AI_CEO_NINE_SPIRITS_GOVERNANCE_V1.0.md": {
+            "before": null,
+            "source": {
+              "oid": "b3dde489e9340e910b6d337c137d352e72587634",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/04_CODEX_INTEGRATION.txt": {
+            "before": null,
+            "source": {
+              "oid": "7b5f1c69a6ef7a5825be9b24649b4df3e55f2cbe",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/README.md": {
+            "before": null,
+            "source": {
+              "oid": "6f4847c752c24b997720b999411c56e3f9a4433f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/README.md": {
+            "before": null,
+            "source": {
+              "oid": "44240f721d92a627f1ec129e82494d661514b45d",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/cultivation-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "7d4065e24e9a3e7909524e2da81e516d7e760c3b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/cultivation-profile.view.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "96abb99fee5ef126698eca1e9df453e884248e45",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/spirit_space_config.json": {
+            "before": null,
+            "source": {
+              "oid": "9ec1cb9c0033b86087f97eafeb376121aee05115",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/VALIDATION_SUMMARY.md": {
+            "before": null,
+            "source": {
+              "oid": "e197fa4aeb8e8de8a96ac3760626cda1a6c5669e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/browser_results.json": {
+            "before": null,
+            "source": {
+              "oid": "c4f151c12536581668a5bf7fa5c216284be44c59",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/policy_results.json": {
+            "before": null,
+            "source": {
+              "oid": "6f4198af4eec3a88a7b9edfcede092a0fdf8b08c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/release_gates.json": {
+            "before": null,
+            "source": {
+              "oid": "7d2ed38000b7965589a25e09023529bd9a4e3f9c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/schema_results.json": {
+            "before": null,
+            "source": {
+              "oid": "c995ac02cf4908c7c1deeb543f18ba4d7195cd89",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/prototype/index.html": {
+            "before": null,
+            "source": {
+              "oid": "068e59d928e01f32e5bca67f7150eb9224481e0e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/prototype/policy.js": {
+            "before": null,
+            "source": {
+              "oid": "72524efccdcb94b013c1e236ecc9b87fafa17254",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/01_CULTIVATION_V3_SPEC.md": {
+            "before": null,
+            "source": {
+              "oid": "206c35865e2c990cee4fdf318570e9465d35e69e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/02_NINE_SPACES_SPEC.md": {
+            "before": null,
+            "source": {
+              "oid": "0d7f384e34ee0ee9a032395dfd2d6561eb8b1bca",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/03_DATA_CONTRACT_AND_GATES.md": {
+            "before": null,
+            "source": {
+              "oid": "e8eca6ab30c264041974a869929cdaaa7a95777a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/05_BASELINE_AND_CONFLICTS.md": {
+            "before": null,
+            "source": {
+              "oid": "de0e27f439012e6fcbf16ac7a51eef0e3997714b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/browser.test.py": {
+            "before": null,
+            "source": {
+              "oid": "a5f971662edcc7d4e34065446bef9b9534c22fbf",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/policy.test.cjs": {
+            "before": null,
+            "source": {
+              "oid": "f630cb1ef74946dac4c504fdc331bbbc418a6008",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/schema.test.py": {
+            "before": null,
+            "source": {
+              "oid": "9c579b8e460d318c0ed2fc3456a2fe2f075ce382",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/README.txt": {
+            "before": null,
+            "source": {
+              "oid": "cf30104a5e80718560b4cb597046cc47f6e4df0e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/acceptance/acceptance_matrix.json": {
+            "before": null,
+            "source": {
+              "oid": "2ebcac9b7525179ce2730fd0a5835e9e457511af",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/contracts/README.txt": {
+            "before": null,
+            "source": {
+              "oid": "146f060b29e93ada1a352561d1f250b23c55e064",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/contracts/task_envelope.server.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "969ab2d2964ecfb4b6627e30c76490b4b4cef7c3",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/decisions/founder_decision_register.json": {
+            "before": null,
+            "source": {
+              "oid": "05158cf3603fb0129cdd61fe6edab8d3dde7017a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/01.mmd": {
+            "before": null,
+            "source": {
+              "oid": "01c8842bf7673fe777fff7f5a79b9d7b43d636f6",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/02.mmd": {
+            "before": null,
+            "source": {
+              "oid": "5beb7a79f7a9ee0a54978f0733cdda8feb9ac67b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/03.mmd": {
+            "before": null,
+            "source": {
+              "oid": "9e67b5cbf2e8acd1b4745d6b0709639371bd649e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/04.mmd": {
+            "before": null,
+            "source": {
+              "oid": "c5cb10b544765e230cde07af63d01e5786bf80ac",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/evidence/SOURCES.md": {
+            "before": null,
+            "source": {
+              "oid": "b8c3c6e0e714327ba7babad3b11275de869a105b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/evidence/source_register.json": {
+            "before": null,
+            "source": {
+              "oid": "f534ae3e577b64fd5c98797f43a29b3d6d8a0844",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/01_Executive_Brief.md": {
+            "before": null,
+            "source": {
+              "oid": "62afd526803b66768157816e0c37f82bac9a2192",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/02_As_Is_Audit.md": {
+            "before": null,
+            "source": {
+              "oid": "cb4df3b019cbb355a04c1dae7b8f87cb03a86ebc",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/03_To_Be_Architecture.md": {
+            "before": null,
+            "source": {
+              "oid": "352be29a5c7ffe44404230dd181fd6ef3b08ca2c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/04_Spirit_Spaces.md": {
+            "before": null,
+            "source": {
+              "oid": "1463c9d7599cabdec2d02c2742c77c863f717a5c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/05_Website_Experience.md": {
+            "before": null,
+            "source": {
+              "oid": "65c3a6c9a98e517d4e2816ef1575b7ca84d264ae",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/06_Runtime_V2_Candidate.md": {
+            "before": null,
+            "source": {
+              "oid": "19b4f478c9e1fb46410e5f23052321946421f09a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/07_Schema_Gap_Contracts.md": {
+            "before": null,
+            "source": {
+              "oid": "f2aca0fb0ebfd071ffde33f16caa0ac9a7041e53",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/08_OS_Integration.md": {
+            "before": null,
+            "source": {
+              "oid": "551d2f73c53196e4e313ca63a6c5920eb242b634",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/09_Security_Recovery.md": {
+            "before": null,
+            "source": {
+              "oid": "9e26052bdf9154fed8b54cd03cef5655529906c1",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/10_Implementation_Founder_Gates.md": {
+            "before": null,
+            "source": {
+              "oid": "f0f409928eca76d1e5796dd149ab01470ec0d92c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/Founder_Decision_Brief.md": {
+            "before": null,
+            "source": {
+              "oid": "965b2652419537eb426289c7b858d14621891572",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/GITHUB_IMPORT_GUIDE.md": {
+            "before": null,
+            "source": {
+              "oid": "db37ff3991d4dda6316b14790946fe929f5e07fc",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/Phoenix_Meta_V31_Master_Blueprint.md": {
+            "before": null,
+            "source": {
+              "oid": "e69babec2ad5bb6bc4323f8f0df01c3a44eebd1c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/README.md": {
+            "before": null,
+            "source": {
+              "oid": "7a53868172257d5b6e6eba08836b666525981301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/VERSION.json": {
+            "before": null,
+            "source": {
+              "oid": "1ec1c09c867f3146b9d746cb2eeec60cb9ff210b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/README.md": {
+            "before": null,
+            "source": {
+              "oid": "3c15625a50a8a0f238d882f9f1bc6d4fb1d9c301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/cultivation-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "0edb8c44d2cb3fafc4cfef1206acaf95fb2c2d62",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/cultivation-profile.view.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "8bae10b49c2fc88384b44c0923b6f9307a643051",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/evidence-proposal.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "9885ba7adf1a1c0e9d88a3c07848cb580fb5d784",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/cultivation-intent.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "fa14cba805091f9941bb2d381be3682f7734ec65",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/cultivation-profile.view.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "a200c0021e2139ef5d552d482bdae9fd110d1726",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/evidence-proposal.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "0c32184b9e4119ef090233b7ce336bcc25fd7b2f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/goal-intent.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "f359c05f515768cfbb36c0b11ea481a8c9a4f78d",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/review-decision.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "053c8af8bfcffa1c5e41f907d014b17e5908ac6a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/runtime-execution.server.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "c8f148845a843c4fa311acca4d8e362567f67d5f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/goal-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "10745699542538424d88b3acec97e8d3bd046301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/review-decision.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "c04952558601423b928a9d4bde2f77526b2632b5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/runtime-execution.server.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "f9ba07aefbc15a07ae71e2348706c0f87c4edb35",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.dot": {
+            "before": null,
+            "source": {
+              "oid": "100a96a6211883ec49ea1a5746068b15adb6dc8a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.mmd": {
+            "before": null,
+            "source": {
+              "oid": "094f942e9a179d457fea7c7744788a82586eb5d2",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.svg": {
+            "before": null,
+            "source": {
+              "oid": "e9f10673f4764efa395b034599931cafc851524c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.dot": {
+            "before": null,
+            "source": {
+              "oid": "0b85f5ee5ebd0bf7b8d2860bf40938cd981391e5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.mmd": {
+            "before": null,
+            "source": {
+              "oid": "69917faba14a8edf459558f5fe8826cb7bc9e17c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.svg": {
+            "before": null,
+            "source": {
+              "oid": "1b36bbe3537cea871d3da5f064b9b990dfdcb5ce",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.dot": {
+            "before": null,
+            "source": {
+              "oid": "62433bdf283648be285a7f6c1293696e0020c795",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.mmd": {
+            "before": null,
+            "source": {
+              "oid": "64184afd27d07bf43f6587555fb26309fa55a8c0",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.svg": {
+            "before": null,
+            "source": {
+              "oid": "dc21d80bca7c1eefa0ab9e6a795f11ec52946ae8",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.dot": {
+            "before": null,
+            "source": {
+              "oid": "42d3f499681f514ef4ac0dae3a92f1d84318d350",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.mmd": {
+            "before": null,
+            "source": {
+              "oid": "590e35693907e6f1bb749f4e0c584b9e87779788",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.svg": {
+            "before": null,
+            "source": {
+              "oid": "3825b71ce579213d2f6535de42d3b2c5edcdf388",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/VALIDATION_SUMMARY.md": {
+            "before": null,
+            "source": {
+              "oid": "962f8999a418ce58595bb7aa07baf6817a2447f8",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/brief_validation.json": {
+            "before": null,
+            "source": {
+              "oid": "e381a089fb277ee02dd5e60d8422675874a9a66b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/current_connector_observations.md": {
+            "before": null,
+            "source": {
+              "oid": "3e801a345672a399307fb72862ac5c264a842688",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/package_structure_validation.json": {
+            "before": null,
+            "source": {
+              "oid": "6c4b124f40afa482d7000761c3e9ee2d7f5266ff",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/reported_engineering_status.json": {
+            "before": null,
+            "source": {
+              "oid": "8cea613800285b6232fcb02593be9aea8ffe5fde",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/visual_corrections.json": {
+            "before": null,
+            "source": {
+              "oid": "095a29402cfd8487d0f6fa2171fbc9447f196b9c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/handoff/CODEX_NEXT_BATCH.txt": {
+            "before": null,
+            "source": {
+              "oid": "e06a8b79dcf6c52050fd881e844c947479d96848",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/acceptance_crosswalk.json": {
+            "before": null,
+            "source": {
+              "oid": "5eebcbb31ab67ea752b41817590acca375565664",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/acceptance_plan.json": {
+            "before": null,
+            "source": {
+              "oid": "729c1af0d0aa7154ea747651291875c7439fa763",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/conflict_register.json": {
+            "before": null,
+            "source": {
+              "oid": "33a3a2d8fec31047c6affe15a49fd288199c0517",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/decision_register.json": {
+            "before": null,
+            "source": {
+              "oid": "24519a44efec6373916af34983e43e281fe3f205",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/nine_spirits.json": {
+            "before": null,
+            "source": {
+              "oid": "b2cac9385e400118979c5cd2a9ee283c41022bdb",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/requirements_traceability.json": {
+            "before": null,
+            "source": {
+              "oid": "a66d0b85dfe767bc6fc3d61cf3988c36de046f2e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/reuse_crosswalk.json": {
+            "before": null,
+            "source": {
+              "oid": "4d4fef66476d70395ff38788ba16b5824ed57fd5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/roadmap.json": {
+            "before": null,
+            "source": {
+              "oid": "44dce68ac7ef98936dc28c27bdd75e43e3594852",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/sitemap.json": {
+            "before": null,
+            "source": {
+              "oid": "55b883e6df14500c6a7031f5f6cdf020d0b2e623",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/source_register.json": {
+            "before": null,
+            "source": {
+              "oid": "ae4976899ff950a39970fd881cc436a5bd18bd11",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/state_models.json": {
+            "before": null,
+            "source": {
+              "oid": "5882ab45f1bcb071fb86a639b70f37f2d2498f5c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/tests/render_document.py": {
+            "before": null,
+            "source": {
+              "oid": "214a4a4631810b91aaeb7bcee8d503b4a8e95ebf",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/tests/validate_package.py": {
+            "before": null,
+            "source": {
+              "oid": "3387913581945138df6406e7de9950b311380c2c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/CODEX_META_V31_SEVEN_REALMS_DEPLOY_READY_20261123.md": {
+            "before": null,
+            "source": {
+              "oid": "365a9e38730373ecad3fd43861e857e528321999",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/CODEX_REPO_SYNC_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "ce0a2a76f3a666458a3d9405c6769a55a3897729",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/FOUNDER_AI_CEO_GOVERNANCE_HANDOFF_V1.0.md": {
+            "before": null,
+            "source": {
+              "oid": "5815bafc81dcf946a64c7b10bcc39f2a0c71eafd",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        },
+        "#6": {
+          "README.md": {
+            "before": {
+              "oid": "53f21b0d454d37e60c78aff259982f9e7b1e7578",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "source": {
+              "oid": "98761063431db10523d20accce8f4a3403b76c18",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": {
+              "oid": "53f21b0d454d37e60c78aff259982f9e7b1e7578",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "state": "different"
+          },
+          "docs/DECISIONS_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "73811b16ac0c7fa739799d0b7a9f282f79dfdcc3",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/ENGINEERING_STATUS_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "f41e450dc6d6e98c0fe0eb422706d815d97c685c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/INDEX.md": {
+            "before": null,
+            "source": {
+              "oid": "1e63fe326aed098a8dbf138987b1d679b4a32140",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/SOURCE_IMPORT_REGISTER.md": {
+            "before": null,
+            "source": {
+              "oid": "6a3cce750ee7bcf19f5d5a98669b749407d5af9b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/SOURCE_SHA256.md": {
+            "before": null,
+            "source": {
+              "oid": "2881a45d662f035622307fe57ef5945963f53e12",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/decisions/FOUNDER_SEVEN_SPIRITS_DANQING_PATTERN_20261123.md": {
+            "before": null,
+            "source": {
+              "oid": "8a52900181bcb982950da07bc86d6f8dd6ed2f47",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/engineering/META_P1_TWO_PAGE_CANDIDATE_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "6aef6d6faa2f0a0fc32b94890daafc67d25461f2",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/governance/FOUNDER_AI_CEO_NINE_SPIRITS_GOVERNANCE_V1.0.md": {
+            "before": null,
+            "source": {
+              "oid": "b3dde489e9340e910b6d337c137d352e72587634",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/04_CODEX_INTEGRATION.txt": {
+            "before": null,
+            "source": {
+              "oid": "7b5f1c69a6ef7a5825be9b24649b4df3e55f2cbe",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/README.md": {
+            "before": null,
+            "source": {
+              "oid": "6f4847c752c24b997720b999411c56e3f9a4433f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/README.md": {
+            "before": null,
+            "source": {
+              "oid": "44240f721d92a627f1ec129e82494d661514b45d",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/cultivation-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "7d4065e24e9a3e7909524e2da81e516d7e760c3b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/cultivation-profile.view.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "96abb99fee5ef126698eca1e9df453e884248e45",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/contracts/spirit_space_config.json": {
+            "before": null,
+            "source": {
+              "oid": "9ec1cb9c0033b86087f97eafeb376121aee05115",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/VALIDATION_SUMMARY.md": {
+            "before": null,
+            "source": {
+              "oid": "e197fa4aeb8e8de8a96ac3760626cda1a6c5669e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/browser_results.json": {
+            "before": null,
+            "source": {
+              "oid": "c4f151c12536581668a5bf7fa5c216284be44c59",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/policy_results.json": {
+            "before": null,
+            "source": {
+              "oid": "6f4198af4eec3a88a7b9edfcede092a0fdf8b08c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/release_gates.json": {
+            "before": null,
+            "source": {
+              "oid": "7d2ed38000b7965589a25e09023529bd9a4e3f9c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/evidence/schema_results.json": {
+            "before": null,
+            "source": {
+              "oid": "c995ac02cf4908c7c1deeb543f18ba4d7195cd89",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/prototype/index.html": {
+            "before": null,
+            "source": {
+              "oid": "068e59d928e01f32e5bca67f7150eb9224481e0e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/prototype/policy.js": {
+            "before": null,
+            "source": {
+              "oid": "72524efccdcb94b013c1e236ecc9b87fafa17254",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/01_CULTIVATION_V3_SPEC.md": {
+            "before": null,
+            "source": {
+              "oid": "206c35865e2c990cee4fdf318570e9465d35e69e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/02_NINE_SPACES_SPEC.md": {
+            "before": null,
+            "source": {
+              "oid": "0d7f384e34ee0ee9a032395dfd2d6561eb8b1bca",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/03_DATA_CONTRACT_AND_GATES.md": {
+            "before": null,
+            "source": {
+              "oid": "e8eca6ab30c264041974a869929cdaaa7a95777a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/specs/05_BASELINE_AND_CONFLICTS.md": {
+            "before": null,
+            "source": {
+              "oid": "de0e27f439012e6fcbf16ac7a51eef0e3997714b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/browser.test.py": {
+            "before": null,
+            "source": {
+              "oid": "a5f971662edcc7d4e34065446bef9b9534c22fbf",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/policy.test.cjs": {
+            "before": null,
+            "source": {
+              "oid": "f630cb1ef74946dac4c504fdc331bbbc418a6008",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/cultivation-v3/tests/schema.test.py": {
+            "before": null,
+            "source": {
+              "oid": "9c579b8e460d318c0ed2fc3456a2fe2f075ce382",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/README.txt": {
+            "before": null,
+            "source": {
+              "oid": "cf30104a5e80718560b4cb597046cc47f6e4df0e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/acceptance/acceptance_matrix.json": {
+            "before": null,
+            "source": {
+              "oid": "2ebcac9b7525179ce2730fd0a5835e9e457511af",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/contracts/README.txt": {
+            "before": null,
+            "source": {
+              "oid": "146f060b29e93ada1a352561d1f250b23c55e064",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/contracts/task_envelope.server.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "969ab2d2964ecfb4b6627e30c76490b4b4cef7c3",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/decisions/founder_decision_register.json": {
+            "before": null,
+            "source": {
+              "oid": "05158cf3603fb0129cdd61fe6edab8d3dde7017a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/01.mmd": {
+            "before": null,
+            "source": {
+              "oid": "01c8842bf7673fe777fff7f5a79b9d7b43d636f6",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/02.mmd": {
+            "before": null,
+            "source": {
+              "oid": "5beb7a79f7a9ee0a54978f0733cdda8feb9ac67b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/03.mmd": {
+            "before": null,
+            "source": {
+              "oid": "9e67b5cbf2e8acd1b4745d6b0709639371bd649e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/diagrams/04.mmd": {
+            "before": null,
+            "source": {
+              "oid": "c5cb10b544765e230cde07af63d01e5786bf80ac",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/evidence/SOURCES.md": {
+            "before": null,
+            "source": {
+              "oid": "b8c3c6e0e714327ba7babad3b11275de869a105b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/evidence/source_register.json": {
+            "before": null,
+            "source": {
+              "oid": "f534ae3e577b64fd5c98797f43a29b3d6d8a0844",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/01_Executive_Brief.md": {
+            "before": null,
+            "source": {
+              "oid": "62afd526803b66768157816e0c37f82bac9a2192",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/02_As_Is_Audit.md": {
+            "before": null,
+            "source": {
+              "oid": "cb4df3b019cbb355a04c1dae7b8f87cb03a86ebc",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/03_To_Be_Architecture.md": {
+            "before": null,
+            "source": {
+              "oid": "352be29a5c7ffe44404230dd181fd6ef3b08ca2c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/04_Spirit_Spaces.md": {
+            "before": null,
+            "source": {
+              "oid": "1463c9d7599cabdec2d02c2742c77c863f717a5c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/05_Website_Experience.md": {
+            "before": null,
+            "source": {
+              "oid": "65c3a6c9a98e517d4e2816ef1575b7ca84d264ae",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/06_Runtime_V2_Candidate.md": {
+            "before": null,
+            "source": {
+              "oid": "19b4f478c9e1fb46410e5f23052321946421f09a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/07_Schema_Gap_Contracts.md": {
+            "before": null,
+            "source": {
+              "oid": "f2aca0fb0ebfd071ffde33f16caa0ac9a7041e53",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/08_OS_Integration.md": {
+            "before": null,
+            "source": {
+              "oid": "551d2f73c53196e4e313ca63a6c5920eb242b634",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/09_Security_Recovery.md": {
+            "before": null,
+            "source": {
+              "oid": "9e26052bdf9154fed8b54cd03cef5655529906c1",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/history/v30/reports/10_Implementation_Founder_Gates.md": {
+            "before": null,
+            "source": {
+              "oid": "f0f409928eca76d1e5796dd149ab01470ec0d92c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/Founder_Decision_Brief.md": {
+            "before": null,
+            "source": {
+              "oid": "965b2652419537eb426289c7b858d14621891572",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/GITHUB_IMPORT_GUIDE.md": {
+            "before": null,
+            "source": {
+              "oid": "db37ff3991d4dda6316b14790946fe929f5e07fc",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/Phoenix_Meta_V31_Master_Blueprint.md": {
+            "before": null,
+            "source": {
+              "oid": "e69babec2ad5bb6bc4323f8f0df01c3a44eebd1c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/README.md": {
+            "before": null,
+            "source": {
+              "oid": "7a53868172257d5b6e6eba08836b666525981301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/VERSION.json": {
+            "before": null,
+            "source": {
+              "oid": "1ec1c09c867f3146b9d746cb2eeec60cb9ff210b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/README.md": {
+            "before": null,
+            "source": {
+              "oid": "3c15625a50a8a0f238d882f9f1bc6d4fb1d9c301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/cultivation-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "0edb8c44d2cb3fafc4cfef1206acaf95fb2c2d62",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/cultivation-profile.view.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "8bae10b49c2fc88384b44c0923b6f9307a643051",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/evidence-proposal.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "9885ba7adf1a1c0e9d88a3c07848cb580fb5d784",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/cultivation-intent.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "fa14cba805091f9941bb2d381be3682f7734ec65",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/cultivation-profile.view.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "a200c0021e2139ef5d552d482bdae9fd110d1726",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/evidence-proposal.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "0c32184b9e4119ef090233b7ce336bcc25fd7b2f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/goal-intent.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "f359c05f515768cfbb36c0b11ea481a8c9a4f78d",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/review-decision.request.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "053c8af8bfcffa1c5e41f907d014b17e5908ac6a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/examples/runtime-execution.server.valid.json": {
+            "before": null,
+            "source": {
+              "oid": "c8f148845a843c4fa311acca4d8e362567f67d5f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/goal-intent.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "10745699542538424d88b3acec97e8d3bd046301",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/review-decision.request.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "c04952558601423b928a9d4bde2f77526b2632b5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/contracts/runtime-execution.server.schema.json": {
+            "before": null,
+            "source": {
+              "oid": "f9ba07aefbc15a07ae71e2348706c0f87c4edb35",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.dot": {
+            "before": null,
+            "source": {
+              "oid": "100a96a6211883ec49ea1a5746068b15adb6dc8a",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.mmd": {
+            "before": null,
+            "source": {
+              "oid": "094f942e9a179d457fea7c7744788a82586eb5d2",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/01_unified_architecture.svg": {
+            "before": null,
+            "source": {
+              "oid": "e9f10673f4764efa395b034599931cafc851524c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.dot": {
+            "before": null,
+            "source": {
+              "oid": "0b85f5ee5ebd0bf7b8d2860bf40938cd981391e5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.mmd": {
+            "before": null,
+            "source": {
+              "oid": "69917faba14a8edf459558f5fe8826cb7bc9e17c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/02_sitemap.svg": {
+            "before": null,
+            "source": {
+              "oid": "1b36bbe3537cea871d3da5f064b9b990dfdcb5ce",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.dot": {
+            "before": null,
+            "source": {
+              "oid": "62433bdf283648be285a7f6c1293696e0020c795",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.mmd": {
+            "before": null,
+            "source": {
+              "oid": "64184afd27d07bf43f6587555fb26309fa55a8c0",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/03_two_loops.svg": {
+            "before": null,
+            "source": {
+              "oid": "dc21d80bca7c1eefa0ab9e6a795f11ec52946ae8",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.dot": {
+            "before": null,
+            "source": {
+              "oid": "42d3f499681f514ef4ac0dae3a92f1d84318d350",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.mmd": {
+            "before": null,
+            "source": {
+              "oid": "590e35693907e6f1bb749f4e0c584b9e87779788",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/diagrams/04_authorization.svg": {
+            "before": null,
+            "source": {
+              "oid": "3825b71ce579213d2f6535de42d3b2c5edcdf388",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/VALIDATION_SUMMARY.md": {
+            "before": null,
+            "source": {
+              "oid": "962f8999a418ce58595bb7aa07baf6817a2447f8",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/brief_validation.json": {
+            "before": null,
+            "source": {
+              "oid": "e381a089fb277ee02dd5e60d8422675874a9a66b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/current_connector_observations.md": {
+            "before": null,
+            "source": {
+              "oid": "3e801a345672a399307fb72862ac5c264a842688",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/package_structure_validation.json": {
+            "before": null,
+            "source": {
+              "oid": "6c4b124f40afa482d7000761c3e9ee2d7f5266ff",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/reported_engineering_status.json": {
+            "before": null,
+            "source": {
+              "oid": "8cea613800285b6232fcb02593be9aea8ffe5fde",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/evidence/visual_corrections.json": {
+            "before": null,
+            "source": {
+              "oid": "095a29402cfd8487d0f6fa2171fbc9447f196b9c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/handoff/CODEX_NEXT_BATCH.txt": {
+            "before": null,
+            "source": {
+              "oid": "e06a8b79dcf6c52050fd881e844c947479d96848",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/acceptance_crosswalk.json": {
+            "before": null,
+            "source": {
+              "oid": "5eebcbb31ab67ea752b41817590acca375565664",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/acceptance_plan.json": {
+            "before": null,
+            "source": {
+              "oid": "729c1af0d0aa7154ea747651291875c7439fa763",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/conflict_register.json": {
+            "before": null,
+            "source": {
+              "oid": "33a3a2d8fec31047c6affe15a49fd288199c0517",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/decision_register.json": {
+            "before": null,
+            "source": {
+              "oid": "24519a44efec6373916af34983e43e281fe3f205",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/nine_spirits.json": {
+            "before": null,
+            "source": {
+              "oid": "b2cac9385e400118979c5cd2a9ee283c41022bdb",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/requirements_traceability.json": {
+            "before": null,
+            "source": {
+              "oid": "a66d0b85dfe767bc6fc3d61cf3988c36de046f2e",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/reuse_crosswalk.json": {
+            "before": null,
+            "source": {
+              "oid": "4d4fef66476d70395ff38788ba16b5824ed57fd5",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/roadmap.json": {
+            "before": null,
+            "source": {
+              "oid": "44dce68ac7ef98936dc28c27bdd75e43e3594852",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/sitemap.json": {
+            "before": null,
+            "source": {
+              "oid": "55b883e6df14500c6a7031f5f6cdf020d0b2e623",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/source_register.json": {
+            "before": null,
+            "source": {
+              "oid": "ae4976899ff950a39970fd881cc436a5bd18bd11",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/models/state_models.json": {
+            "before": null,
+            "source": {
+              "oid": "5882ab45f1bcb071fb86a639b70f37f2d2498f5c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/tests/render_document.py": {
+            "before": null,
+            "source": {
+              "oid": "214a4a4631810b91aaeb7bcee8d503b4a8e95ebf",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v31/tests/validate_package.py": {
+            "before": null,
+            "source": {
+              "oid": "3387913581945138df6406e7de9950b311380c2c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/CODEX_META_V31_SEVEN_REALMS_DEPLOY_READY_20261123.md": {
+            "before": null,
+            "source": {
+              "oid": "365a9e38730373ecad3fd43861e857e528321999",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/CODEX_REPO_SYNC_20261122.md": {
+            "before": null,
+            "source": {
+              "oid": "ce0a2a76f3a666458a3d9405c6769a55a3897729",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "handoff/FOUNDER_AI_CEO_GOVERNANCE_HANDOFF_V1.0.md": {
+            "before": null,
+            "source": {
+              "oid": "5815bafc81dcf946a64c7b10bcc39f2a0c71eafd",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        }
+      }
+    },
+    {
+      "number": 3,
+      "title": "朱雀·丹青岛 V2 视觉候选（源码补丁）",
+      "url": "https://github.com/yvettfang-netizen/phoenix-meta/pull/3",
+      "state": "open",
+      "draft": true,
+      "updated_at": "2026-11-22T05:32:05Z",
+      "head": "335c535a10fb6ab43eeacb17810a9bc651aa5ea5",
+      "head_ref": "codex/zhuque-visual-v2",
+      "base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "base_ref": "main",
+      "repository": "phoenix-meta",
+      "changed_path_count": 1,
+      "merge_base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "tree_comparisons": {
+        "main": {
+          "sha": "7b914ba8decd22d4496529569659e71370431bbc",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "behind"
+        },
+        "#6": {
+          "sha": "21855ce8f19a4e5594c986f4e5d70571ce2fe8ab",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "diverged"
+        }
+      },
+      "path_comparisons": {
+        "main": {
+          "candidates/zhuque-visual-v2.patch": {
+            "before": null,
+            "source": {
+              "oid": "293844cb71d76e4ac1e9dad3eda3dec3b445199b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        },
+        "#6": {
+          "candidates/zhuque-visual-v2.patch": {
+            "before": null,
+            "source": {
+              "oid": "293844cb71d76e4ac1e9dad3eda3dec3b445199b",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        }
+      }
+    },
+    {
+      "number": 4,
+      "title": "Meta V3.2 P2 · Governance V1.0 / 青龙·经纬殿候选",
+      "url": "https://github.com/yvettfang-netizen/phoenix-meta/pull/4",
+      "state": "open",
+      "draft": true,
+      "updated_at": "2026-11-22T11:20:23Z",
+      "head": "775ebaaaa6b55358bac26ca73225dcc233396948",
+      "head_ref": "codex/meta-p2-governance-nexus",
+      "base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "base_ref": "main",
+      "repository": "phoenix-meta",
+      "changed_path_count": 1,
+      "merge_base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "tree_comparisons": {
+        "main": {
+          "sha": "7b914ba8decd22d4496529569659e71370431bbc",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "behind"
+        },
+        "#6": {
+          "sha": "21855ce8f19a4e5594c986f4e5d70571ce2fe8ab",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "diverged"
+        }
+      },
+      "path_comparisons": {
+        "main": {
+          "candidates/meta-p2-governance-nexus.patch": {
+            "before": null,
+            "source": {
+              "oid": "da350cca3dcdf32f86b6074ad968e2036a8224ed",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        },
+        "#6": {
+          "candidates/meta-p2-governance-nexus.patch": {
+            "before": null,
+            "source": {
+              "oid": "da350cca3dcdf32f86b6074ad968e2036a8224ed",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        }
+      }
+    },
+    {
+      "number": 5,
+      "title": "[Draft] Phoenix Meta V3.1 deployment candidate and seven specialist realms",
+      "url": "https://github.com/yvettfang-netizen/phoenix-meta/pull/5",
+      "state": "open",
+      "draft": true,
+      "updated_at": "2026-11-23T04:34:04Z",
+      "head": "563f76a9c0c541b105e07705beec6934692e50ea",
+      "head_ref": "codex/meta-v31-deploy-ready-20261123",
+      "base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "base_ref": "main",
+      "repository": "phoenix-meta",
+      "changed_path_count": 1,
+      "merge_base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "tree_comparisons": {
+        "main": {
+          "sha": "7b914ba8decd22d4496529569659e71370431bbc",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "behind"
+        },
+        "#6": {
+          "sha": "21855ce8f19a4e5594c986f4e5d70571ce2fe8ab",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 1
+          },
+          "git_status": "diverged"
+        }
+      },
+      "path_comparisons": {
+        "main": {
+          "candidates/meta-v31-deploy-ready-20261123.patch": {
+            "before": null,
+            "source": {
+              "oid": "4401d3ca3f526e41c220d26778c42475cd1d9184",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        },
+        "#6": {
+          "candidates/meta-v31-deploy-ready-20261123.patch": {
+            "before": null,
+            "source": {
+              "oid": "4401d3ca3f526e41c220d26778c42475cd1d9184",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        }
+      }
+    },
+    {
+      "number": 6,
+      "title": "Phoenix Meta V3.3｜观澜台与经纬殿集成候选",
+      "url": "https://github.com/yvettfang-netizen/phoenix-meta/pull/6",
+      "state": "open",
+      "draft": true,
+      "updated_at": "2026-11-30T20:36:10Z",
+      "head": "21855ce8f19a4e5594c986f4e5d70571ce2fe8ab",
+      "head_ref": "codex/meta-v33-enterprise-integration",
+      "base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "base_ref": "main",
+      "repository": "phoenix-meta",
+      "changed_path_count": 9,
+      "merge_base": "7b914ba8decd22d4496529569659e71370431bbc",
+      "tree_comparisons": {
+        "main": {
+          "sha": "7b914ba8decd22d4496529569659e71370431bbc",
+          "source_is_ancestor": false,
+          "counts": {
+            "absent": 9
+          },
+          "git_status": "behind"
+        }
+      },
+      "path_comparisons": {
+        "main": {
+          "candidates/meta-v33-sites-v70.patch": {
+            "before": null,
+            "source": {
+              "oid": "9f492daa553de97dc7c97a4369af75197bea3a64",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/CRM_01_09_ACCEPTANCE_20261128.md": {
+            "before": null,
+            "source": {
+              "oid": "75201f302538c26c9cce306841b206a8eb815bc3",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/FOUNDER_GOVERNANCE_ADDENDUM.md": {
+            "before": null,
+            "source": {
+              "oid": "f7da1a8fc0239d54928792195bba74a0431e082f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/GOAL_08_NATIVE_RUNTIME_INTEGRATION.md": {
+            "before": null,
+            "source": {
+              "oid": "a92c462510736adf3fe86649cfa8179d59f9328c",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/INTEGRATION_ACCEPTANCE_REPORT.md": {
+            "before": null,
+            "source": {
+              "oid": "5c21245ecfe46c00481e198c011bae509c09bd7f",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/patches/cockpit-v9-draft-boundary.patch": {
+            "before": null,
+            "source": {
+              "oid": "83956634548235fa42e2e6c0c53c09f6681a5b8d",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/verification/verify-cockpit-draft-boundary.mjs": {
+            "before": null,
+            "source": {
+              "oid": "eac3a32c6ef33bfcf5f4c99059d093e830836399",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/verification/verify-staging-canonical-ledger.mjs": {
+            "before": null,
+            "source": {
+              "oid": "2b1fd15f1837bc6188510d15afbc829fb410e621",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          },
+          "docs/v33/verification/verify-staging-staff-readiness.mjs": {
+            "before": null,
+            "source": {
+              "oid": "d7fcd1198d3da25c630f7e7b19ba39f2ab0040fd",
+              "mode": "100644",
+              "type": "blob"
+            },
+            "target": null,
+            "state": "absent"
+          }
+        }
+      }
+    }
+  ]
+}

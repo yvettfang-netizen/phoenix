@@ -1,0 +1,31 @@
+PASS PG17 startup, TLS hostname rejection and plaintext denial
+PASS PG17 all 37 formal migrations, isolated profile candidate and execute-only roles
+PASS PG17 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes
+PASS PG17 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit
+PASS PG17 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope
+PASS PG17 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation
+PASS PG17 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: unexpected recovery review status: 422/STUDENT_HUB_PROJECT_REVIEW_INVALID
+
+422 !== 409
+
+    at read (file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/project-review-http-cases.mjs:183:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async verify (file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/project-review-http-cases.mjs:206:5)
+    at async prepareProjectReviewRecovery (file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/project-review-http-cases.mjs:210:3)
+    at async exerciseProjectSnapshots (file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/project-http-cases.mjs:366:26)
+    at async exerciseMaterials (file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/material-http-cases.mjs:160:27)
+    at async file:///workspace/scratch/e0eb0a633109/work/student-hub-recovery-401/database/canonical/verification/student-hub/profile-http.mjs:250:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 422,
+  expected: 409,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.22.3

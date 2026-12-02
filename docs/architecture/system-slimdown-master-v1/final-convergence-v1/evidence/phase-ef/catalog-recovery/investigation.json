@@ -1,0 +1,20 @@
+{
+  "baseHead": "02b92c23a6aeb424a66e0ef01ea47ac3c0e702fa",
+  "baseTree": "bf902a615cccc490c1a83f9196d040680aa44c89",
+  "failedRun": 46953649979,
+  "failedJob": 143721709795,
+  "passedPg16Job": 143721708884,
+  "failure": "pageTitle waits for restored course after Node API returns 200; no BFF request visible after final education 200 in captured server tail.",
+  "diagnosis": "Unproven; browser mount/hydration is a hypothesis, not established root cause.",
+  "diagnosticPatch": "Records browser errors and catalog surface; probes BFF only after original assertion failure; rethrows original error. No changed assertion, timeout or application behavior.",
+  "patchAppliedToWorktree": false,
+  "syntaxCheckExit": 0,
+  "fullLocalCatalogRun": "NOT_RUN: this Docker harness requires docker, which is absent; no PG recovery success inferred from unrelated native tests.",
+  "rootAction": "Root reported rerunning only failed job; pending exact attempt2 evidence.",
+  "attempt2": {
+    "jobId": 143732461208,
+    "status": "in_progress",
+    "conclusion": null,
+    "observationFile": "attempt2-final-observation.json"
+  }
+}

@@ -1,0 +1,244 @@
+diff --git a/database/canonical/verification/student-hub/material-http-cases.mjs b/database/canonical/verification/student-hub/material-http-cases.mjs
+index 39c1e6c0a..0647b418e 100644
+--- a/database/canonical/verification/student-hub/material-http-cases.mjs
++++ b/database/canonical/verification/student-hub/material-http-cases.mjs
+@@ -155,6 +155,9 @@ export async function exerciseMaterials(deps) {
+   await status(materials(parent, 3, saved(two) + '/download'), 503)
+   await startHttp()
+   await downloaded(3, parent, two, changed)
++  // Prepare project shares before the same encrypted backup. The returned
++  // assertions must run against the restored database, not a source rebind.
++  const projectRecovery = await deps.prepareProjectRecovery()
+   const restored = await restoreEncryptedBackup(deps)
+   await startHttp(restored)
+   assert.equal((await status(profile(parent, 3), 200)).revision, 2)
+@@ -168,6 +171,7 @@ export async function exerciseMaterials(deps) {
+   await status(materials(adult, 6, saved(revoked) + '/download'), 403)
+   await status(materials(external, 3, saved(two) + '/download'), 403)
+   console.log(`PASS PG${version} encrypted backup and clean database restore, profile/material digest and access state retained`)
++  await projectRecovery.verifyRestored()
+ }
+ 
+ async function restoreEncryptedBackup({ db, bootstrap, work, seed, schemaFor }) {
+@@ -179,7 +183,14 @@ async function restoreEncryptedBackup({ db, bootstrap, work, seed, schemaFor })
+     'core.families', 'core.people', 'auth.principals', 'core.family_memberships', 'core.student_profiles',
+     'integration.public_ids', 'core.civil_capacity_history', 'core.guardian_authorities', 'consent.grants',
+     'education.student_hub_profile_revisions', 'docs.documents', 'docs.document_versions', 'docs.student_hub_private_objects',
+-    'education.student_hub_material_reviews'
++    'education.student_hub_material_reviews',
++    'core.organizations', 'crm.clients', 'service.projects', 'service.project_parties',
++    'service.project_subjects', 'service.project_assignments',
++    'casework.cases', 'casework.advisor_assignments', 'service.student_hub_assignment_org',
++    'service.student_hub_project_approval_assignments',
++    'service.student_hub_project_snapshots', 'service.student_hub_project_snapshot_materials',
++    'service.student_hub_project_snapshot_revocations',
++    'service.student_hub_project_reviews', 'service.student_hub_project_review_approvals'
+   ]
+   const connection = await seed.connect()
+   const contents = []
+diff --git a/database/canonical/verification/student-hub/profile-http.mjs b/database/canonical/verification/student-hub/profile-http.mjs
+index bc0c2f273..121cba7e4 100644
+--- a/database/canonical/verification/student-hub/profile-http.mjs
++++ b/database/canonical/verification/student-hub/profile-http.mjs
+@@ -255,15 +255,14 @@ try {
+       await connection.query(gatewayPrivileges)
+       return connection
+     }, status,
+-    fflate: require('fflate'), PNG: require('pngjs').PNG, profile: call
+-  })
+-  // The previous recovery case has selected the restored database. Use a fresh
+-  // HTTP composition over the isolated source for the extra project fixtures.
+-  await startHttp()
+-  const { exerciseProjects } = await import('./project-http-cases.mjs')
+-  await exerciseProjects({
+-    version, uri, seed, id, studentId, parent, external, adult, status, profile: call,
+-    fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
++    fflate: require('fflate'), PNG: require('pngjs').PNG, profile: call,
++    async prepareProjectRecovery() {
++      const { exerciseProjects } = await import('./project-http-cases.mjs')
++      return exerciseProjects({
++        version, uri, seed, id, studentId, parent, external, adult, status, profile: call,
++        fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
++      })
++    }
+   })
+   tokens.delete(parent)
+   await status(call(parent, 3), 401)
+diff --git a/database/canonical/verification/student-hub/project-http-cases.mjs b/database/canonical/verification/student-hub/project-http-cases.mjs
+index bb7943246..da117e12c 100644
+--- a/database/canonical/verification/student-hub/project-http-cases.mjs
++++ b/database/canonical/verification/student-hub/project-http-cases.mjs
+@@ -10,7 +10,7 @@ const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml
+ // runtime.  It does not use the FileStore or insert snapshot rows directly.
+ export async function exerciseProjectSnapshots(deps) {
+   const {
+-    version, uri, seed, id, studentId, parent, status, profile, fflate,
++    version, uri, seed, id, studentId, parent, external, status, profile, fflate,
+     addStaffToken
+   } = deps
+   assert.equal(typeof addStaffToken, 'function', 'staff resolver must be provided by the fixture')
+@@ -290,7 +290,8 @@ export async function exerciseProjectSnapshots(deps) {
+   await read(request(parent, studentId(2), project, 'POST', { profileRevision: 1, versionIds: [] }, 'snapshot-subject-deny-0001'), 403)
+ 
+   // Replacing the document invalidates a pinned old version immediately.
+-  const replacement = await upload(makeDocx('v2'), 'snapshot-material-v2', firstMaterial.documentId, 1)
++  const replacementBytes = makeDocx('v2')
++  const replacement = await upload(replacementBytes, 'snapshot-material-v2', firstMaterial.documentId, 1)
+   assert.equal(replacement.documentId, firstMaterial.documentId)
+   assert.equal(replacement.revision, 2)
+   await readSnapshot(parent, project, created.id, 403)
+@@ -335,13 +336,81 @@ export async function exerciseProjectSnapshots(deps) {
+   await read(Promise.resolve(deleteResponse), 200)
+   await readSnapshot(parent, project, profilePinned.id, 403)
+ 
+-  // Leave no active source material for this synthetic student in the later
+-  // material counts, while preserving immutable versions and snapshot audit.
++  // Keep the original withdrawn grants and immutable snapshot history. A new
++  // explicit consent must not revive a share pinned to one of these grants.
+   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5,$6,$7)",
+     [educationGrant, staffAEducationGrant, staffADocumentGrant, staffBEducationGrant, staffBDocumentGrant,
+       staffCEducationGrant, staffCDocumentGrant])
+   console.log(`PASS PG${version} project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation`)
+-  return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
++
++  // A live share and a separately revoked share use fresh synthetic grants so
++  // recovery cannot pass merely because every restored request is denied.
++  for (const [consent, grantee, purpose] of [
++    [id(6120), parentPerson, 'EDUCATION_CASE'],
++    [id(6121), parentPerson, 'DOCUMENT_READ'],
++    [id(6122), staffAPerson, 'EDUCATION_CASE'],
++    [id(6123), staffAPerson, 'DOCUMENT_READ'],
++    [id(6124), staffBPerson, 'EDUCATION_CASE'],
++    [id(6125), staffBPerson, 'DOCUMENT_READ'],
++    [id(6126), staffCPerson, 'EDUCATION_CASE'],
++    [id(6127), staffCPerson, 'DOCUMENT_READ']
++  ]) {
++    await seed.query(
++      "INSERT INTO consent.grants(consent_id,family_id,grantor_person_id,grantee_person_id,subject_person_id,purpose,data_class,status,granted_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,'EDUCATION','ACTIVE',now()-interval '1 hour',now()+interval '1 day')",
++      [consent, family, parentPerson, grantee, studentPerson, purpose])
++  }
++  const recoveryBody = { profileRevision: 2, versionIds: [replacement.versionId] }
++  const recoveryKey = 'snapshot-recovery-live-0001'
++  const recoverySnapshot = await read(request(parent, studentId(student), project, 'POST', recoveryBody, recoveryKey), 201)
++  const { prepareProjectReviewRecovery } = await import('./project-review-http-cases.mjs')
++  const reviewRecovery = await prepareProjectReviewRecovery({
++    version, uri, student: studentId(student), parent, project, snapshot: recoverySnapshot.id,
++    revokedSnapshot: reviewSnapshot.id, staffToken, otherStaffToken, managerToken
++  })
++  const revokedSnapshot = await read(request(parent, studentId(student), project, 'POST', recoveryBody, 'snapshot-recovery-revoked-0001'), 201)
++  await read(fetch(snapshotUrl(studentId(student), project, revokedSnapshot.id), {
++    method: 'DELETE', headers: { Authorization: 'Bearer ' + parent }
++  }), 200)
++  const newestProfile = await save(2, { education: [{ school: 'Synthetic Snapshot School V3', level: 'UNDERGRADUATE' }] })
++  assert.equal(newestProfile.revision, 3)
++
++  const verifyRecoveryState = async () => {
++    assert.deepEqual(await readSnapshot(parent, project, recoverySnapshot.id), recoverySnapshot)
++    assert.deepEqual(await readSnapshot(staffToken, project, recoverySnapshot.id), recoverySnapshot)
++    assert.equal(recoverySnapshot.profileRevision, 2)
++    assert.equal(recoverySnapshot.sections.education[0].school, 'Synthetic Snapshot School V2')
++    assert.deepEqual(recoverySnapshot.materials, [{
++      versionId: replacement.versionId, category: 'RESUME', sha256: digest(replacementBytes)
++    }])
++    assert.equal((await status(profile(parent, student), 200)).revision, 3)
++    await readSnapshot(otherStaffToken, project, recoverySnapshot.id, 403)
++    await readSnapshot(external, project, recoverySnapshot.id, 403)
++    await readSnapshot(staffToken, healthProject, recoverySnapshot.id, 403)
++    await read(fetch(snapshotUrl(studentId(2), project, recoverySnapshot.id), {
++      headers: { Authorization: 'Bearer ' + parent }
++    }), 403)
++    for (const token of [parent, staffToken]) {
++      await readSnapshot(token, project, revokedSnapshot.id, 403)
++      await readSnapshot(token, project, current.id, 403)
++      await readSnapshot(token, project, created.id, 403)
++      await readSnapshot(token, project, profilePinned.id, 403)
++    }
++    assert.deepEqual(await read(request(parent, studentId(student), project, 'POST', recoveryBody, recoveryKey), 201), recoverySnapshot)
++    const original = await fetch(uri() + '/' + studentId(student) + '/materials/' + replacement.documentId +
++      '/versions/' + replacement.versionId + '/download', { headers: { Authorization: 'Bearer ' + parent } })
++    assert.equal(original.status, 200)
++    assert.equal(original.headers.get('cache-control'), 'private, no-store')
++    assert.deepEqual(Buffer.from(await original.arrayBuffer()), replacementBytes)
++  }
++  await verifyRecoveryState()
++  return {
++    project, student: studentId(student), snapshot: recoverySnapshot.id, staffToken, otherStaffToken,
++    async verifyRestored() {
++      await verifyRecoveryState()
++      console.log(`PASS PG${version} restored project snapshot and original digest, pinned profile, organization scope, idempotency and revocations retained`)
++      await reviewRecovery.verifyRestored()
++    }
++  }
+ }
+ 
+ // Runner compatibility name retained while the project case moves from the
+diff --git a/database/canonical/verification/student-hub/project-review-http-cases.mjs b/database/canonical/verification/student-hub/project-review-http-cases.mjs
+index ae7cddc96..21f6a02db 100644
+--- a/database/canonical/verification/student-hub/project-review-http-cases.mjs
++++ b/database/canonical/verification/student-hub/project-review-http-cases.mjs
+@@ -159,3 +159,65 @@ export async function exerciseProjectReviews(deps) {
+   await get(managerToken, 403)
+   console.log(`PASS PG${version} project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation`)
+ }
++
++/** Prepare one live, independently approved review before backup, then replay
++ * against the dynamically selected restored HTTP server without reseeding it. */
++export async function prepareProjectReviewRecovery(deps) {
++  const {
++    version, uri, student, parent, project, snapshot, revokedSnapshot,
++    staffToken, otherStaffToken, managerToken
++  } = deps
++  const call = async (token, method, snapshotId = snapshot, suffix = '', body) => {
++    const response = await fetch(uri() + '/' + student + '/projects/' + project +
++      '/snapshots/' + snapshotId + '/review' + suffix, {
++      method,
++      headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
++      body: body === undefined ? undefined : JSON.stringify(body)
++    })
++    const data = await response.json()
++    assert.equal(response.headers.get('cache-control'), 'private, no-store')
++    return { status: response.status, data }
++  }
++  const read = async (response, expected) => {
++    const result = await response
++    assert.equal(result.status, expected,
++      'unexpected recovery review status: ' + result.status + '/' + (result.data.error?.code ?? 'success'))
++    return result.data
++  }
++  const reviewed = await read(call(staffToken, 'POST', snapshot, '', {
++    expectedRevision: 0, content: reviewContent('recovery')
++  }), 201)
++  await read(call(parent, 'GET'), 404)
++  await read(call(managerToken, 'POST', snapshot, '/approve', { reviewId: reviewed.id, expectedRevision: 1 }), 200)
++  const revised = await read(call(staffToken, 'POST', snapshot, '', {
++    expectedRevision: 1, content: reviewContent('recovery-final')
++  }), 201)
++  assert.equal(revised.revision, 2)
++  await read(call(parent, 'GET'), 404)
++  const approval = { reviewId: revised.id, expectedRevision: 2 }
++  const approved = await read(call(managerToken, 'POST', snapshot, '/approve', approval), 200)
++  assert.equal(approved.status, 'APPROVED')
++  assert.equal(approved.snapshotId, snapshot)
++  assert.equal(approved.profileRevision, 2)
++  assert.deepEqual(approved.content, reviewContent('recovery-final'))
++  const verify = async () => {
++    for (const token of [parent, staffToken, managerToken]) {
++      assert.deepEqual(await read(call(token, 'GET'), 200), approved)
++      await read(call(token, 'GET', revokedSnapshot), 403)
++    }
++    await read(call(otherStaffToken, 'GET'), 403)
++    await read(call(parent, 'POST', snapshot, '/approve', approval), 403)
++    await read(call(staffToken, 'POST', snapshot, '/approve', approval), 403)
++    await read(call(otherStaffToken, 'POST', snapshot, '/approve', approval), 403)
++    await read(call(managerToken, 'POST', snapshot, '/approve', { ...approval, expectedRevision: 1 }), 409)
++    // Idempotent re-approval still requires the separately restored capability.
++    assert.deepEqual(await read(call(managerToken, 'POST', snapshot, '/approve', approval), 200), approved)
++  }
++  await verify()
++  return {
++    async verifyRestored() {
++      await verify()
++      console.log(`PASS PG${version} restored approved review identity/content, independent approval capability, stale fencing, organization scope and revoked-share denial`)
++    }
++  }
++}

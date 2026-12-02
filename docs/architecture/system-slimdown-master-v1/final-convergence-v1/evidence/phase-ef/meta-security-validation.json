@@ -1,0 +1,37 @@
+{
+  "base_v70": "67be784e8a50a57c85f350ef1fca52592fdcab5d",
+  "original_candidate_tree": "f41ec7850f6e852802fae5a5c9c5d7f89a96de2e",
+  "original_candidate_local_commit": "3e9e5a6fc004d5f9b7107d55b6caa3375ef19e06",
+  "security_commit": "bed1f1794ea16b79f05442f42c6d67f91f27ab37",
+  "security_tree": "45df8391ea61fa3052e206c30341df1e771c15ab",
+  "package_sha256": "3038acadda2f9a3dc856678217b846a049beae7379023cfdf4a66f686375d396",
+  "lock_sha256": "92cc64ac7d0ed381f9e96059851ba74dd1afa42899f264e6e944b907ebd7686c",
+  "patch_sha256": "dd647c47de1e01a83867aa9d30de3ac0714928d31e983f4f6d9f5c97e3ff0296",
+  "patch_format": "git diff --unified=0; git apply --unidiff-zero after original candidate patch + verified crystal",
+  "build": "PASS",
+  "typescript": "PASS",
+  "tests": {
+    "pass": 17,
+    "fail": 0,
+    "skip": 0,
+    "existing_tests_preserved": 17
+  },
+  "audit": {
+    "exit_code": 0,
+    "info": 0,
+    "low": 0,
+    "moderate": 4,
+    "high": 0,
+    "critical": 0,
+    "total": 4
+  },
+  "source_or_production_push": false,
+  "runtime_binding": "NOT_RUN / HANDOFF_REQUIRED",
+  "changed_paths": [
+    "package-lock.json",
+    "package.json",
+    "tests/meta-work.test.mjs",
+    "tests/rendered-html.test.mjs",
+    "tests/worker-fixture.mjs"
+  ]
+}

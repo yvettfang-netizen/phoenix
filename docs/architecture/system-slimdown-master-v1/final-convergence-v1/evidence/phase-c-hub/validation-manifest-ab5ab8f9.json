@@ -1,0 +1,133 @@
+{
+  "createdAtUtc": "2026-12-02T19:25:41.649403+00:00",
+  "testedHead": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37",
+  "testedTree": "430c882cc4bfd554d05665fdab89cdd4ac174d71",
+  "previousTestedHead": "53aefbd2b92ec719560026b787d66e5d077a1a87",
+  "base": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "node": "v24.22.3",
+  "typecheck": "PASS",
+  "build": "PASS",
+  "postgres": {
+    "16": "PASS including new source-bound field-review and restore",
+    "17": "PASS including new source-bound field-review and restore"
+  },
+  "unit": {
+    "priorHead": "53aefbd2b92ec719560026b787d66e5d077a1a87",
+    "passed": 4,
+    "rerunOnThisHead": false,
+    "reason": "Prior unit tests and their parser/checklist implementation blobs unchanged; changed review integration tested on both PG versions",
+    "unchangedPaths": [
+      {
+        "path": "Phoenix Compass/education compass/server/tests/student-application-hub.test.ts",
+        "priorBlob": "57ba306d018ba5599949ee286f9307592be2aeb7",
+        "currentBlob": "57ba306d018ba5599949ee286f9307592be2aeb7"
+      },
+      {
+        "path": "Phoenix Compass/education compass/server/src/student-application-hub/documents.ts",
+        "priorBlob": "6391898f899d62adcfe92106a16d4d922c0a9775",
+        "currentBlob": "6391898f899d62adcfe92106a16d4d922c0a9775"
+      },
+      {
+        "path": "Phoenix Compass/education compass/server/src/student-application-hub/document-parser.ts",
+        "priorBlob": "98ca859fd60e5422981d9e0d35b853511d252d82",
+        "currentBlob": "98ca859fd60e5422981d9e0d35b853511d252d82"
+      },
+      {
+        "path": "Phoenix Compass/education compass/server/src/student-application-hub/material-requirements.ts",
+        "priorBlob": "1a72706df730cd885201a38cfdbca392073f931e",
+        "currentBlob": "1a72706df730cd885201a38cfdbca392073f931e"
+      }
+    ]
+  },
+  "logFiles": [
+    {
+      "path": "typecheck-ab5ab8f9.log",
+      "sha256": "663b7aecff87ca38feda2ce12452baab10ef7cc3d593447c2e3599756ee30705",
+      "size": 227,
+      "exitCode": 0,
+      "head": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37"
+    },
+    {
+      "path": "build-ab5ab8f9.log",
+      "sha256": "c0be45a8d26ee0d79b890d7108ba277f746652eb2ab0c4c8594fb0276d2a649f",
+      "size": 214,
+      "exitCode": 0,
+      "head": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37"
+    },
+    {
+      "path": "pg16-ab5ab8f9.log",
+      "sha256": "c827a07fb6cbe443a1f77d3f0943c4924d1305c7070ccd6f985e5b64d67295e3",
+      "size": 717,
+      "exitCode": 0,
+      "head": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37"
+    },
+    {
+      "path": "pg17-ab5ab8f9.log",
+      "sha256": "66b196426258d97a439a81c53bb41a1c68537a93ba379bd1cfb3116700424bcd",
+      "size": 717,
+      "exitCode": 0,
+      "head": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37"
+    }
+  ],
+  "formalMigrationDeltaAgainstMain": [],
+  "sourceDelta": [
+    {
+      "path": ".github/workflows/student-application-hub.yml",
+      "blob": "c72f111f79f2784bef6b46f2950af0d7d3c06e7c"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/services/service-workbench.ts",
+      "blob": "f9ff61a4f9f217b935f5adb8835b47172af04e1e"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/field-review.ts",
+      "blob": "bd7f5fa365b935a6e70ed1961884aaec8ee6ecd4"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/material-http.ts",
+      "blob": "96f317bdcf6cb195a5eb6821fba187d33764852f"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/material-store.ts",
+      "blob": "8882162d6f1dbd621311a5159970e7e20c7f1d55"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/profile-http.ts",
+      "blob": "ae859db6bbe4b670e3a6f306707a03c2acbb351a"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/profile.sql",
+      "blob": "72feac05c10e5002b761c8ea9ab0f67057618e7c"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/reviews.sql",
+      "blob": "0dfd48a47774f5cabe7dea47e803a0c33e0b3f4b"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/material-http-cases.mjs",
+      "blob": "39c1e6c0a3b804f44360adee9a0ccdd47e659ce5"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/profile-http.mjs",
+      "blob": "bf27325669d4712c57ff44812cfa4912246ff3a2"
+    },
+    {
+      "path": "docs/architecture/student-application-hub-v1/ACCEPTANCE.md",
+      "blob": "a62318b41b6b5f065cf61b03e3e0fab059fab3ed"
+    }
+  ],
+  "gitCompositionOnly": {
+    "heads": [
+      "ab5ab8f94bebb3960ff050f2159cc02f763e9e37",
+      "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c"
+    ],
+    "exitCode": 0,
+    "output": "9825169f96e98fdb504130a4056e1839cd012062",
+    "combinedRuntimeTested": false
+  },
+  "sourceMutations": false,
+  "remoteWritesByThisAgent": false,
+  "formalDatabaseWrites": false,
+  "realStudentDataUsed": false,
+  "freezeRule": "Evidence applies to this exact head; later remote changes require separate delta assessment."
+}

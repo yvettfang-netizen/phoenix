@@ -1,0 +1,48 @@
+{
+  "remoteBase": "6ea9d225fcff946b15fd7bb45f6f222688b23d1f",
+  "remoteBaseTree": "909e56c357e6424a3096b1783a916cbd580e6959",
+  "localBase": "6905bd242ab5c2147241bbe703723d1f5994250e",
+  "localBaseTree": "909e56c357e6424a3096b1783a916cbd580e6959",
+  "localCommit": "416ec436011c34d4ab429cdc09c0e818c76b3b3d",
+  "localTree": "e386baeac6461630dd6027229a9aaf521969f63e",
+  "paths": [
+    "website/phoenix-nova-website-v5/components/site-directory.tsx",
+    "website/phoenix-nova-website-v5/components/site-ecosystem-content.tsx"
+  ],
+  "validation": [
+    {
+      "step": "typecheck",
+      "exit": 0
+    },
+    {
+      "step": "build",
+      "exit": 0
+    },
+    {
+      "step": "fixed-off",
+      "exit": 0
+    },
+    {
+      "step": "fixed-on",
+      "exit": 0
+    }
+  ],
+  "healthFamilyBrowser": {
+    "off": {
+      "pass": 13,
+      "fail": 0
+    },
+    "on": {
+      "pass": 13,
+      "fail": 0
+    },
+    "existingTestUnmodified": true,
+    "browser": "Chromium 152 @ /tmp/chromium, Playwright 1.62.1",
+    "baselineLocal": "Original pre-fix off suite also passed locally; two Hosted runs reproduced the same Contact RSC prefetch race. No claim of deterministic local reproduction."
+  },
+  "patchSha256": "658d8c92ec4b6ec2d274cfb31b43ebf11e898bd7c6b1ddad9f997760d5f7749e",
+  "remoteWrite": false,
+  "rootReportedRemoteHead": "2335a79aff12b4bb55fe7fd312872c2d318fdec5",
+  "rootReportedRemoteTree": "e386baeac6461630dd6027229a9aaf521969f63e",
+  "ownedHealthProcessesRemaining": []
+}

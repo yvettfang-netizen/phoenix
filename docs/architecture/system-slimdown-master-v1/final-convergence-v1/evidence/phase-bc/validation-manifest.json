@@ -1,0 +1,174 @@
+{
+  "generated_at": "2026-12-02T19:01:40.573302+00:00",
+  "all_real_customer_data_used": false,
+  "production_actions": false,
+  "remote_pr_merges": false,
+  "remote_branch_pushes_by_subtask": false,
+  "local_node": "v24.22.3",
+  "local_chromium": "@sparticuz/chromium@152.0.0",
+  "playwright": "1.62.1",
+  "results": [
+    {
+      "name": "122_material_primitives",
+      "source_sha": "7b309f4cf6fafd3d4415b06943360489c6d91f24",
+      "log": "student-application-hub-test.log",
+      "log_sha256": "a129455c8d8bd2bb0226f0022aa0d2c05fcd199e40acd71182a17634231130c1",
+      "result": "PASS",
+      "tests": 4,
+      "fail": 0
+    },
+    {
+      "name": "academy_original_combination_pg16",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-pg16-http.log",
+      "log_sha256": "92c47b6826534f55479184ab0c0f6119c462bc1d2c710a5df2f51af5fb3005bf",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_original_combination_pg17_browser",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-pg17-browser.log",
+      "log_sha256": "02dae602dad5e205f6841b5219fd54e78cd871b15f0943e6c54ec44ec427d9a5",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_original_scheduling_pg17",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-pg17-scheduling.log",
+      "log_sha256": "700901dad026aa93060d047c5198fb4ac5835329da0f45d30c66f831f469e5a9",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_original_assignments_pg16",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-pg16-assignments.log",
+      "log_sha256": "b2db3a8c07ec3acc939dd37883785d17e74191db0476ee4e008b6dc2ba934902",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_typecheck",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-typecheck.log",
+      "log_sha256": "5d26c43c0fdd2546c1db3a046256624468366b6602682028c6ccf2013bcd2c72",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_lint",
+      "source_sha": "7fbff711076142c59105030566e6246d59d9a8e8",
+      "log": "combined132-134-lint.log",
+      "log_sha256": "d4884fa14a4334d9b81c187e9234960d78fed15a2a5d49f1b01d4c66d4565c72",
+      "result": "PASS",
+      "errors": 0,
+      "existing_warnings": 2
+    },
+    {
+      "name": "academy_final_rubric_browser_pg17",
+      "source_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+      "log": "academy-candidate-final-pg17-browser.log",
+      "log_sha256": "02dae602dad5e205f6841b5219fd54e78cd871b15f0943e6c54ec44ec427d9a5",
+      "result": "PASS"
+    },
+    {
+      "name": "family_combination_earlier_pg16",
+      "source_sha": "a3b681263f5b74f55062ab9504a148ea8551c1d7",
+      "log": "combined122-132-134-pg16-http.log",
+      "log_sha256": "92c47b6826534f55479184ab0c0f6119c462bc1d2c710a5df2f51af5fb3005bf",
+      "result": "PASS"
+    },
+    {
+      "name": "family_combination_earlier_pg17",
+      "source_sha": "a3b681263f5b74f55062ab9504a148ea8551c1d7",
+      "log": "combined122-132-134-pg17-browser.log",
+      "log_sha256": "02dae602dad5e205f6841b5219fd54e78cd871b15f0943e6c54ec44ec427d9a5",
+      "result": "PASS"
+    },
+    {
+      "name": "family_identity_service",
+      "source_sha": "a3b681263f5b74f55062ab9504a148ea8551c1d7",
+      "log": "combined122-132-134-family-identity.log",
+      "log_sha256": "db6aacc280dc33a7929512a7ee8798de7589585a1f567a3fc8b0175b21d18e0a",
+      "result": "PASS",
+      "tests": 45,
+      "fail": 0
+    },
+    {
+      "name": "family_final_pg16",
+      "source_sha": "eff82a557ae762fca9711b0f4a736110072bef5d",
+      "log": "family-combination-final-pg16-http.log",
+      "log_sha256": "92c47b6826534f55479184ab0c0f6119c462bc1d2c710a5df2f51af5fb3005bf",
+      "result": "PASS"
+    },
+    {
+      "name": "family_final_pg17_browser",
+      "source_sha": "eff82a557ae762fca9711b0f4a736110072bef5d",
+      "log": "family-combination-final-pg17-browser.log",
+      "log_sha256": "02dae602dad5e205f6841b5219fd54e78cd871b15f0943e6c54ec44ec427d9a5",
+      "result": "PASS"
+    },
+    {
+      "name": "family_final_typecheck",
+      "source_sha": "eff82a557ae762fca9711b0f4a736110072bef5d",
+      "log": "family-combination-final-typecheck.log",
+      "log_sha256": "5d26c43c0fdd2546c1db3a046256624468366b6602682028c6ccf2013bcd2c72",
+      "result": "PASS"
+    },
+    {
+      "name": "retirement_focused",
+      "source_sha": "eff82a557ae762fca9711b0f4a736110072bef5d",
+      "log": "retirement-106-111-focused.log",
+      "log_sha256": "5434968d30e978a8b8ceda25c0272d2f18c8876992e6aa2c2b4d07ab503a897a",
+      "result": "PASS",
+      "tests": 10,
+      "fail": 0
+    },
+    {
+      "name": "retirement_family_learning_browser",
+      "source_sha": "eff82a557ae762fca9711b0f4a736110072bef5d",
+      "log": "family-learning-browser.log",
+      "log_sha256": "fc5321ff181ba2b1efb5c82bd049e044e803aac2c44278e1f4dd5158fda9b892",
+      "result": "PASS",
+      "checks": 6
+    },
+    {
+      "name": "academy_final_pg16",
+      "source_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+      "log": "academy-candidate-final-pg16-http.log",
+      "log_sha256": "92c47b6826534f55479184ab0c0f6119c462bc1d2c710a5df2f51af5fb3005bf",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_final_typecheck",
+      "source_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+      "log": "academy-candidate-final-typecheck.log",
+      "log_sha256": "5d26c43c0fdd2546c1db3a046256624468366b6602682028c6ccf2013bcd2c72",
+      "result": "PASS"
+    },
+    {
+      "name": "academy_final_lint",
+      "source_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+      "log": "academy-candidate-final-lint.log",
+      "log_sha256": "d4884fa14a4334d9b81c187e9234960d78fed15a2a5d49f1b01d4c66d4565c72",
+      "result": "PASS",
+      "errors": 0,
+      "existing_warnings": 2
+    },
+    {
+      "name": "academy_final_family_identity_service",
+      "source_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+      "log": "academy-candidate-final-family-identity.log",
+      "log_sha256": "b753db4d7f13fcc088d80dc759ce8ee76ee400bcbbd0f2e5dccc50c3836ae27c",
+      "result": "PASS",
+      "tests": 44,
+      "fail": 0
+    }
+  ],
+  "freeze": {
+    "candidate_sha": "22540f63297a4f48b39798c7c55fc748178beb9d",
+    "candidate_tree": "0d5c47f840bac2dee0f242754434a61a26a59537",
+    "remote_pr132_expected_head": "6e39ef640ce8ef3af60a9a70702f39191da53ff1",
+    "candidate_worktree": "/workspace/scratch/e0eb0a633109/work/family",
+    "source_state": "CLEAN",
+    "all_source134_commits_preserved_locally": true,
+    "remote_submission_parent_may_be132_only": true
+  }
+}

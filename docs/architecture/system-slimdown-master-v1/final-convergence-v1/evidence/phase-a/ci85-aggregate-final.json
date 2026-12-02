@@ -1,0 +1,558 @@
+{
+  "schema_version": 1,
+  "evaluator": {
+    "schema_version": 1,
+    "mode": "shadow",
+    "evaluation_scope": "candidate_policy_with_independent_per_workflow_expectations",
+    "routing_digest": "df9527782fe860726317bd99b1b0cb46d53766d1f0da1c5362e29aafeea6b89a",
+    "tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+    "run_id": "46961571762",
+    "run_attempt": "1",
+    "status": "CI_PASS",
+    "candidate_evaluation_passed": true,
+    "product_acceptance": "NOT_EVALUATED",
+    "human_gate": "HUMAN_GATE_PENDING",
+    "release_ready": false,
+    "production_release_approved": false,
+    "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+    "problems": [],
+    "counts": {
+      "PASSED": 48,
+      "FAILED": 0,
+      "CANCELLED": 0,
+      "NOT_APPLICABLE": 0,
+      "MISSING_EVIDENCE": 0
+    },
+    "checks": [
+      {
+        "check": "canonical-0035-premerge.yml::public-candidate-scan",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::isolated-postgres (16, fresh)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::isolated-postgres (16, upgrade)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::isolated-postgres (17, fresh)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::isolated-postgres (17, upgrade)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::CI V2 routing and artifact contracts",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::Route Website checks",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::website-regression",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::education-client-regression",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0035-premerge.yml::wealth-compass-regression",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-only-legacy-boundary.yml::no-parallel-database",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-only-legacy-boundary.yml::askwise-retirement",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-nova-website-v5",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-east",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-digital-world",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::Website routed checks",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "education-page-validation.yml::education",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "identity-page-validation.yml::identity",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "health-compass-validation.yml::health",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "family-os-foundation.yml::validate",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0037-read-audit.yml::scoped-read-audit (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "canonical-0037-read-audit.yml::scoped-read-audit (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "education-assessment-candidate.yml::candidate (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "education-assessment-candidate.yml::candidate (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-service-p1.yml::synthetic-d1-bff-postgres (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-service-p1.yml::synthetic-d1-bff-postgres (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-student-projection.yml::family-projection-e2e (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-student-projection.yml::family-projection-e2e (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "p0-learning-catalog.yml::catalog-e2e (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "p0-learning-catalog.yml::catalog-e2e (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "service-project-workbench.yml::synthetic-workbench (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "service-project-workbench.yml::synthetic-workbench (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "website-consultation-candidate.yml::synthetic-postgres (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-consultation-candidate.yml::synthetic-postgres (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-b0.yml::candidate-isolated-pg (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-b0.yml::candidate-isolated-pg (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-c0.yml::candidate-isolated-pg (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-c0.yml::candidate-isolated-pg (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (16)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (17)",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG16",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG17",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "canonical-0037-read-audit.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "education-assessment-candidate.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-service-p1.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "family-student-projection.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "p0-learning-catalog.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      },
+      {
+        "check": "service-project-workbench.yml::Prepare backend once",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": true
+      }
+    ]
+  },
+  "required_workflows": [
+    "academic-studio-b0.yml",
+    "academic-studio-c0.yml",
+    "academic-studio-p01-package-a.yml",
+    "academy-online-teaching-pilot.yml",
+    "canonical-0035-premerge.yml",
+    "canonical-0037-read-audit.yml",
+    "canonical-only-legacy-boundary.yml",
+    "education-assessment-candidate.yml",
+    "education-page-validation.yml",
+    "family-os-foundation.yml",
+    "family-service-p1.yml",
+    "family-student-projection.yml",
+    "health-compass-validation.yml",
+    "identity-page-validation.yml",
+    "p0-learning-catalog.yml",
+    "service-project-workbench.yml",
+    "website-consultation-candidate.yml",
+    "website-pr-checks.yml"
+  ],
+  "fallback_scheduling": {
+    "required": true,
+    "workflow_paths": [
+      ".github/workflows/academic-studio-b0.yml",
+      ".github/workflows/academic-studio-c0.yml",
+      ".github/workflows/academic-studio-p01-package-a.yml",
+      ".github/workflows/academy-online-teaching-pilot.yml",
+      ".github/workflows/canonical-0037-read-audit.yml",
+      ".github/workflows/canonical-only-legacy-boundary.yml",
+      ".github/workflows/education-assessment-candidate.yml",
+      ".github/workflows/education-page-validation.yml",
+      ".github/workflows/family-os-foundation.yml",
+      ".github/workflows/family-service-p1.yml",
+      ".github/workflows/family-student-projection.yml",
+      ".github/workflows/health-compass-validation.yml",
+      ".github/workflows/identity-page-validation.yml",
+      ".github/workflows/p0-learning-catalog.yml",
+      ".github/workflows/service-project-workbench.yml",
+      ".github/workflows/website-consultation-candidate.yml",
+      ".github/workflows/website-pr-checks.yml"
+    ],
+    "evidence_source": "reusable_workflow_jobs_in_current_canonical_pull_request_run"
+  },
+  "observed_workflows": [
+    "canonical-0035-premerge.yml",
+    "website-pr-checks.yml"
+  ],
+  "collector_problems": [],
+  "waiting_ms": 33876
+}

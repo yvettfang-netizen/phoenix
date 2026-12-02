@@ -1,0 +1,1061 @@
+{
+  "schema": "phoenix-nova.ci-fixed-head-observation.v1",
+  "report_created_at_utc": "2026-12-02T19:53:13.048Z",
+  "current_head_snapshot_recorded_at_utc": "2026-12-02T19:46:22.924Z",
+  "current_head_snapshot_recorded_at_asia_shanghai": "2026-12-03T03:46:22.924+08:00",
+  "repository": "yvettfang-netizen/phoenix",
+  "pull_request": 131,
+  "fixed_head": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+  "fixed_base": {
+    "ref": "main",
+    "sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+    "source": "Parent agent's fresh PR baseline, corroborated by current Canonical run PR association."
+  },
+  "scope": {
+    "read_only": true,
+    "candidate_modified": false,
+    "matrix_modified": false,
+    "remote_write": false,
+    "observation_policy": "One bounded final observation; no ongoing polling or chase of later Heads.",
+    "precision": "The workflow-list and Canonical-run/job endpoints are separate observations, not an atomic snapshot. Nonterminal results are retained as observed.",
+    "data_safety": "Selected public repository facts only; no commit author identities, private contact data, real learner data, credentials, signed URLs, private workspace contents, or raw job logs."
+  },
+  "conclusions": {
+    "G_03": "PARTIAL_HOSTED_EVIDENCE_VALIDATION_HOLD",
+    "G_06": "PARTIAL_HOSTED_EVIDENCE_VALIDATION_HOLD",
+    "matched_input_net_build_savings": "NOT_PROVEN",
+    "CODE_MERGED": "NOT_ESTABLISHED",
+    "TECHNICAL_PASS": "NOT_ESTABLISHED_FOR_FIXED_HEAD",
+    "PRODUCT_ACCEPTED": "NOT_EVALUATED",
+    "RELEASE_READY": false,
+    "PRODUCTION_VERIFIED": "NOT_EVALUATED"
+  },
+  "source_changes": {
+    "from": "c5179800ffaa78479ea81bb395d949300b8ed12c",
+    "to": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "compare_url": "https://github.com/yvettfang-netizen/phoenix/compare/c5179800ffaa78479ea81bb395d949300b8ed12c...4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "status": "ahead",
+    "ahead_by": 5,
+    "behind_by": 0,
+    "reviewed_repair_inherited": true,
+    "inherited_repair": {
+      "remote_commit": "c5179800ffaa78479ea81bb395d949300b8ed12c",
+      "local_tested_commit": "23aa58880e3b823b90715f9f0a52687e6387e7e4",
+      "tree": "06a8b3fbf1e22a57deffaca80944095e36279a9d",
+      "local_tests": 89,
+      "limit": "These 89 local passes validate the earlier repair tree, not the later 4ac dispatch changes."
+    },
+    "descendant_commits": [
+      {
+        "sha": "a824d5d45bf7e7a5d5b77aa595c4b15740451a38",
+        "parents": [
+          "c5179800ffaa78479ea81bb395d949300b8ed12c"
+        ],
+        "subject": "ci: join Website validation to canonical fallback"
+      },
+      {
+        "sha": "71c4575314f913fc75e8ebf0a33ceac2cb1f7531",
+        "parents": [
+          "a824d5d45bf7e7a5d5b77aa595c4b15740451a38"
+        ],
+        "subject": "docs(ci): prepare isolated docs-only PR probe"
+      },
+      {
+        "sha": "cfacc1a99c5c547a139cb023ac70b541fda86e5e",
+        "parents": [
+          "71c4575314f913fc75e8ebf0a33ceac2cb1f7531"
+        ],
+        "subject": "docs(ci): trigger real docs-only PR synchronization"
+      },
+      {
+        "sha": "9464395ab62a524d4ec50ada609409d88e5868a7",
+        "parents": [
+          "cfacc1a99c5c547a139cb023ac70b541fda86e5e"
+        ],
+        "subject": "docs(ci): exercise unclassified-path fallback on PR 131"
+      },
+      {
+        "sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+        "parents": [
+          "9464395ab62a524d4ec50ada609409d88e5868a7"
+        ],
+        "subject": "ci: dispatch only consumers missing direct PR runs"
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".github/CODEOWNERS",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0
+      },
+      {
+        "path": ".github/scripts/ci-v2-aggregate-gate.mjs",
+        "status": "modified",
+        "additions": 51,
+        "deletions": 13
+      },
+      {
+        "path": ".github/scripts/ci-v2-aggregate-gate.test.mjs",
+        "status": "modified",
+        "additions": 19,
+        "deletions": 2
+      },
+      {
+        "path": ".github/scripts/ci-v2-gate.mjs",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0
+      },
+      {
+        "path": ".github/scripts/ci-v2-gate.test.mjs",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 0
+      },
+      {
+        "path": ".github/scripts/ci-v2-router.mjs",
+        "status": "modified",
+        "additions": 58,
+        "deletions": 2
+      },
+      {
+        "path": ".github/scripts/ci-v2-router.test.mjs",
+        "status": "modified",
+        "additions": 37,
+        "deletions": 4
+      },
+      {
+        "path": ".github/workflows/canonical-0035-premerge.yml",
+        "status": "modified",
+        "additions": 18,
+        "deletions": 17
+      },
+      {
+        "path": ".github/workflows/website-pr-checks.yml",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 2
+      },
+      {
+        "path": "docs/architecture/pr-consolidation-v1/ci-v2/evidence/fallback-dispatch-probe-20261203.md",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0
+      },
+      {
+        "path": "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md",
+        "status": "added",
+        "additions": 11,
+        "deletions": 0
+      }
+    ],
+    "functional_changes": [
+      "Website's direct PR entry retains its Route job during fallback; called Website jobs own site validation and the wrapper, avoiding duplicate direct site execution.",
+      "Aggregate evidence validation checks direct Website dormancy and binds the called Website no-checkout wrapper to the called Route source SHA.",
+      "4ac derives a per-workflow fallback_workflows list from each retained workflow's pull_request paths. Unknown-only changes select all fallback consumers; known-plus-unknown changes call only consumers without direct path-triggered runs.",
+      "The route digest includes the fallback list; the evaluator recomputes it and rejects tampering.",
+      "Canonical reusable-call conditions now check the per-workflow list. Unsupported path filter forms fail closed.",
+      "The compared Canonical workflow delta changes routing outputs and fallback conditions, without changing the five original Required job commands or PostgreSQL matrices."
+    ],
+    "validation_limit": "No local 4ac contract execution was performed in this read-only observation. New functional scheduling changes require their own terminal Hosted evidence; earlier passing Heads cannot substitute."
+  },
+  "current_head_hosted": {
+    "event_filter": "pull_request",
+    "query_head": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "returned_workflows": 17,
+    "workflow_state_counts": {
+      "in_progress": 3,
+      "success": 9,
+      "pending": 1,
+      "queued": 4
+    },
+    "workflows": [
+      {
+        "run_id": 46954086886,
+        "name": "Health Compass V5 validation",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086886"
+      },
+      {
+        "run_id": 46954086936,
+        "name": "Academic Studio C0 six-scale assessment isolated verification",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086936"
+      },
+      {
+        "run_id": 46954087091,
+        "name": "P0 learning catalog synthetic E2E",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087091"
+      },
+      {
+        "run_id": 46954087759,
+        "name": "Canonical 0035 pre-merge smoke",
+        "status": "pending",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759"
+      },
+      {
+        "run_id": 46954087130,
+        "name": "Academy online teaching pilot",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130"
+      },
+      {
+        "run_id": 46954086958,
+        "name": "Family OS foundation checks",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086958"
+      },
+      {
+        "run_id": 46954086817,
+        "name": "Education V3 landing validation",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086817"
+      },
+      {
+        "run_id": 46954086922,
+        "name": "Website consultation candidate",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086922"
+      },
+      {
+        "run_id": 46954086805,
+        "name": "Education assessment Canonical candidate",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086805"
+      },
+      {
+        "run_id": 46954087100,
+        "name": "Family Service P1 integration",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087100"
+      },
+      {
+        "run_id": 46954086929,
+        "name": "Canonical-only legacy database boundary",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086929"
+      },
+      {
+        "run_id": 46954087197,
+        "name": "Service Project Workbench candidate",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087197"
+      },
+      {
+        "run_id": 46954086757,
+        "name": "Family Student synthetic projection E2E",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086757"
+      },
+      {
+        "run_id": 46954087046,
+        "name": "Academic Studio Package B0 isolated teacher scheduling",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087046"
+      },
+      {
+        "run_id": 46954086601,
+        "name": "Academic Studio P0.1 Package A isolated PostgreSQL smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086601"
+      },
+      {
+        "run_id": 46954087124,
+        "name": "Canonical 0037 public ID and read audit",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087124"
+      },
+      {
+        "run_id": 46954086879,
+        "name": "Website PR checks",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954086879"
+      }
+    ],
+    "canonical": {
+      "run_id": 46954087759,
+      "head_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+      "event": "pull_request",
+      "attempt": 1,
+      "status": "queued",
+      "conclusion": null,
+      "created_at": "2026-12-02T19:37:42Z",
+      "updated_at": "2026-12-02T19:46:08Z",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759",
+      "jobs_observed": [
+        {
+          "job_id": 143729322338,
+          "name": "education-client-regression",
+          "status": "in_progress",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322338"
+        },
+        {
+          "job_id": 143729322839,
+          "name": "website-regression",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322839"
+        },
+        {
+          "job_id": 143729322841,
+          "name": "CI V2 routing and artifact contracts",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322841"
+        },
+        {
+          "job_id": 143729322895,
+          "name": "isolated-postgres (17, fresh)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322895"
+        },
+        {
+          "job_id": 143729322990,
+          "name": "isolated-postgres (16, fresh)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322990"
+        },
+        {
+          "job_id": 143729323128,
+          "name": "isolated-postgres (16, upgrade)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729323128"
+        },
+        {
+          "job_id": 143729323178,
+          "name": "isolated-postgres (17, upgrade)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729323178"
+        },
+        {
+          "job_id": 143729323242,
+          "name": "wealth-compass-regression",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729323242"
+        },
+        {
+          "job_id": 143729325488,
+          "name": "public-candidate-scan",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729325488"
+        }
+      ],
+      "required_contexts_observed": [
+        {
+          "job_id": 143729322895,
+          "name": "isolated-postgres (17, fresh)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322895"
+        },
+        {
+          "job_id": 143729322990,
+          "name": "isolated-postgres (16, fresh)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729322990"
+        },
+        {
+          "job_id": 143729323128,
+          "name": "isolated-postgres (16, upgrade)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729323128"
+        },
+        {
+          "job_id": 143729323178,
+          "name": "isolated-postgres (17, upgrade)",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729323178"
+        },
+        {
+          "job_id": 143729325488,
+          "name": "public-candidate-scan",
+          "status": "queued",
+          "conclusion": null,
+          "source_run_id": 46954087759,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143729325488"
+        }
+      ],
+      "terminal_aggregate_gate_observed": false
+    },
+    "coverage_limit": "Identity V3 was not returned among the 17 runs at this nonterminal snapshot. This alone is not evidence of a permanently missing trigger. The five original Required checks were still queued in the observed Canonical job list."
+  },
+  "previous_unknown_path_probe": {
+    "head": "9464395ab62a524d4ec50ada609409d88e5868a7",
+    "run_id": 46952388610,
+    "event": "pull_request",
+    "attempt": 1,
+    "created_at": "2026-12-02T19:29:03Z",
+    "updated_at": "2026-12-02T19:46:07Z",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610",
+    "checkout_provenance": {
+      "checkout_merge_sha": "64d0497488acc08683a0c036d5078c1a9b2bf574",
+      "historical_base_sha": "a824d5d45bf7e7a5d5b77aa595c4b15740451a38",
+      "source": "Successful router job 143719150967 checkout log.",
+      "safe_log_evidence": [
+        "HEAD is now at 64d04974 Merge 9464395ab62a524d4ec50ada609409d88e5868a7 into a824d5d45bf7e7a5d5b77aa595c4b15740451a38",
+        "git log -1 returned 64d0497488acc08683a0c036d5078c1a9b2bf574",
+        "# tests 90; # pass 90; # fail 0"
+      ],
+      "historical_metadata_limit": "The API run object's nested pull_requests metadata now points to Head 4ac/main. Immutable run.head_sha and the checkout log establish this historical scenario; current nested PR data must not overwrite the historical Base."
+    },
+    "complete_job_page": {
+      "reported_total": 49,
+      "retrieved": 49,
+      "counts": {
+        "success": 39,
+        "cancelled": 9,
+        "failure": 1
+      },
+      "pagination_truncated": false
+    },
+    "actual_fallback_workflow_count": 17,
+    "actual_fallback_workflows": [
+      {
+        "workflow": "academic-studio-b0.yml",
+        "jobs": [
+          {
+            "job_id": 143719665893,
+            "name": "CI V2 fallback call: academic-studio-b0.yml / candidate-isolated-pg (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665893"
+          },
+          {
+            "job_id": 143719666008,
+            "name": "CI V2 fallback call: academic-studio-b0.yml / candidate-isolated-pg (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666008"
+          }
+        ]
+      },
+      {
+        "workflow": "academic-studio-c0.yml",
+        "jobs": [
+          {
+            "job_id": 143719665986,
+            "name": "CI V2 fallback call: academic-studio-c0.yml / candidate-isolated-pg (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665986"
+          },
+          {
+            "job_id": 143719666115,
+            "name": "CI V2 fallback call: academic-studio-c0.yml / candidate-isolated-pg (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666115"
+          }
+        ]
+      },
+      {
+        "workflow": "academic-studio-p01-package-a.yml",
+        "jobs": [
+          {
+            "job_id": 143719665871,
+            "name": "CI V2 fallback call: academic-studio-p01-package-a.yml / candidate-isolated-pg (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665871"
+          },
+          {
+            "job_id": 143719666006,
+            "name": "CI V2 fallback call: academic-studio-p01-package-a.yml / candidate-isolated-pg (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666006"
+          }
+        ]
+      },
+      {
+        "workflow": "academy-online-teaching-pilot.yml",
+        "jobs": [
+          {
+            "job_id": 143719667173,
+            "name": "CI V2 fallback call: academy-online-teaching-pilot.yml / Synthetic teaching PG17",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667173"
+          },
+          {
+            "job_id": 143719667212,
+            "name": "CI V2 fallback call: academy-online-teaching-pilot.yml / Synthetic teaching PG16",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667212"
+          }
+        ]
+      },
+      {
+        "workflow": "canonical-0037-read-audit.yml",
+        "jobs": [
+          {
+            "job_id": 143719665436,
+            "name": "CI V2 fallback call: canonical-0037-read-audit.yml / .github/workflows/canonical-0037-read-audit.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665436"
+          },
+          {
+            "job_id": 143720238535,
+            "name": "CI V2 fallback call: canonical-0037-read-audit.yml / scoped-read-audit (17)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720238535"
+          },
+          {
+            "job_id": 143720238538,
+            "name": "CI V2 fallback call: canonical-0037-read-audit.yml / scoped-read-audit (16)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720238538"
+          }
+        ]
+      },
+      {
+        "workflow": "canonical-only-legacy-boundary.yml",
+        "jobs": [
+          {
+            "job_id": 143719666122,
+            "name": "CI V2 fallback call: canonical-only-legacy-boundary.yml / no-parallel-database",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666122"
+          },
+          {
+            "job_id": 143719666261,
+            "name": "CI V2 fallback call: canonical-only-legacy-boundary.yml / askwise-retirement",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666261"
+          }
+        ]
+      },
+      {
+        "workflow": "education-assessment-candidate.yml",
+        "jobs": [
+          {
+            "job_id": 143719667716,
+            "name": "CI V2 fallback call: education-assessment-candidate.yml / .github/workflows/education-assessment-candidate.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667716"
+          },
+          {
+            "job_id": 143720686773,
+            "name": "CI V2 fallback call: education-assessment-candidate.yml / candidate (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720686773"
+          },
+          {
+            "job_id": 143720686808,
+            "name": "CI V2 fallback call: education-assessment-candidate.yml / candidate (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720686808"
+          }
+        ]
+      },
+      {
+        "workflow": "education-page-validation.yml",
+        "jobs": [
+          {
+            "job_id": 143719666456,
+            "name": "CI V2 fallback call: education-page-validation.yml / education",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666456"
+          }
+        ]
+      },
+      {
+        "workflow": "family-os-foundation.yml",
+        "jobs": [
+          {
+            "job_id": 143719667705,
+            "name": "CI V2 fallback call: family-os-foundation.yml / validate",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667705"
+          }
+        ]
+      },
+      {
+        "workflow": "family-service-p1.yml",
+        "jobs": [
+          {
+            "job_id": 143719667050,
+            "name": "CI V2 fallback call: family-service-p1.yml / .github/workflows/family-service-p1.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667050"
+          },
+          {
+            "job_id": 143720392545,
+            "name": "CI V2 fallback call: family-service-p1.yml / synthetic-d1-bff-postgres (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720392545"
+          },
+          {
+            "job_id": 143720392567,
+            "name": "CI V2 fallback call: family-service-p1.yml / synthetic-d1-bff-postgres (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720392567"
+          }
+        ]
+      },
+      {
+        "workflow": "family-student-projection.yml",
+        "jobs": [
+          {
+            "job_id": 143719667779,
+            "name": "CI V2 fallback call: family-student-projection.yml / .github/workflows/family-student-projection.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667779"
+          },
+          {
+            "job_id": 143721022451,
+            "name": "CI V2 fallback call: family-student-projection.yml / family-projection-e2e (16)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143721022451"
+          },
+          {
+            "job_id": 143721022508,
+            "name": "CI V2 fallback call: family-student-projection.yml / family-projection-e2e (17)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143721022508"
+          }
+        ]
+      },
+      {
+        "workflow": "health-compass-validation.yml",
+        "jobs": [
+          {
+            "job_id": 143719667668,
+            "name": "CI V2 fallback call: health-compass-validation.yml / health",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667668"
+          }
+        ]
+      },
+      {
+        "workflow": "identity-page-validation.yml",
+        "jobs": [
+          {
+            "job_id": 143719667299,
+            "name": "CI V2 fallback call: identity-page-validation.yml / identity",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667299"
+          }
+        ]
+      },
+      {
+        "workflow": "p0-learning-catalog.yml",
+        "jobs": [
+          {
+            "job_id": 143719666864,
+            "name": "CI V2 fallback call: p0-learning-catalog.yml / .github/workflows/p0-learning-catalog.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666864"
+          },
+          {
+            "job_id": 143720651194,
+            "name": "CI V2 fallback call: p0-learning-catalog.yml / catalog-e2e (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720651194"
+          },
+          {
+            "job_id": 143720651266,
+            "name": "CI V2 fallback call: p0-learning-catalog.yml / catalog-e2e (16)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720651266"
+          }
+        ]
+      },
+      {
+        "workflow": "service-project-workbench.yml",
+        "jobs": [
+          {
+            "job_id": 143719666538,
+            "name": "CI V2 fallback call: service-project-workbench.yml / .github/workflows/service-project-workbench.yml :: Prepare backend once",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719666538"
+          },
+          {
+            "job_id": 143720197907,
+            "name": "CI V2 fallback call: service-project-workbench.yml / synthetic-workbench (17)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720197907"
+          },
+          {
+            "job_id": 143720197925,
+            "name": "CI V2 fallback call: service-project-workbench.yml / synthetic-workbench (16)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720197925"
+          }
+        ]
+      },
+      {
+        "workflow": "website-consultation-candidate.yml",
+        "jobs": [
+          {
+            "job_id": 143719665452,
+            "name": "CI V2 fallback call: website-consultation-candidate.yml / synthetic-postgres (16)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665452"
+          },
+          {
+            "job_id": 143719665712,
+            "name": "CI V2 fallback call: website-consultation-candidate.yml / synthetic-postgres (17)",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719665712"
+          }
+        ]
+      },
+      {
+        "workflow": "website-pr-checks.yml",
+        "jobs": [
+          {
+            "job_id": 143719667210,
+            "name": "CI V2 fallback call: website-pr-checks.yml / Route Website checks",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719667210"
+          },
+          {
+            "job_id": 143720672825,
+            "name": "CI V2 fallback call: website-pr-checks.yml / website/phoenix-nova-website-v5",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720672825"
+          },
+          {
+            "job_id": 143720672859,
+            "name": "CI V2 fallback call: website-pr-checks.yml / website/phoenix-east",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720672859"
+          },
+          {
+            "job_id": 143720673144,
+            "name": "CI V2 fallback call: website-pr-checks.yml / website/phoenix-digital-world",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143720673144"
+          },
+          {
+            "job_id": 143722540626,
+            "name": "CI V2 fallback call: website-pr-checks.yml / Website routed checks",
+            "status": "completed",
+            "conclusion": "success",
+            "source_run_id": 46952388610,
+            "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143722540626"
+          }
+        ]
+      }
+    ],
+    "original_required_checks": [
+      {
+        "job_id": 143719151638,
+        "name": "isolated-postgres (16, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "source_run_id": 46952388610,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719151638"
+      },
+      {
+        "job_id": 143719151809,
+        "name": "isolated-postgres (17, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "source_run_id": 46952388610,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719151809"
+      },
+      {
+        "job_id": 143719151843,
+        "name": "isolated-postgres (16, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "source_run_id": 46952388610,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719151843"
+      },
+      {
+        "job_id": 143719152062,
+        "name": "public-candidate-scan",
+        "status": "completed",
+        "conclusion": "success",
+        "source_run_id": 46952388610,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719152062"
+      },
+      {
+        "job_id": 143719152424,
+        "name": "isolated-postgres (17, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "source_run_id": 46952388610,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143719152424"
+      }
+    ],
+    "contract_result": {
+      "job_id": 143719150967,
+      "tests": 90,
+      "passed": 90,
+      "failed": 0,
+      "validated_source": "64d0497488acc08683a0c036d5078c1a9b2bf574"
+    },
+    "control_artifact": {
+      "id": 15645300772,
+      "name": "ci-v2-control-46952388610-1",
+      "size_bytes": 5734,
+      "zip_sha256": "44a59fe22daeba98946612e45ef88725ecad00c258d4211bdbda699fa629b961",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/artifacts/15645300772",
+      "evidence": "Upload receipt in router job log. Artifact payload was not downloaded or parsed in this observation."
+    },
+    "direct_website_run": {
+      "run_id": 46952388257,
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388257",
+      "jobs": [
+        {
+          "job_id": 143717077083,
+          "name": "Route Website checks",
+          "status": "completed",
+          "conclusion": "success",
+          "source_run_id": 46952388257,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388257/job/143717077083"
+        },
+        {
+          "job_id": 143717580904,
+          "name": "matrix.site",
+          "status": "completed",
+          "conclusion": "skipped",
+          "source_run_id": 46952388257,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388257/job/143717580904"
+        },
+        {
+          "job_id": 143717582221,
+          "name": "Website routed checks",
+          "status": "completed",
+          "conclusion": "skipped",
+          "source_run_id": 46952388257,
+          "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388257/job/143717582221"
+        }
+      ]
+    },
+    "aggregate_gate": {
+      "job_id": 143724862706,
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46952388610/job/143724862706",
+      "conclusion": "failure",
+      "gate_status": "CI_BLOCKED",
+      "candidate_evaluation_passed": false,
+      "product_acceptance": "NOT_EVALUATED",
+      "human_gate": "HUMAN_GATE_PENDING",
+      "release_ready": false,
+      "production_release_approved": false,
+      "check_counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 48
+      },
+      "observed_workflows": [],
+      "collector_problems": [],
+      "waiting_ms": 24983,
+      "limit": "The aggregate failed with missing evidence; this was not an all-checks-passed run that was merely cancelled afterward. No definitive root cause is asserted."
+    },
+    "acceptance_limit": "Real scheduling of all 17 fallback targets and Website single-owner validation is proven for this earlier source/isolated Base. Nine jobs were cancelled and the aggregate failed. This does not close G-03/G-06 or validate the subsequent 4ac selective fallback implementation."
+  },
+  "docs_only_probe": {
+    "head": "cfacc1a99c5c547a139cb023ac70b541fda86e5e",
+    "event_filter": "pull_request",
+    "observed_run_count": 0,
+    "finding": "The exact-head pull_request run query returned no runs. The committed docs-only probe is intent, not a Hosted legal-N/A receipt.",
+    "limit": "This bounded query does not claim that no differently identified run exists anywhere."
+  },
+  "findings": {
+    "G_03": {
+      "definition": "Outer trigger to actual scheduling, including previously unclassified changed paths.",
+      "proven": [
+        "At 946, all 17 fallback workflows had real called jobs in one Canonical run.",
+        "All five original Required checks passed at that older probe source.",
+        "At 4ac, direct PR workflow activity is observed."
+      ],
+      "missing": [
+        "At the fixed new implementation Head/Base, complete unknown-only fallback with all applicable business checks and a passing aggregate.",
+        "Known-plus-unknown mixed changes exercising 4ac's per-workflow fallback selection, with no missing consumer or duplicated execution.",
+        "Normal full-configuration path fan-out at the same implementation, ending in a complete aggregate and unchanged Required checks."
+      ],
+      "status": "VALIDATION_HOLD"
+    },
+    "G_06": {
+      "definition": "Website source provenance, legal docs-only N/A, and retry semantics.",
+      "proven": [
+        "At 946, called Website Route, all three sites and wrapper succeeded; the direct Website run executed its Route and skipped site validation/wrapper.",
+        "Earlier recorded b1ff Hosted evidence establishes same-run failed-job retry and carry-forward; it is historical evidence for that source."
+      ],
+      "missing": [
+        "A real docs-only pull_request scenario with a successful Website Route, no selected sites, legal skipped validations and a passing aggregate that records only permitted NOT_APPLICABLE results.",
+        "Current implementation's aggregate acceptance of called Website Route/wrapper source binding.",
+        "Current implementation terminal evidence remains unavailable in this fixed observation."
+      ],
+      "historical_retry": {
+        "evidence_type": "Previously retained repository README, not re-fetched Hosted logs in this observation",
+        "head": "b1ff79aa1453efbff206d3bea8a3ee616cfe40b3",
+        "run_id": 46912075859,
+        "attempt": 3,
+        "gate_job_id": 143584575241,
+        "gate_passed_checks": 48,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46912075859/job/143584575241"
+      },
+      "status": "VALIDATION_HOLD"
+    }
+  },
+  "efficiency": {
+    "verdict": "MATCHED_INPUT_NET_SAVINGS_NOT_PROVEN",
+    "existing_history_not_current_acceptance": {
+      "documentation_url": "https://github.com/yvettfang-netizen/phoenix/blob/c5179800ffaa78479ea81bb395d949300b8ed12c/docs/architecture/pr-consolidation-v1/ci-v2/README.md",
+      "calibrated_baseline_runs": 5304,
+      "calibrated_allocated_execution_minutes": 23689.52,
+      "baseline_limit": "Not billed or monetary cost; unallocated queue excluded and repeated carried-forward jobs de-duplicated. This is retained historical audit data, not recomputed here.",
+      "earlier_successful_backend_experiment": {
+        "head": "77e439af179c534297fd290236884bc47e08282f",
+        "workflows_passed": 14,
+        "jobs_passed": 38,
+        "allocated_job_seconds": 4494,
+        "limit": "Not a matched-input old/new comparison."
+      },
+      "website_counterfactual": {
+        "static_three_site_sample_seconds": 203,
+        "site_only_dispatch_sample_seconds": [
+          137,
+          54,
+          55
+        ],
+        "counterfactual_gross_seconds": 363,
+        "all_sites_dynamic_sample_seconds": 217,
+        "limit": "363 seconds is 3 x one static sample minus three dispatch samples; not measured matched-input net savings. The all-sites dynamic sample was 14 seconds longer than the static sample."
+      }
+    },
+    "evidence_still_required": [
+      "Old/new runs with identical full source, lockfiles, configuration, environment and build-input hashes; same event/path category and validation scope.",
+      "Complete successful applicable coverage and all five unchanged Required checks, without reducing necessary tests.",
+      "Allocated execution time including producer install/typecheck/build, artifact compression/upload/download/restore, Router, aggregate collector waiting, retries and cancellations. Separate queue time and de-duplicate carried-forward jobs.",
+      "Repeated comparable cold/warm samples and timing variation across docs-only, one-site, shared/full, unknown-only and mixed-path categories.",
+      "Billing evidence for any billed-minute or monetary cost claim."
+    ],
+    "not_accepted_as_savings": [
+      "Cancelled 946 probe",
+      "Nonterminal 4ac observation",
+      "Workflow/job count reductions alone",
+      "Counterfactual 363-second Website opportunity"
+    ]
+  },
+  "next_evidence_collection": {
+    "authorization_boundary": "Existing candidate only; no merge, deployment, formal Required Check or Ruleset mutation.",
+    "sequence": [
+      "Keep the intended implementation Head and test Base stable until the complete run set and aggregate receipt are terminal.",
+      "Record full normal/configuration, unknown-only, mixed known+unknown, and docs-only cases as distinct real PR scenarios with exact Head/Base/checkout/run/attempt.",
+      "Investigate the 946 aggregate's empty observed_workflows separately from the nine cancelled jobs; preserve strict evidence identity rather than relaxing it.",
+      "Build matched-input old/new timing pairs after coverage passes; report gross opportunities separately from net execution savings."
+    ],
+    "no_additional_polling_performed": true
+  }
+}

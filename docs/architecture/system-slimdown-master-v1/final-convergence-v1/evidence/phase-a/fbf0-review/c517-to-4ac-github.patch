@@ -1,0 +1,602 @@
+diff --git a/.github/CODEOWNERS b/.github/CODEOWNERS
+--- a/.github/CODEOWNERS
++++ b/.github/CODEOWNERS
+@@ -4,6 +4,7 @@
+ /docs/architecture/pr-consolidation-v1/ci-v2/ @yvettfang-netizen @Jimson614
+ /database/canonical/ @yvettfang-netizen @Jimson614
+ /docs/database/premerge-0035/ @yvettfang-netizen @Jimson614
++/Phoenix*Compass/education*compass/server/.ci/ @yvettfang-netizen @Jimson614
+ /.github/workflows/canonical-0035-premerge.yml @yvettfang-netizen @Jimson614
+ /.github/CANONICAL_GOVERNANCE_BOOTSTRAP.md @yvettfang-netizen @Jimson614
+ /.github/CODEOWNERS @yvettfang-netizen @Jimson614
+diff --git a/.github/scripts/ci-v2-aggregate-gate.mjs b/.github/scripts/ci-v2-aggregate-gate.mjs
+--- a/.github/scripts/ci-v2-aggregate-gate.mjs
++++ b/.github/scripts/ci-v2-aggregate-gate.mjs
+@@ -126,6 +126,28 @@ export function completeDerivedTestedShas(workflow, jobs, testedShasByJobId) {
+   return testedShas;
+ }
+ 
++export function directWebsiteFallbackProblems(records) {
++  const problems = [];
++  if (records.find(item => item.job_name === 'Route Website checks')?.status !== 'success') {
++    problems.push('direct-website-fallback-route-did-not-pass');
++  }
++  if (records.some(item => item.job_name === 'Website routed checks' && item.status !== 'skipped')) {
++    problems.push('direct-website-fallback-gate-was-not-skipped');
++  }
++  if (records.some(item => item.job_name.startsWith('website/') && item.status !== 'skipped')) {
++    problems.push('duplicate-direct-website-validation-executed');
++  }
++  return problems;
++}
++
++export function bindFallbackWebsiteGateToRoute(entries) {
++  const routeSha = entries.find(entry => entry.job.name === 'Route Website checks')?.sha;
++  const wrapper = entries.find(entry => entry.job.name === 'Website routed checks');
++  if (!routeSha || !wrapper) return false;
++  wrapper.sha = routeSha;
++  return true;
++}
++
+ async function apiJson(path, token) {
+   const response = await fetch(`${API}${path}`, {
+     headers: {
+@@ -279,24 +301,34 @@ function fallbackWorkflowFromJobName(name) {
+ }
+ 
+ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled,
++  fallbackActive = requiresWorkflowFallback(plan),
+   currentRunId = process.env.GITHUB_RUN_ID,
+   readers = { listJobs, listAnnotations, getCheckRun } }) {
+   const workflowExpectations = {};
+   const evidence = [];
+   const integrityProblems = [];
+   const knownChecks = new Set(checks.map(item => item.id));
+   const fallbackJobsByWorkflow = new Map();
++  const fallbackTargets = new Set(plan.fallback_workflows ?? []);
+   const directEvidenceChecks = new Set();
+   let callerRun = null;
+ 
+   for (const [workflow, run] of runsByWorkflow) {
++    if (fallbackTargets.has(workflow) && workflow !== 'website-pr-checks.yml') {
++      integrityProblems.push(`unexpected-direct-run-for-fallback-target:${workflow}`);
++    }
+     const jobs = await readers.listJobs({ owner, repo, run, token });
+     if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(currentRunId)) callerRun = run;
+     workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled);
+     const mapped = [];
+     for (const job of jobs) {
+       const checkId = `${workflow}::${job.name}`;
+       if (job.name === GATE_JOB_NAME && workflow === 'canonical-0035-premerge.yml') continue;
++      // The unfiltered Website PR entry still records its route. On a full
++      // fallback its validation and wrapper must be skipped: the Canonical
++      // reusable call owns the actual site jobs and Gate evidence.
++      if (fallbackActive && workflow === 'website-pr-checks.yml' && job.name === 'validate'
++        && job.status === 'completed' && job.conclusion === 'skipped') continue;
+       if (knownChecks.has(checkId)) { mapped.push(job); continue; }
+       if (workflow === 'canonical-0035-premerge.yml') {
+         const namedConsumer = fallbackWorkflowFromJobName(job.name);
+@@ -348,15 +380,25 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
+       if (sha) testedShas[String(job.id)] = sha;
+     }));
+     const mappedEvidence = adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas));
+-    evidence.push(...mappedEvidence);
+-    for (const item of mappedEvidence) directEvidenceChecks.add(item.check);
++    if (fallbackActive && workflow === 'website-pr-checks.yml') {
++      integrityProblems.push(...directWebsiteFallbackProblems(mappedEvidence));
++    } else {
++      evidence.push(...mappedEvidence);
++      for (const item of mappedEvidence) directEvidenceChecks.add(item.check);
++    }
+   }
+ 
+   if (fallbackJobsByWorkflow.size && !callerRun) integrityProblems.push('fallback-jobs-without-current-canonical-pull-request-run');
++  for (const workflow of fallbackTargets) {
++    if (!fallbackJobsByWorkflow.has(workflow)) integrityProblems.push(`missing-required-fallback-call:${workflow}`);
++  }
+   if (callerRun) {
+     for (const [workflow, entries] of fallbackJobsByWorkflow) {
++      if (workflow === 'website-pr-checks.yml') {
++        if (!bindFallbackWebsiteGateToRoute(entries)) integrityProblems.push('fallback-website-route-or-gate-missing');
++      }
+       const fallbackExpectation = makeWorkflowExpectation(workflow, callerRun, entries.map(entry => entry.job), plan, sharedBackendEnabled);
+-      if (!workflowExpectations[workflow]) {
++      if (!workflowExpectations[workflow] || (fallbackActive && workflow === 'website-pr-checks.yml')) {
+         workflowExpectations[workflow] = fallbackExpectation;
+       }
+       const fallbackJobs = entries.map(entry => entry.job);
+@@ -371,13 +413,8 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
+         }
+         if (directEvidenceChecks.has(item.check)) {
+           const existing = evidence.find(record => record.check === item.check);
+-          const acceptedDisabledProducer = sharedBackendWorkflows.has(workflow)
+-            && workflowExpectations[workflow].shared_backend_enabled === false
+-            && item.status === 'skipped' && existing?.status === 'skipped';
+-          if (!acceptedDisabledProducer && (item.status !== 'success'
+-            || item.tested_sha !== workflowExpectations[workflow].tested_sha
+-            || existing?.tested_sha !== item.tested_sha)) {
+-            integrityProblems.push(`fallback-duplicate-source-did-not-pass:${item.check}`);
++          if (item.status !== 'skipped' || existing?.status !== 'skipped') {
++            integrityProblems.push(`duplicate-direct-and-fallback-execution:${item.check}`);
+           }
+           continue;
+         }
+@@ -401,6 +438,7 @@ async function main() {
+   const plan = eventPlan(event);
+   const fallbackActive = requiresWorkflowFallback(plan);
+   const requiredWorkflows = new Set(applicableChecks(plan).map(item => item.id.split('::')[0]));
++  const requiredDirectWorkflows = new Set([...requiredWorkflows].filter(workflow => !plan.fallback_workflows.includes(workflow)));
+   const branch = event.pull_request.head.ref;
+   const sharedBackendEnabled = sharedBackendIsEnabled(branch, process.env.CI_V2_SHARED_BACKEND_OVERRIDE);
+   const currentRunId = process.env.GITHUB_RUN_ID;
+@@ -413,7 +451,7 @@ async function main() {
+   while (Date.now() - startedAt < TIMEOUT_MS) {
+     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
+     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
+-    unresolved = unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId, fallbackActive);
++    unresolved = unresolvedWorkflows(requiredDirectWorkflows, runsByWorkflow, currentRunId, false);
+     const currentRun = runsByWorkflow.get('canonical-0035-premerge.yml');
+     if (currentRun && String(currentRun.id) === String(currentRunId)) {
+       const jobs = await listJobs({ owner, repo, run: currentRun, token });
+@@ -430,7 +468,7 @@ async function main() {
+     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
+     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
+   }
+-  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled });
++  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled, fallbackActive });
+   if (timedOut) integrityProblems.push(`workflow-results-timeout:${unresolved.join(',')}`);
+ 
+   const context = {
+@@ -447,7 +485,7 @@ async function main() {
+     required_workflows: [...requiredWorkflows].sort(),
+     fallback_scheduling: {
+       required: fallbackActive,
+-      workflow_paths: fallbackActive ? fullFallbackWorkflows.map(name => `.github/workflows/${name}`) : [],
++      workflow_paths: plan.fallback_workflows.map(name => `.github/workflows/${name}`),
+       evidence_source: fallbackActive ? 'reusable_workflow_jobs_in_current_canonical_pull_request_run' : null
+     },
+     observed_workflows: [...runsByWorkflow.keys()].sort(),
+diff --git a/.github/scripts/ci-v2-aggregate-gate.test.mjs b/.github/scripts/ci-v2-aggregate-gate.test.mjs
+--- a/.github/scripts/ci-v2-aggregate-gate.test.mjs
++++ b/.github/scripts/ci-v2-aggregate-gate.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
++import { bindFallbackWebsiteGateToRoute, buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
+ import { checks, evaluateGate, workflowSourceModes } from './ci-v2-gate.mjs';
+ import { routeChanges } from './ci-v2-router.mjs';
+ 
+@@ -175,7 +175,7 @@ test('missing Website fallback cannot be replaced by a successful caller or anot
+   for (let i = f.jobs.length - 1; i >= 0; i--) if (f.jobs[i].name.includes('website-pr-checks.yml')) f.jobs.splice(i, 1);
+   const gate = f.evaluate(await f.collect());
+   assert.equal(gate.status, 'CI_BLOCKED');
+-  assert.equal(gate.counts.MISSING_EVIDENCE, 5);
++  assert.ok(gate.problems.includes('collector:missing-required-fallback-call:website-pr-checks.yml'));
+ });
+ 
+ test('called Website summary cannot invent provenance when its router annotation is missing or wrong', async () => {
+@@ -198,3 +198,20 @@ test('called workflow annotation cannot relabel another workflow with the same j
+   assert.ok(result.integrityProblems.some(problem => problem.startsWith('fallback-workflow-identity-mismatch:')));
+   assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
+ });
++
++test('full fallback uses the called Website route and site jobs, while direct validation stays dormant', () => {
++  const direct = [{ job_name: 'Route Website checks', status: 'success' }];
++  assert.deepEqual(directWebsiteFallbackProblems(direct), []);
++  assert.ok(directWebsiteFallbackProblems([...direct, { job_name: 'website/phoenix-east', status: 'success' }])
++    .includes('duplicate-direct-website-validation-executed'));
++  assert.ok(directWebsiteFallbackProblems([{ job_name: 'Route Website checks', status: 'failure' }])
++    .includes('direct-website-fallback-route-did-not-pass'));
++  const called = [
++    { job: { name: 'Route Website checks' }, sha: mergeSha },
++    { job: { name: 'website/phoenix-east' }, sha: mergeSha },
++    { job: { name: 'Website routed checks' }, sha: null }
++  ];
++  assert.equal(bindFallbackWebsiteGateToRoute(called), true);
++  assert.equal(called[2].sha, mergeSha);
++  assert.equal(bindFallbackWebsiteGateToRoute(called.slice(1)), false);
++});
+diff --git a/.github/scripts/ci-v2-gate.mjs b/.github/scripts/ci-v2-gate.mjs
+--- a/.github/scripts/ci-v2-gate.mjs
++++ b/.github/scripts/ci-v2-gate.mjs
+@@ -74,6 +74,9 @@ function planProblems(plan, context) {
+   const problems = [];
+   if (!plan || plan.schema_version !== 1 || plan.mode !== 'shadow' || plan.may_skip_existing_checks !== false) return ['invalid-router-schema-or-mode'];
+   if (plan.website_matrix_mode !== 'active') problems.push('website-matrix-not-active');
++  if (!Array.isArray(plan.fallback_workflows) || plan.fallback_workflows.some(workflow => !fullFallbackWorkflows.includes(workflow))) {
++    problems.push('invalid-fallback-workflow-selection');
++  }
+   if (plan.routing_digest !== planDigest(plan)) problems.push('router-digest-mismatch');
+   if (!Array.isArray(plan.modules) || plan.modules.some(module => !moduleNames.includes(module))) problems.push('invalid-router-modules');
+   if (!Array.isArray(plan.changed_files) || !plan.classification || typeof plan.classification.reliable !== 'boolean') problems.push('missing-router-classification');
+@@ -96,6 +99,9 @@ function planProblems(plan, context) {
+     if (Boolean(plan.requires_workflow_fallback) !== requiresWorkflowFallback(pathDerived)) {
+       problems.push('fallback-schedule-does-not-match-paths');
+     }
++    if (JSON.stringify(plan.fallback_workflows) !== JSON.stringify(pathDerived.fallback_workflows)) {
++      problems.push('fallback-targets-do-not-match-pr-path-filters');
++    }
+   }
+   return problems;
+ }
+diff --git a/.github/scripts/ci-v2-gate.test.mjs b/.github/scripts/ci-v2-gate.test.mjs
+--- a/.github/scripts/ci-v2-gate.test.mjs
++++ b/.github/scripts/ci-v2-gate.test.mjs
+@@ -93,6 +93,15 @@ test('a tampered full-fallback schedule cannot turn required calls into legal N/
+   assert.ok(result.problems.includes('fallback-schedule-does-not-match-paths'));
+ });
+ 
++test('a tampered per-workflow fallback list cannot hide an unscheduled consumer', () => {
++  const plan = planFor('new-service/runtime.ts');
++  plan.fallback_workflows = plan.fallback_workflows.filter(workflow => workflow !== 'website-pr-checks.yml');
++  plan.routing_digest = planDigest(plan);
++  const result = evaluateGate(plan, evidenceFor(plan), context);
++  assert.equal(result.status, 'CI_BLOCKED');
++  assert.ok(result.problems.includes('fallback-targets-do-not-match-pr-path-filters'));
++});
++
+ test('unknown changes select every policy check and cannot produce not-applicable', () => {
+   const plan = planFor('unknown/interface.json');
+   const result = evaluateGate(plan, evidenceFor(plan), context);
+diff --git a/.github/scripts/ci-v2-router.mjs b/.github/scripts/ci-v2-router.mjs
+--- a/.github/scripts/ci-v2-router.mjs
++++ b/.github/scripts/ci-v2-router.mjs
+@@ -1,5 +1,5 @@
+ import { createHash } from 'node:crypto';
+-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
++import { readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
+ import { fileURLToPath } from 'node:url';
+ import path from 'node:path';
+ import { spawnSync } from 'node:child_process';
+@@ -14,10 +14,64 @@ const STATIC_FULL_FANOUT_REASONS = new Set([
+   'ci-or-governance-change',
+   'repository-shared-configuration'
+ ]);
++const workflowDirectory = new URL('../workflows/', import.meta.url);
++const fallbackWorkflowNames = readdirSync(workflowDirectory)
++  .filter(name => name.endsWith('.yml') && name !== 'canonical-0035-premerge.yml').sort();
++
++function workflowGlob(pattern) {
++  if (/[!{}\[\]]/.test(pattern)) throw new Error(`Unsupported PR path pattern: ${pattern}`);
++  let source = '^';
++  for (let index = 0; index < pattern.length; index++) {
++    const char = pattern[index];
++    if (char === '*' && pattern[index + 1] === '*') {
++      if (pattern[index + 2] === '/') { source += '(?:.*/)?'; index += 2; }
++      else { source += '.*'; index++; }
++    } else if (char === '*') source += '[^/]*';
++    else if (char === '?') source += '[^/]';
++    else source += char.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
++  }
++  return new RegExp(`${source}$`);
++}
++
++function directPrPaths(workflow) {
++  const source = readFileSync(new URL(workflow, workflowDirectory), 'utf8');
++  const block = source.match(/^  pull_request:\s*\r?\n([\s\S]*?)(?=^  [A-Za-z0-9_-]+:|^[A-Za-z]|$(?![\s\S]))/m)?.[1];
++  if (block === undefined) throw new Error(`Missing pull_request entry: ${workflow}`);
++  if (/^    paths-ignore:/m.test(block)) throw new Error(`Unsupported paths-ignore: ${workflow}`);
++  if (!/^    paths:/m.test(block)) return null;
++  const patterns = [];
++  let inPaths = false;
++  for (const line of block.split(/\r?\n/)) {
++    if (/^    paths:\s*$/.test(line)) { inPaths = true; continue; }
++    if (!inPaths) continue;
++    if (/^\s*(?:#.*)?$/.test(line)) continue;
++    const item = line.match(/^      - (.+?)\s*$/)?.[1];
++    if (!item) break;
++    const quote = item[0];
++    const pattern = (quote === '"' || quote === "'") && item.endsWith(quote) ? item.slice(1, -1) : item;
++    patterns.push(workflowGlob(pattern));
++  }
++  if (!patterns.length) throw new Error(`Missing PR path filters: ${workflow}`);
++  return patterns;
++}
++
++const directWorkflowPaths = new Map(fallbackWorkflowNames.map(name => [name, directPrPaths(name)]));
++
++export function fallbackWorkflowsForChanges(changes) {
++  const changedPaths = changes.flatMap(change => /^[RC]/.test(change.status) ? change.paths.slice(-1) : change.paths);
++  return fallbackWorkflowNames.filter(workflow => {
++    const patterns = directWorkflowPaths.get(workflow);
++    // The unfiltered Website entry is deliberately route-only during fallback.
++    if (patterns === null) return true;
++    return !changedPaths.some(file => patterns.some(pattern => pattern.test(file)));
++  });
++}
+ 
+ export function requiresWorkflowFallback(plan) {
+   return plan?.classification?.kind === 'FULL_FALLBACK'
+     && Array.isArray(plan.classification.reasons)
++    // A shared CI/configuration change already wakes every filtered PR
++    // workflow. Do not call all of them a second time for a mixed diff.
+     && !plan.classification.reasons.some(reason => STATIC_FULL_FANOUT_REASONS.has(reason));
+ }
+ 
+@@ -158,6 +212,7 @@ export function routeChanges(changes, context = {}) {
+       reasons: [...new Set(fallback)].sort()
+     },
+     requires_workflow_fallback: false,
++    fallback_workflows: [],
+     changed_files: changes,
+     reasons,
+     modules,
+@@ -167,6 +222,7 @@ export function routeChanges(changes, context = {}) {
+     required_legacy_contexts: policy.required_legacy_contexts
+   };
+   plan.requires_workflow_fallback = requiresWorkflowFallback(plan);
++  plan.fallback_workflows = plan.requires_workflow_fallback ? fallbackWorkflowsForChanges(changes) : [];
+   plan.routing_digest = planDigest(plan);
+   return plan;
+ }
+@@ -229,7 +285,7 @@ function main(args) {
+   if (options.output) writeFileSync(options.output, output);
+   else process.stdout.write(output);
+   if (process.env.GITHUB_OUTPUT) {
+-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nrouting_digest=${plan.routing_digest}\n`);
++    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\n`);
+   }
+ }
+ 
+diff --git a/.github/scripts/ci-v2-router.test.mjs b/.github/scripts/ci-v2-router.test.mjs
+--- a/.github/scripts/ci-v2-router.test.mjs
++++ b/.github/scripts/ci-v2-router.test.mjs
+@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
+ import path from 'node:path';
+ import { execFileSync } from 'node:child_process';
+ import { fileURLToPath } from 'node:url';
+-import { inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
++import { fallbackWorkflowsForChanges, inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
+ import { fullFallbackWorkflows } from './ci-v2-gate.mjs';
+ 
+ const route = file => routeChanges([{ status: 'M', paths: [file] }]);
+@@ -166,35 +166,68 @@ test('FULL_FALLBACK is consumed only when existing triggers do not already fan o
+     const plan = routeChanges([change]);
+     assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+     assert.equal(plan.requires_workflow_fallback, true);
++    assert.deepEqual(plan.fallback_workflows, [...fullFallbackWorkflows].sort());
+     assert.deepEqual(plan.modules, moduleNames);
+   }
+   for (const file of ['.github/ci/modules.json', 'package.json']) {
+     const plan = route(file);
+     assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+     assert.equal(plan.requires_workflow_fallback, false, 'existing path filters already start every applicable workflow');
++    assert.deepEqual(plan.fallback_workflows, []);
+   }
++  assert.equal(routeChanges([
++    { status: 'M', paths: ['.github/ci/modules.json'] },
++    { status: 'A', paths: ['new-service/runtime.ts'] }
++  ]).requires_workflow_fallback, false, 'the shared CI path already wakes all direct consumers');
+   assert.equal(routeChanges([], { errors: ['event-file-unreadable'] }).requires_workflow_fallback, true);
+   const mixed = routeChanges([{ status: 'M', paths: ['.github/ci/modules.json'] }, { status: 'A', paths: ['unknown-runtime.json'] }]);
+   assert.equal(mixed.classification.kind, 'FULL_FALLBACK');
+   assert.equal(mixed.requires_workflow_fallback, false, 'a shared trigger already starts every retained workflow even with an unknown path');
+ });
+ 
++test('mixed unknown and known paths call only workflows absent from direct PR triggers', () => {
++  const unknown = { status: 'A', paths: ['new-service/runtime.ts'] };
++  const mixed = path => routeChanges([unknown, { status: 'M', paths: [path] }]);
++  const family = mixed('Phoenix Family OS/phoenix-family-os-mvp/src/app.ts');
++  assert.equal(family.requires_workflow_fallback, true);
++  assert.ok(!family.fallback_workflows.includes('family-os-foundation.yml'));
++  assert.ok(family.fallback_workflows.includes('academic-studio-b0.yml'));
++  assert.ok(family.fallback_workflows.includes('website-pr-checks.yml'));
++  const migration = mixed('database/canonical/migrations/0038_test.sql');
++  assert.ok(!migration.fallback_workflows.includes('academic-studio-b0.yml'));
++  assert.ok(migration.fallback_workflows.includes('identity-page-validation.yml'));
++  const academy = mixed('website/phoenix-nova-website-v5/app/en/academy/demo/page.tsx');
++  assert.ok(!academy.fallback_workflows.includes('academy-online-teaching-pilot.yml'));
++  const east = mixed('website/phoenix-east/src/app.ts');
++  assert.ok(!east.fallback_workflows.includes('canonical-only-legacy-boundary.yml'));
++  assert.ok(east.fallback_workflows.includes('family-os-foundation.yml'));
++  assert.ok(east.fallback_workflows.includes('website-pr-checks.yml'));
++  const rename = routeChanges([unknown, { status: 'R100', paths: ['Phoenix Family OS/phoenix-family-os-mvp/src/app.ts', 'website/phoenix-east/src/app.ts'] }]);
++  assert.ok(rename.fallback_workflows.includes('family-os-foundation.yml'), 'old rename path cannot authorize a direct trigger');
++  assert.deepEqual(fallbackWorkflowsForChanges([{ status: 'A', paths: ['new-service/runtime.ts'] }]), [...fullFallbackWorkflows].sort());
++});
++
+ test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
+   const inventory = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml') && file !== 'canonical-0035-premerge.yml').sort();
+   assert.deepEqual([...fullFallbackWorkflows].sort(), inventory, 'every retained business workflow, including Website, needs a same-run fallback');
+-  const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8');
++  const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8').replaceAll('\r\n', '\n');
+   const provenance = readFileSync(path.resolve(workflowDirectory, '../actions/ci-v2-provenance/action.yml'), 'utf8');
+   assert.match(canonical, /requires_workflow_fallback: \$\{\{ steps\.route\.outputs\.requires_workflow_fallback \}\}/);
+   assert.match(canonical, /needs: ci-v2-control[\s\S]*?uses: \.\/\.github\/workflows\//);
+   assert.match(canonical, /name: CI V2 aggregate gate[\s\S]*?needs:[\s\S]*fallback_website_consultation_candidate/);
+   assert.match(provenance, /title=CI V2 fallback consumer/);
+   for (const file of fullFallbackWorkflows) {
+-    const source = readFileSync(path.join(workflowDirectory, file), 'utf8');
++    const source = readFileSync(path.join(workflowDirectory, file), 'utf8').replaceAll('\r\n', '\n');
+     const id = `fallback_${file.slice(0, -4).replaceAll('-', '_')}`;
+-    assert.match(source, /^  workflow_call:\n    inputs:\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
++    assert.match(source, /^  workflow_call:\r?\n    inputs:\r?\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
+     assert.ok(canonical.includes(`uses: ./.github/workflows/${file}`), `${file} must be scheduled by the existing entry`);
++    assert.ok(canonical.includes(`contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), '${file}')`), `${file} must use per-workflow fallback selection`);
+     assert.ok(canonical.includes(`- ${id}\n`), `${file} must complete before the aggregate Gate`);
+   }
++  const website = readFileSync(path.join(workflowDirectory, 'website-pr-checks.yml'), 'utf8');
++  assert.match(website, /requires_workflow_fallback: \$\{\{ steps\.plan\.outputs\.requires_workflow_fallback \}\}/);
++  assert.match(website, /name: \$\{\{ matrix\.site \}\}[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
++  assert.match(website, /name: Website routed checks[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
+ });
+ 
+ test('NUL parsing preserves spaces, newlines, deletes and both rename/copy paths', () => {
+diff --git a/.github/workflows/canonical-0035-premerge.yml b/.github/workflows/canonical-0035-premerge.yml
+--- a/.github/workflows/canonical-0035-premerge.yml
++++ b/.github/workflows/canonical-0035-premerge.yml
+@@ -12,6 +12,7 @@ jobs:
+     runs-on: ubuntu-latest
+     outputs:
+       requires_workflow_fallback: ${{ steps.route.outputs.requires_workflow_fallback }}
++      fallback_workflows: ${{ steps.route.outputs.fallback_workflows }}
+     timeout-minutes: 10
+     steps:
+       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+@@ -43,119 +44,119 @@ jobs:
+           retention-days: 14
+   fallback_academic_studio_b0:
+     name: "CI V2 fallback call: academic-studio-b0.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-b0.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/academic-studio-b0.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/academic-studio-b0.yml
+   fallback_academic_studio_c0:
+     name: "CI V2 fallback call: academic-studio-c0.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-c0.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/academic-studio-c0.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/academic-studio-c0.yml
+   fallback_academic_studio_p01_package_a:
+     name: "CI V2 fallback call: academic-studio-p01-package-a.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-p01-package-a.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/academic-studio-p01-package-a.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/academic-studio-p01-package-a.yml
+   fallback_academy_online_teaching_pilot:
+     name: "CI V2 fallback call: academy-online-teaching-pilot.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academy-online-teaching-pilot.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/academy-online-teaching-pilot.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/academy-online-teaching-pilot.yml
+   fallback_canonical_0037_read_audit:
+     name: "CI V2 fallback call: canonical-0037-read-audit.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-0037-read-audit.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/canonical-0037-read-audit.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/canonical-0037-read-audit.yml
+   fallback_canonical_only_legacy_boundary:
+     name: "CI V2 fallback call: canonical-only-legacy-boundary.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-only-legacy-boundary.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/canonical-only-legacy-boundary.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/canonical-only-legacy-boundary.yml
+   fallback_education_assessment_candidate:
+     name: "CI V2 fallback call: education-assessment-candidate.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-assessment-candidate.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/education-assessment-candidate.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/education-assessment-candidate.yml
+   fallback_education_page_validation:
+     name: "CI V2 fallback call: education-page-validation.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-page-validation.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/education-page-validation.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/education-page-validation.yml
+   fallback_family_os_foundation:
+     name: "CI V2 fallback call: family-os-foundation.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-os-foundation.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/family-os-foundation.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/family-os-foundation.yml
+   fallback_family_service_p1:
+     name: "CI V2 fallback call: family-service-p1.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-service-p1.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/family-service-p1.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/family-service-p1.yml
+   fallback_family_student_projection:
+     name: "CI V2 fallback call: family-student-projection.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-student-projection.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/family-student-projection.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/family-student-projection.yml
+   fallback_health_compass_validation:
+     name: "CI V2 fallback call: health-compass-validation.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'health-compass-validation.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/health-compass-validation.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/health-compass-validation.yml
+   fallback_identity_page_validation:
+     name: "CI V2 fallback call: identity-page-validation.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'identity-page-validation.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/identity-page-validation.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/identity-page-validation.yml
+   fallback_p0_learning_catalog:
+     name: "CI V2 fallback call: p0-learning-catalog.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'p0-learning-catalog.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/p0-learning-catalog.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/p0-learning-catalog.yml
+   fallback_service_project_workbench:
+     name: "CI V2 fallback call: service-project-workbench.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'service-project-workbench.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/service-project-workbench.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/service-project-workbench.yml
+   fallback_website_consultation_candidate:
+     name: "CI V2 fallback call: website-consultation-candidate.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-consultation-candidate.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/website-consultation-candidate.yml
+     with:
+       ci_v2_fallback_consumer: .github/workflows/website-consultation-candidate.yml
+   fallback_website_pr_checks:
+     name: "CI V2 fallback call: website-pr-checks.yml"
+-    if: ${{ needs.ci-v2-control.outputs.requires_workflow_fallback == 'true' }}
++    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-pr-checks.yml') }}
+     needs: ci-v2-control
+     uses: ./.github/workflows/website-pr-checks.yml
+     with:
+diff --git a/.github/workflows/website-pr-checks.yml b/.github/workflows/website-pr-checks.yml
+--- a/.github/workflows/website-pr-checks.yml
++++ b/.github/workflows/website-pr-checks.yml
+@@ -42,6 +42,7 @@ jobs:
+       matrix: ${{ steps.experiment.outputs.matrix || steps.plan.outputs.matrix }}
+       has_sites: ${{ steps.experiment.outputs.has_sites || steps.plan.outputs.has_sites }}
+       website_matrix_mode: ${{ steps.experiment.outputs.website_matrix_mode || steps.plan.outputs.website_matrix_mode }}
++      requires_workflow_fallback: ${{ steps.plan.outputs.requires_workflow_fallback }}
+     steps:
+       - uses: actions/checkout@v4
+         with:
+@@ -76,7 +77,7 @@ jobs:
+   validate:
+     name: ${{ matrix.site }}
+     needs: route
+-    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true'
++    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true' && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.requires_workflow_fallback != 'true')
+     runs-on: ubuntu-latest
+     strategy:
+       fail-fast: false
+@@ -113,7 +114,7 @@ jobs:
+   website-gate:
+     name: Website routed checks
+     needs: [route, validate]
+-    if: always()
++    if: always() && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.requires_workflow_fallback != 'true')
+     runs-on: ubuntu-latest
+     steps:
+       - name: Require successful route and every selected site

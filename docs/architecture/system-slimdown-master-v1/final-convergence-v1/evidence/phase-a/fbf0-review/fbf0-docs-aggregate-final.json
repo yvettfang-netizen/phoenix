@@ -1,0 +1,539 @@
+{
+  "observed_at_utc": "2026-12-02T20:23:45.503Z",
+  "source_head": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+  "base_sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+  "base_ref": "codex/ci-v2-docs-base-20261203",
+  "run_id": 46960740480,
+  "gate_job_id": 143749635006,
+  "source_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46960740480/job/143749635006",
+  "source_method": "Structured aggregate JSON extracted from the completed job log; selected public data only.",
+  "artifact": {
+    "id": 15649342355,
+    "name": "ci-v2-aggregate-gate-46960740480-1",
+    "zip_sha256": "da5388c85bdc3f8b291bfbf3d2cf5c938444f13de99c95a410dfe802a5a9188b",
+    "payload_downloaded": false
+  },
+  "summary": {
+    "schema_version": 1,
+    "evaluator": {
+      "schema_version": 1,
+      "mode": "shadow",
+      "evaluation_scope": "candidate_policy_with_independent_per_workflow_expectations",
+      "routing_digest": "e876a087b6125372d4f5e8766ab544ad825a5c4719d6a3f8e123acd5d0df4c94",
+      "tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+      "run_id": "46960740480",
+      "run_attempt": "1",
+      "status": "CI_PASS",
+      "candidate_evaluation_passed": true,
+      "product_acceptance": "NOT_EVALUATED",
+      "human_gate": "HUMAN_GATE_PENDING",
+      "release_ready": false,
+      "production_release_approved": false,
+      "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+      "problems": [],
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 42,
+        "MISSING_EVIDENCE": 0
+      },
+      "checks": [
+        {
+          "check": "canonical-0035-premerge.yml::public-candidate-scan",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::isolated-postgres (16, fresh)",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::isolated-postgres (16, upgrade)",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::isolated-postgres (17, fresh)",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::isolated-postgres (17, upgrade)",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::CI V2 routing and artifact contracts",
+          "applicable": true,
+          "status": "PASSED",
+          "reason": "current-check-succeeded",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-pr-checks.yml::Route Website checks",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740202",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::website-regression",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::education-client-regression",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0035-premerge.yml::wealth-compass-regression",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740480",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-only-legacy-boundary.yml::no-parallel-database",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-only-legacy-boundary.yml::askwise-retirement",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-pr-checks.yml::website/phoenix-nova-website-v5",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-pr-checks.yml::website/phoenix-east",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-pr-checks.yml::website/phoenix-digital-world",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-pr-checks.yml::Website routed checks",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+          "expected_run_id": "46960740202",
+          "expected_run_attempt": "1",
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "education-page-validation.yml::education",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "identity-page-validation.yml::identity",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "health-compass-validation.yml::health",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-os-foundation.yml::validate",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0037-read-audit.yml::scoped-read-audit (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0037-read-audit.yml::scoped-read-audit (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "education-assessment-candidate.yml::candidate (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "education-assessment-candidate.yml::candidate (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-service-p1.yml::synthetic-d1-bff-postgres (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-service-p1.yml::synthetic-d1-bff-postgres (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-student-projection.yml::family-projection-e2e (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-student-projection.yml::family-projection-e2e (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "p0-learning-catalog.yml::catalog-e2e (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "p0-learning-catalog.yml::catalog-e2e (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "service-project-workbench.yml::synthetic-workbench (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "service-project-workbench.yml::synthetic-workbench (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-consultation-candidate.yml::synthetic-postgres (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "website-consultation-candidate.yml::synthetic-postgres (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-b0.yml::candidate-isolated-pg (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-b0.yml::candidate-isolated-pg (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-c0.yml::candidate-isolated-pg (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-c0.yml::candidate-isolated-pg (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (16)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (17)",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG16",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG17",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "canonical-0037-read-audit.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "education-assessment-candidate.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-service-p1.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "family-student-projection.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "p0-learning-catalog.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        },
+        {
+          "check": "service-project-workbench.yml::Prepare backend once",
+          "applicable": false,
+          "status": "NOT_APPLICABLE",
+          "reason": "verified-router-selection",
+          "expected_tested_sha": null,
+          "expected_run_id": null,
+          "expected_run_attempt": null,
+          "shared_backend_enabled": null
+        }
+      ]
+    },
+    "required_workflows": [
+      "canonical-0035-premerge.yml"
+    ],
+    "fallback_scheduling": {
+      "required": false,
+      "workflow_paths": [],
+      "evidence_source": null
+    },
+    "observed_workflows": [
+      "canonical-0035-premerge.yml",
+      "website-pr-checks.yml"
+    ],
+    "collector_problems": [],
+    "waiting_ms": 12184
+  }
+}

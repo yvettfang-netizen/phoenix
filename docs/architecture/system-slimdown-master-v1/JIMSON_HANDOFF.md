@@ -1,3 +1,5 @@
+> 当前权威更新（2026-12-03）：执行以[Final Convergence总台账](final-convergence-v1/FINAL_CONVERGENCE_REGISTER.md)、[Jimson交接](final-convergence-v1/JIMSON_HANDOFF.md)和[发布门禁](final-convergence-v1/PRODUCTION_RELEASE_GATE.md)为准。以下旧时点任务/候选/待验证状态保留历史语境，不覆盖当前8条关闭、39开放及各精确SHA的最新证据。
+
 # Jimson 最小环境交接
 
 这是待实施工作清单，本轮未发送给Jimson或改写Notion。复用已有#115/#107和受限渠道；只回报非秘密版本/状态/脱敏引用。

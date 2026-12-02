@@ -1,0 +1,126 @@
+{
+  "observedAtUtc": "2026-12-02T19:59:17.847230+00:00",
+  "head": "e48b1eceb93b23fc3317ca188279929021d697f2",
+  "tree": "b9a916055f57b71c0cd7de99832caaa4bc442ea7",
+  "runId": 46956362635,
+  "runUrl": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46956362635",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "postgresMajor": 16,
+      "jobId": 143731700752,
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46956362635/job/143731700752",
+      "checkoutVerified": "e48b1eceb93b23fc3317ca188279929021d697f2",
+      "explicitHydrationStep": true,
+      "startupTlsPass": true,
+      "unitPassed": 4,
+      "unitFailed": 0,
+      "passLines": [
+        "2026-12-02T19:50:03.9742735Z PASS PG16 startup, TLS hostname rejection and plaintext denial",
+        "2026-12-02T19:50:04.5988125Z PASS PG16 all 37 formal migrations, isolated profile candidate and execute-only roles",
+        "2026-12-02T19:50:05.3660005Z PASS PG16 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+        "2026-12-02T19:50:09.4698831Z PASS PG16 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+        "2026-12-02T19:50:10.6746476Z PASS PG16 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+        "2026-12-02T19:50:12.3770526Z PASS PG16 encrypted backup and clean database restore, profile/material digest and access state retained",
+        "2026-12-02T19:50:13.7053541Z PASS PG16 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+        "2026-12-02T19:50:13.7077496Z PASS PG16 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+      ],
+      "rawLog": "hosted-success-143731700752.log",
+      "rawLogSha256": "1a4d54f648d5d81ea2c3b63eb9237cac332116d78cffdd7ce0fb1fb73272d116"
+    },
+    {
+      "postgresMajor": 17,
+      "jobId": 143731700362,
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46956362635/job/143731700362",
+      "checkoutVerified": "e48b1eceb93b23fc3317ca188279929021d697f2",
+      "explicitHydrationStep": true,
+      "startupTlsPass": true,
+      "unitPassed": 4,
+      "unitFailed": 0,
+      "passLines": [
+        "2026-12-02T19:50:00.7933826Z PASS PG17 startup, TLS hostname rejection and plaintext denial",
+        "2026-12-02T19:50:01.3850815Z PASS PG17 all 37 formal migrations, isolated profile candidate and execute-only roles",
+        "2026-12-02T19:50:03.5841812Z PASS PG17 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+        "2026-12-02T19:50:10.0320099Z PASS PG17 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+        "2026-12-02T19:50:11.7066075Z PASS PG17 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+        "2026-12-02T19:50:13.6877844Z PASS PG17 encrypted backup and clean database restore, profile/material digest and access state retained",
+        "2026-12-02T19:50:15.5520922Z PASS PG17 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+        "2026-12-02T19:50:15.5551077Z PASS PG17 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+      ],
+      "rawLog": "hosted-success-143731700362.log",
+      "rawLogSha256": "e15a76862edc0b1d53db5b228ab9d52ca14286e9758a45114bff6c38834deb80"
+    }
+  ],
+  "sourceReview": [
+    {
+      "path": ".github/workflows/student-application-hub.yml",
+      "blob": "a7b4abc22bba067cfded96fa1f28c7e889a1f15a"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/profile-http.mjs",
+      "blob": "70627ed5618cb6074d1fe4f7c5a7c67fadc6c028"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/material-http-cases.mjs",
+      "blob": "39c1e6c0a3b804f44360adee9a0ccdd47e659ce5"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/project-http-cases.mjs",
+      "blob": "30f0c4b0799869c88b88d2c6426016309f84f1cd"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/project-snapshots.sql",
+      "blob": "25b2cbc82569d760e5ae1b0316eea92af4682d9a"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/project-http.ts",
+      "blob": "1fc7691e2d064a23f0da197a2f883b5eb3b80ddb"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/profile-store.ts",
+      "blob": "2e425f6db6c1cc28c30243287a42052c7f4e9d3b"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/http/app.ts",
+      "blob": "76c2b6d7ec27f244f49870738ccfea030515fa5f"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/index.ts",
+      "blob": "685e104301e59e49a9f6675b73d4209678af4ca2"
+    },
+    {
+      "path": "docs/architecture/student-application-hub-v1/ACCEPTANCE.md",
+      "blob": "e41755bf8900371cf594fef4df9cfe17a740c07d"
+    }
+  ],
+  "deltaFromF03": [
+    "M\t.github/workflows/student-application-hub.yml"
+  ],
+  "covered": [
+    "Family profile list/read/optimistic save",
+    "Cross-family and verified adulthood consent boundaries",
+    "Source-bound field confirmation, conflict refusal, immutable review and scan manual request",
+    "Encrypted original multipart, idempotency, replacement and withdrawal",
+    "Scoped encrypted restore: profiles, materials, reviews, original bytes and authorization dependencies",
+    "Project snapshot creation/replay and pinned profile/material digest",
+    "Same-organization scoped ADVISOR read and wrong-organization refusal",
+    "Non-Education project and mismatched subject refusal",
+    "Document replacement invalidates snapshot read",
+    "New profile revision does not mutate an existing pinned snapshot",
+    "Consent revocation refuses family and staff snapshot reads",
+    "Explicit HTTP snapshot share revocation"
+  ],
+  "remaining": [
+    "Production/live Core composition and trusted staff organization mapping/provisioning",
+    "Formal candidate migration approval and target environment deployment",
+    "Project snapshot/organization binding/project grant backup and restore (not included in scoped backup table list; project cases run after restore on source DB)",
+    "Consultant review and approved report-version contract",
+    "PDF/XLSX export and project-pinned original-byte retrieval",
+    "Family UI/native WeChat and named real-person product acceptance",
+    "Production key custody/rotation/retention/purge and full target-host recovery"
+  ],
+  "localTestsRunForThisAppendix": false,
+  "remoteWritesForThisAppendix": false,
+  "productionVerified": false,
+  "qualification": "Exact-head Hosted synthetic PG16/PG17 technical pass. Does not mean main merge, business approval or production readiness. Supersedes earlier f03-unexecuted statements for covered project sharing checks."
+}

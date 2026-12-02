@@ -1,0 +1,49 @@
+NATIVE postgres (PostgreSQL) 17.12 /workspace/scratch/e0eb0a633109/work/family/out/academy-consolidation/native-regression-HUMNCZ
+PASS formal 0001-0037 install on fresh PG17 loopback fixture
+PASS formal ledger=37
+PASS online candidate refuses without isolated flag
+PASS denied online candidate leaves schema absent
+PASS online pilot remains unnumbered
+PASS formal ledger fingerprint unchanged
+PASS online detail forced RLS
+PASS teacher availability forced RLS
+PASS app has no direct online detail SELECT
+PASS app has no direct availability SELECT
+PASS app may call bounded create API
+PASS app may call availability API
+PASS app may call student calendar API
+PASS PUBLIC cannot call bounded create API
+PASS duplicate online candidate installation rejected
+PASS create is denied when the teacher has no covering availability window
+PASS missing availability leaves no partial slot
+PASS active LEAD teacher can set a future availability window
+PASS LEAD teacher creates and finalizes a 90-minute one-student online slot
+PASS created slot has fixed duration and finalized online delivery
+PASS created slot has exactly one online participant
+PASS validated Tencent URL is stored behind the API
+PASS authorized teacher calendar sees the live scoped online slot
+PASS teacher calendar returns the validated meeting URL
+PASS scoped student join eligibility returns URL inside the 15-minute window
+PASS student calendar returns the scoped rostered slot without a URL
+PASS guardian/outsider cannot read the student-self calendar
+PASS ASSISTANT teacher cannot create a LEAD-scoped availability window
+PASS ASSISTANT teacher cannot use the LEAD-only create capability
+PASS denied assistant create leaves no slot
+PASS non-HTTPS Tencent link is denied
+PASS invalid URL denial leaves no partial slot
+PASS reschedule is denied when the new 90-minute interval is outside availability
+PASS failed reschedule leaves the original slot time unchanged
+PASS LEAD teacher can atomically reschedule before start
+PASS rescheduled slot remains 90 minutes
+PASS student join is withheld outside the live join window after reschedule
+PASS LEAD teacher creates, reschedules and cancels a 60-minute slot
+PASS rescheduled 60-minute slot preserves its duration
+PASS B0 cancellation trigger releases online participant
+PASS cancellation appends the existing B0 cancellation event
+PASS teacher calendar retains ended SCHEDULED slots for attendance UI
+PASS LEAD teacher records attendance and completes an ended online slot
+PASS completion persists attendance and terminal slot state
+PASS app direct table access is denied by ACL/RLS
+PASS online pilot and availability successes and denials are audited
+{"status":"PASS","postgres":"17","candidate_sha256":"87d021496ddf28df81faea7147998cfce19525eeb74e49b2bebe644cb9a65a47","formal_migrations":37,"fixture":"fresh-owned-loopback","gaps":["Tencent URL existence is not remotely verified","reschedule has no new B0 event kind; audit is the history record"]}
+PASS isolated native cluster stopped
