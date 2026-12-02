@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 // Uses the actual V5 app routes, not a standalone HTML or a replacement workspace.
@@ -22,7 +22,13 @@ try {
   // Exclusive creation: never read or replace a user's existing local environment.
   await writeFile(vars, 'FOUR_REALMS_V21_ENABLED=1\nFOUR_REALMS_V21_APPROVED_ART=0\nFAMILY_P1_ENABLED=1\nFAMILY_P1_UI_REVIEW=1\nACADEMY_PILOT_ENABLED=false\n',{flag:'wx'});
   ownedVars = true;
-  server = spawn('npm',['run','dev','--','--host','127.0.0.1','--port','4398','--strictPort'],{cwd,stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32'});
+  const vite = join(dirname(require.resolve('vite/package.json')), 'bin', 'vite.js');
+  server = spawn(process.execPath, [vite, '--host', '127.0.0.1', '--port', '4398', '--strictPort'], {
+    cwd,
+    env: { ...process.env, WRANGLER_LOG_PATH: '.wrangler/wrangler.log' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  });
   const record = bytes => {log=(log+bytes.toString()).slice(-60000);};
   server.stdout.on('data',record);server.stderr.on('data',record);
   let ready = false;
