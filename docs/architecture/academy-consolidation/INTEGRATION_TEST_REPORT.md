@@ -26,4 +26,10 @@
 
 修复后的 CI 只以 [Draft #125 当前检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 显示的精确 Head 为准。历史 32 项成功仅适用于收敛基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d`。
 
+## 2026-12-02 同一候选的浏览器复核
+
+- #122 精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的审阅 Worker 在中文和英文各四档视口走通七个入口，并记录 20 张截图。Canonical 0037 浏览器逐项核对七个桌面入口、五个移动快捷入口、A–F 场景及家人与主体切换。 [审阅 Worker 截图](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/artifacts/15572040056) · [Canonical 0037 浏览器](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924579/job/143220623037)
+- 同一 Head 的 P1 PG16/17 均核对跨家庭读取拒绝、会话过期后清空助理投影，以及撤权后清空旧项目进度。Family Learning 浏览器同时通过已发布摘要、家长与学生权限、无关账号拒绝、故障重试和撤权清理。 [PG16 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/job/143220622292) · [PG17 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376/job/143220621858)
+- 此 Head 的检查未运行完整教学试点。共享 Worker 或家序学习处理器变更需要触发既有 Academy 工作流，复验排课、分派、作业、发布和冷恢复。待后续待审 Head 的新工作流结果。
+
 **DRAFT / RELEASE HOLD**

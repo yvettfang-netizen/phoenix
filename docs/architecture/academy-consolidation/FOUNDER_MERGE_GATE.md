@@ -14,3 +14,7 @@ DRAFT / RELEASE HOLD
 - 含新增记录的回滚与保全方案、评估读写授权和排课的后续操作。
 
 Founder 根据固定 Head、CI 和替代清单分别决定合并与退役。共享数据库迁移、真实学生及生产环境仍需单独批准。现有分支和旧 PR 保留用于复核和恢复。
+
+## 2026-12-02 下游 #122 核对
+
+精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的同一候选包含 V3 七入口、五个移动快捷入口及六个身份子页。隔离 PG16/17 浏览器均执行跨家庭隔离和撤权清屏。Family Learning 合成浏览器也已通过。当前 14 个工作流未包含完整教学试点 PG16/17。待共享 Worker 与家序学习路由变更能触发教学试点工作流后，在待审候选上取得新的完整教学回执。发布门禁仍为 HOLD。[V3 审计](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924579/job/143220623037) · [P1 PG16/17](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376)

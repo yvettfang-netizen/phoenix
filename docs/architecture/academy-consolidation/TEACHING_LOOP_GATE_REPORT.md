@@ -6,6 +6,10 @@ Draft PR [#125](https://github.com/yvettfang-netizen/phoenix/pull/125) · `RELEA
 
 本报告适用于现有整合分支的教学增量。基线 `4bdf471956af43696fd9ef53e3c08c9dcacfed0d` 的 32 项 GitHub 检查是历史证据。教学增量的 SHA、各项结果和截图以 [当前 PR 检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks) 的同一提交记录为准。
 
+## 2026-12-02 下游候选的教学回归
+
+#122 精确 Head `6e0860e66a422eb831765bbe9ce28022c4749d9a` 的 Family Learning 浏览器覆盖已发布摘要、角色隔离、未授权访问及撤权清理。完整 Academy PG16/17 工程在该 Head 尚无同版本工作流结果。共享 Worker 或 Family Learning 处理器更新时，复用 `academy-online-teaching-pilot.yml` 验排课、分派、作业、教师发布与冷恢复，并以实际运行 Head 记录结果。真实身份、课堂和会议仍由下文 Gate A–E 验收。 [#122 P1 原始工作流](https://github.com/yvettfang-netizen/phoenix/actions/runs/46810924376) · [#125 历史教学检查](https://github.com/yvettfang-netizen/phoenix/pull/125/checks)
+
 ## 合成试点
 
 Sophia 和 Coco 是测试角色。Year 8 Admissions Preparation 每周 4 节 90 分钟课堂，独立练习 30 分钟，评估目标日为 2027-01-11。试点文件包含原创英语阅读、口语、写作、数学比例与单位，以及四类推理练习。推理练习只产生完成记录和教师观察，不出具官方 CAT4 标准分。

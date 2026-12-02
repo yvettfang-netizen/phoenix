@@ -7,6 +7,8 @@ on:
       - 'askwise/askwise-learning-engine/src/lib/engine/**'
       - 'website/phoenix-nova-website-v5/app/api/academy/**'
       - 'website/phoenix-nova-website-v5/lib/academy-pilot-request.ts'
+      - 'website/phoenix-nova-website-v5/lib/family-learning.ts'
+      - 'website/phoenix-nova-website-v5/worker/index.ts'
       - '.github/workflows/academy-online-teaching-pilot.yml'
 permissions:
   contents: read
