@@ -319,8 +319,14 @@ async function exerciseLocale(page, locale, evidenceDir) {
   const missingProfile = hub.getByTestId("missing-profile-fields");
   await missingProfile.waitFor({ state: "visible" });
   assert.equal(await hub.getByTestId("guided-editor").count(), 0, `${locale}: completing gaps keeps the guided form collapsed`);
-  assert.equal(await missingProfile.getByLabel(locale === "zh" ? "学校" : "School", { exact: true }).count(), 0, `${locale}: reviewed school stays out of the missing field list`);
-  await missingProfile.getByLabel(locale === "zh" ? "阶段" : "Level", { exact: true }).fill(`${locale}-synthetic-level`);
+  const missingEducation = missingProfile.getByRole("group", { name: locale === "zh" ? "教育经历" : "Education", exact: true });
+  assert.equal(await missingEducation.getByLabel(locale === "zh" ? "学校" : "School", { exact: true }).count(), 0, `${locale}: reviewed school stays out of the missing field list`);
+  const originalSchool = state.profile.sections.education[0].school;
+  await missingEducation.getByLabel(locale === "zh" ? "开始时间" : "Start", { exact: true }).fill("2023-09");
+  await save.click();
+  await hub.getByRole("status").filter({ hasText: /档案已保存|Profile saved/ }).waitFor({ state: "visible" });
+  assert.equal(state.profile.sections.education[0].start, "2023-09", `${locale}: the compact form saved the missing field`);
+  assert.equal(state.profile.sections.education[0].school, originalSchool, `${locale}: saving gaps preserved reviewed school data`);
   assert.deepEqual(pageErrors, [], `${locale}: no browser runtime errors`);
   await page.screenshot({ path: resolve(evidenceDir, `student-application-hub-${locale}.png`), fullPage: true });
   return {
