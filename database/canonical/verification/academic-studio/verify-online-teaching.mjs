@@ -147,12 +147,28 @@ try {
   };
   assertRetainedRecords();
   assert.equal(ledger(),fingerprint);
+  // Compare retained values across both restores without logging the rows.
+  const learningRecordFingerprint = () => query(`SELECT encode(sha256(convert_to(jsonb_build_object(
+    'assignments',(SELECT jsonb_agg(to_jsonb(a) ORDER BY a.assignment_id) FROM academy.askwise_assignment a),
+    'attempts',(SELECT jsonb_agg(to_jsonb(a) ORDER BY a.attempt_id) FROM academy.askwise_attempt a),
+    'hints',(SELECT jsonb_agg(to_jsonb(h) ORDER BY h.hint_id) FROM academy.askwise_hint h),
+    'suggestions',(SELECT jsonb_agg(to_jsonb(s) ORDER BY s.suggestion_id) FROM academy.askwise_suggestion s),
+    'reviews',(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.review_id) FROM academy.askwise_official_review r),
+    'publications',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.publication_id) FROM academy.askwise_review_publication p)
+  )::text,'UTF8')),'hex');`);
+  const retainedContent = learningRecordFingerprint();
+  assert.match(retainedContent,/^[0-9a-f]{64}$/);
+  const assertRestoredCandidate = () => {
+    assertRetainedRecords();
+    assert.equal(learningRecordFingerprint(),retainedContent);
+    assert.equal(query('SELECT count(*) FROM auth.session_contexts'),'0');
+    assert.equal(ledger(),fingerprint);
+  };
   native.stop();
   const retention = native.snapshot('teaching-records-retained');
-  native.start(retention);
-  assertRetainedRecords();
-  assert.equal(query('SELECT count(*) FROM auth.session_contexts'),'0');
-  assert.equal(ledger(),fingerprint);
+  const transported = native.archiveSnapshot(retention);
+  native.start(transported);
+  assertRestoredCandidate();
   native.stop();
   native.start(prePilot);
   assert.equal(query("SELECT to_regclass('academy.askwise_attempt') IS NULL"),'t');
@@ -160,8 +176,9 @@ try {
   assert.equal(ledger(),fingerprint);
   native.stop();
   native.start(retention);
-  assertRetainedRecords();
+  assertRestoredCandidate();
   console.log('PASS PG'+version+' isolated cold recovery and pre-pilot application rollback retain learning evidence in separately restored candidate copy');
+  console.log('PASS archive-restored assignments, answers, hints, suggestions, reviews and publications match their pre-rollback SHA256; no session context restored');
   console.log(JSON.stringify({postgres:native.actualVersion,result:'PASS',scope:'SYNTHETIC_HTTP_AND_COLD_RECOVERY'}));
 } finally {
   await Promise.all([appPool?.end(),binderPool?.end()]);

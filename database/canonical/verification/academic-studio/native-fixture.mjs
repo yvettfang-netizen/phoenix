@@ -82,6 +82,18 @@ export async function openNativeFixture({bin, root, version, password}) {
     if(process.platform!=='win32') chmodSync(checkedDirectory(target),0o700);
     return target;
   };
+  const archiveSnapshot=(source)=>{
+    assert.equal(started,false);
+    const ownedSource=checkedDirectory(source);
+    const archive=path.join(owned,'teaching-recovery.tar.gz');
+    const target=path.join(owned,'transported-candidate');
+    assert(!existsSync(archive) && !existsSync(target));
+    mkdirSync(target,{mode:0o700});
+    const tar=process.platform==='win32' ? 'tar.exe' : 'tar';
+    run(tar,['-czf',archive,'-C',ownedSource,'.']);
+    run(tar,['-xzf',archive,'-C',checkedDirectory(target)]);
+    return target;
+  };
   const sql=(input,allowFailure=false,database='phoenix_canonical_dev')=>
     run(process.execPath,[script,String(port),database,driver],{input,allowFailure});
   function installFormal() {
@@ -108,7 +120,7 @@ export async function openNativeFixture({bin, root, version, password}) {
     start();
     assert.equal(sql('SHOW listen_addresses;',false,'postgres').stdout.trim(),'127.0.0.1');
     sql('CREATE DATABASE phoenix_canonical_dev;',false,'postgres');
-    return {port, owned, actualVersion, sql, installFormal, start, stop, snapshot};
+    return {port, owned, actualVersion, sql, installFormal, start, stop, snapshot, archiveSnapshot};
   } catch(error) {
     stop();
     throw error;
