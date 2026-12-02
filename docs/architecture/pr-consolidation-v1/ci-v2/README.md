@@ -80,7 +80,7 @@ New caches hold npm/pnpm/pip download resources and exact pinned browser downloa
 
 The router produces a dynamic website matrix and domain flags. In this PR candidate, `.github/workflows/website-pr-checks.yml` now runs the router first and consumes its matrix for the three Website site jobs. Router or policy-file changes, shared/security paths, unknown paths and unreliable Git context conservatively fan out to all three sites. The selected site's original npm install, typecheck, lint, test and V5 high/critical audit remain intact. An always-run `Website routed checks` aggregate fails closed on a missing route, malformed matrix, or any failed selected site. The global module router remains in shadow mode and cannot skip the five Canonical required contexts; branch protection, other workflow triggers and required-check enrollment remain unchanged pending complete administrator evidence. The unfiltered Canonical workflow still runs the router, artifact and evidence-gate contract tests and archives routing output.
 
-`.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false.
+`.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false. The current implementation remains a contract-tested evaluator; retained workflows do not yet publish the full evidence contract into an enrolled aggregate check.
 
 ## C. Architecture and activation boundary
 
@@ -95,7 +95,7 @@ The router produces a dynamic website matrix and domain flags. In this PR candid
 
 Current files: **18 workflows before and after**. Declared expanded job graph: **39 before, 48 after** (six producers and three CI V2 control jobs added: Canonical contract control, Website route, and Website aggregate). With the shared experiment disabled, six producer records are skipped without allocating runners; the established preparations still execute. All **26 PostgreSQL matrix jobs** remain. Website validation has up to three site jobs, with selection recorded by the route artifact/output. This candidate has not yet demonstrated the overall 30%–40% workflow-run or 20%–30% runner-minute goals.
 
-Full Branch Protection returned **403 Resource not accessible by integration**. Rulesets returned `[]`; the readable branch summary identifies these five required checks, expected app ID 15368:
+The current read-only GitHub CLI identity (`yvettfang-netizen`) can read repository-side settings. At the 2026-12-02 checkpoint, `main` protection reports strict required checks, one approval, Code Owner review, last-push approval, stale-review dismissal and conversation resolution; force pushes and deletions are disabled, while admin enforcement is disabled. The five required checks are:
 
 ```
 public-candidate-scan
@@ -105,16 +105,25 @@ isolated-postgres (17, fresh)
 isolated-postgres (17, upgrade)
 ```
 
-The connection could not read Actions permissions or Environments through its supported endpoints. Merge queue and full review/strictness/environment requirements are not established by historical prose. Under Founder directive section 08, **path reduction, current required-check replacement and workflow retirement remain blocked** until the complete settings are supplied and the cutover is approved. This candidate does not edit any `on`/`paths`, repository rules or permissions.
+Rulesets (including parents) return `[]`; the GraphQL merge queue for `main` is `null`; Actions are enabled with all actions allowed; workflow token defaults are read-only and cannot approve PRs; and there are zero repository environments. The API reports Jimson's repository permission as `read`. The [full repository-side settings snapshot](evidence/github-gates-2026-12-02.json) was collected by the current identity, **not by Jimson under an administrator account**. Jimson's requested evidence remains unavailable, so formal routing/required-check cutover, retirement and an unshadowed global router remain blocked. No setting was changed and no existing gate was weakened.
 
-Activation must also close existing dependency holes, including academic Package A's formal migrations/backend dependencies, the boundary workflow's monitoring scripts, consultation's education candidate, and the teaching paths documented by #130. A shared-file change must reach its real consumers. Merely renaming or calling reusable YAML does not prove runtime deduplication.
+The candidate branch closes the identified trigger holes for academic Package A's formal migrations/backend dependencies, boundary monitoring scripts, consultation's education candidate, and teaching paths documented by #130. A follow-up trigger audit found all 17 path-filtered retained workflows include `.github/**`; Canonical 0035 is already unfiltered. Thus CI configuration changes fan out through the outer workflow layer as well as the router's conservative full-scope fallback. At head `fbb389f56cfb8a5d8cd9cada475983f0af17874c`, this fan-out completed **18/18 workflows and 48/48 jobs** successfully. Two browser locator timeouts passed on failed-job retry: [Family Student](https://github.com/yvettfang-netizen/phoenix/actions/runs/46862724875) and [Service Project](https://github.com/yvettfang-netizen/phoenix/actions/runs/46862725191). This trigger coverage does not itself prove global domain selection or runtime deduplication.
+
+### Codex activation and convergence design
+
+1. Keep the current router in SHADOW: calculate the proposed module/site set while every existing security, permissions, database, product and domain acceptance job continues to run.
+2. Implement one read-only CI V2 Gate for `pull_request` and `merge_group`. It waits for the run set dictated by the route artifact, checks each expected workflow/job/attempt and independently recorded checked-out SHA, and fails closed on missing, skipped, stale, cancelled or failed evidence. Its token receives only the read permissions needed to inspect Actions/checks and gets no write permission. The Gate does not infer tested source from `run.head_sha`.
+3. Converge Education, Identity, Health and Wealth only by mapping each unique acceptance suite into a routed domain job and proving equivalence against its current workflow. Keep every existing workflow and required context until the Gate observes the full unchanged test set across pull requests and merge groups. Reusable YAML or shared preparation alone does not count as convergence.
+4. Add the stable Gate to formal required checks and switch the router from SHADOW only after the Founder approves the exact branch-protection change and the recorded administrator evidence matches the active settings. Jimson supplies configuration evidence or reports access limits; Jimson does not design or approve the CI plan. Retire old workflows only after separate Founder-approved coverage handoff.
+
+Current state: step 1 is implemented and its `.github/**` fan-out passed Hosted CI. Steps 2–4 are not complete; the unified Gate is not enrolled, domain workflows remain separate, and the global router stays SHADOW. No formal gate was changed.
 
 ## D. Equivalence and local validation
 
 `equivalence.json` records the static workflow comparison and test receipts. The previous code checkpoint passed 63/63 contracts on Node **22.13.0** / npm **10.9.2**. After adding Website routing, the current expanded local suite was rerun on Node **24.22.3**:
 
 - Router 22, evidence gate 27 and artifact 17 tests: **66/66 pass**, zero skipped/cancelled (including the Website matrix selection and stable aggregate contract).
-- The Website workflow YAML parsed successfully with all three jobs present. GitHub Hosted CI on the workflow's pinned Node 22.13.0 is pending for the new SHA.
+- The Website workflow YAML parsed with all three jobs present. GitHub Hosted CI on pinned Node 22.13.0 passed at the candidate head; Website PR run `46862724976` is one of **18/18** workflows, with its route, three site jobs and stable aggregate successful.
 - Existing Backend typecheck and build pass; existing unit suite **150/150 pass**.
 - Real Backend payload round-trip into two independent clean worktrees: both restored consumers pass the same **150/150** suite. The second uses consumer attempt 2 with explicitly authorized producer attempt 1.
 - Both restored `dist/index.js` hashes equal the original. Executable npm links remain functional.
@@ -128,7 +137,7 @@ The routing/gate fixtures cover documentation, independent sites, domain edits, 
 
 [PR #131](https://github.com/yvettfang-netizen/phoenix/pull/131), initial head `23d3bfea33e1026766433cd3f6b21a0e9b538f9e`, completed 14 workflows: 11 succeeded and 3 failed. All six producer jobs succeeded with 150 Backend tests each; the initial control suite passed 58 tests. Four of twelve PG consumers stopped at restore because their GitHub runner image revisions differed from the producer despite matching ImageOS. These jobs did not execute their later business acceptance commands. The other eight consumers passed. The strict refusal was preserved as a real failure and led to the explicit text-only compatibility policy and five added contract tests above. The corrected head `77e439af179c534297fd290236884bc47e08282f` later completed **14/14 workflows and 38/38 jobs** successfully. Its allocated runner jobs totaled **4,494 seconds**; six producer jobs plus twelve restore steps accounted for 4.80 minutes of that run. This validates that exact earlier HEAD, but is not a matched-input old/new comparison or a net-savings claim.
 
-The same HEAD's [Website workflow run](https://github.com/yvettfang-netizen/phoenix/actions/runs/46840204735) ran all three sites: V5 116 seconds, Phoenix East 49 seconds and Digital World 38 seconds, totaling 203 seconds (3.38 minutes). For an East-only change, the old workflow therefore spent 154 seconds on the other two jobs in this one sample. This is only a gross historical upper bound: the new route and aggregate job costs have not been measured, and this PR's own `.github` changes conservatively select all three sites. A matched-input hosted selective run and net saving remain pending.
+The static [Website workflow run](https://github.com/yvettfang-netizen/phoenix/actions/runs/46840204735) ran all three sites: V5 116 seconds, Phoenix East 49 seconds and Digital World 38 seconds, totaling 203 seconds. The real Hosted CI site-only dispatches at head `c48dc93de5f6eca64a95cfb0a134e30e430b42c5` included routing and aggregate overhead: [V5-only](https://github.com/yvettfang-netizen/phoenix/actions/runs/46860114744) 137 seconds (14 route + 120 V5 + 3 gate), [East-only](https://github.com/yvettfang-netizen/phoenix/actions/runs/46860126769) 54 seconds (16 + 34 + 4), and [Digital World-only](https://github.com/yvettfang-netizen/phoenix/actions/runs/46860136817) 55 seconds (15 + 37 + 3). Against that single all-site baseline, measured end-to-end savings were 66 seconds (32.5%), 149 seconds (73.4%), and 148 seconds (72.9%), respectively. The three separate trials total 246 seconds versus 609 seconds for three static all-site runs, a 363-second (59.6%) sample net saving including Router and Gate. These are real hosted samples, not matched-input or long-window estimates. An all-sites dynamic run at the 6aa baseline took 217 seconds versus 203 static (+14 seconds), so broad changes show no savings in that sample. A later V5 npm install took 182 seconds; timing varies materially.
 
 ## E. Efficiency acceptance
 
@@ -149,13 +158,13 @@ After a separately approved merge, compare an initial 7-day and full 28-day coho
 
 | Owner | Concrete evidence or decision needed | What it blocks |
 |---|---|---|
-| Jimson | Timestamped full protection, applicable rulesets, required checks, merge queue, token defaults and environment protection | Formal routing/required-check cutover |
-| Engineering | Exact candidate hosted PG/E2E results, artifact restore/retry evidence and matched elapsed-minute comparison | Declaring equivalence or net savings |
-| Founder | Review of this single candidate and its actual evidence | Main merge |
+| Jimson | Current timestamped GitHub gate settings from an administrator-visible account, or a clear statement of which settings cannot be read | Verification of the complete repository/org gate state |
+| Codex / Engineering | CI V2 routing and gate design, exact hosted PG/E2E results, artifact restore/retry evidence, and matched elapsed-minute comparison | Demonstrating safe equivalence and net savings |
+| Founder | Approval before any formal branch-protection/required-check modification, plus review of the candidate evidence | Formal gate changes or main merge |
 | Founder | Coverage/consumer/required-check handoff for any future retirement | Deleting or disabling historical workflows |
 | Engineering + Founder | Separate product/human/release acceptance | RELEASE_READY or production approval |
 
-Jimson can collect read-only settings using the existing account with repository administration visibility:
+Jimson's requested evidence is factual configuration only; CI design and trade-offs are owned by Codex. Read-only commands, when available under Jimson's current account, are:
 
 ```bash
 gh api repos/yvettfang-netizen/phoenix/branches/main/protection
@@ -188,4 +197,4 @@ Source behavior references: [required checks and skipped jobs](https://docs.gith
 
 ### Website matrix candidate (PR #131)
 
-The Website workflow now evaluates the exact PR base/head diff and executes only the routed site matrix. Independent Phoenix East or Digital World source changes select one site; shared V5 runtime, security/authentication, CI-policy, unknown or unreliable changes select all three. The V5 vulnerability audit remains mandatory whenever V5 is selected. The stable aggregate is an ordinary candidate check; it is not yet enrolled in branch protection. This first dynamic matrix does not switch off other domain workflows or replace any existing required context. Hosted acceptance and matched-input savings remain pending for the new commit SHA.
+The Website workflow evaluates the exact PR base/head diff and executes only the routed site matrix. Independent Phoenix East or Digital World source changes select one site; shared V5 runtime, security/authentication, CI-policy, unknown or unreliable changes select all three. The V5 vulnerability audit remains mandatory whenever V5 is selected. The stable aggregate is an ordinary candidate check; it is not enrolled in branch protection. This matrix does not switch off other domain workflows or replace any existing required context. The three real site-only Hosted CI runs and their single-run net comparison are recorded above; matched-input and long-window savings remain unproven.
