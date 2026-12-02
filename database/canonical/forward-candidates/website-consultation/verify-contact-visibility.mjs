@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 /** Regression for #113 on the existing real SQL/HTTP/browser fixture, not a mocked 404. */
-export async function verifyContactVisibilityAfterFollowUp({ db, page, item, leadId, readCount }) {
+export async function verifyContactVisibilityAfterFollowUp({ db, page, item, leadId, readCount, contactResponses }) {
   const contact = item.getByText("visitor@example.test", { exact: true });
   const reveal = () => item.getByRole("button", { name: "查看邮箱", exact: true });
   const hide = () => item.getByRole("button", { name: "隐藏邮箱", exact: true });
@@ -30,7 +30,10 @@ export async function verifyContactVisibilityAfterFollowUp({ db, page, item, lea
     await reveal().click();
     const response = await denied;
     assert.equal(response.status(), 404);
-    assert.deepEqual(await response.json(), { code: "NOT_FOUND" });
+    const actual = contactResponses.at(-1);
+    assert.equal(actual.url, response.url());
+    assert.equal(actual.status, 404);
+    assert.deepEqual(actual.body, { code: "NOT_FOUND" });
     await page.getByRole("status").filter({
       hasText: "当前无法查看邮箱，负责关系、授权或有效期可能已变化；请刷新队列后重试。",
     }).waitFor();

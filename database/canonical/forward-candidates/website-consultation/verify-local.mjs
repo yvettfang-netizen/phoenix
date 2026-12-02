@@ -595,6 +595,9 @@ try {
     });
     const open = async (token, width) => {
       const context = await browser.newContext({ viewport: { width, height: 850 } });
+      context.setDefaultTimeout(15_000);
+      context.setDefaultNavigationTimeout(15_000);
+      const contactResponses = [];
       await context.route(staffOrigin + "/**", async route => {
         const request = route.request();
         const headers = new Headers(await request.allHeaders());
@@ -603,13 +606,20 @@ try {
         const response = await staffHttp(new Request(request.url(), {
           method: request.method(), headers, ...(body ? { body } : {}),
         }));
+        const responseBody = Buffer.from(await response.arrayBuffer());
+        if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/contact")) {
+          // Preserve the actual handler body before fulfillment. Chromium need not
+          // consume an error body, so Playwright response.json() can wait forever.
+          contactResponses.push({ url: request.url(), status: response.status,
+            body: JSON.parse(responseBody.toString("utf8")) });
+        }
         await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers),
-          body: Buffer.from(await response.arrayBuffer()) });
+          body: responseBody });
       });
       const page = await context.newPage();
       assert.equal((await page.goto(workbenchUrl)).status(), 200);
       const item = page.locator("article").filter({ hasText: browserLead });
-      return { page, item, context };
+      return { page, item, context, contactResponses };
     };
     const capture = async (page, name) => {
       const directory = process.env.CRM_FIXTURE_PREVIEW_DIR;
@@ -712,7 +722,8 @@ try {
       await adviser.page.getByRole("status").filter({ hasText: "已记录首次跟进" }).waitFor();
       assert.equal(await adviser.page.getByText("visitor@example.test").count(), 0);
       await adviser.item.getByText(/已联系/).waitFor();
-      await verifyContactVisibilityAfterFollowUp({ db, page: adviser.page, item: adviser.item, leadId: browserLead, readCount });
+      await verifyContactVisibilityAfterFollowUp({ db, page: adviser.page, item: adviser.item, leadId: browserLead,
+        readCount, contactResponses: adviser.contactResponses });
       fixtureSessions.delete("Bearer synthetic-staff");
       await adviser.page.getByRole("button", { name: "刷新队列" }).click();
       await adviser.page.getByRole("status").filter({ hasText: "员工会话已失效" }).waitFor();
