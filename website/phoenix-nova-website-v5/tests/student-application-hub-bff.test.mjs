@@ -10,6 +10,7 @@ const project = '01920000-0000-7000-8000-000000001234';
 const snapshot = '01920000-0000-7000-8000-000000001235';
 const review = '01920000-0000-7000-8000-000000001236';
 const share = student + '/projects/' + project + '/snapshots';
+const profileReviewResource = share + '/' + snapshot + '/profile-review';
 const exportResource = share + '/' + snapshot + '/review/exports/' + review + '.pdf';
 const values = {
   FAMILY_P1_ENABLED: '1', SERVICE_WORKBENCH_ENABLED: 'true', CUSTOMER_CANONICAL_BRIDGE_ENABLED: 'true',
@@ -108,4 +109,39 @@ test('Student Hub releases the correct file only while the existing session and 
     assert.equal(result.headers.get('set-cookie'), null);
     assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
   }
+});
+
+test('Family Hub reads profile decisions only for the exact allowed route and rechecks its session', async () => {
+  const f = fixture();
+  const read = await respond(request(profileReviewResource), profileReviewResource, f, async (url, init) => {
+    assert.equal(url.href, upstream + '/v1/student-application-hub/' + profileReviewResource);
+    assert.equal(init.method, 'GET');
+    assert.equal(init.headers.get('authorization'), 'Bearer ' + token);
+    return Response.json({ profileRevision: 2, canReview: false, decisions: [] });
+  });
+  assert.equal(read.status, 200);
+  assert.deepEqual(await read.json(), { profileRevision: 2, canReview: false, decisions: [] });
+  assert.equal(read.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal((await respond(request(profileReviewResource, { method: 'POST', headers: { origin } }),
+    profileReviewResource, f, forbiddenUpstream)).status, 405);
+  assert.equal((await respond(request(profileReviewResource + '/extra'),
+    profileReviewResource + '/extra', f, forbiddenUpstream)).status, 404);
+  const retired = await respond(request(profileReviewResource), profileReviewResource, f, async () => {
+    f.signOut();
+    return Response.json({ profileRevision: 2, canReview: false, decisions: [{ note: 'Synthetic private note' }] });
+  });
+  assert.equal(retired.status, 401);
+  assert.ok(!(await retired.text()).includes('Synthetic private note'));
+});
+
+test('Only the exact profile review GET has the larger, bounded decision response budget', async () => {
+  const response = size => async () => new Response(JSON.stringify({ result: 'x'.repeat(size) }),
+    { headers: { 'Content-Type': 'application/json' } });
+  const allowed = await respond(request(profileReviewResource), profileReviewResource, fixture(), response(600 * 1024));
+  assert.equal(allowed.status, 200);
+  assert.equal((await allowed.json()).result.length, 600 * 1024);
+  const other = await respond(request(share), share, fixture(), response(600 * 1024));
+  assert.equal(other.status, 503);
+  const oversized = await respond(request(profileReviewResource), profileReviewResource, fixture(), response(1024 * 1024));
+  assert.equal(oversized.status, 503);
 });

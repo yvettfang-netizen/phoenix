@@ -165,6 +165,8 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     assert.equal(calls.at(-1).options.header['Idempotency-Key'], shareKey)
     await hub.getProjectReview(student, project, snapshot)
     assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/review')
+    await hub.getProjectProfileReview(student, project, snapshot)
+    assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/profile-review')
     await hub.getProjectMaterialReview(student, project, snapshot, nextVersionId)
     assert.equal(calls.at(-1).options.url, projectUrl + '/snapshots/' + snapshot + '/materials/' + nextVersionId + '/review')
     currentDownloadStatus = 200
@@ -440,6 +442,76 @@ test('native project sharing labels duplicate material originals by ordinal', ()
     assert.deepEqual(rows.map((row) => row.label), ['推荐信 · 第1份 · v1', '推荐信 · 第2份 · v1', '证书 · v2'])
     assert.equal(rows[1].checked, true)
   } finally {
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+  }
+})
+
+test('native project shows only exact-snapshot profile field decisions and clears stale results', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/project.js')
+  global.Page = (input) => { definition = input }
+  const profileRevision = 4
+  const profileDecision = {
+    profileRevision,
+    canReview: false,
+    decisions: [
+      { section: 'education', rowIndex: 1, field: 'school', status: 'VERIFIED', note: '已与共享材料一致',
+        evidenceVersionId: versionId, reviewedAt: '2026-12-03T01:02:03Z' },
+      { section: 'languages', rowIndex: 0, field: 'score', status: 'CHANGES_REQUESTED', note: '请补充成绩单页码',
+        evidenceVersionId: null, reviewedAt: '2026-12-03T01:03:03Z' }
+    ]
+  }
+  try {
+    require(modulePath)
+    const page = {
+      ...definition,
+      generation: 1,
+      routeStudentId: student,
+      data: structuredClone(definition.data),
+      setData(changes) { this.data = { ...this.data, ...changes } }
+    }
+    page.data.projectId = project
+    page.data.snapshots = [{ id: snapshot, profileRevision }]
+    hub.getProjectSnapshot = async () => ({ id: snapshot, profileRevision, sharedAt: '2026-12-03T00:00:00Z',
+      materials: [{ versionId, category: 'CERTIFICATE' }] })
+    hub.getProjectReview = async () => ({ status: 'PENDING' })
+    hub.getProjectProfileReview = async (studentId, projectId, snapshotId) => {
+      assert.deepEqual([studentId, projectId, snapshotId], [student, project, snapshot])
+      return profileDecision
+    }
+    await page.loadSnapshot(snapshot, 1, true)
+    assert.equal(page.data.currentSnapshot.profileRevision, profileRevision)
+    assert.equal(page.data.profileReview.profileRevision, profileRevision)
+    assert.equal(page.data.profileReview.canReview, false)
+    assert.equal(page.data.profileReview.hasChanges, true)
+    assert.equal(page.data.profileReview.decisions[0].evidenceLabel, '证书')
+    assert.deepEqual(page.data.profileReview.decisions.map((item) => ({
+      section: item.sectionLabel, row: item.rowLabel, field: item.fieldLabel, status: item.statusLabel, note: item.note
+    })), [
+      { section: '教育经历', row: '第2条', field: '学校', status: '顾问已核验', note: '已与共享材料一致' },
+      { section: '语言成绩', row: '第1条', field: '分数', status: '顾问要求补充', note: '请补充成绩单页码' }
+    ])
+
+    hub.getProjectProfileReview = async () => { throw { statusCode: 503 } }
+    await page.loadSnapshot(snapshot, 1, true)
+    assert.equal(page.data.currentSnapshot.profileRevision, profileRevision)
+    assert.equal(page.data.profileReview.unavailable, true, 'other authorised snapshot views survive a review outage')
+    assert.deepEqual(page.data.profileReview.decisions, [])
+
+    hub.getProjectProfileReview = async () => ({ ...profileDecision, profileRevision: profileRevision - 1 })
+    await page.loadSnapshot(snapshot, 1, true)
+    assert.equal(page.data.currentSnapshot, null, 'a mismatched revision cannot keep the snapshot open')
+    assert.equal(page.data.profileReview, null, 'a mismatched revision cannot retain old decisions')
+    assert.match(page.data.error, /固定版本的档案核验与当前档案版本不一致/)
+    page.setData({ profileReview: profileDecision })
+    page.onHide()
+    assert.equal(page.data.profileReview, null, 'hiding the page clears scoped profile outcomes')
+  } finally {
+    Object.assign(hub, originalHub)
     delete require.cache[modulePath]
     if (previousPage) global.Page = previousPage
     else delete global.Page

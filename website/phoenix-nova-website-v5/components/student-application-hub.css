@@ -145,6 +145,24 @@
 .student-hub-current-snapshot p { margin: 0; color: var(--hub-muted); font-size: 11px; }
 .student-hub-current-snapshot small { color: var(--hub-muted); font-size: 11px; }
 .student-hub-export-links { display: flex; gap: 13px; margin-top: 5px; }
+.student-hub-profile-decisions { display: grid; gap: 9px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--hub-line); }
+.student-hub-profile-decisions-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.student-hub-profile-decisions-heading h4 { margin: 0; color: var(--hub-ink); font-size: 13px; }
+.student-hub-profile-decisions-heading p { margin: 3px 0 0; color: var(--hub-muted); font-size: 11px; line-height: 1.5; }
+.student-hub-profile-decisions-heading > span { flex: 0 0 auto; color: var(--hub-muted); font-size: 11px; }
+.student-hub-profile-decision-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.student-hub-profile-decision { display: grid; gap: 5px; padding: 10px 11px; border: 1px solid var(--hub-line); border-radius: 8px; background: #fff; }
+.student-hub-profile-decision-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.student-hub-profile-decision-heading strong { color: var(--hub-ink); font-size: 12px; }
+.student-hub-profile-decision-status { flex: 0 0 auto; font-size: 11px; font-weight: 700; }
+.student-hub-profile-decision-status.is-verified { color: #2d6a4a; }
+.student-hub-profile-decision-status.is-changes-requested { color: #95703e; }
+.student-hub-profile-decision-field { color: var(--hub-text); font-size: 12px; }
+.student-hub-profile-decision-note { margin: 0; color: var(--hub-text); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.student-hub-profile-decision-action { margin: 0; color: #8d5d28; font-size: 11px; line-height: 1.5; }
+.student-hub-profile-decision-evidence { color: var(--hub-ink); font-size: 11px; text-decoration: underline; }
+.student-hub-profile-decision small, .student-hub-profile-decision time { color: var(--hub-muted); font-size: 10px; }
+.student-hub-profile-decisions-state { margin: 0; color: var(--hub-muted); font-size: 11px; }
 @media (max-width: 900px) {
   .student-hub-material-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .student-hub-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

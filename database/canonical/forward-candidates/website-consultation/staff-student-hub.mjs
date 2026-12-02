@@ -11,6 +11,7 @@ const approve = new RegExp("^/internal/website-consultations/service-projects/("
 const exportFile = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/review/exports/(" + opaqueUuid + "\\.(pdf|xlsx))$");
 const material = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/materials/(" + opaqueUuid + ")/download$");
 const materialReview = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/materials/(" + opaqueUuid + ")/review$");
+const profileReview = new RegExp("^/internal/website-consultations/service-projects/(" + projectUuid + ")/student-application/students/(" + studentId + ")/projects/(" + projectUuid + ")/snapshots/(" + opaqueUuid + ")/profile-review$");
 
 const hiddenHeaders = [
   "authorization", "x-customer-id", "x-family-id", "x-student-id", "x-project-id",
@@ -19,6 +20,7 @@ const hiddenHeaders = [
 ];
 const jsonMaxBytes = 256 * 1024;
 const binaryMaxBytes = 10 * 1024 * 1024;
+const profileReviewJsonMaxBytes = 1024 * 1024;
 const upstreamTimeoutMs = 18_000;
 const reply = (status, body) => Response.json(body, { status, headers: {
   "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive",
@@ -76,6 +78,8 @@ function resolveRoute(pathname) {
   if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/materials/${match[5]}/download`, methods: ["GET"], exactProject: match[3], binary: { kind: "material", id: match[5] } };
   match = materialReview.exec(pathname);
   if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/materials/${match[5]}/review`, methods: ["GET", "POST"], exactProject: match[3], json: true };
+  match = profileReview.exec(pathname);
+  if (match) return { projectId: match[1], upstream: `/v1/student-application-hub/students/${match[2]}/projects/${match[3]}/snapshots/${match[4]}/profile-review`, methods: ["GET", "POST"], exactProject: match[3], json: true, profileReview: true };
   return null;
 }
 
@@ -165,6 +169,11 @@ export function createStaffStudentHubHandler({ origin, upstreamOrigin, resolvePr
       void upstream.body?.cancel().catch(() => undefined);
       return reply(503, { code: "STUDENT_HUB_UPSTREAM_REDIRECT" });
     }
+    if (upstream.ok && target.profileReview && ((request.method === "GET" && upstream.status !== 200) ||
+      (request.method === "POST" && upstream.status !== 201))) {
+      void upstream.body?.cancel().catch(() => undefined);
+      return reply(503, { code: "STUDENT_HUB_UPSTREAM_UNAVAILABLE" });
+    }
     if (!upstream.ok) {
       void upstream.body?.cancel().catch(() => undefined);
       const allowed = new Set([400, 401, 403, 404, 405, 408, 409, 413, 415, 422, 429]);
@@ -199,7 +208,8 @@ export function createStaffStudentHubHandler({ origin, upstreamOrigin, resolvePr
         void upstream.body?.cancel().catch(() => undefined);
         return reply(503, { code: "STUDENT_HUB_UPSTREAM_UNAVAILABLE" });
       }
-      try { bytes = await readBounded(upstream, jsonMaxBytes, upstreamTimeoutMs); }
+      const responseMaxBytes = target.profileReview ? profileReviewJsonMaxBytes : jsonMaxBytes;
+      try { bytes = await readBounded(upstream, responseMaxBytes, upstreamTimeoutMs); }
       catch (error) { return reply(error?.tooLarge ? 502 : 503, { code: error?.tooLarge ? "STUDENT_HUB_UPSTREAM_RESPONSE_TOO_LARGE" : "STUDENT_HUB_UPSTREAM_UNAVAILABLE" }); }
     }
     try {

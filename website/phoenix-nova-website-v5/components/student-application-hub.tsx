@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import './student-application-hub.css';
 import { StudentHubApplications } from './student-application-hub-applications';
 import { StudentHubMaterialDecisions } from './student-application-hub-material-decisions';
+import { StudentHubProfileDecisions } from './student-application-hub-profile-decisions';
 
 type Locale = 'zh' | 'en';
 type EntryMode = 'RESUME_FIRST' | 'GUIDED';
@@ -1008,6 +1009,15 @@ export function StudentApplicationHub({ locale, project }: Props) {
                               : translate(locale, '材料', 'Material'),
                           };
                         })}
+                        onScopeLost={() => { setCurrentSnapshot(null); setSnapshotReview(null); }}
+                      />
+                      <StudentHubProfileDecisions
+                        key={studentId + '-' + selectedProject + '-' + currentSnapshot.id + '-' + currentSnapshot.profileRevision}
+                        locale={locale}
+                        snapshotPath={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id}
+                        materials={currentSnapshot.materials.map((material) => ({ versionId: material.versionId, category: material.category }))}
+                        snapshotProfileRevision={currentSnapshot.profileRevision}
+                        reviewPath={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id + '/profile-review'}
                         onScopeLost={() => { setCurrentSnapshot(null); setSnapshotReview(null); }}
                       />
                       {snapshotReview && isUuid(snapshotReview.id) ? (

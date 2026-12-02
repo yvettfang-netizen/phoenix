@@ -22,6 +22,12 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
     assert.equal(sourceDecisionResponse.status, 200)
     const sourceDecision = await sourceDecisionResponse.json()
     assert.equal(sourceDecision.status, 'CHANGES_REQUESTED')
+    const sourceProfileReviewResponse = await fetchAs(parent, snapshot, '/profile-review')
+    assert.equal(sourceProfileReviewResponse.status, 200)
+    const sourceProfileReview = await sourceProfileReviewResponse.json()
+    assert.equal(sourceProfileReview.profileRevision, sourceSnapshot.profileRevision)
+    assert.ok(sourceProfileReview.decisions.some(item => item.status === 'VERIFIED' && item.evidenceVersionId))
+    assert.ok(sourceProfileReview.decisions.some(item => item.status === 'CHANGES_REQUESTED' && item.note))
     const sourceSheet = await readSheet()
     assert.ok(sourceSheet.includes(approvedReview.id))
     const backup = await restoreEncryptedBackup(recovery, true)
@@ -37,6 +43,9 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
       const decision = await fetchAs(parent, snapshot, decisionPath)
       assert.equal(decision.status, 200)
       assert.deepEqual(await decision.json(), sourceDecision)
+      const profileReview = await fetchAs(parent, snapshot, '/profile-review')
+      assert.equal(profileReview.status, 200)
+      assert.deepEqual(await profileReview.json(), sourceProfileReview)
 
       const download = '/materials/' + currentVersionId + '/download'
       const original = await fetchAs(staffToken, snapshot, download)
@@ -45,13 +54,14 @@ export function createProjectRecoveryVerifier(recovery, { version, uri, startHtt
 
       for (const [token, id, path] of [
         [otherStaffToken, snapshot, history + '.xlsx'], [external, snapshot, download],
-        [parent, oldSnapshotId, ''], [parent, revokedSnapshotId, ''], [external, snapshot, decisionPath]
+        [parent, oldSnapshotId, ''], [parent, revokedSnapshotId, ''], [external, snapshot, decisionPath],
+        [external, snapshot, '/profile-review'], [otherStaffToken, snapshot, '/profile-review']
       ]) {
         const denied = await fetchAs(token, id, path)
         assert.equal(denied.status, 403)
         await denied.arrayBuffer()
       }
-      console.log(`PASS PG${version} clean encrypted project recovery preserved approved report, original bytes, pinned material decisions, and organization scope`)
+      console.log(`PASS PG${version} clean encrypted project recovery preserved approved report, original bytes, pinned material and profile-field decisions, and organization scope`)
     } finally {
       await startHttp()
     }

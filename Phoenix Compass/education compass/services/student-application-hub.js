@@ -248,6 +248,8 @@ module.exports = {
     request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)), { method: 'DELETE' }),
   getProjectReview: (studentId, projectId, snapshotId) =>
     request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)) + '/review'),
+  getProjectProfileReview: (studentId, projectId, snapshotId) =>
+    request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)) + '/profile-review'),
   getProjectMaterialReview: (studentId, projectId, snapshotId, versionId) =>
     request(snapshotPath(studentId, projectId, safeId(snapshotId, versionPattern)) +
       '/materials/' + safeId(versionId, versionPattern) + '/review'),

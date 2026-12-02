@@ -35,6 +35,23 @@ const PROJECT_STAGE_LABELS = {
 }
 const MATERIAL_DECISIONS = { SUBMITTED: '待顾问核验', APPROVED: '已核验', CHANGES_REQUESTED: '需补件' }
 const EXTRA_CATEGORY_KEYS = new Set(['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO'])
+const PROFILE_REVIEW_SECTION_LABELS = {
+  education: '教育经历',
+  scores: '成绩',
+  languages: '语言成绩',
+  experiences: '经历',
+  certificates: '证书',
+  essays: '文书'
+}
+const PROFILE_REVIEW_FIELD_LABELS = {
+  school: '学校', level: '阶段', program: '专业／项目', qualification: '学历／资格',
+  start: '开始时间', end: '结束时间', subject: '科目', score: '分数', scale: '评分标准', date: '日期',
+  exam: '考试', title: '名称', organization: '机构／组织', description: '说明', issuer: '颁发机构', body: '内容',
+  institution: '学校', major: '专业／项目', degree: '学位／资格', graduationDate: '毕业日期',
+  averageScore: '平均成绩', gpa: 'GPA', gpaScale: 'GPA评分标准', languageExam: '语言考试', languageScore: '语言成绩',
+  company: '公司／组织', role: '职务'
+}
+const PROFILE_REVIEW_STATUS_LABELS = { VERIFIED: '顾问已核验', CHANGES_REQUESTED: '顾问要求补充' }
 
 function unwrap(value) {
   return value && value.data !== undefined ? value.data : value
@@ -157,6 +174,43 @@ function normalizeSnapshotList(value) {
   return rows.filter((row) => row && PROJECT_ID.test(row.id)).map((row) => normalizeSnapshot(row, rows[0] && rows[0].id))
 }
 
+function normalizeProfileReview(value, snapshot) {
+  const row = unwrap(value) || {}
+  const profileRevision = row.profileRevision
+  if (!Number.isInteger(profileRevision) || profileRevision < 1 || profileRevision !== snapshot.profileRevision) {
+    throw new Error('固定版本的档案核验与当前档案版本不一致，请刷新后重试。')
+  }
+  const decisions = Array.isArray(row.decisions) ? row.decisions.flatMap((decision) => {
+    if (!decision || typeof decision !== 'object' || Array.isArray(decision) ||
+      !Object.prototype.hasOwnProperty.call(PROFILE_REVIEW_SECTION_LABELS, decision.section) ||
+      !Number.isInteger(decision.rowIndex) || decision.rowIndex < 0 || decision.rowIndex > 29 ||
+      typeof decision.field !== 'string' || !Object.prototype.hasOwnProperty.call(PROFILE_REVIEW_FIELD_LABELS, decision.field) ||
+      !Object.prototype.hasOwnProperty.call(PROFILE_REVIEW_STATUS_LABELS, decision.status)) return []
+    const note = typeof decision.note === 'string' ? decision.note : ''
+    if (/[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(note)) return []
+    if (decision.status === 'CHANGES_REQUESTED' && !note) return []
+    const evidence = snapshot.materials.find((item) => item.versionId === decision.evidenceVersionId)
+    if (decision.status === 'VERIFIED' ? !evidence : decision.evidenceVersionId !== null) return []
+    return [{
+      key: `${decision.section}-${decision.rowIndex}-${decision.field}`,
+      section: decision.section,
+      sectionLabel: PROFILE_REVIEW_SECTION_LABELS[decision.section],
+      rowIndex: decision.rowIndex,
+      rowLabel: `第${decision.rowIndex + 1}条`,
+      field: decision.field,
+      fieldLabel: PROFILE_REVIEW_FIELD_LABELS[decision.field],
+      status: decision.status,
+      statusLabel: PROFILE_REVIEW_STATUS_LABELS[decision.status],
+      note,
+      evidenceVersionId: evidence?.versionId || null,
+      evidenceLabel: evidence?.categoryLabel || '',
+      reviewedAtLabel: decision.reviewedAt ? formatDate(decision.reviewedAt) : ''
+    }]
+  }) : []
+  return { profileRevision, canReview: row.canReview === true, decisions,
+    hasChanges: decisions.some((item) => item.status === 'CHANGES_REQUESTED') }
+}
+
 function parseReviewContent(value) {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value
   if (typeof value !== 'string') return {}
@@ -219,6 +273,7 @@ Page({
     currentSnapshot: null,
     currentReview: null,
     materialDecision: null,
+    profileReview: null,
     reviewStateLabel: '尚无可查看的批准方案',
     status: '',
     error: ''
@@ -285,6 +340,7 @@ Page({
       currentSnapshot: null,
       currentReview: null,
       materialDecision: null,
+      profileReview: null,
       reviewStateLabel: '尚无可查看的批准方案',
       status: '',
       error: ''
@@ -387,6 +443,7 @@ Page({
       currentSnapshot: null,
       currentReview: null,
       materialDecision: null,
+      profileReview: null,
       reviewStateLabel: '正在读取方案状态……',
       shareProfileChecked: false,
       error: '',
@@ -405,6 +462,7 @@ Page({
         snapshots,
         currentSnapshot: null,
         currentReview: null,
+        profileReview: null,
         reviewStateLabel: snapshots.length ? '正在读取固定版本方案……' : '尚无已固定的共享版本'
       })
       if (snapshots[0] && snapshots[0].id) await this.loadSnapshot(snapshots[0].id, generation, false)
@@ -509,7 +567,7 @@ Page({
       const value = await hub.listProjectSnapshots(this.routeStudentId, projectId)
       if (generation !== this.generation || projectId !== this.data.projectId) return
       const snapshots = normalizeSnapshotList(value)
-      this.setData({ snapshots, currentSnapshot: null, currentReview: null, materialDecision: null,
+      this.setData({ snapshots, currentSnapshot: null, currentReview: null, materialDecision: null, profileReview: null,
         reviewStateLabel: snapshots.length ? '正在读取固定版本方案……' : '尚无已固定的共享版本' })
       if (snapshots[0] && snapshots[0].id) await this.loadSnapshot(snapshots[0].id, generation, false)
     } catch (error) {
@@ -520,11 +578,13 @@ Page({
   async loadSnapshot(snapshotId, generation = this.generation, showLoading = true) {
     if (!snapshotId || !PROJECT_ID.test(snapshotId) || generation !== this.generation || !this.data.projectId) return
     const projectId = this.data.projectId
-    if (showLoading) this.setData({ loadingProject: true, currentSnapshot: null, currentReview: null, materialDecision: null,
+    if (showLoading) this.setData({ loadingProject: true, currentSnapshot: null, currentReview: null, materialDecision: null, profileReview: null,
       reviewStateLabel: '正在读取固定版本方案……', error: '' })
+    else this.setData({ profileReview: null })
     try {
       const snapshotValue = await hub.getProjectSnapshot(this.routeStudentId, projectId, snapshotId)
       if (generation !== this.generation || projectId !== this.data.projectId) return
+      const snapshot = normalizeSnapshot(snapshotValue, snapshotId)
       let review = null
       let reviewMissing = false
       try {
@@ -534,13 +594,24 @@ Page({
         else throw error
       }
       if (generation !== this.generation || projectId !== this.data.projectId) return
-      const snapshot = normalizeSnapshot(snapshotValue, snapshotId)
+      let profileReview
+      try {
+        profileReview = normalizeProfileReview(
+          await hub.getProjectProfileReview(this.routeStudentId, projectId, snapshotId), snapshot)
+      } catch (error) {
+        if (error && (error.statusCode === 404 || error.statusCode === 503)) {
+          profileReview = { profileRevision: snapshot.profileRevision, decisions: [], hasChanges: false, unavailable: true }
+        }
+        else throw error
+      }
+      if (generation !== this.generation || projectId !== this.data.projectId) return
       const snapshots = this.data.snapshots.map((item) => ({ ...item, currentLabel: item.id === snapshotId ? '当前固定版本' : '' }))
       this.setData({
         loadingProject: false,
         snapshots,
         currentSnapshot: snapshot,
         currentReview: reviewMissing ? null : review,
+        profileReview,
         reviewStateLabel: reviewMissing ? '尚无可查看的批准方案' : (review && review.approved ? '已批准，可查看顾问方案' : (review ? review.statusLabel : '尚无可查看的批准方案')),
         error: ''
       })

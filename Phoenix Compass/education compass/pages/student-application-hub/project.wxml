@@ -96,6 +96,21 @@
           <text wx:if="{{materialDecision.note}}" class="hub-project-reviewed-note">{{materialDecision.note}}</text>
           <text wx:if="{{materialDecision.needsChanges}}" class="hub-project-muted">在学生档案中替换材料后，请将新版本共享给此项目。</text>
         </view>
+        <view wx:if="{{profileReview}}" class="hub-project-profile-review">
+          <text class="hub-project-label">档案字段反馈 · 固定档案 v{{profileReview.profileRevision}}</text>
+          <text class="hub-project-muted">这些结果仅适用于本次共享的档案版本。</text>
+          <view wx:if="{{profileReview.decisions.length}}" class="hub-project-profile-review-list">
+            <view wx:for="{{profileReview.decisions}}" wx:for-item="profileDecision" wx:key="key" class="hub-project-profile-review-row">
+              <view class="hub-project-profile-review-head"><text class="hub-project-check-name">{{profileDecision.sectionLabel}} · {{profileDecision.rowLabel}} · {{profileDecision.fieldLabel}}</text><text class="hub-project-profile-review-status {{profileDecision.status === 'VERIFIED' ? 'hub-project-profile-review-status--verified' : ''}}">{{profileDecision.statusLabel}}</text></view>
+              <text wx:if="{{profileDecision.note}}" class="hub-project-reviewed-note">{{profileDecision.note}}</text>
+              <button wx:if="{{profileDecision.evidenceLabel}}" size="mini" class="hub-project-pinned-tag" data-version-id="{{profileDecision.evidenceVersionId}}" bindtap="viewMaterialDecision">查看依据 · {{profileDecision.evidenceLabel}}</button>
+              <text wx:if="{{profileDecision.reviewedAtLabel}}" class="hub-project-muted">记录于 {{profileDecision.reviewedAtLabel}}</text>
+            </view>
+          </view>
+          <text wx:if="{{profileReview.hasChanges}}" class="hub-project-muted">请在学生档案补充相应字段，再共享新版本。</text>
+          <text wx:if="{{profileReview.unavailable}}" class="hub-project-muted">暂时无法读取档案字段反馈。</text>
+          <text wx:elif="{{!profileReview.decisions.length}}" class="hub-project-muted">本固定版本暂无顾问字段反馈。</text>
+        </view>
         <view class="hub-project-review-state"><text class="hub-project-label">顾问方案状态</text><text class="hub-project-review-state-text">{{reviewStateLabel}}</text></view>
         <view wx:if="{{currentReview && currentReview.approved}}" class="hub-project-approved-plan">
           <text class="hub-project-approved-title">已批准的顾问方案</text>

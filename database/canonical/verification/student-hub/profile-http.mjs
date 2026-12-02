@@ -19,6 +19,7 @@ const require = createRequire(path.join(serverRoot, 'package.json'))
 const { Pool } = require('pg')
 const { AppError } = require('./dist/domain/errors.js')
 const { createHttpHandler } = require('./dist/http/app.js')
+const { InMemoryRateLimiter } = require('./dist/http/rate-limiter.js')
 const { createStudentHubProfileHandler } = require('./dist/student-application-hub/profile-http.js')
 const { createStudentHubProfileExecutor } = require('./dist/student-application-hub/profile-store.js')
 const { createStudentHubContextExecutor } = require('./dist/student-application-hub/profile-store.js')
@@ -107,7 +108,7 @@ try {
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
     for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql',
-      'project-delivery.sql', 'project-material-reviews.sql', 'project-checklist.sql']) {
+      'project-delivery.sql', 'project-material-reviews.sql', 'project-profile-reviews.sql', 'project-checklist.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)
@@ -138,6 +139,7 @@ try {
     await assert.rejects(undo.query('SELECT * FROM education.student_hub_material_reviews'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_snapshots'), { code: '42501' })
     await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_material_reviews'), { code: '42501' })
+    await assert.rejects(undo.query('SELECT * FROM service.student_hub_project_profile_reviews'), { code: '42501' })
     await assert.rejects(undo.query('SELECT auth.issue_context_ticket(NULL,NULL,NULL,NULL,NULL,NULL,NULL)'), { code: '42501' })
   } finally { await undo.query('RESET ROLE'); undo.release() }
   console.log(`PASS PG${version} all 37 formal migrations, isolated profile candidate and execute-only roles`)
@@ -171,6 +173,8 @@ try {
   const staffTokens = new Map()
   const [parent, external, adult] = secrets.slice(3)
   const materialKey = randomBytes(32)
+  let rateLimitTimeOffset = 0
+  const nextRateLimitWindow = () => { rateLimitTimeOffset += 60_000 }
   async function startHttp(database = db, key = materialKey) {
     if (http) await new Promise(resolve => http.close(resolve))
     const canonical = { app: database === db ? app : pool(config('hub_app', appPassword, database)),
@@ -190,6 +194,7 @@ try {
     const keyring = new Map([['acceptance-v1', key]])
     const deps = {
       isolatedCanonical: true,
+      rateLimiter: new InMemoryRateLimiter(() => Date.now() + rateLimitTimeOffset),
       studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor(canonical, execute)),
       studentHubMaterials: createStudentHubMaterialHandler(createStudentHubMaterialServiceFromCore({
         ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring
@@ -334,6 +339,7 @@ try {
   const { exerciseProjects } = await import('./project-http-cases.mjs')
   await exerciseProjects({
     version, uri, seed, id, studentId, parent, external, adult, status, profile: call,
+    nextRateLimitWindow,
     verifyRecovery: createProjectRecoveryVerifier(recovery, { version, uri, startHttp, parent, external, fflate: require('fflate') }),
     fflate: require('fflate'), addStaffToken: (token, identity) => staffTokens.set(token, identity)
   })

@@ -42,6 +42,12 @@ button.hub-project-danger-button { background: transparent; border: 0; color: #9
 .hub-project-pinned-tag { background: #fff1d8; border-radius: 999rpx; color: #89580c; font-size: 22rpx; padding: 8rpx 13rpx; }
 .hub-project-review-state { border-top: 1rpx solid #eadfce; margin-top: 20rpx; padding-top: 18rpx; }
 .hub-project-review-state-text { color: #4f725d; display: block; font-size: 27rpx; line-height: 1.5; }
+.hub-project-profile-review { background: #fffaf0; border: 1rpx solid #eadfce; border-radius: 18rpx; margin-top: 20rpx; padding: 20rpx; }
+.hub-project-profile-review-list { margin-top: 12rpx; }
+.hub-project-profile-review-row { border-top: 1rpx solid #eadfce; padding: 16rpx 0 0; margin-top: 16rpx; }
+.hub-project-profile-review-head { align-items: center; display: flex; gap: 12rpx; justify-content: space-between; }
+.hub-project-profile-review-status { background: #fff0ed; border-radius: 999rpx; color: #984b40; flex: 0 0 auto; font-size: 22rpx; padding: 7rpx 12rpx; }
+.hub-project-profile-review-status--verified { background: #edf5ee; color: #4f725d; }
 .hub-project-approved-plan { background: #f7fbf7; border: 1rpx solid #cfe0d1; border-radius: 18rpx; margin-top: 18rpx; padding: 20rpx; }
 .hub-project-approved-title { color: #35583e; display: block; font-size: 30rpx; font-weight: 650; }
 .hub-project-approved-date { color: #6f7375; display: block; font-size: 22rpx; margin-top: 6rpx; }

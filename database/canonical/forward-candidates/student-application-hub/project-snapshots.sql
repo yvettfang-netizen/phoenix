@@ -154,6 +154,22 @@ RETURN NOT EXISTS (SELECT FROM service.student_hub_project_snapshot_revocations 
     )
   );
 
+-- Keep the Family scope and live-share checks common to the paginated list
+-- and the complete category checklist.
+CREATE FUNCTION service.student_hub_family_project_access(p_project uuid,p_student uuid)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+RETURN coalesce(
+  auth.write_context_is_live() AND auth.current_channel()='FAMILY'
+  AND education.student_hub_family_can_access(p_student)
+  AND EXISTS (SELECT FROM service.student_hub_project_basis(p_project,auth.current_family_id(),p_student))
+  AND service.student_hub_grant_current(NULL,auth.current_family_id(),p_student,auth.current_actor_person_id(),'EDUCATION_CASE'),
+false);
+
+CREATE FUNCTION service.student_hub_family_snapshot_visible(p_snapshot service.student_hub_project_snapshots)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog
+RETURN p_snapshot.family_id=auth.current_family_id() AND service.student_hub_snapshot_current(p_snapshot)
+  AND (p_snapshot.document_grant_id IS NULL OR education.student_hub_document_access(p_snapshot.student_person_id));
+
 -- A staff user opens this collection from an existing CRM Service Project.
 -- Each returned name and reference requires the same consent, work assignment
 -- and snapshot validity as an individual read. No unshared student is listed.
@@ -212,35 +228,24 @@ BEGIN
     IF NOT auth.write_context_is_live() OR student IS NULL OR family IS NULL THEN EXIT decision; END IF;
     -- Keep the student's Family collection separate from the project staff view.
     IF p_operation='LIST' THEN
-      IF auth.current_channel()<>'FAMILY'
-        OR NOT education.student_hub_family_can_access(student)
-        OR NOT EXISTS (SELECT FROM service.student_hub_project_basis(p_project,family,student) b)
-        OR NOT service.student_hub_grant_current(NULL,family,student,auth.current_actor_person_id(),'EDUCATION_CASE')
-      THEN EXIT decision; END IF;
+      IF NOT service.student_hub_family_project_access(p_project,student) THEN EXIT decision; END IF;
       SELECT jsonb_build_object(
         'items',coalesce(jsonb_agg(listed.item ORDER BY listed.created_at DESC,listed.snapshot_id DESC),'[]'::jsonb)
       ) INTO payload
       FROM (
         SELECT s.created_at,s.snapshot_id,
-          jsonb_build_object(
-            'id',s.snapshot_id,
-            'projectId',p_project,
-            'studentId',p_student_public_id,
-            'profileRevision',s.profile_revision,
-            'sharedAt',s.created_at,
-            'materials',coalesce((
-              SELECT jsonb_agg(jsonb_build_object(
-                'versionId',pin.version_id,'category',material.category,'sha256',pin.sha256
-              ) ORDER BY pin.version_id)
-              FROM service.student_hub_project_snapshot_materials pin
-              CROSS JOIN LATERAL service.student_hub_project_material(pin.version_id,s.family_id,s.student_person_id) material
-              WHERE pin.snapshot_id=s.snapshot_id
-            ),'[]'::jsonb)
-          ) AS item
+          jsonb_build_object('id',s.snapshot_id,'projectId',p_project,'studentId',p_student_public_id,
+            'profileRevision',s.profile_revision,'sharedAt',s.created_at,'materials',material_list.materials) AS item
         FROM service.student_hub_project_snapshots s
+        CROSS JOIN LATERAL (
+          SELECT coalesce(jsonb_agg(jsonb_build_object('versionId',pin.version_id,'category',material.category,
+            'sha256',pin.sha256) ORDER BY pin.version_id),'[]'::jsonb) AS materials
+          FROM service.student_hub_project_snapshot_materials pin
+          CROSS JOIN LATERAL service.student_hub_project_material(pin.version_id,s.family_id,s.student_person_id) material
+          WHERE pin.snapshot_id=s.snapshot_id
+        ) material_list
         WHERE s.project_id=p_project AND s.family_id=family AND s.student_person_id=student
-          AND service.student_hub_snapshot_current(s)
-          AND (s.document_grant_id IS NULL OR education.student_hub_document_access(student))
+          AND service.student_hub_family_snapshot_visible(s)
         ORDER BY s.created_at DESC,s.snapshot_id DESC
         LIMIT 20
       ) listed;
@@ -351,6 +356,8 @@ REVOKE ALL ON FUNCTION service.student_hub_project_basis(uuid,uuid,uuid),
   service.student_hub_project_staff(service.student_hub_project_snapshots,uuid),
   service.student_hub_project_material(uuid,uuid,uuid),
   service.student_hub_snapshot_current(service.student_hub_project_snapshots),
+  service.student_hub_family_project_access(uuid,uuid),
+  service.student_hub_family_snapshot_visible(service.student_hub_project_snapshots),
   education.student_hub_staff_project_shares(uuid,uuid),
   education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION education.student_hub_staff_project_shares(uuid,uuid),

@@ -201,7 +201,7 @@ export async function restoreEncryptedBackup({ db, bootstrap, work, seed, schema
       'service.student_hub_project_snapshot_materials', 'service.student_hub_project_snapshot_revocations',
       'service.student_hub_project_approval_assignments', 'service.student_hub_project_reviews',
       'service.student_hub_project_review_approvals', 'service.student_hub_project_material_requirements',
-      'service.student_hub_project_material_reviews'
+      'service.student_hub_project_material_reviews', 'service.student_hub_project_profile_reviews'
     ] : [])
   ]
   const connection = await seed.connect()

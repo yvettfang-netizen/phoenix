@@ -29,6 +29,8 @@ export function runStudentHubPanel() {
   const sections = { education: "教育经历", scores: "成绩", languages: "语言成绩", experiences: "经历",
     certificates: "证书", essays: "文书" };
   const materialStatus = { SUBMITTED: "待核验", APPROVED: "已核验", CHANGES_REQUESTED: "已要求补件" };
+  const profileStatus = { VERIFIED: "已核验", CHANGES_REQUESTED: "需补充" };
+  const profileNoteMaxBytes = 512;
   let active = new AbortController();
   let reads = [];
   let generation = 0;
@@ -216,6 +218,164 @@ export function runStudentHubPanel() {
     return panel;
   }
 
+  function utf8Bytes(value) {
+    return new TextEncoder().encode(value).byteLength;
+  }
+
+  function pinnedMaterials(snapshot) {
+    const materials = Array.isArray(snapshot.materials) ? snapshot.materials.filter(file => file && id.test(file.versionId)) : [];
+    const totals = new Map(), positions = new Map();
+    for (const file of materials) totals.set(file.category, (totals.get(file.category) || 0) + 1);
+    return materials.map(file => {
+      const position = (positions.get(file.category) || 0) + 1;
+      positions.set(file.category, position);
+      const displayLabel = (labels[file.category] || "项目材料") + (totals.get(file.category) > 1 ? " " + position : "");
+      return { ...file, displayLabel };
+    });
+  }
+
+  function profileRows(snapshot) {
+    const result = [];
+    for (const [section, sectionTitle] of Object.entries(sections)) {
+      const rows = snapshot.sections?.[section];
+      if (!Array.isArray(rows)) continue;
+      rows.forEach((row, rowIndex) => {
+        if (!row || typeof row !== "object") return;
+        for (const [field, fieldTitle] of Object.entries(fields)) {
+          if (typeof row[field] !== "string") continue;
+          result.push({ section, sectionTitle, rowIndex, field, fieldTitle, value: String(row[field]) });
+        }
+      });
+    }
+    return result;
+  }
+
+  function profileKey(section, rowIndex, field) {
+    return section + ":" + rowIndex + ":" + field;
+  }
+
+  function validateProfileReview(snapshot, response) {
+    if (!response || response.profileRevision !== snapshot.profileRevision || typeof response.canReview !== "boolean" ||
+        !Array.isArray(response.decisions) || response.decisions.length > 750) throw new Error("Profile review scope changed");
+    const rows = profileRows(snapshot);
+    const rowKeys = new Set(rows.map(row => profileKey(row.section, row.rowIndex, row.field)));
+    const pinnedIds = new Set((snapshot.materials || []).filter(file => file && id.test(file.versionId)).map(file => file.versionId));
+    const seen = new Set();
+    for (const decision of response.decisions) {
+      if (!decision || !rowKeys.has(profileKey(decision.section, decision.rowIndex, decision.field)) ||
+          !Object.hasOwn(profileStatus, decision.status) || typeof decision.note !== "string" ||
+          (decision.evidenceVersionId !== null && !id.test(decision.evidenceVersionId)) ||
+          (decision.status === "VERIFIED" && (!decision.evidenceVersionId || !pinnedIds.has(decision.evidenceVersionId))) ||
+          (decision.status === "CHANGES_REQUESTED" && decision.evidenceVersionId !== null) ||
+          typeof decision.reviewedAt !== "string" || !Number.isFinite(Date.parse(decision.reviewedAt))) {
+        throw new Error("Profile review decision scope changed");
+      }
+      const key = profileKey(decision.section, decision.rowIndex, decision.field);
+      if (seen.has(key)) throw new Error("Profile review decision duplicated");
+      seen.add(key);
+    }
+    return response;
+  }
+
+  function profileReviewPanel(snapshot, path, review, share, epoch) {
+    validateProfileReview(snapshot, review);
+    const region = el("section");
+    region.dataset.profileReview = "true";
+    region.append(el("h2", "档案字段核验 · 共享档案版本 " + snapshot.profileRevision));
+    region.append(el("p", review.canReview ? "请按当前共享档案逐项核验；每条决定提交后不可修改。" : "当前账号仅可查看字段核验结果。"));
+    const rows = profileRows(snapshot);
+    const decisions = new Map(review.decisions.map(decision => [profileKey(decision.section, decision.rowIndex, decision.field), decision]));
+    const candidates = pinnedMaterials(snapshot);
+    const candidateIds = new Set(candidates.map(file => file.versionId));
+    if (!rows.length) {
+      region.append(el("p", "当前共享档案没有可核验字段。"));
+      return region;
+    }
+    for (const row of rows) {
+      const key = profileKey(row.section, row.rowIndex, row.field);
+      const block = el("fieldset");
+      block.dataset.profileFieldReview = row.section + "-" + row.rowIndex + "-" + row.field;
+      block.append(el("legend", row.sectionTitle + " · 第" + (row.rowIndex + 1) + "项 · " + row.fieldTitle));
+      block.append(el("p", "当前值：" + row.value));
+      region.append(block);
+      const decision = decisions.get(key);
+      if (decision) {
+        block.append(el("p", "审核状态：" + profileStatus[decision.status]));
+        block.append(el("p", "审核说明：" + (decision.note || "无")));
+        const proof = candidates.find(file => file.versionId === decision.evidenceVersionId);
+        if (proof) {
+          const link = el("a", "查看固定材料证据 · " + proof.displayLabel);
+          link.href = endpoint + path + "/materials/" + proof.versionId + "/download";
+          link.download = "";
+          block.append(link);
+        }
+        block.append(el("p", "审核时间：" + new Date(decision.reviewedAt).toLocaleString('zh-HK')));
+        continue;
+      }
+      if (!review.canReview) {
+        block.append(el("p", "审核状态：待顾问核验"));
+        continue;
+      }
+      const form = el("form");
+      const decisionLabel = el("label", "字段核验结论");
+      const status = el("select");
+      status.append(new Option("核验通过", "VERIFIED"), new Option("要求补充", "CHANGES_REQUESTED"));
+      decisionLabel.append(status);
+      const evidenceLabel = el("label", "固定材料依据（仅当前共享版本）");
+      const evidence = el("select");
+      evidence.append(new Option(candidates.length ? "选择固定材料依据" : "当前版本没有固定材料依据", ""));
+      for (const file of candidates) evidence.append(new Option(file.displayLabel, file.versionId));
+      evidenceLabel.append(evidence);
+      const noteLabel = el("label", "核验说明（要求补充时必填，单行不超过512字节）");
+      const note = el("textarea");
+      note.maxLength = profileNoteMaxBytes;
+      note.rows = 2;
+      noteLabel.append(note);
+      const save = el("button", "提交字段核验");
+      save.type = "submit";
+      form.append(decisionLabel, evidenceLabel, noteLabel, save);
+      function syncControls() {
+        const verified = status.value === "VERIFIED";
+        evidence.disabled = !verified || !candidates.length;
+        evidence.required = verified;
+        note.required = !verified;
+      }
+      status.addEventListener("change", syncControls);
+      syncControls();
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (save.disabled || epoch !== generation) return;
+        const statusValue = status.value;
+        const text = note.value.trim();
+        if (/\r|\n/.test(note.value) || utf8Bytes(text) > profileNoteMaxBytes ||
+            (statusValue === "CHANGES_REQUESTED" && !text)) {
+          notice.textContent = "核验说明必须为单行；要求补充时必填且不超过512字节。";
+          return;
+        }
+        if (statusValue === "VERIFIED" && (!id.test(evidence.value) || !candidateIds.has(evidence.value))) {
+          notice.textContent = "请选择当前共享版本中的固定材料依据。";
+          return;
+        }
+        save.disabled = true;
+        try {
+          const saved = await request(path + "/profile-review", { decisions: [{ section: row.section, rowIndex: row.rowIndex,
+            field: row.field, status: statusValue, note: text, evidenceVersionId: statusValue === "VERIFIED" ? evidence.value : null }] });
+          validateProfileReview(snapshot, saved);
+          if (epoch === generation) {
+            notice.textContent = "字段核验已记录。";
+            await openShare(share);
+          }
+        } catch (error) {
+          if (epoch === generation && error.status === 422) notice.textContent = "请核对档案字段、说明及已核验的固定材料依据。";
+          else showError(error, epoch);
+        }
+        finally { save.disabled = false; }
+      });
+      block.append(form);
+    }
+    return region;
+  }
+
   function pinnedDetails(snapshot, path, epoch) {
     const region = el("section");
     region.append(el("h2", "共享档案版本 " + snapshot.profileRevision));
@@ -236,16 +396,9 @@ export function runStudentHubPanel() {
       region.append(block);
     }
     const files = el("ul");
-    const materials = (snapshot.materials || []).filter(file => file && id.test(file.versionId));
-    const categoryTotals = new Map();
-    const categoryPositions = new Map();
-    for (const file of materials) categoryTotals.set(file.category, (categoryTotals.get(file.category) || 0) + 1);
-    for (const file of materials) {
-      const position = (categoryPositions.get(file.category) || 0) + 1;
-      categoryPositions.set(file.category, position);
-      const label = (labels[file.category] || "项目材料") + (categoryTotals.get(file.category) > 1 ? " " + position : "");
+    for (const file of pinnedMaterials(snapshot)) {
       const item = el("li");
-      const link = el("a", "下载固定版本 · " + label);
+      const link = el("a", "下载固定版本 · " + file.displayLabel);
       link.href = endpoint + path + "/materials/" + file.versionId + "/download";
       link.download = "";
       item.append(link, materialReviewPanel(file, path, epoch));
@@ -261,13 +414,19 @@ export function runStudentHubPanel() {
     const path = "/students/" + share.studentId + "/projects/" + project + "/snapshots/" + share.id;
     notice.textContent = "正在核对档案和方案版本…";
     try {
-      const [snapshot, review] = await Promise.all([request(path),
-        request(path + "/review").catch(error => { if (error.status === 404) return null; throw error; })]);
+      const [snapshot, review, profileReview] = await Promise.all([request(path),
+        request(path + "/review").catch(error => { if (error.status === 404) return null; throw error; }),
+        request(path + "/profile-review").catch(error => {
+          if (error.status === 404 || error.status === 503) return null;
+          throw error;
+        })]);
       if (generation !== epoch) return;
       if (!snapshot || snapshot.id !== share.id || snapshot.studentId !== share.studentId || snapshot.projectId !== project ||
           (review && (review.snapshotId !== share.id || review.projectId !== project ||
             review.profileRevision !== snapshot.profileRevision || !id.test(review.id)))) throw new Error("Scope changed");
-      detail.append(pinnedDetails(snapshot, path, epoch), reviewEditor(share, path, review, epoch));
+      const fieldPanel = profileReview ? profileReviewPanel(snapshot, path, profileReview, share, epoch)
+        : el("p", "暂时无法读取档案字段核验。");
+      detail.append(pinnedDetails(snapshot, path, epoch), fieldPanel, reviewEditor(share, path, review, epoch));
       notice.textContent = "";
     } catch (error) { showError(error, epoch); }
   }

@@ -99,6 +99,7 @@ const studentHubFunctions=[
  'education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)',
  'education.student_hub_project_review(text,uuid,uuid,text,integer,uuid,jsonb,uuid)',
  'education.student_hub_project_material_review(text,uuid,uuid,uuid,text,text,text,uuid)',
+ 'education.student_hub_project_profile_review(text,uuid,uuid,text,jsonb,uuid)',
  'education.student_hub_project_delivery(text,uuid,uuid,uuid,text,boolean,uuid)',
  'education.student_hub_project_checklist(text,uuid)'
 ]

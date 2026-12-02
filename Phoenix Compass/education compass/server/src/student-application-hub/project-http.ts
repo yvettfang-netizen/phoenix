@@ -14,11 +14,15 @@ const prefix = projectPrefix + '/snapshots'
 const route = new RegExp(`^${prefix}(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
 const deliveryRoute = new RegExp(`^${prefix}/(${uuid})/(?:review/exports/(${uuid})\\.(pdf|xlsx)|materials/(${uuid})/download)$`)
 const materialReviewRoute = new RegExp(`^${prefix}/(${uuid})/materials/(${uuid})/review$`)
+const profileReviewRoute = new RegExp(`^${prefix}/(${uuid})/profile-review$`)
 const checklistRoute = new RegExp(`^${projectPrefix}/checklist/(enrolled|graduated|undetermined)$`)
 const deny = () => new AppError(403, 'STUDENT_HUB_PROJECT_DENIED', '无法访问该项目的学生资料')
 const invalid = () => new AppError(422, 'STUDENT_HUB_PROJECT_INPUT_INVALID', '请核对档案和材料版本')
 const invalidReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_REVIEW_INVALID', '请核对方案版本、内容和来源链接')
 const invalidMaterialReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_MATERIAL_REVIEW_INVALID', '请核对材料审核决定和备注')
+const invalidProfileReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_PROFILE_REVIEW_INVALID', '请核对字段、审核说明和已核验的证据版本')
+const reviewSections = new Set(['education', 'scores', 'languages', 'experiences', 'certificates', 'essays'])
+const profileDecisionKeys = new Set(['section', 'rowIndex', 'field', 'status', 'note', 'evidenceVersionId'])
 
 function isReviewText(value: unknown): value is string {
   // The Unicode regex only matches unpaired surrogates, which PostgreSQL rejects.
@@ -70,6 +74,34 @@ async function readMaterialReviewChange(request: IncomingMessage) {
   return { decision, note }
 }
 
+async function readProfileReviewChange(request: IncomingMessage) {
+  invariant(/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''),
+    415, 'JSON_REQUIRED', '请提交 JSON 格式的资料')
+  const body = await readHubJson(request, 32 * 1024)
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join(',') !== 'decisions') {
+    throw invalidProfileReview()
+  }
+  const { decisions } = body as Record<string, unknown>
+  if (!Array.isArray(decisions) || decisions.length < 1 || decisions.length > 20) throw invalidProfileReview()
+  return decisions.map(value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some(key => !profileDecisionKeys.has(key))) throw invalidProfileReview()
+    const { section, rowIndex, field, status, note = '', evidenceVersionId = null } = value as Record<string, unknown>
+    if (typeof section !== 'string' || !reviewSections.has(section) ||
+      typeof rowIndex !== 'number' || !Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex > 29 ||
+      typeof field !== 'string' || !/^[a-z][a-zA-Z]{0,31}$/.test(field) ||
+      typeof note !== 'string' || Buffer.byteLength(note, 'utf8') > 512 || /[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(note)) {
+      throw invalidProfileReview()
+    }
+    if (status === 'VERIFIED') {
+      if (typeof evidenceVersionId !== 'string' || !versionId.test(evidenceVersionId)) throw invalidProfileReview()
+    } else if (status !== 'CHANGES_REQUESTED' || evidenceVersionId !== null || note.trim() === '') {
+      throw invalidProfileReview()
+    }
+    return { section, rowIndex, field, status, note: note.trim(), evidenceVersionId }
+  })
+}
+
 export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies, keyring: ReadonlyMap<string, Buffer>) {
   const execute = createStudentHubContextExecutor(deps, 'project')
   const deliver = createStudentHubProjectDelivery(execute, keyring)
@@ -117,6 +149,28 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
           const { requirements, sharedMaterials } = result.data
           return reply(200, { configured: requirements.length > 0, schoolStatus,
             items: applicationMaterialChecklist(requirements, schoolStatus, sharedMaterials) })
+        }
+        const profileReview = profileReviewRoute.exec(url.pathname)
+        if (profileReview) {
+          const method = request.method
+          invariant(method === 'GET' || method === 'POST', 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const [, student, project, snapshot] = profileReview
+          const decisions = method === 'POST' ? await readProfileReviewChange(request) : null
+          const result = await execute<{status: string; data?: unknown}>(request.headers.authorization, { status: 'DENY' },
+            async (client, org) => {
+              const { rows: [{ result }] } = await client.query(
+                'SELECT education.student_hub_project_profile_review($1,$2,$3,$4,$5::jsonb,$6) AS result',
+                [student, project, snapshot, method === 'POST' ? 'DECIDE' : 'GET',
+                  decisions === null ? null : JSON.stringify(decisions), org ?? null]
+              )
+              return result
+            })
+          if (result.status === 'DENY') throw deny()
+          if (result.status === 'CONFLICT') throw new AppError(409, 'STUDENT_HUB_PROJECT_PROFILE_REVIEW_TERMINAL', '该字段已有核验决定，请刷新后查看')
+          if (result.status === 'INVALID') throw invalidProfileReview()
+          invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取该项目的学生资料')
+          reply(method === 'POST' ? 201 : 200, result.data)
+          return
         }
         const materialReview = materialReviewRoute.exec(url.pathname)
         if (materialReview) {

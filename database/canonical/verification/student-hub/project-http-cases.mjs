@@ -13,7 +13,7 @@ const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml
 export async function exerciseProjectSnapshots(deps) {
   const {
     version, uri, seed, id, studentId, parent, external, status, profile, fflate,
-    addStaffToken, verifyRecovery
+    addStaffToken, verifyRecovery, nextRateLimitWindow
   } = deps
   assert.equal(typeof addStaffToken, 'function', 'staff resolver must be provided by the fixture')
   assert.equal(typeof profile, 'function', 'profile HTTP helper must be provided by the fixture')
@@ -382,7 +382,8 @@ export async function exerciseProjectSnapshots(deps) {
     profileRevision: 1, versionIds: []
   }, 'snapshot-profile-pin-0001'), 201)
   assert.equal(profilePinned.profileRevision, 1)
-  const changedProfile = await save(1, { education: [{ school: 'Synthetic Snapshot School V2', level: 'UNDERGRADUATE' }] })
+  const changedProfile = await save(1, { education: [{ school: 'Synthetic Snapshot School V2', level: 'UNDERGRADUATE',
+    program: 'Synthetic programme' }] })
   assert.equal(changedProfile.revision, 2)
   const stillPinned = await readSnapshot(parent, project, profilePinned.id)
   assert.deepEqual(stillPinned, profilePinned)
@@ -399,9 +400,12 @@ export async function exerciseProjectSnapshots(deps) {
     profileRevision: 2, versionIds: [replacement.versionId]
   }, 'snapshot-current-v2-0001'), 201)
   assert.equal(current.materials[0].versionId, replacement.versionId)
-  // Keep the existing consent-withdrawal probe on its own live snapshot.
+  // The review snapshot contains a second, independently approved original.
+  // This distinguishes a material pending changes from usable field evidence.
+  const certificate = await upload(makeDocx('separate certificate evidence'), 'snapshot-certificate-field-evidence',
+    null, null, 'CERTIFICATE')
   const reviewSnapshot = await read(request(parent, studentId(student), project, 'POST', {
-    profileRevision: 2, versionIds: [replacement.versionId]
+    profileRevision: 2, versionIds: [replacement.versionId, certificate.versionId]
   }, 'snapshot-for-review-0001'), 201)
   // Collection reads are bounded and contain only current, family-authorized
   // snapshots.  The replaced material snapshot and explicitly revoked profile
@@ -416,8 +420,10 @@ export async function exerciseProjectSnapshots(deps) {
     assert.ok(!('sections' in item) && !('report' in item) && !('requestKey' in item))
     for (const material of item.materials) {
       assert.deepEqual(Object.keys(material).sort(), ['category', 'sha256', 'versionId'])
-      assert.equal(material.versionId, replacement.versionId)
-      assert.equal(material.sha256, replacement.sha256)
+      const pinned = material.versionId === replacement.versionId ? replacement : certificate
+      assert.equal(material.versionId, pinned.versionId)
+      assert.equal(material.sha256, pinned.sha256)
+      if (pinned === certificate) assert.equal(item.id, reviewSnapshot.id)
     }
   }
   assert.equal(listed.items.some(item => item.id === created.id), false)
@@ -477,6 +483,71 @@ export async function exerciseProjectSnapshots(deps) {
   assert.ok(!JSON.stringify(withChanges).includes(supplement.note))
   await assert.rejects(seed.query('UPDATE service.student_hub_project_material_reviews SET note=note'),
     { code: 'P0001', message: 'EDUCATION_RECORD_APPEND_ONLY' })
+
+  // Start a new isolated rate-limit window for the field-review contract.
+  // Each phase still uses the same production quota and the existing live HTTP route.
+  nextRateLimitWindow()
+  const profileReviewPath = (snapshotId, inProject = project, subject = studentId(student)) =>
+    snapshotUrl(subject, inProject, snapshotId) + '/profile-review'
+  const profileDecision = (token, snapshotId, expected = 200, decisions) => read(fetch(
+    profileReviewPath(snapshotId), {
+      method: decisions === undefined ? 'GET' : 'POST',
+      headers: { Authorization: 'Bearer ' + token, ...(decisions === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: decisions === undefined ? undefined : JSON.stringify({ decisions })
+    }), expected)
+  const fieldVerified = { section: 'education', rowIndex: 0, field: 'school', status: 'VERIFIED',
+    note: 'Synthetic adviser compared the school name with the original', evidenceVersionId: certificate.versionId }
+  const fieldChanges = { section: 'education', rowIndex: 0, field: 'level', status: 'CHANGES_REQUESTED',
+    note: 'Synthetic request for level confirmation', evidenceVersionId: null }
+  const emptyProfileReview = { profileRevision: 2, canReview: false, decisions: [] }
+  assert.deepEqual(await profileDecision(parent, reviewSnapshot.id), emptyProfileReview)
+  assert.deepEqual(await profileDecision(managerToken, reviewSnapshot.id), { ...emptyProfileReview, canReview: true })
+  assert.deepEqual(await profileDecision(staffToken, reviewSnapshot.id), emptyProfileReview)
+  await profileDecision(external, reviewSnapshot.id, 403)
+  await profileDecision(otherStaffToken, reviewSnapshot.id, 403)
+  await profileDecision(parent, profilePinned.id, 403)
+  await profileDecision(parent, reviewSnapshot.id, 403, [fieldChanges])
+  await profileDecision(staffToken, reviewSnapshot.id, 403, [fieldChanges])
+  for (const url of [profileReviewPath(reviewSnapshot.id, healthProject), profileReviewPath(reviewSnapshot.id, project, studentId(2))]) {
+    await read(fetch(url, { headers: { Authorization: 'Bearer ' + parent } }), 403)
+  }
+  await profileDecision(managerToken, reviewSnapshot.id, 422, [fieldVerified])
+  await readDecision(managerToken, reviewSnapshot.id, certificate.versionId, 201, { decision: 'APPROVED', note: '' })
+  await profileDecision(managerToken, reviewSnapshot.id, 422, [{ ...fieldVerified, evidenceVersionId: replacement.versionId }])
+  await profileDecision(managerToken, current.id, 422, [fieldVerified])
+  await profileDecision(managerToken, reviewSnapshot.id, 422, [fieldChanges, { ...fieldVerified, rowIndex: 29 }])
+  await profileDecision(managerToken, reviewSnapshot.id, 422, [{ ...fieldChanges, note: '核'.repeat(171) }])
+  await profileDecision(managerToken, reviewSnapshot.id, 422, [fieldChanges, fieldChanges])
+  assert.deepEqual(await profileDecision(parent, reviewSnapshot.id), emptyProfileReview, 'rejected batches are atomic')
+  const crmProfileReview = '/service-projects/' + project + '/student-application/students/' + studentId(student) +
+    '/projects/' + project + '/snapshots/' + reviewSnapshot.id + '/profile-review'
+  const savedProfileReview = await read(crmRequest(crmProfileReview, 'project-manager',
+    { decisions: [fieldVerified, fieldChanges] }), 201)
+  assert.equal(savedProfileReview.profileRevision, 2)
+  assert.equal(savedProfileReview.canReview, true)
+  assert.deepEqual(savedProfileReview.decisions.map(({ reviewedAt, ...item }) => {
+    assert.ok(Number.isFinite(Date.parse(reviewedAt)))
+    return item
+  }), [fieldChanges, fieldVerified])
+  assert.deepEqual(await profileDecision(parent, reviewSnapshot.id), { ...savedProfileReview, canReview: false })
+  assert.deepEqual(await profileDecision(parent, current.id), emptyProfileReview, 'another share does not inherit field decisions')
+  const programme = { ...fieldChanges, field: 'program', note: 'Synthetic request for programme details' }
+  await profileDecision(managerToken, reviewSnapshot.id, 409, [programme, fieldChanges])
+  assert.deepEqual(await profileDecision(parent, reviewSnapshot.id), { ...savedProfileReview, canReview: false })
+  const concurrent = await Promise.all([1, 2].map(async () => {
+    const response = await fetch(profileReviewPath(reviewSnapshot.id), {
+      method: 'POST', headers: { Authorization: 'Bearer ' + managerToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decisions: [programme] })
+    })
+    await response.json()
+    return response.status
+  }))
+  assert.deepEqual(concurrent.sort(), [201, 409])
+  assert.equal((await read(profile(parent, student), 200)).review, 'UNVERIFIED')
+  await assert.rejects(seed.query('UPDATE service.student_hub_project_profile_reviews SET note=note'),
+    { code: 'P0001', message: 'EDUCATION_RECORD_APPEND_ONLY' })
+
+  nextRateLimitWindow()
   const { exerciseProjectReviews } = await import('./project-review-http-cases.mjs')
   await exerciseProjectReviews({
     version, uri, seed, id, studentId, parent, external, project, snapshot: reviewSnapshot.id, student,
@@ -499,12 +570,16 @@ export async function exerciseProjectSnapshots(deps) {
   await readCurrentMaterial(parent, 200)
   const supplied = await upload(makeDocx('v3 supplied dates'), 'snapshot-material-v3', replacement.documentId, 2)
   await readDecision(parent, current.id, replacement.versionId, 403)
+  await profileDecision(parent, reviewSnapshot.id, 403)
+  await profileDecision(managerToken, reviewSnapshot.id, 403)
   assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'MISSING')
   const suppliedShare = await read(request(parent, studentId(student), project, 'POST', {
     profileRevision: 2, versionIds: [supplied.versionId]
   }, 'snapshot-supplied-v3-0001'), 201)
   assert.equal((await readDecision(parent, suppliedShare.id, supplied.versionId)).status, 'SUBMITTED')
   assert.equal((await readDecision(managerToken, suppliedShare.id, supplied.versionId, 201, { decision: 'APPROVED', note: '' })).status, 'APPROVED')
+  assert.deepEqual(await profileDecision(parent, suppliedShare.id), emptyProfileReview)
+  await profileDecision(managerToken, suppliedShare.id, 201, [{ ...fieldVerified, evidenceVersionId: supplied.versionId }])
   assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'APPROVED')
 
   const portfolioBytes = makeDocx('first portfolio original')
@@ -529,9 +604,36 @@ export async function exerciseProjectSnapshots(deps) {
   assert.deepEqual(Buffer.from(await pinnedPortfolio.arrayBuffer()), portfolioBytes)
   console.log(`PASS PG${version} configured portfolio category, separate originals, version decisions and pinned download`)
 
+  assert.equal((await save(2, { education: [{ school: 'Synthetic Snapshot School V3' }] })).revision, 3)
   const noDocuments = await read(request(parent, studentId(student), project, 'POST', {
-    profileRevision: 2, versionIds: []
+    profileRevision: 3, versionIds: []
   }, 'snapshot-no-documents-0001'), 201)
+  assert.deepEqual(await profileDecision(parent, noDocuments.id), { ...emptyProfileReview, profileRevision: 3 })
+  assert.equal((await profileDecision(parent, suppliedShare.id)).profileRevision, 2)
+  // Seed authorized profile-only shares past the list boundary without making
+  // dozens of equivalent network requests; the checklist and list are read
+  // through their real Family HTTP routes and its Canonical app role.
+  const newerSnapshotIds = Array.from({ length: 20 }, (_, index) => id(10800 + index))
+  await seed.query(`INSERT INTO service.student_hub_project_snapshots
+    (snapshot_id,project_id,project_subject_id,project_party_id,organization_id,family_id,student_person_id,
+      profile_revision,authorizer_id,request_key,education_grant_id,created_at)
+    SELECT new_share.id,s.project_id,s.project_subject_id,s.project_party_id,s.organization_id,s.family_id,s.student_person_id,
+      s.profile_revision,s.authorizer_id,'snapshot-checklist-overflow-'||new_share.ordinality,s.education_grant_id,
+      clock_timestamp()+new_share.ordinality * interval '1 millisecond'
+    FROM service.student_hub_project_snapshots s
+    CROSS JOIN unnest($2::uuid[]) WITH ORDINALITY new_share(id,ordinality)
+    WHERE s.snapshot_id=$1`, [noDocuments.id, newerSnapshotIds])
+  const paged = await listSnapshots(parent, studentId(student), project)
+  assert.equal(paged.items.length, 20)
+  assert.ok(!paged.items.some(item => item.id === suppliedShare.id || item.id === portfolioShare.id))
+  const pastFirstPage = await checklist(parent, 'enrolled')
+  assert.equal(pastFirstPage.items.find(item => item.category === 'RESUME').status, 'APPROVED')
+  assert.equal(pastFirstPage.items.find(item => item.category === 'PORTFOLIO').status, 'APPROVED')
+  assert.ok(!JSON.stringify(pastFirstPage).includes(anotherPortfolio.versionId))
+  await seed.query(`INSERT INTO service.student_hub_project_snapshot_revocations(snapshot_id,revoked_by)
+    SELECT snapshot_id,authorizer_id FROM service.student_hub_project_snapshots WHERE snapshot_id=ANY($1::uuid[])`, [newerSnapshotIds])
+  console.log(`PASS PG${version} checklist retains authorised live materials beyond the paginated snapshot list`)
+
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [documentGrant])
   assert.deepEqual((await listSnapshots(parent, studentId(student), project)).items.map(item => item.id), [noDocuments.id])
   assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'MISSING')
@@ -540,6 +642,8 @@ export async function exerciseProjectSnapshots(deps) {
   await readSnapshot(staffToken, project, current.id, 403)
   await readDecision(parent, suppliedShare.id, supplied.versionId, 403)
   await readDecision(managerToken, suppliedShare.id, supplied.versionId, 403)
+  await profileDecision(parent, suppliedShare.id, 403)
+  await profileDecision(managerToken, suppliedShare.id, 403)
   assert.deepEqual((await staffShares(staffToken, project)).map(item => item.id), [noDocuments.id])
 
   // Leave no active source material for this synthetic student in the later
@@ -552,6 +656,7 @@ export async function exerciseProjectSnapshots(deps) {
   console.log(`PASS PG${version} project snapshot HTTP pinning and scoped staff discovery, replacement invalidation, profile revision pin and Consent revocation`)
   console.log(`PASS PG${version} existing private CRM staff gateway, scoped same-origin workspace and live Canonical project shares`)
   console.log(`PASS PG${version} project-pinned material review, checklist supplement and replacement approval, old decision and consent isolation`)
+  console.log(`PASS PG${version} exact profile-field decisions, approved evidence, scoped CRM and family reads, overlapping reviewer conflict and revocation`)
   return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
 }
 

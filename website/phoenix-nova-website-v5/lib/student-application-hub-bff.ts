@@ -13,6 +13,7 @@ const snapshot = shares + '/' + uuid;
 const protectedHeaders = ['authorization','x-customer-id','x-family-id','x-student-id','x-project-id','x-principal-id',
   'x-role','x-channel','x-source-system','x-organization-id','x-org-id','x-phoenix-customer-bridge'];
 const jsonLimit = 512 * 1024;
+const profileReviewJsonLimit = 1024 * 1024;
 const fileLimit = 10 * 1024 * 1024;
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const fail = (status: number, code: string) => Response.json({ error: { code } }, { status, headers: privateHeaders });
@@ -37,6 +38,7 @@ function matchResource(resource: string) {
   if (matches(resource, shares)) return { methods: ['GET','POST'], idempotent: true };
   if (matches(resource, snapshot)) return { methods: ['GET','DELETE'] };
   if (matches(resource, snapshot + '/review')) return { methods: ['GET'] };
+  if (matches(resource, snapshot + '/profile-review')) return { methods: ['GET'], responseJsonLimit: profileReviewJsonLimit };
   if (matches(resource, snapshot + '/materials/' + uuid + '/review')) return { methods: ['GET'] };
   const attachment = matches(resource, version + '/download') ?? matches(resource, snapshot + '/materials/(' + uuid + ')/download');
   if (attachment) return { methods: ['GET'], fileId: attachment[1] };
@@ -145,7 +147,9 @@ export async function handleStudentApplicationHub(request: Request, values: Bind
     }
     if (![200,201].includes(response.status) || !/^application\/json(?:\s*;|$)/i.test(mime))
       return fail(503, 'STUDENT_HUB_UNAVAILABLE');
-    return new Response(await readBounded(response, jsonLimit), { status: response.status,
+    const responseJsonLimit = 'responseJsonLimit' in route && typeof route.responseJsonLimit === 'number'
+      ? route.responseJsonLimit : jsonLimit;
+    return new Response(await readBounded(response, responseJsonLimit), { status: response.status,
       headers: { ...privateHeaders, 'Content-Type': 'application/json; charset=utf-8' } });
   });
 }
