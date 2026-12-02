@@ -1,0 +1,6 @@
+PASS Family Learning shows Nova Hall in English and 启明堂 in Chinese
+PASS Guardian sees only published course and practice projections for selected student
+PASS Phone-width student view displays the self projection and no child chooser
+PASS An unrelated account is denied and a missing session asks for sign-in
+PASS Provider outage clears the projection and a retry reloads fresh authorized data
+PASS Revocation clears prior guardian data on the next request

@@ -1,0 +1,237 @@
+diff --git a/Phoenix Compass/education compass/docs/MASTERS_INTAKE_P0.md b/Phoenix Compass/education compass/docs/MASTERS_INTAKE_P0.md
+index 7db57c6a..6207d0c3 100644
+--- a/Phoenix Compass/education compass/docs/MASTERS_INTAKE_P0.md	
++++ b/Phoenix Compass/education compass/docs/MASTERS_INTAKE_P0.md	
+@@ -221,11 +221,11 @@ JSON 详情中的附件至少含 `id`、`consultationId`、canonical `type`、`o
+ - `masters/list/index.*`：本人咨询记录。
+ - `masters/report/index.*`：只展示已开放报告/导出。
+ - `masters/workbench/index.*`：工作人员入口，生成工作台登录码（已有角色）或申请码（尚无角色）。
+-- `services/masters.js`、`models/masters-intake.js`、`config/masters.js`：API、卡片模型、上限和 fail-closed 客户端开关。
++- `masters/services/masters.js`、`masters/models/masters-intake.js`（及 `masters-labels.js`、`masters-profile-payload.js`）、`masters/config/masters.js`：API、卡片模型、上限和 fail-closed 客户端开关。它们只供咨询页面使用，放在分包里，不占主包；主包页面不能引用分包模块（发布包校验会检查）。
+ 
+-`services/masters.js` 应在文件选择前调用 `wx.requirePrivacyAuthorize()`；普通文件使用 `wx.chooseMessageFile`，图片提供 `wx.chooseMedia`/`wx.chooseImage` 的相册/拍照入口；上传使用带 bearer 身份和 `Idempotency-Key` 的 `wx.uploadFile`，查看/导出使用带身份的 `wx.downloadFile`。客户端必须从服务端重新加载咨询和文件清单，不能以短期本地路径恢复永久附件。
++`masters/services/masters.js` 应在文件选择前调用 `wx.requirePrivacyAuthorize()`；普通文件使用 `wx.chooseMessageFile`，图片提供 `wx.chooseMedia`/`wx.chooseImage` 的相册/拍照入口；上传使用带 bearer 身份和 `Idempotency-Key` 的 `wx.uploadFile`，查看/导出使用带身份的 `wx.downloadFile`。客户端必须从服务端重新加载咨询和文件清单，不能以短期本地路径恢复永久附件。
+ 
+-六个 Masters 页面已注册在 app.json。导入目录为当前 education compass（原生小程序，不是旧 Next.js 工程）。客户端 config/masters.js 默认关闭；仅在隔离开发副本显式启用 MASTERS_ENABLED，同时在 config/runtime.js 配置获批准的测试 HTTPS 地址并打开 FORCE_REMOTE_IN_DEVELOPMENT。不能用关闭 urlCheck 绕过域名验收。开发工具和真机的隐私授权、文件选择、拍照、上传、下载尚未执行，保持 BLOCKED_EXTERNAL。
++六个 Masters 页面已注册在 app.json。导入目录为当前 education compass（原生小程序，不是旧 Next.js 工程）。客户端 masters/config/masters.js 默认关闭；仅在隔离开发副本显式启用 MASTERS_ENABLED，同时在 config/runtime.js 配置获批准的测试 HTTPS 地址并打开 FORCE_REMOTE_IN_DEVELOPMENT。不能用关闭 urlCheck 绕过域名验收。开发工具和真机的隐私授权、文件选择、拍照、上传、下载尚未执行，保持 BLOCKED_EXTERNAL。
+ 
+ ## 8. 服务授权、隐私和 AI 边界
+ 
+diff --git a/Phoenix Compass/education compass/config/masters.js b/Phoenix Compass/education compass/masters/config/masters.js
+similarity index 100%
+rename from Phoenix Compass/education compass/config/masters.js
+rename to Phoenix Compass/education compass/masters/config/masters.js
+diff --git a/Phoenix Compass/education compass/masters/confirm/index.js b/Phoenix Compass/education compass/masters/confirm/index.js
+index fed070fa..776469c2 100644
+--- a/Phoenix Compass/education compass/masters/confirm/index.js	
++++ b/Phoenix Compass/education compass/masters/confirm/index.js	
+@@ -1,8 +1,8 @@
+-const labels = require('../../models/masters-labels')
++const labels = require('../models/masters-labels')
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
+-const model = require('../../models/masters-intake')
++const config = require('../config/masters')
++const masters = require('../services/masters')
++const model = require('../models/masters-intake')
+ const session = require('../../services/session')
+ 
+ function display(value) {
+diff --git a/Phoenix Compass/education compass/masters/intake/index.js b/Phoenix Compass/education compass/masters/intake/index.js
+index 078224c1..d7ae16cc 100644
+--- a/Phoenix Compass/education compass/masters/intake/index.js	
++++ b/Phoenix Compass/education compass/masters/intake/index.js	
+@@ -1,6 +1,6 @@
+ const auth = require('../../services/auth')
+-const masters = require('../../services/masters')
+-const config = require('../../config/masters')
++const masters = require('../services/masters')
++const config = require('../config/masters')
+ const session = require('../../services/session')
+ 
+ function safePath(value) { return config.path(value) }
+diff --git a/Phoenix Compass/education compass/masters/list/index.js b/Phoenix Compass/education compass/masters/list/index.js
+index 0acf24e5..2d47b73d 100644
+--- a/Phoenix Compass/education compass/masters/list/index.js	
++++ b/Phoenix Compass/education compass/masters/list/index.js	
+@@ -1,7 +1,7 @@
+-const labels = require('../../models/masters-labels')
++const labels = require('../models/masters-labels')
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
++const config = require('../config/masters')
++const masters = require('../services/masters')
+ const session = require('../../services/session')
+ 
+ const STATUS_COPY = {
+diff --git a/Phoenix Compass/education compass/masters/materials/index.js b/Phoenix Compass/education compass/masters/materials/index.js
+index 1582854b..723797c2 100644
+--- a/Phoenix Compass/education compass/masters/materials/index.js	
++++ b/Phoenix Compass/education compass/masters/materials/index.js	
+@@ -1,8 +1,8 @@
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
+-const model = require('../../models/masters-intake')
+-const labels = require('../../models/masters-labels')
++const config = require('../config/masters')
++const masters = require('../services/masters')
++const model = require('../models/masters-intake')
++const labels = require('../models/masters-labels')
+ const session = require('../../services/session')
+ const api = require('../../services/api')
+ 
+diff --git a/Phoenix Compass/education compass/models/masters-intake.js b/Phoenix Compass/education compass/masters/models/masters-intake.js
+similarity index 100%
+rename from Phoenix Compass/education compass/models/masters-intake.js
+rename to Phoenix Compass/education compass/masters/models/masters-intake.js
+diff --git a/Phoenix Compass/education compass/models/masters-labels.js b/Phoenix Compass/education compass/masters/models/masters-labels.js
+similarity index 100%
+rename from Phoenix Compass/education compass/models/masters-labels.js
+rename to Phoenix Compass/education compass/masters/models/masters-labels.js
+diff --git a/Phoenix Compass/education compass/models/masters-profile-payload.js b/Phoenix Compass/education compass/masters/models/masters-profile-payload.js
+similarity index 100%
+rename from Phoenix Compass/education compass/models/masters-profile-payload.js
+rename to Phoenix Compass/education compass/masters/models/masters-profile-payload.js
+diff --git a/Phoenix Compass/education compass/masters/report/index.js b/Phoenix Compass/education compass/masters/report/index.js
+index 93b55eb2..1c972772 100644
+--- a/Phoenix Compass/education compass/masters/report/index.js	
++++ b/Phoenix Compass/education compass/masters/report/index.js	
+@@ -1,8 +1,8 @@
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
++const config = require('../config/masters')
++const masters = require('../services/masters')
+ const session = require('../../services/session')
+-const labels = require('../../models/masters-labels')
++const labels = require('../models/masters-labels')
+ 
+ function errorText(error) {
+   if (error && (error.code === 'MASTERS_REPORT_NOT_RELEASED' || Number(error.statusCode) === 403)) return '咨询报告尚未获批并开放，当前不能查看草稿。'
+diff --git a/Phoenix Compass/education compass/services/masters.js b/Phoenix Compass/education compass/masters/services/masters.js
+similarity index 99%
+rename from Phoenix Compass/education compass/services/masters.js
+rename to Phoenix Compass/education compass/masters/services/masters.js
+index 43c54d4d..2e990e4a 100644
+--- a/Phoenix Compass/education compass/services/masters.js	
++++ b/Phoenix Compass/education compass/masters/services/masters.js	
+@@ -1,5 +1,5 @@
+-const api = require('./api')
+-const runtime = require('../config/runtime')
++const api = require('../../services/api')
++const runtime = require('../../config/runtime')
+ const config = require('../config/masters')
+ const model = require('../models/masters-intake')
+ const profilePayload = require('../models/masters-profile-payload')
+diff --git a/Phoenix Compass/education compass/masters/status/index.js b/Phoenix Compass/education compass/masters/status/index.js
+index 78db24a8..87e20754 100644
+--- a/Phoenix Compass/education compass/masters/status/index.js	
++++ b/Phoenix Compass/education compass/masters/status/index.js	
+@@ -1,7 +1,7 @@
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
+-const model = require('../../models/masters-intake')
++const config = require('../config/masters')
++const masters = require('../services/masters')
++const model = require('../models/masters-intake')
+ const session = require('../../services/session')
+ 
+ const STATUS_COPY = {
+diff --git a/Phoenix Compass/education compass/masters/workbench/index.js b/Phoenix Compass/education compass/masters/workbench/index.js
+index ea5752c1..564d07b9 100644
+--- a/Phoenix Compass/education compass/masters/workbench/index.js	
++++ b/Phoenix Compass/education compass/masters/workbench/index.js	
+@@ -1,6 +1,6 @@
+ const auth = require('../../services/auth')
+-const config = require('../../config/masters')
+-const masters = require('../../services/masters')
++const config = require('../config/masters')
++const masters = require('../services/masters')
+ const session = require('../../services/session')
+ 
+ // 工作人员入口. Active staff get a one-time code for signing in to the web workbench; anyone else
+diff --git a/Phoenix Compass/education compass/server/tests/masters-http.test.ts b/Phoenix Compass/education compass/server/tests/masters-http.test.ts
+index 39c02805..d2ea1fa2 100644
+--- a/Phoenix Compass/education compass/server/tests/masters-http.test.ts	
++++ b/Phoenix Compass/education compass/server/tests/masters-http.test.ts	
+@@ -34,7 +34,7 @@ const profile = {
+   targetPreference: '希望顾问建议', experiences: []
+ }
+ // Import the actual client serializer; do not hand-write a cleaner server-only payload.
+-const clientProfilePayload = require('../../../models/masters-profile-payload') as (value: unknown) => Record<string, unknown>
++const clientProfilePayload = require('../../../masters/models/masters-profile-payload') as (value: unknown) => Record<string, unknown>
+ const catalog = validateSourceCatalog({ version: 'MASTERS-SYNTHETIC-TEST', dataAsOf: '2026-09-05', reviewedAt: '2026-09-05T00:00:00.000Z', reviewedBy: 'Synthetic fixture', entries: [{ sourceId: 'SYNTHETIC-TEST', title: 'Synthetic source', applicableYear: '2026', verifiedAt: '2026-09-05T00:00:00.000Z' }] })
+ 
+ async function start(directory: string) {
+diff --git a/Phoenix Compass/education compass/tests/masters-client.test.js b/Phoenix Compass/education compass/tests/masters-client.test.js
+index 93eed209..fcda9009 100644
+--- a/Phoenix Compass/education compass/tests/masters-client.test.js	
++++ b/Phoenix Compass/education compass/tests/masters-client.test.js	
+@@ -69,11 +69,11 @@ async function run() {
+   installWx()
+   let currentUserId = 'user_1'
+   global.getApp = () => ({ getCurrentUser: () => currentUserId ? ({ id: currentUserId, role: 'family_user' }) : null })
+-  const config = require('../config/masters')
++  const config = require('../masters/config/masters')
+   config.setEnabledForTests(true)
+-  const model = require('../models/masters-intake')
++  const model = require('../masters/models/masters-intake')
+   const api = require('../services/api')
+-  const masters = require('../services/masters')
++  const masters = require('../masters/services/masters')
+   const originalRequest = api.request
+   const originalUploadResult = global.__uploadResult
+ 
+diff --git a/Phoenix Compass/education compass/tests/masters-report-client.test.js b/Phoenix Compass/education compass/tests/masters-report-client.test.js
+index 168e9fb9..b0b17eeb 100644
+--- a/Phoenix Compass/education compass/tests/masters-report-client.test.js	
++++ b/Phoenix Compass/education compass/tests/masters-report-client.test.js	
+@@ -1,5 +1,5 @@
+ const assert = require('node:assert/strict')
+-const labels = require('../models/masters-labels')
++const labels = require('../masters/models/masters-labels')
+ const fs = require('node:fs')
+ const path = require('node:path')
+ assert.equal(labels.targetYearLabel('UNDECIDED'), '尚未确定，希望顾问建议')
+diff --git a/Phoenix Compass/education compass/tests/validate-release-build.js b/Phoenix Compass/education compass/tests/validate-release-build.js
+index 6e437da0..c94e79e0 100644
+--- a/Phoenix Compass/education compass/tests/validate-release-build.js	
++++ b/Phoenix Compass/education compass/tests/validate-release-build.js	
+@@ -33,7 +33,10 @@ function allPages(appConfig) {
+   return (appConfig.pages || []).concat(...(appConfig.subpackages || []).map((pkg) => pkg.pages.map((page) => `${pkg.root}/${page}`)))
+ }
+ 
++// WeChat lets a subpackage require main-package modules but never the reverse, and a subpackage
++// cannot require another subpackage.
+ function assertClientModulesResolve(directory, subpackageRoots) {
++  const packageOf = (file) => subpackageRoots.find((root) => slash(path.relative(directory, file)).startsWith(`${root}/`)) || ''
+   const roots = ['app.js', 'components', 'config', 'models', 'pages', 'services', 'utils', ...subpackageRoots]
+   const files = roots.flatMap((name) => {
+     const target = path.join(directory, name)
+@@ -50,7 +53,11 @@ function assertClientModulesResolve(directory, subpackageRoots) {
+       if (!request.startsWith('.')) continue
+       const target = path.resolve(path.dirname(file), request)
+       const candidates = path.extname(target) ? [target] : [`${target}.js`, path.join(target, 'index.js')]
+-      assert(candidates.some((candidate) => fs.existsSync(candidate)), `release contains unresolved module: ${path.relative(directory, file)} -> ${request}`)
++      const resolved = candidates.find((candidate) => fs.existsSync(candidate))
++      assert(resolved, `release contains unresolved module: ${path.relative(directory, file)} -> ${request}`)
++      const from = packageOf(file)
++      const to = packageOf(resolved)
++      assert(!to || to === from, `release ${from ? `subpackage ${from}` : 'main package'} cannot require subpackage ${to}: ${path.relative(directory, file)} -> ${request}`)
+     }
+   }
+ }
+@@ -81,6 +88,9 @@ try {
+     return `${root} ${size}/${PACKAGE_BUDGET_BYTES}`
+   })
+   assert(!relativeFiles.some((file) => file.startsWith('pages/masters-')), 'masters pages must not remain in the main package')
++  // Consultation modules travel with the consultation pages instead of counting against the main package.
++  const mainMastersModules = relativeFiles.filter((file) => !subpackageRoots.some((root) => inSubpackage(file, root)) && /(^|\/)masters[^/]*\.js$/.test(file))
++  assert.deepStrictEqual(mainMastersModules, [], `masters modules must live in the masters subpackage: ${mainMastersModules.join(', ')}`)
+ 
+   const brandAndUiFiles = files.filter((file) => {
+     const relative = slash(path.relative(output, file))

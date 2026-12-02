@@ -1,0 +1,18 @@
+✔ practice answer fields cannot enter the family summary; student projection is self only (2.488675ms)
+✔ only published study plans and teacher arrangements enter the family view (0.488867ms)
+✔ family projection exposes published teacher feedback only after review (0.442248ms)
+✔ server scoping receives the verified identity and rejects direct subject overrides (7.657692ms)
+✔ revoked scope, expired session and unreachable provider release no projection (2.058895ms)
+✔ customer task writes recheck assignment and reuse the request idempotency key (90.519173ms)
+✔ private synthetic binding preflight is complete but never asserts live readiness (2.530404ms)
+✔ production cannot bypass the existing Workbench/Customer bridge gate (0.444135ms)
+✔ missing identity, service mapping, and disabled UI are not considered operational (0.55939ms)
+✔ never accept forged public/credentialed BFF origin or mismatched customer origin (0.78044ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1354.631454
