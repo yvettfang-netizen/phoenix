@@ -29,7 +29,7 @@ Before a close decision, refresh each PR's live head SHA, state, CI, and branch 
 
 ### Governance PR and current source heads
 
-The live repository was refreshed before this update. These are current remote refs, distinct from the historical path-audit inputs above.
+The live repository refs below were refreshed immediately before the register-only edits. The #126 value is its pre-edit HEAD; those edits changed only this existing register file, not business source. Because the ledger itself is on #126, the final live HEAD is verified separately rather than recursively embedded here. Historical path-audit inputs above remain distinct.
 
 | Ref | Current live head / base | State and evidence |
 |---|---|---|
@@ -39,7 +39,7 @@ The live repository was refreshed before this update. These are current remote r
 | #26 | `fee6c9eb47f3f6b63b331069247e3cb8d5eb88f6`, based on #9 at `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` | Open; independent login/role architecture remains prohibited. |
 | #27 | `89089831155df0b89d0835451dba5354cc628f78`, based on #9 at `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` | Open; GitHub compare confirms #27 is exactly one commit ahead of #26, commit `89089831155df0b89d0835451dba5354cc628f78`. Preserve this ancestry and both source refs. |
 | #122 | `6e0860e66a422eb831765bbe9ce28022c4749d9a`, base `e9bd41afc4e3720639a94245ea50c90abc8f5e3c` | Open / Draft. Existing Service Project foundation; candidate CI is not a substitute for the new absorption candidate's tests. |
-| #126 | `92023fe48a88813b5cb7e1b86b58186ef8c507c0`, base main `51eccfdf5d19c2d75204b97f280c3a50f921726e` | Open / Draft; the existing governance ledger is the single tracking location. |
+| #126 | pre-ledger-edit HEAD `92023fe48a88813b5cb7e1b86b58186ef8c507c0`, base main `51eccfdf5d19c2d75204b97f280c3a50f921726e` | Open / Draft; this existing governance ledger is the single tracking location. Its later commits in this refresh are ledger-only. |
 | #129 | head `e4177ac0c23dfe88fc7ecc0cccc977ebfe366831`, target `codex/pr-consolidation-v1` | Its only changed path was this register. Exact-head workflow run [46818526618](https://github.com/yvettfang-netizen/phoenix/actions/runs/46818526618) succeeded. It was merged into #126 with merge commit `92023fe48a88813b5cb7e1b86b58186ef8c507c0`. Continue governance tracking in #126; do not open a replacement audit PR. |
 
 The five commits added to #9 after accepted baseline `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` are `ef74fba6e1f264180eb0f65f749a200298ce88d9`, `218cb1181f79ae78363ab77c0e1860c07cec3956`, `568d33d15694f81c43c98770696a0093a2520dda`, `3cc9dff987daea27423d3098d02d4dbd174bedf0`, and current merge HEAD `c03af7ceeee508d75ac5cd4c9d01b780b1e6ca83`. The accepted baseline's historical tests are not attributed to these later commits.
