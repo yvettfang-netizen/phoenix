@@ -13,7 +13,7 @@ function project(projectId,compass="EDUCATION"){
  },customer_todo_count:compass==="HEALTH"?0:2,self_todo_count:compass==="HEALTH"?0:1,authorized_child_todo_count:compass==="HEALTH"?0:1,overdue_count:0,
  latest_progress:null,detail_href:"/en/my-services/"+projectId};
 }
-function summary(){return {schemaVersion:"service-project-summary.v1",
+function summary(){return {schemaVersion:"service-project-summary.v2",
  projects:[project(id)],as_of:new Date().toISOString(),
  expires_at:new Date(Date.now()+1500).toISOString(),next_cursor:null};}
 

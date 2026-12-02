@@ -1,3 +1,5 @@
+import { verifyContactVisibilityAfterFollowUp } from "./verify-contact-visibility.mjs";
+import { websitePrivacyContentSha256 } from "../../../../website/phoenix-nova-website-v5/lib/website-privacy-content.mjs";
 // Disposable loopback cluster only. Expects an isolated bootstrap role and a fresh database.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -176,8 +178,7 @@ try {
     WEBSITE_PRIVACY_APPROVED: "true",
     WEBSITE_PRIVACY_LAUNCH_DATE: "2025-01-01",
     WEBSITE_PRIVACY_VERSION: "website-consultation.v1",
-    WEBSITE_PRIVACY_POLICY_ZH: "合成验收政策，非正式文案。",
-    WEBSITE_PRIVACY_POLICY_EN: "Synthetic test policy, not approved publication copy.",
+  WEBSITE_PRIVACY_CONTENT_SHA256: websitePrivacyContentSha256,
     WEBSITE_CONSULTATION_RECEIVER_URL: receiverOrigin + "/v1/website-consultations",
     WEBSITE_CONSULTATION_RECEIVER_TOKEN: token,
   };
@@ -598,6 +599,9 @@ try {
     const browser = await openBrowser();
     const open = async (token, width) => {
       const context = await browser.newContext({ viewport: { width, height: 850 } });
+      context.setDefaultTimeout(15_000);
+      context.setDefaultNavigationTimeout(15_000);
+      const contactResponses = [];
       await context.route(staffOrigin + "/**", async route => {
         const request = route.request();
         const headers = new Headers(await request.allHeaders());
@@ -606,13 +610,20 @@ try {
         const response = await staffHttp(new Request(request.url(), {
           method: request.method(), headers, ...(body ? { body } : {}),
         }));
+        const responseBody = Buffer.from(await response.arrayBuffer());
+        if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/contact")) {
+          // Preserve the actual handler body before fulfillment. Chromium need not
+          // consume an error body, so Playwright response.json() can wait forever.
+          contactResponses.push({ url: request.url(), status: response.status,
+            body: JSON.parse(responseBody.toString("utf8")) });
+        }
         await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers),
-          body: Buffer.from(await response.arrayBuffer()) });
+          body: responseBody });
       });
       const page = await context.newPage();
       assert.equal((await page.goto(workbenchUrl)).status(), 200);
       const item = page.locator("article").filter({ hasText: browserLead });
-      return { page, item, context };
+      return { page, item, context, contactResponses };
     };
     const capture = async (page, name) => {
       const directory = process.env.CRM_FIXTURE_PREVIEW_DIR;
@@ -715,6 +726,8 @@ try {
       await adviser.page.getByRole("status").filter({ hasText: "已记录首次跟进" }).waitFor();
       assert.equal(await adviser.page.getByText("visitor@example.test").count(), 0);
       await adviser.item.getByText(/已联系/).waitFor();
+      await verifyContactVisibilityAfterFollowUp({ db, page: adviser.page, item: adviser.item, leadId: browserLead,
+        readCount, contactResponses: adviser.contactResponses });
       fixtureSessions.delete("Bearer synthetic-staff");
       await adviser.page.getByRole("button", { name: "刷新队列" }).click();
       await adviser.page.getByRole("status").filter({ hasText: "员工会话已失效" }).waitFor();

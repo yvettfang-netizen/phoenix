@@ -33,23 +33,27 @@ export async function handleServiceWorkbench(request:Request,env:WorkbenchEnv,mo
    try{for(;;){const item=await input.read();if(item.done)break;size+=item.value.byteLength;if(size>1000000){await input.cancel();return reply(413,"BODY_TOO_LARGE");}chunks.push(item.value);}}
    finally{clearTimeout(timer);input.releaseLock();}
    if(expired)return reply(408,"BODY_TIMEOUT");
-   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength; }body=bytes.buffer;
+   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}body=bytes.buffer;
    if(env.FAMILY_P1_ENABLED==="1"){
     try{
      const command=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
      const data=command?.payload;
      const key=request.headers.get("idempotency-key")??"";
-     if(!trustedToken||!resource.endsWith("/commands")||!/^[a-f0-9]{32}$/.test(key)||
+     if(!command||!trustedToken||!resource.endsWith("/commands")||!/^[a-f0-9]{32}$/.test(key)||
         Object.keys(command).sort().join(",")!=="kind,payload"||command.kind!=="TASK_STATUS"||
         !data||Object.keys(data).sort().join(",")!=="id,reason,revision,status"||
         typeof data.id!=="string"||!new RegExp("^"+uuid+"$").test(data.id)||data.reason!=="CLIENT_ACTION"||
-        !Number.isSafeInteger(data.revision)||data.revision<1||!["IN_PROGRESS","BLOCKED","COMPLETED"].includes(data.status))return reply(422,"INVALID_COMMAND");
+        !Number.isSafeInteger(data.revision)||data.revision<1||!["IN_PROGRESS","BLOCKED","COMPLETED"].includes(data.status))
+      return reply(422,"INVALID_COMMAND");
      const snapshotUrl=new URL(request.url);
      snapshotUrl.pathname=snapshotUrl.pathname.replace(/\/commands$/, "");
-     const snapshot=await handleServiceWorkbench(new Request(snapshotUrl,{headers:request.headers}),env,mode,resource.replace(/\/commands$/, ""),trustedToken);
+     const snapshotHeaders=new Headers(request.headers);
+     snapshotHeaders.delete("content-length");
+     const snapshot=await handleServiceWorkbench(new Request(snapshotUrl,{headers:snapshotHeaders}),env,mode,resource.replace(/\/commands$/, ""),trustedToken);
      if(!snapshot.ok)return snapshot;
      const view=await snapshot.json() as {project:{status:string;opened:boolean};tasks:{id:string}[]};
-     if(view.project.status!=="ACTIVE"||!view.project.opened||!view.tasks.some(task=>task.id===data.id))return reply(403,"ACCESS_DENIED");
+     if(view.project.status!=="ACTIVE"||!view.project.opened||!view.tasks.some(task=>task.id===data.id))
+      return reply(403,"ACCESS_DENIED");
     }catch{return reply(400,"INVALID_JSON");}
    }
   }

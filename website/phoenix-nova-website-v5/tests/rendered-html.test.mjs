@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { createV5Worker } from "./worker-fixture.mjs";
+import { websitePrivacyContent, websitePrivacyContentSha256 } from "../lib/website-privacy-content.mjs";
 const worker = createV5Worker();
 after(() => worker.dispose());
 
@@ -10,6 +11,28 @@ async function get(path) {
     redirect: "manual",
   });
 }
+
+test("legal routes render one bilingual privacy source and keep unapproved publication in draft", async () => {
+  for (const locale of ["zh", "en"]) {
+    const privacy = await get(`/${locale}/privacy`);
+    assert.equal(privacy.status, 200);
+    const html = await privacy.text();
+    assert.ok(html.includes(websitePrivacyContent[locale].introduction));
+    assert.ok(html.includes(`data-privacy-content-sha256="${websitePrivacyContentSha256}"`));
+    assert.match(html, /data-publication-state="draft"/);
+    assert.match(html, /name="robots" content="[^"]*noindex/i);
+    for (const section of websitePrivacyContent[locale].sections) assert.ok(html.includes(`id="${section.id}"`));
+    for (const kind of ["privacy", "terms"]) assert.ok(html.includes(`href="/${locale}/${kind}"`));
+    const terms = await get(`/${locale}/terms`);
+    assert.equal(terms.status, 200);
+    const termsHtml = await terms.text();
+    assert.match(termsHtml, /data-publication-state="draft"/);
+    assert.match(termsHtml, /name="robots" content="[^"]*noindex/i);
+    assert.ok(termsHtml.includes(`href="/${locale}/privacy"`));
+  }
+  assert.equal((await get("/fr/privacy")).status, 404);
+  assert.equal((await get("/fr/terms")).status, 404);
+});
 
 test("redirects the root to the Chinese master route", async () => {
   const response = await get("/");
@@ -84,9 +107,9 @@ test("keeps the three admissions goals together and exposes no real intake endpo
   assert.match(intake, /name="robots" content="noindex, nofollow, nocache"/i);
 });
 
-test("Family OS shows service and learning entry points while account access is pending", async () => {
+test("Family OS keeps seven navigation entries and pending account access without private preview data", async () => {
   const html = await (await get("/zh/family-center")).text();
-  for (const label of ["凤启家序", "我的服务", "我的学习", "家庭账号与个人资料接入中"]) assert.ok(html.includes(label), label);
+  for (const label of ["总览", "我的身份", "我的学习", "我的服务", "通知与待办", "我的家人", "账户与授权", "家庭账号与个人资料接入中"]) assert.ok(html.includes(label), label);
   assert.match(html, /data-family-center-v2/);
   assert.doesNotMatch(html, /获准逗留期限|回乡证|demo-xiao|选择测试会话/);
   assert.match(html, /name="robots" content="noindex, nofollow, nocache"/i);

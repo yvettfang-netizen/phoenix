@@ -15,7 +15,7 @@ test("P1 Family Service Overview uses a strict, no-store authorized summary cont
   assert.match(overview, /new AbortController\(\)/);
   assert.match(overview, /activeController\.current\?\.abort\(\)/);
   assert.match(overview, /validFamilyServiceSummary/);
-  assert.match(overview, /schemaVersion: "service-project-summary\.v1"/);
+  assert.match(overview, /schemaVersion: "service-project-summary\.v2"/);
   assert.match(overview, /next_milestone: project\.next_milestone/);
   assert.match(overview, /STAGE_LABELS/);
   assert.match(overview, /progressText/);
@@ -38,6 +38,7 @@ test("P1 Family OS selects the real summary only for authenticated workbench acc
   assert.match(center, /p1AccountWorkbench\?<FamilyServiceOverview locale=\{locale\}\/>/);
   assert.match(center, /workbench&&!account&&!demo\?<ServiceProjectCards locale=\{locale\}\/>/);
   assert.match(center, /const source=demo\?\(demoState==='ready'\?fixture/);
+  assert.match(center, /view==='overview'&&<div className="family-os-v3-dashboard">/);
   assert.match(center, /!p1AccountWorkbench&&\(demo\|\|canonical\)&&<div className="fc-lower">/);
   assert.match(overview, /hrefFor\(locale, project\)/);
   assert.doesNotMatch(overview, /diagnosis|medicalRecord|insuranceClaim|raw病历|原始病历/i);

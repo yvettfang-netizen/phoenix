@@ -166,6 +166,10 @@ async function main(){
  const navigation=view.page.getByRole('navigation',{name:'Family OS navigation'})
  assert.equal(await navigation.locator('button,a').count(),7,
    'V3 exposes seven destinations without changing P1 authorization')
+   await navigation.getByRole('button',{name:'My Identity',exact:true}).click()
+   for(const label of ['Family identity','Documents','Renewal calendar','Travel records','Seven-year residence','Passports'])
+    await view.page.getByRole('button',{name:label,exact:true}).waitFor()
+   check('V3 My Identity destination exposes all six identity subviews')
  await navigation.getByRole('button',{name:'Account & Consent',exact:true}).click()
  await view.page.locator('[data-family-unified-panel="access"]').waitFor()
  await view.page.getByText('Live consent management is not available',{exact:false}).waitFor()
@@ -174,10 +178,10 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.getByText('Synthetic Identity Hong Kong 319',{exact:false}).count(),0,
    'P1 unified service updates cannot disclose other family records')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('[data-family-unified-panel="assistant"]').waitFor()
  await view.page.locator('.fsv-source').waitFor()
- await view.page.getByRole('button',{name:/Summarize my next step/}).click()
+ await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
  await view.page.locator('.fsv-guidance').waitFor()
  const firstGuidance=await view.page.locator('.fsv-guidance').innerText()
  assert.match(firstGuidance,/Synthetic HK Masters 31[01]/,
@@ -224,7 +228,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
    'client B notifications cannot reveal client A')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/Summarize my next step/}).click()
  const identityGuidance=await view.page.locator('.fsv-guidance').innerText()
@@ -233,6 +237,7 @@ async function main(){
  check('client B scoped service updates and assistant cannot read client A')
  await view.context.close()
 
+ fixture.db.sql("INSERT INTO service.project_milestones(project_milestone_id,service_project_id,milestone_code,milestone_title,status,created_by_principal_id) VALUES('"+fixture.id(8312)+"','"+fixture.project(312)+"','SYN_P1_BROWSER_312','Synthetic client C next milestone','PENDING','"+fixture.id(900)+"')")
  view=await pageFor('client-c','zh',1440)
  await view.page.getByRole('heading',{name:'Synthetic HK Masters 312',exact:true}).waitFor()
  await view.page.getByRole('heading',{name:'Synthetic Identity Planning 318',exact:true}).waitFor()
@@ -247,7 +252,15 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic Identity Hong Kong 319'}).count(),0,
    'client C notifications cannot reveal another family Identity service')
- check('client C localized service updates stay scoped')
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
+ await view.page.locator('.fsv-source').waitFor()
+ await view.page.getByRole('button',{name:/梳理我的下一步|Summarize my next step/}).click()
+ const clientCGuidance=await view.page.locator('.fsv-guidance').innerText()
+ assert.match(clientCGuidance,/Synthetic HK Masters 312/,
+   'client C assistant guidance is grounded in its authorized projects')
+ assert.doesNotMatch(clientCGuidance,/Synthetic Identity Hong Kong 319/,
+   'client C assistant cannot reveal client B project data')
+ check('client C localized notifications and assistant stay scoped')
  await view.context.close()
 
  const cancelRead=await fixture.rt.call('manager','projects/'+fixture.project(312))
@@ -301,7 +314,7 @@ async function main(){
  await view.page.locator('.fsv-source').waitFor()
  assert.equal(await view.page.locator('.fsv-entry').filter({hasText:'Synthetic HK Masters 310'}).count(),0,
    'after DB grant revocation, notification panel must not show revoked project')
- await view.page.getByRole('main').getByRole('button',{name:/Family assistant/i}).click()
+ await view.page.getByRole('main').getByRole('button',{name:/家庭助理|Family assistant/i}).click()
  await view.page.locator('.fsv-source').waitFor()
  await view.page.getByRole('button',{name:/Summarize my next step/}).click()
  const postRevokeGuidance=await view.page.locator('.fsv-guidance').innerText()

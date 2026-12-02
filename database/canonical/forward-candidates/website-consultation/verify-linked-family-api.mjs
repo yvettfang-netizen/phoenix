@@ -81,7 +81,7 @@ export async function verifyLinkedFamilyApi({ db, Pool, connection, backend, ide
     assert.equal(result.status, 200, await result.clone().text());
     assert.match(result.headers.get("cache-control"), /no-store/);
     const dto = await result.json();
-    assert.equal(dto.schemaVersion, "service-project-summary.v1");
+    assert.equal(dto.schemaVersion, "service-project-summary.v2");
     const item = dto.projects.find(row => row.service_project_id === project);
     assert.equal(item.status, "ACTIVE");
     assert.equal(item.customer_todo_count, 0);

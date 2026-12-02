@@ -2,6 +2,10 @@
 Date: 2026-11-23
 Status: **PRIVATE SYNTHETIC TEST CANDIDATE; CUSTOMER PRODUCTION HOLD**
 
+## CRM single-authority integration update — 2026-12-02
+
+The historical baseline below used `service-project-summary.v1`. The current #122 downstream candidate uses `service-project-summary.v2`: per-subject self/authorised-child counts, a maximum two-second validity window and the restricted Health projection. Its candidate SQL, manifest, BFF validator and Family UI must be deployed and rolled back as one version-pinned unit. #74 retains the v1 Service summary; its Corporate OS CRM implementation is unchanged. Mixing a #122 v2 consumer with a #74 v1 summary producer returns unavailable and must never silently manufacture child counts or reuse stale data. This is a source correction only, with no private or production deployment approval.
+
 ## Confirmed baseline
 - The unified website Family Center is already present in `phoenix/main@07ba206e74226f5e07b94b637bce0837f76d5351` via merged PR #104. It is the **only** customer portal entry; do not merge PR #101's second demo route.
 - The existing `FamilyServiceOverview` and `/api/family-services/summary` use the trusted Canonical Customer BFF and an expiring, allowlisted `service-project-summary.v1` DTO. No new business database.

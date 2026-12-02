@@ -25,7 +25,7 @@ type SummaryProject = {
 };
 
 type SummaryPayload = {
-  schemaVersion: "service-project-summary.v1";
+  schemaVersion: "service-project-summary.v2";
   projects: SummaryProject[];
   as_of: string;
   expires_at: string;
@@ -88,7 +88,7 @@ export function normalizeFamilyServiceSummary(value: unknown): SummaryPayload | 
       latest_progress: project.latest_progress as string | null,
       detail_href: project.detail_href as string | null,
     }));
-  return { schemaVersion: "service-project-summary.v1", projects, as_of: raw.as_of as string, expires_at: raw.expires_at as string, next_cursor: typeof raw.next_cursor === "string" ? raw.next_cursor : null };
+  return { schemaVersion: "service-project-summary.v2", projects, as_of: raw.as_of as string, expires_at: raw.expires_at as string, next_cursor: typeof raw.next_cursor === "string" ? raw.next_cursor : null };
 }
 
 function label(value: string | null | undefined, locale: Locale) {

@@ -1,3 +1,4 @@
+import { PublicLegalLinks } from "./public-legal-links";
 import Image from "next/image";
 import { AboutTrustSections } from "./about-trust";
 import Link from "next/link";
@@ -285,7 +286,7 @@ export function SiteFooter({ locale, appearance = "v3", consultationPath = "/ide
           <p>{pick(locale, "公开信息仅用于方向理解，不构成录取、身份、医疗、法律或收益保证。", "Public information supports understanding only and is not a guarantee of admission, immigration, medical, legal or financial outcomes.")}</p>
         </div>
       </div>
-      <div className="shell site-footer__bottom"><span>© 2026 Phoenix Nova™</span><span>Phoenix Nova website V5 · Private Review</span></div>
+      <div className="shell site-footer__bottom"><span>© 2026 Phoenix Nova™</span><PublicLegalLinks locale={locale} mainOrigin={mainOrigin} /><span>Phoenix Nova website V5 · Private Review</span></div>
     </footer>
   );
 }

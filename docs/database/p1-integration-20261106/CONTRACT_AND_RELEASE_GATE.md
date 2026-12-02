@@ -58,14 +58,15 @@ non-loopback access remains closed.
 The deployed Cloudflare binding/configuration and real mapping require separate
 implementation/security review; the synthetic harness is not that approval.
 
-## Project summary contract
+## Project summary contract — current #122 candidate
 
 GET /api/family-services/summary: authenticated, private/no-store, bounded
 limit 1–50 (default20), cursor consisting only of update timestamp/project UUID.
 Selectors never confer authorization. The database authorizes before pagination.
-Schema `service-project-summary.v1` contains projects, as_of, expires_at,
+Schema `service-project-summary.v2` contains projects, as_of, expires_at,
 next_cursor; each project contains service_project_id, name, compass, status,
-current_stage, adviser, next_milestone, customer_todo_count, overdue_count,
+current_stage, adviser, next_milestone, customer_todo_count, self_todo_count,
+authorized_child_todo_count, overdue_count,
 latest_progress and detail_href. Unknown data remains null; never infer progress.
 
 Sources are the existing Canonical service projects/settings/assignments/tasks/
@@ -73,8 +74,17 @@ milestones/client-visible workbench events. The new 0039 forward candidate is
 an audited projection/function grant, not a new data authority. Historical
 0001–0038 must remain byte-exact. The generated manifest binds its bytes.
 Task and event scopes reuse current project and subject authorization.
-Summary validity is at most60 seconds; after expiry/focus change/error the UI
+Summary validity is at most2 seconds; after expiry/focus change/error the UI
 clears old data and re-fetches. No cache is an authorization source.
+
+The earlier v1 response used by #74/main has no subject-count split and permits
+a 60-second validity window. It is intentionally not accepted by this v2
+consumer. #122's candidate SQL, matching manifest, BFF validator and Family UI
+must be version-pinned, accepted and rolled back together. A partial upgrade
+returns private/no-store 503 without exposing or synthesizing project data.
+No numbered formal 0001–0037 migration is changed or installed by this update;
+0039 remains an unapproved forward candidate. Corporate OS CRM remains on #74
+and its release does not require this separate downstream contract.
 
 The four-Compass contract excludes other primary domains. A non-Health project
 with a secondary HEALTH domain fails closed rather than borrowing its primary

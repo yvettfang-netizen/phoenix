@@ -10,7 +10,7 @@ test("bilingual public privacy and consultation routes are present and honest ab
     read("app/[locale]/privacy/page.tsx"),
     read("app/[locale]/consultation/page.tsx"),
     read("components/consultation-preparation.tsx"),
-    read("components/public-privacy-page.tsx"),
+    read("lib/website-privacy-content.mjs"),
   ]);
   for (const source of [privacy, consultation]) {
     assert.match(source, /locale !== "zh" && locale !== "en"/);

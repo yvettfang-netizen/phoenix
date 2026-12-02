@@ -13,6 +13,8 @@ const manifest=JSON.parse(readFileSync(manifestPath,'utf8'))
 const service=readFileSync(servicePath,'utf8')
 
 assert.equal(createHash('sha256').update(sql).digest('hex').toUpperCase(),manifest.sha256)
+assert.equal(manifest.schemaVersion,'service-project-summary.v2')
+assert.match(sql,/'schemaVersion','service-project-summary\.v2'/)
 assert.match(sql,/BEGIN;\s*[\s\S]*CREATE FUNCTION service\.workbench_summary\(/)
 assert.match(sql,/p_limit integer DEFAULT 20/)
 assert.match(sql,/p_limit < 1 OR p_limit > 50/)

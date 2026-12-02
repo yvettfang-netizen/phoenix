@@ -70,7 +70,7 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
       </label>}
     <nav className="fc-learning-nav" aria-label={t('学习模块', 'Learning sections')}>
       <button type="button" aria-pressed={section === 'academy'} onClick={() => setSection('academy')}>
-        <BookOpen size={20} aria-hidden="true"/>{t('凤启学苑 · 启明堂', 'Phoenix Academic Studio')}
+        <BookOpen size={20} aria-hidden="true"/>{t('启明堂', 'Nova Hall')}
       </button>
       <button type="button" aria-pressed={section === 'practice'} onClick={() => setSection('practice')}>
         <ClipboardCheck size={20} aria-hidden="true"/>ASKWISE {t('练习', 'practice')}
@@ -102,7 +102,14 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
     </div> : <div className="fc-learning-grid">
       <section><h3>{t('练习进度', 'Practice progress')}</h3>
         {selected?.courses.map((course, index) => course.practiceTitle &&
-          <div key={index}><p>{course.practiceTitle}</p><small>{statuses[course.status]}</small></div>)}
+          <div key={index}>
+            <p>{course.practiceTitle}</p><small>{statuses[course.status]}</small>
+            {course.feedback && <div className="fc-learning-arrangement">
+              <strong>{t('老师反馈', 'Teacher feedback')}</strong>
+              <p>{course.feedback.summary}</p>
+              {course.feedback.nextPractice && <p>{t('建议复练：', 'Suggested practice: ')}{course.feedback.nextPractice}</p>}
+            </div>}
+          </div>)}
         {selected && !selected.courses.some(course => course.practiceTitle) && <p>{t('暂无已分派练习。', 'No practice has been assigned.')}</p>}
       </section>
     </div>}

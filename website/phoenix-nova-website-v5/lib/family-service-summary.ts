@@ -12,7 +12,7 @@ export function summarySearch(url:URL):string|null{
  return url.search;
 }
 export function validFamilyServiceSummary(v:unknown):boolean{
- if(!keys(v,"schemaVersion,projects,as_of,expires_at,next_cursor")||!obj(v)||v.schemaVersion!=="service-project-summary.v1"||!date(v.as_of)||!date(v.expires_at))return false;
+ if(!keys(v,"schemaVersion,projects,as_of,expires_at,next_cursor")||!obj(v)||v.schemaVersion!=="service-project-summary.v2"||!date(v.as_of)||!date(v.expires_at))return false;
  const start=Date.parse(String(v.as_of)),end=Date.parse(String(v.expires_at)),now=Date.now();
  if(start>now+5000||end<=now||end<=start||end-start>2000||now-start>2000)return false;
  if(v.next_cursor!==null){if(typeof v.next_cursor!=="string")return false;const u=new URL("http://localhost");u.searchParams.set("cursor",v.next_cursor);if(summarySearch(u)===null)return false;}

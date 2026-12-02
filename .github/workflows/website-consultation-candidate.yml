@@ -7,6 +7,11 @@ on:
       - "database/canonical/migrations/**"
       - "website/phoenix-nova-website-v5/lib/website-consultation-intake.ts"
       - "website/phoenix-nova-website-v5/lib/website-privacy-policy.mjs"
+      - "website/phoenix-nova-website-v5/lib/website-privacy-content.mjs"
+      - "website/phoenix-nova-website-v5/app/**/privacy/**"
+      - "website/phoenix-nova-website-v5/components/public-privacy-page.tsx"
+      - "website/phoenix-nova-website-v5/components/public-legal-layout.tsx"
+      - "website/phoenix-nova-website-v5/components/website-consultation-page.tsx"
       - "Phoenix Compass/education compass/server/package-lock.json"
       - ".github/workflows/website-consultation-candidate.yml"
   workflow_dispatch:

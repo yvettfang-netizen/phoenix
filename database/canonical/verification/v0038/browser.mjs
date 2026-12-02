@@ -58,6 +58,45 @@ export async function browserRegression(rt,origin,output,project=310){
   for(const lang of ['en','zh']){await detail(client,lang);for(const width of [1440,390]){await client.setViewportSize({width,height:1050});await client.screenshot({path:path.join(output,'workbench-'+lang+'-'+width+'.png'),fullPage:true});assert(await client.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' '+width+' overflow');}}check('English/Chinese and desktop/mobile layout');
   await login(client,'client-b');await client.goto(origin+'/en/my-services/'+id(project));await client.getByRole('alert').waitFor();assert.equal(await client.getByRole('heading',{name:'Synthetic HK Masters '+project,exact:true}).count(),0);check('same-family identity switch clears prior project data and refuses access');
   await login(client,'client-a');await client.goto(origin+'/en/family-center');await client.locator('.sw-home-cards').getByText('Synthetic HK Masters '+project,{exact:true}).waitFor();check('Family Center My Services uses actual authorized project cards');
+  // Seed additional tasks through the manager API so each actual role can be
+  // checked against the rendered controls and the live command path.
+  const taskFixtures=[];
+  for(const [index,alias,principal,role]of [[0,'advisor-a',210,'SPECIALIST'],[1,'advisor-b',211,'COORDINATOR']]){
+   const titles={CLIENT:'Synthetic browser '+role+' client task',STAFF:'Synthetic browser '+role+' staff task'};
+   for(const audience of ['CLIENT','STAFF']){
+    const state=await rt.call('manager','projects/'+id(project));assert.equal(state.status,200);
+    const created=await rt.call('manager','projects/'+id(project)+'/commands',{kind:'TASK_CREATE',payload:{revision:state.body.project.revision,id:id(240000+project*10+index*2+(audience==='STAFF'?1:0)),subjectId:id(1),title:titles[audience],priority:'MEDIUM',assignee:id(principal),dueAt:null,audience}});
+    assert.equal(created.status,200,JSON.stringify(created.body));
+   }
+   taskFixtures.push({alias,role,titles});
+  }
+  for(const {alias,role,titles}of taskFixtures){
+   await login(advisor,alias);await detail(advisor);await tab(advisor,'Tasks');
+   const row=title=>advisor.locator('article').filter({has:advisor.getByText(title,{exact:true})});
+   const ownClient=row(titles.CLIENT);
+   await ownClient.getByRole('button',{name:'In progress',exact:true}).waitFor();
+   assert.equal(await ownClient.getByRole('button',{name:'Cancel task',exact:true}).count(),0);
+   assert.equal(await row(titles.STAFF).count(),1);
+   assert.equal(await row(titles.STAFF).getByRole('button').count(),0);
+   assert.equal(await row('Synthetic client: upload transcript').getByRole('button').count(),0);
+   const other=taskFixtures.find(fixture=>fixture.alias!==alias);
+   assert.equal(await row(other.titles.CLIENT).count(),1);
+   assert.equal(await row(other.titles.CLIENT).getByRole('button').count(),0);
+   const [started]=await Promise.all([
+    advisor.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/commands')&&response.request().method()==='POST'),
+    ownClient.getByRole('button',{name:'In progress',exact:true}).click(),
+   ]);
+   assert.equal(started.status(),200);await ownClient.getByRole('button',{name:'Complete task',exact:true}).waitFor();
+   check(role+' sees only own CLIENT task controls; other assignees, own STAFF and cancellation hidden; own advancement persists');
+  }
+  const manager=await newPage();await login(manager,'manager');await detail(manager);await tab(manager,'Tasks');
+  const managedStaff=manager.locator('article').filter({has:manager.getByText(taskFixtures[0].titles.STAFF,{exact:true})});
+  const [cancelled]=await Promise.all([
+   manager.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/commands')&&response.request().method()==='POST'),
+   managedStaff.getByRole('button',{name:'Cancel task',exact:true}).click(),
+  ]);
+  assert.equal(cancelled.status(),200);await managedStaff.getByText(/^Cancelled ·/).waitFor();
+  check('manager cancellation of another assignee STAFF task persists through browser/BFF/API/PostgreSQL');
   await login(advisor,'observer');await detail(advisor);await tab(advisor,'Materials');assert.equal(await advisor.getByRole('heading',{name:'Upload material or a new version',exact:true}).count(),0);
   await tab(advisor,'Messages');assert.equal(await advisor.getByRole('heading',{name:'Message the project team',exact:true}).count(),0);check('OBSERVER has no upload/message write controls');
   return checks;

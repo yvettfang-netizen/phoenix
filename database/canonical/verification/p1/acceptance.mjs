@@ -47,7 +47,7 @@ const expectStatus=(value,expected)=>{assert.equal(value.status,expected,JSON.st
 const summaryData=value=>value?.projects?value:(value?.data??value)
 const validateSummary=value=>{
  const data=summaryData(value)
- assert.equal(data?.schemaVersion,'service-project-summary.v1')
+ assert.equal(data?.schemaVersion,'service-project-summary.v2')
  assert.ok(Array.isArray(data.projects))
  assert.ok(data.projects.length<=50)
  assert.ok(typeof data.as_of==='string'&&Number.isFinite(Date.parse(data.as_of)))

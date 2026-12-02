@@ -25,6 +25,8 @@ const noSensitiveField = /<form\b|type=["'](?:file|email|tel|password)["']|name=
 function assertSeoMarkup(html, locale) {
   assert.match(html, /<title>[^<]+<\/title>/i, `${locale}: document title is missing`);
   assert.match(html, /<meta\b(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i, `${locale}: description metadata is missing`);
+  const hallName = locale === "zh" ? "启明堂" : "Nova Hall";
+  assert.match(html, new RegExp(`<meta\\b(?=[^>]*\\bname=["']description["'])(?=[^>]*\\bcontent=["'][^"']*${hallName})[^>]*>`, "i"));
   assert.match(html, /<meta\b(?=[^>]*\bproperty=["']og:title["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i, `${locale}: og:title metadata is missing`);
   assert.match(html, /<meta\b(?=[^>]*\bproperty=["']og:description["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i, `${locale}: og:description metadata is missing`);
   assert.match(html, /<meta\b(?=[^>]*\bproperty=["']og:image["'])(?=[^>]*\bcontent=["'][^"']*education-hero)[^>]*>/i, `${locale}: education Open Graph image is missing`);
@@ -61,6 +63,11 @@ function assertEducationStructure(html, locale) {
     assert.match(html, new RegExp(`<option\\b(?=[^>]*\\bvalue=["']${escapeRegExp(value)}["'])[^>]*>`, "i"), `${locale}: consultation option ${value} is missing`);
   }
   const compass = html.slice(compassAt, academyAt);
+  const hall = html.slice(academyAt, html.indexOf('id="askwise"'));
+  const hallName = locale === "zh" ? "启明堂" : "Nova Hall";
+  assert.match(hall, new RegExp(`<h2 id="academy-title">${hallName}</h2>`));
+  assert.match(hall, locale === "zh" ? /NOVA HALL/ : /A New Home for Learning &amp; Discovery/);
+  assert.doesNotMatch(hall, /(?:Nova|Phoenix) Academy/i);
   assert.match(compass, /<button\b(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>[\s\S]{0,500}(?:开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment)/i, `${locale}: controlled Compass action must be disabled and explain its state in SSR`);
   assert.match(html, /<div\b(?=[^>]*\brole=["']status["'])(?=[^>]*data-testid=["']education-preparation-status["'])[^>]*>/i, `${locale}: preparation status needs an accessible live region`);
   assert.match(html, /(?:尚未发送咨询|No enquiry has been sent)/i, `${locale}: initial preparation status is missing`);
@@ -75,15 +82,15 @@ function assertEducationFooter(html, locale) {
   const footer = html.slice(footerStart, html.indexOf("</footer>", footerStart) + "</footer>".length);
   assert.equal((footer.match(/<details\b/gi) ?? []).length, 5, `${locale}: Footer must retain five groups`);
   for (const label of locale === "zh"
-    ? ["凤启学苑", "ASKWISE", "学苑约课管理系统", "学员入口", "导师入口", "教育与学习平台"]
-    : ["Phoenix Academy", "ASKWISE", "Academy booking platform", "Student entry", "Tutor entry", "Education & learning"]) {
+    ? ["启明堂", "ASKWISE", "启明堂约课", "学员入口", "导师入口", "教育与学习平台"]
+    : ["Nova Hall", "ASKWISE", "Nova Hall booking", "Student entry", "Tutor entry", "Education & learning"]) {
     assert.ok(footer.includes(label.replaceAll("&", "&amp;")), `${locale}: Footer label ${label} is missing`);
   }
   assert.match(footer, new RegExp(`href=["']/${locale}/education#academy["']`, "i"), `${locale}: Academy footer link must target Education`);
   assert.match(footer, new RegExp(`href=["']/${locale}/education#askwise["']`, "i"), `${locale}: ASKWISE footer link must target Education`);
   assert.match(footer, new RegExp(`href=["']/${locale}/education#academy-booking["']`, "i"), `${locale}: booking capability link must target Education`);
   assert.match(footer, new RegExp(`href=["']/${locale}/education#consultation["']`, "i"), `${locale}: contact link must keep Education consultation context`);
-  assert.doesNotMatch(footer, /启明堂|Qiming Learning/i, `${locale}: retired Qiming label remains in Footer`);
+  assert.doesNotMatch(footer, /凤启学苑|凤启学院|Qiming Learning|(?:Nova|Phoenix) Academy/i, `${locale}: a retired education brand remains in Footer`);
   assert.doesNotMatch(footer, /href=["'][^"']*(?:admin|dashboard|student|tutor)[^"']*["']/i, `${locale}: Footer must not expose admin/student/tutor routes`);
 }
 
@@ -113,6 +120,12 @@ test("Education bilingual landing has independent routes, SEO and complete struc
     assertLocaleNavigation(html, locale);
     assertBrandMarkup(html, `/${locale}/education`);
     assertEducationFooter(html, locale);
+    const introduction = await request(worker, `/${locale}/education/academy`);
+    assert.equal(introduction.status, 200);
+    const detail = await introduction.text();
+    const title = locale === "zh" ? "启明堂与学习支持" : "Nova Hall &amp; Learning Support";
+    assert.match(detail, new RegExp(`<h1[^>]*>${title}</h1>`));
+    assert.match(detail, new RegExp(`<title>[^<]*${title}[^<]*</title>`));
   }
 });
 

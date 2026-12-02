@@ -212,7 +212,7 @@ BEGIN
   RETURN jsonb_build_object(
     'status','ALLOW',
     'data',jsonb_build_object(
-      'schemaVersion','service-project-summary.v1',
+      'schemaVersion','service-project-summary.v2',
       'projects',v_rows,
       'as_of',v_as_of,
       'expires_at',v_expires_at,

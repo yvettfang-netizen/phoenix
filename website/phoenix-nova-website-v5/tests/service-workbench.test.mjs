@@ -3,6 +3,19 @@ import {handleServiceWorkbench} from '../lib/service-workbench-bff.ts';
 const env={SERVICE_WORKBENCH_ENABLED:'true',SERVICE_WORKBENCH_SYNTHETIC_PREVIEW:'true',SERVICE_WORKBENCH_API_ORIGIN:'http://127.0.0.1:4678'};
 const cookie='phoenix_workbench_session='+'a'.repeat(43),origin='http://127.0.0.1:4677';
 const request=(resource='projects',options={})=>new Request(origin+'/api/service-workbench/'+resource,{headers:{cookie,...options.headers},...options});
+test('summary BFF accepts the paired v2 producer and fails closed against a v1 deployment',async()=>{
+ const original=globalThis.fetch;
+ const payload=()=>({schemaVersion:'service-project-summary.v2',projects:[],as_of:new Date().toISOString(),expires_at:new Date(Date.now()+1500).toISOString(),next_cursor:null});
+ try{
+  globalThis.fetch=async()=>Response.json(payload());
+  const ok=await handleServiceWorkbench(request('summary'),env,'development','summary');
+  assert.equal(ok.status,200);assert.equal((await ok.json()).schemaVersion,'service-project-summary.v2');
+  globalThis.fetch=async()=>Response.json({...payload(),schemaVersion:'service-project-summary.v1'});
+  const mixed=await handleServiceWorkbench(request('summary'),env,'development','summary');
+  assert.equal(mixed.status,503);assert.equal(mixed.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await mixed.json(),{error:{code:'WORKBENCH_UNAVAILABLE'}});
+ }finally{globalThis.fetch=original;}
+});
 test('workbench is closed in production, without flags, for foreign hosts and forged identity headers',async()=>{
  assert.equal((await handleServiceWorkbench(request(),env,'production','projects')).status,404);
  assert.equal((await handleServiceWorkbench(request(),{},'development','projects')).status,404);
