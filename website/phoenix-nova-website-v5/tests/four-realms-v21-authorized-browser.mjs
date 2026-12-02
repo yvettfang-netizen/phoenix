@@ -30,7 +30,7 @@ const entry=[
 const bundle=await build({
  stdin:{contents:entry,resolveDir:website,sourcefile:'four-realms-authorized.tsx',loader:'tsx'},
  bundle:true,write:false,format:'iife',platform:'browser',target:'es2022',jsx:'automatic',
- outfile:join(out,'app.js'),alias:{'@':website},plugins:[{name:'test-framework-adapters',setup(b){
+ outfile:join(out,'app.js'),alias:{'@':website},external:['/images/*','/brand/*'],plugins:[{name:'test-framework-adapters',setup(b){
   b.onResolve({filter:/^next\/(?:link|image)$/},a=>({path:a.path,namespace:'test-adapter'}));
   b.onLoad({filter:/.*/,namespace:'test-adapter'},a=>({loader:'jsx',resolveDir:website,contents:a.path==='next/link'
    ?'import React from "react";export default function Link({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}'
@@ -101,7 +101,7 @@ const server=createServer(async(req,res)=>{
   const url=new URL(req.url,origin);
   if(url.pathname==='/app.js'){res.writeHead(200,{'content-type':'text/javascript'});res.end(js.contents);return;}
   if(url.pathname==='/app.css'){res.writeHead(200,{'content-type':'text/css'});res.end(css.contents);return;}
-  if(url.pathname==='/brand/official/v3/phoenix-nova-bilingual-b@2x.png'){
+  if(['/brand/official/v3/phoenix-nova-bilingual-b@2x.png','/images/fengqi-digital-immortals.png'].includes(url.pathname)){
    res.writeHead(200,{'content-type':'image/png'});res.end(await readFile(join(website,'public',url.pathname.slice(1))));return;
   }
   if(url.pathname.startsWith('/api/')){
