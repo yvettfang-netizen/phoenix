@@ -124,7 +124,7 @@ Current state: step 1 is implemented and its `.github/**` fan-out passed Hosted 
 
 `equivalence.json` records the static workflow comparison and test receipts. The previous code checkpoint passed 63/63 contracts on Node **22.13.0** / npm **10.9.2**. After adding Website routing, the current expanded local suite was rerun on Node **24.22.3**:
 
-- Router 23, evidence gate 27 and artifact 17 tests: **67/67 expected** (the router and gate suites pass **50/50 locally**; the current PR Hosted run will provide the full artifact-inclusive count), zero skipped/cancelled expected (including outer-trigger coverage, Website matrix selection and stable aggregate contract).
+- Router 23, evidence gate 27 and artifact 17 tests: **67/67 pass on Hosted CI** at candidate head `2a350524e6970bc362fbd16f8ff03550486660a9` (Canonical control run `46867017664`); the router and gate suites also pass **50/50 locally**. Zero skipped/cancelled, including outer-trigger coverage, Website matrix selection and stable aggregate contract.
 - The Website workflow YAML parsed with all three jobs present. GitHub Hosted CI on pinned Node 22.13.0 passed at the candidate head; Website PR run `46862724976` is one of **18/18** workflows, with its route, three site jobs and stable aggregate successful.
 - Existing Backend typecheck and build pass; existing unit suite **150/150 pass**.
 - Real Backend payload round-trip into two independent clean worktrees: both restored consumers pass the same **150/150** suite. The second uses consumer attempt 2 with explicitly authorized producer attempt 1.
