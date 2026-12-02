@@ -2,6 +2,7 @@ name: Academic Studio C0 six-scale assessment isolated verification
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'database/canonical/forward-candidates/academic-studio/assessments-c0.sql'
       - 'database/canonical/verification/academic-studio-c0/**'
       - '.github/workflows/academic-studio-c0.yml'

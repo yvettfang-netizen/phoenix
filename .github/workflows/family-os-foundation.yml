@@ -3,6 +3,7 @@ name: Family OS foundation checks
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'Phoenix Family OS/phoenix-family-os-mvp/**'
       - '.github/workflows/family-os-foundation.yml'
   workflow_dispatch:

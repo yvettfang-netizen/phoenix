@@ -3,6 +3,7 @@ name: Canonical-only legacy database boundary
 on:
   pull_request:
     paths:
+      - ".github/**"
       - "database/**"
       - "ops/**"
       - "Phoenix Compass/education compass/**"

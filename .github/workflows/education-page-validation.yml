@@ -3,6 +3,7 @@ name: Education V3 landing validation
 on:
   pull_request:
     paths:
+      - ".github/**"
       - "website/phoenix-nova-website-v5/**"
       - "Phoenix Compass/education compass/models/free-education-*.js"
       - ".github/workflows/education-page-validation.yml"

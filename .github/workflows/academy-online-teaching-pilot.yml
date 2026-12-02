@@ -2,6 +2,7 @@ name: Academy online teaching pilot
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'database/canonical/forward-candidates/academic-studio/**'
       - 'database/canonical/verification/academic-studio*/**'
       - 'Phoenix Compass/education compass/server/**'

@@ -2,6 +2,7 @@ name: Family Service P1 integration
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'database/canonical/forward-candidates/service-workbench/**'
       - 'database/canonical/verification/p1/**'
       - 'Phoenix Compass/education compass/server/**'

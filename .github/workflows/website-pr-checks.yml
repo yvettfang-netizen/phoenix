@@ -3,6 +3,7 @@ name: Website PR checks
 on:
   pull_request:
     paths:
+      - ".github/**"
       - "website/**"
       - ".github/workflows/website-pr-checks.yml"
       - ".github/ci/modules.json"

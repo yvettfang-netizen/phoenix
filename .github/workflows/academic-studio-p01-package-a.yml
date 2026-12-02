@@ -2,6 +2,7 @@ name: Academic Studio P0.1 Package A isolated PostgreSQL smoke
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'database/canonical/forward-candidates/academic-studio/**'
       - 'database/canonical/verification/academic-studio/**'
       - 'database/canonical/migrations/**'

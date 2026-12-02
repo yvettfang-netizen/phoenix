@@ -2,6 +2,7 @@ name: P0 learning catalog synthetic E2E
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'Phoenix Compass/education compass/server/**'
       - 'website/phoenix-nova-website-v5/**'
       - 'database/canonical/**'

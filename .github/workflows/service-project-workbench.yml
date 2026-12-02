@@ -2,6 +2,7 @@ name: Service Project Workbench candidate
 on:
   pull_request:
     paths:
+      - ".github/**"
       - 'database/canonical/forward-candidates/service-workbench/**'
       - 'database/canonical/verification/v0038/**'
       - 'Phoenix Compass/education compass/server/**'

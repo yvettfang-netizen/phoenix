@@ -3,6 +3,7 @@ name: Website consultation candidate
 on:
   pull_request:
     paths:
+      - ".github/**"
       - "database/canonical/forward-candidates/website-consultation/**"
       - "database/canonical/forward-candidates/education-assessment-report/**"
       - "database/canonical/verification/education-assessment-report/**"
