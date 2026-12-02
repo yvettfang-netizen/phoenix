@@ -40,6 +40,7 @@ try {
       const errors=[]; const forbidden=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('request',r=>{const u=new URL(r.url());if(u.origin===origin && (/^\/api\/family-services\/identity-(?:timeline|residence)/.test(u.pathname)||/aoyu.*(?:stage|chenglin)/i.test(u.pathname)))forbidden.push(u.pathname);});
+      try {
       const response=await page.goto(origin+'/'+locale+'/account',{waitUntil:'domcontentloaded'});
       assert.equal(response?.status(),200);
       const directory=page.locator('#four-realms');await directory.waitFor();
@@ -52,16 +53,24 @@ try {
       await page.waitForURL('**/'+locale+'/family-center');
       await page.locator('[data-family-os-v3]').waitFor();
       await page.locator('#realm-identity-title').waitFor();
+      await page.locator('[data-identity-journey-ready="true"]').waitFor({timeout:45000});
+      const residenceAction=page.getByRole('button',{name:locale==='zh'?'查看七年居留':'Review residence',exact:true});
+      assert.equal(await residenceAction.isEnabled(),true);
+      assert.equal(await residenceAction.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
       assert.equal(await page.locator('[data-identity-home-summary]').count(),0,'Review must never fetch or show real identity summaries');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,locale+' family overflow at '+width);
       if(width!==320)await page.screenshot({path:join(out,'family-'+locale+'-'+width+'.png'),fullPage:true});
-      await page.getByRole('button',{name:locale==='zh'?'查看七年居留':'Review residence',exact:true}).click();
+      await residenceAction.click();
       await page.getByRole('button',{name:locale==='zh'?'七年居留':'Seven-year residence',exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:locale==='zh'?'七年居留':'Seven-year residence',exact:true}).getAttribute('aria-pressed'),'true');
       assert.deepEqual(forbidden,[],'Review leaked a protected request or stage asset');
       assert.deepEqual(errors,[],'Browser page errors');
       pass(locale+' '+width+': actual account/family routes, four cards, role gate, responsive width, residence navigation and no sensitive reads');
-      await context.close();
+      } catch (error) {
+        await page.screenshot({path:join(out,'failure-'+locale+'-'+width+'.png'),fullPage:true}).catch(()=>{});
+        await writeFile(join(out,'failure-'+locale+'-'+width+'.json'),JSON.stringify({url:page.url(),errors,forbidden,error:String(error),interactive:await page.locator('[data-identity-journey-ready]').getAttribute('data-identity-journey-ready').catch(()=>null)},null,2));
+        throw error;
+      } finally { await context.close(); }
     }
   }
   const request=await browser.newContext();

@@ -27,3 +27,6 @@
 @media(max-width:640px){.directory{padding:14px}.grid,.banner{grid-template-columns:1fr}.banner .scene{width:auto;height:132px;margin:0 12px 12px}.copy{padding:16px}}
 
 .companion{--realm-muted:#526964;max-width:100%;box-sizing:border-box;padding:18px 20px;border:1px solid #d2dee3;background:#edf3f6;border-radius:18px;margin:0 0 20px;color:#244c65;display:grid;gap:8px}.companion h2{font-size:1.2rem;line-height:1.35;margin:0}.companion p{margin:0;line-height:1.6}
+
+.journey button.action{color:#fff;font-weight:600}
+.journey button.action:disabled{opacity:.65;cursor:wait}

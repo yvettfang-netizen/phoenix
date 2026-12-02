@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { BrandMark } from './brand-mark';
-import { RealmVisualBanner, IdentityJourneyEntry } from './four-realms-v21';
+import { RealmVisualBanner } from './four-realms-v21';
+import { IdentityJourneyEntry } from './four-realms-identity-entry';
 import { identityHomeReadEnabled } from '@/lib/four-realms-v21';
 import Link from 'next/link';
 import { Home, CalendarDays, GraduationCap, Layers, Users, ArrowRight, Bell, ShieldCheck, Heart, Globe, Coins, Sparkles, X, Check, Pin, Settings, Briefcase, BookOpen, LockKeyhole } from 'lucide-react';

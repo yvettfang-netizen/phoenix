@@ -22,10 +22,6 @@ export function FourRealmDirectory({locale,academyEnabled,peakDestination,nexusD
  {item.id==="harmony"?<Link className={styles.action} href={`/${locale}/family-center`}>{zh?"进入现有家序":"Open Family OS"}</Link>:item.id==="hall"&&academyEnabled?<div className={styles.actions}><Link className={styles.action} href={`/${locale}/academy/student`}>{zh?"学生工作区":"Student workspace"}</Link><Link className={styles.action} href={`/${locale}/academy/teacher`}>{zh?"教师工作区":"Teacher workspace"}</Link></div>:destination?<Link className={styles.action} href={destination}>{zh?"进入受保护原工作台":"Open protected workspace"}</Link>:<p className={styles.pending} role="status">{zh?"原工作台接入待核验，暂不开放":"Workspace connection unverified; unavailable"}</p>}</div></article>;
  })}</div></section>;
 }
-export function IdentityJourneyEntry({locale,onRenewal,onResidence,available}:{locale:RealmLocale;onRenewal:()=>void;onResidence:()=>void;available:boolean}){
- const zh=locale==="zh";
- return <section className={styles.journey} aria-labelledby="realm-identity-title"><p className={styles.eyebrow}>IDENTITY JOURNEY · HARMONY</p><h2 id="realm-identity-title">{zh?"我的身份 · 七年旅程":"My identity · seven-year journey"}</h2><p>{zh?"身份启程、续签准备、居留记录、永居资格复核。实际节点以获授权记录为准，不代表法定续签周期或自动获永居。":"Start, renewal, residence records and eligibility review. Actual milestones depend on authorized evidence; no fixed renewal cycle or automatic permanent residency is implied."}</p><div className={styles.actions}><button className={styles.action} type="button" onClick={onRenewal}>{zh?"查看续签记录":"Review stay dates"}</button><button className={styles.action} type="button" onClick={onResidence}>{zh?"查看七年居留":"Review residence"}</button></div>{!available&&<p role="status" className={styles.pending}>{zh?"实际身份资料待授权接入":"Authorized identity records pending"}</p>}</section>;
-}
 
 /** Visual only. Current FamilyLearning projection has no authoritative growth snapshot.
  * Never turn assignment submission, time, payment or demo numbers into growth.
