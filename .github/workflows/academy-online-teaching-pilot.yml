@@ -8,6 +8,7 @@ on:
       - 'website/phoenix-nova-website-v5/app/api/academy/**'
       - 'website/phoenix-nova-website-v5/lib/academy-pilot-request.ts'
       - '.github/workflows/academy-online-teaching-pilot.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -18,6 +19,9 @@ jobs:
     name: Synthetic teaching PG${{ matrix.pg }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # Only the CI controller branch has this manual entry for PR #132.
+      TEST_CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || '6e39ef640ce8ef3af60a9a70702f39191da53ff1' }}
     strategy:
       fail-fast: false
       matrix:
@@ -31,8 +35,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.TEST_CHECKOUT_SHA }}
           persist-credentials: false
+      - name: Verify exact checkout SHA
+        run: |
+          checked_out="$(git rev-parse HEAD)"
+          printf 'Checked-out SHA: %s\n' "$checked_out"
+          test "$checked_out" = "$TEST_CHECKOUT_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.19.0'
@@ -76,6 +85,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: matrix.pg == '17'
         with:
-          name: academy-teaching-synthetic-browser-${{ github.event.pull_request.head.sha }}
+          name: academy-teaching-synthetic-browser-${{ env.TEST_CHECKOUT_SHA }}
           path: out/academy-consolidation/teaching-screenshots/17/*.png
           if-no-files-found: error
