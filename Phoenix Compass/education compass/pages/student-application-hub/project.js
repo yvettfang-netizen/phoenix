@@ -34,6 +34,7 @@ const PROJECT_STAGE_LABELS = {
   INTERVIEW: '面试', DECISION: '录取结果', DEPOSIT: '留位确认', CLOSED: '项目已结束'
 }
 const MATERIAL_DECISIONS = { SUBMITTED: '待顾问核验', APPROVED: '已核验', CHANGES_REQUESTED: '需补件' }
+const EXTRA_CATEGORY_KEYS = new Set(['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO'])
 
 function unwrap(value) {
   return value && value.data !== undefined ? value.data : value
@@ -110,7 +111,9 @@ function normalizeChecklist(value) {
   const body = unwrap(value) || {}
   const items = Array.isArray(body.items) ? body.items : []
   return items.map((item) => ({
+    category: item.category || '',
     categoryLabel: categoryLabel(item.category),
+    extra: EXTRA_CATEGORY_KEYS.has(item.category),
     requiredLabel: item.required === true ? '必需' : '可选',
     timingLabel: item.when === 'ENROLLED' ? '在读时提供' : item.when === 'GRADUATED' ? '毕业后提供' : '',
     statusLabel: statusLabel(item.status),
@@ -121,10 +124,22 @@ function normalizeChecklist(value) {
 
 function normalizeSnapshot(value, currentId) {
   const row = unwrap(value) || {}
-  const materials = Array.isArray(row.materials) ? row.materials.map((material) => ({
-    categoryLabel: categoryLabel(material.category),
-    versionId: material.versionId || ''
-  })).filter((material) => material.versionId) : []
+  const source = Array.isArray(row.materials) ? row.materials : []
+  const categoryCounts = source.reduce((counts, material) => {
+    const key = typeof material.category === 'string' ? material.category : ''
+    counts[key] = (counts[key] || 0) + 1
+    return counts
+  }, {})
+  const categorySeen = {}
+  const materials = source.map((material) => {
+    const key = typeof material.category === 'string' ? material.category : ''
+    categorySeen[key] = (categorySeen[key] || 0) + 1
+    return {
+      categoryLabel: categoryLabel(material.category) +
+        (categoryCounts[key] > 1 ? ' · 第' + categorySeen[key] + '份' : ''),
+      versionId: material.versionId || ''
+    }
+  }).filter((material) => material.versionId)
   return {
     id: row.id || '',
     profileRevision: Number(row.profileRevision) || 0,
@@ -217,6 +232,7 @@ Page({
     }
     this.routeStudentId = incoming
     this.routeProjectId = PROJECT_ID.test(options.projectId || '') ? options.projectId : ''
+    this.routeSchoolStatus = STATUS_VALUES.includes(options.schoolStatus) ? options.schoolStatus : ''
     this.generation = 0
     if (!hub.isAvailable()) {
       this.setData({ available: false, loading: false, error: '当前小程序环境尚未接入学生项目服务。' })
@@ -309,7 +325,8 @@ Page({
       const selectedProjectId = this.routeProjectId && projects.some((project) => project.id === this.routeProjectId)
         ? this.routeProjectId : (projects[0] && projects[0].id) || ''
       const projectIndex = Math.max(0, projects.findIndex((project) => project.id === selectedProjectId))
-      const schoolStatus = STATUS_VALUES.includes(profile.schoolStatus) ? profile.schoolStatus : 'UNDETERMINED'
+      const schoolStatus = this.routeSchoolStatus ||
+        (STATUS_VALUES.includes(profile.schoolStatus) ? profile.schoolStatus : 'UNDETERMINED')
       this.setData({
         loading: false,
         studentName: profile.displayName || '已授权学生',
@@ -337,12 +354,21 @@ Page({
 
   buildShareMaterials(materials, selectedIds) {
     const selected = new Set(selectedIds || [])
-    const rows = materials.map((material) => ({
-      versionId: material.versionId,
-      label: `${material.categoryLabel} · v${material.revision}`,
-      detail: material.createdAtLabel,
-      checked: selected.has(material.versionId)
-    }))
+    const categoryCounts = materials.reduce((counts, material) => {
+      counts[material.category] = (counts[material.category] || 0) + 1
+      return counts
+    }, {})
+    const categorySeen = {}
+    const rows = materials.map((material) => {
+      categorySeen[material.category] = (categorySeen[material.category] || 0) + 1
+      return {
+        versionId: material.versionId,
+        label: material.categoryLabel + (categoryCounts[material.category] > 1
+          ? ' · 第' + categorySeen[material.category] + '份' : '') + ' · v' + material.revision,
+        detail: material.createdAtLabel,
+        checked: selected.has(material.versionId)
+      }
+    })
     return rows
   },
 
@@ -394,6 +420,17 @@ Page({
     this.generation = (this.generation || 0) + 1
     this.setData({ projectIndex: index })
     this.loadProject(project.id, this.generation)
+  },
+
+  goUploadMaterials(event) {
+    const category = event.currentTarget.dataset.category
+    if (!EXTRA_CATEGORY_KEYS.has(category) || !this.routeStudentId || !this.data.projectId ||
+      !this.data.projects.some((project) => project.id === this.data.projectId)) return
+    wx.navigateTo({
+      url: '/pages/student-application-hub/index?studentId=' + encodeURIComponent(this.routeStudentId) +
+        '&projectId=' + encodeURIComponent(this.data.projectId) +
+        '&schoolStatus=' + encodeURIComponent(this.data.schoolStatus)
+    })
   },
 
   async chooseSchoolStatus(event) {

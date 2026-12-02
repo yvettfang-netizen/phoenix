@@ -31,8 +31,8 @@ BEGIN
   FROM (
     SELECT pin->>'category' AS category,
       CASE WHEN bool_or(r.status='APPROVED') THEN 'APPROVED'
-        WHEN bool_or(r.status='CHANGES_REQUESTED') THEN 'CHANGES_REQUESTED'
-        ELSE 'SUBMITTED' END AS review
+        WHEN bool_or(r.status IS NULL) THEN 'SUBMITTED'
+        ELSE 'CHANGES_REQUESTED' END AS review
     FROM jsonb_array_elements(listing#>'{data,items}') item
     CROSS JOIN LATERAL jsonb_array_elements(item->'materials') pin
     LEFT JOIN service.student_hub_project_material_reviews r

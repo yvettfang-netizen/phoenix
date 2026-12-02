@@ -90,6 +90,10 @@ const categories = [
   { key: 'GRADUATION', slug: 'graduation', zh: '毕业证', en: 'Graduation certificate', when: 'GRADUATED' as const },
   { key: 'DEGREE', slug: 'degree', zh: '学位证', en: 'Degree certificate', when: 'GRADUATED' as const },
   { key: 'SUPPLEMENTAL', slug: 'supplemental', zh: '补充材料', en: 'Supplemental material' },
+  { key: 'RECOMMENDATION', slug: 'recommendation', zh: '推荐信', en: 'Recommendation letter', projectOnly: true },
+  { key: 'PERSONAL_STATEMENT', slug: 'personal-statement', zh: '个人陈述', en: 'Personal statement', projectOnly: true },
+  { key: 'CERTIFICATE', slug: 'certificate', zh: '证书材料', en: 'Certificate', projectOnly: true },
+  { key: 'PORTFOLIO', slug: 'portfolio', zh: '作品集', en: 'Portfolio', projectOnly: true },
 ] as const;
 
 const guidedSections = [
@@ -323,6 +327,28 @@ function findMaterial(materials: Material[], category: string) {
   return materials.find((material) => material.category === category);
 }
 
+function categoryDefinition(category: string) {
+  return categories.find((item) => item.key === category);
+}
+
+function isProjectOnlyCategory(category: string) {
+  const definition = categoryDefinition(category);
+  return Boolean(definition && 'projectOnly' in definition && definition.projectOnly);
+}
+
+function materialOrdinal(materials: Material[], material: Material) {
+  return materials.filter((item) => item.category === material.category)
+    .findIndex((item) => item.documentId === material.documentId) + 1;
+}
+
+function materialLabel(locale: Locale, materials: Material[], material: Material) {
+  const definition = categoryDefinition(material.category);
+  if (!definition) return translate(locale, '材料', 'Material');
+  const count = materials.filter((item) => item.category === material.category).length;
+  const base = translate(locale, definition.zh, definition.en);
+  return count > 1 ? base + ' ' + materialOrdinal(materials, material) : base;
+}
+
 function sizeLabel(bytes?: number) {
   if (!bytes) return '';
   return bytes < 1024 * 1024 ? Math.round(bytes / 1024) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB';
@@ -418,8 +444,14 @@ export function StudentApplicationHub({ locale, project }: Props) {
     setMissingOpen(false); setError(''); setStatus('');
   }, []);
   const currentStatus = checklistStudyStatus ?? schoolStatus(profile?.sections || {});
-  const visibleCategories = useMemo(() => categories.filter((item) =>
-    !('when' in item) || currentStatus === 'UNDETERMINED' || item.when === currentStatus), [currentStatus]);
+  const visibleCategories = useMemo(() => categories.filter((item) => {
+    if ('when' in item && currentStatus !== 'UNDETERMINED' && item.when !== currentStatus) return false;
+    if ('projectOnly' in item && item.projectOnly) {
+      return Boolean(checklist?.items.some((entry) => entry.category === item.key)
+        || materials.some((material) => material.category === item.key));
+    }
+    return true;
+  }), [checklist, currentStatus, materials]);
   const submittedCount = visibleCategories.filter((item) => findMaterial(materials, item.key)).length;
   const missingSections = guidedSections.flatMap((section) => {
     const current = asRows(profile?.sections[section.key])[0];
@@ -587,12 +619,13 @@ export function StudentApplicationHub({ locale, project }: Props) {
     finally { if (current()) setSaving(false); }
   };
 
-  const upload = async (category: string, file: File) => {
+  const upload = async (category: string, file: File, replacement?: Material) => {
     if (!profile) return;
     const targetStudentId = studentId;
     const active = stillInScope();
-    const current = findMaterial(materials, category);
-    setBusyCategory(category); setError(''); setStatus('');
+    const current = replacement || (isProjectOnlyCategory(category) ? undefined : findMaterial(materials, category));
+    const busyKey = current ? category + ':' + current.documentId : category;
+    setBusyCategory(busyKey); setError(''); setStatus('');
     const form = new FormData();
     form.set('category', category);
     form.set('file', file, file.name);
@@ -613,13 +646,15 @@ export function StudentApplicationHub({ locale, project }: Props) {
       const saved = materialsFrom([unwrap(payload)])[0];
       if (!saved) throw new Error('invalid material response');
       if (!active()) return;
-      setMaterials((old) => [saved, ...old.filter((item) => item.category !== category)]);
+      setMaterials((old) => current
+        ? old.map((item) => item.documentId === current.documentId ? saved : item)
+        : [saved, ...old]);
       if (current) {
         setShareVersions((old) => old.filter((id) => id !== current.versionId));
         setCurrentSnapshot(null); setSnapshotReview(null);
         refreshProject((value) => value + 1);
       }
-      const label = categories.find((item) => item.key === category);
+      const label = categoryDefinition(category);
       setStatus(translate(locale, (label?.zh || '材料') + '已上传。', (label?.en || 'Material') + ' uploaded.'));
     } catch (cause: unknown) { if (active()) setError(requestError(locale, cause)); }
     finally { if (active()) setBusyCategory(''); }
@@ -628,7 +663,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const withdraw = async (material: Material) => {
     const targetStudentId = studentId;
     const active = stillInScope();
-    setBusyCategory(material.category); setError(''); setStatus('');
+    setBusyCategory(material.category + ':' + material.documentId); setError(''); setStatus('');
     try {
       await getJson<unknown>(hubBase + '/students/' + targetStudentId + '/materials/' + material.documentId + '/versions/' + material.versionId, { method: 'DELETE' });
       if (!active()) return;
@@ -754,9 +789,26 @@ export function StudentApplicationHub({ locale, project }: Props) {
     finally { if (active()) setSharing(false); }
   };
 
-  const fileChange = (category: string) => (event: ChangeEvent<HTMLInputElement>) => {
+  const fileChange = (category: string, replacement?: Material) => (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]; event.target.value = '';
-    if (file) void upload(category, file);
+    if (file) void upload(category, file, replacement);
+  };
+
+  const renderMaterialCard = (definition: typeof categories[number], material: Material | undefined, inputKey: string, testId: string) => {
+    const operationKey = material ? definition.key + ':' + material.documentId : inputKey;
+    const busy = busyCategory === operationKey;
+    const label = material ? materialLabel(locale, materials, material) : translate(locale, definition.zh, definition.en);
+    return <article className="student-hub-material-card" key={inputKey} data-testid={testId}>
+      <input ref={(node) => { fileInputs.current[inputKey] = node; }} className="student-hub-file-input" type="file" accept={fileAccept} aria-label={translate(locale, '上传' + label, 'Upload ' + label)} onChange={fileChange(definition.key, material)} />
+      <button type="button" className="student-hub-upload-button" disabled={busy} onClick={() => fileInputs.current[inputKey]?.click()}><span className="student-hub-material-icon" aria-hidden="true">↑</span><strong>{label}</strong><span>{material ? translate(locale, '替换当前版本', 'Replace current version') : translate(locale, '点击上传', 'Click to upload')}</span></button>
+      <div className="student-hub-material-meta"><span className={'student-hub-material-status ' + (material ? 'has-material' : 'missing')}>{busy ? translate(locale, '上传中……', 'Uploading…') : materialState(locale, material)}</span>
+        {material && <><small>v{material.revision}{material.sizeBytes ? ' · ' + sizeLabel(material.sizeBytes) : ''}</small><div className="student-hub-material-actions">
+          <a href={hubBase + '/students/' + studentId + '/materials/' + material.documentId + '/versions/' + material.versionId + '/download'} download>{translate(locale, '下载', 'Download')}</a>
+          <button type="button" disabled={busy} onClick={() => void readFieldReview(material)}>{translate(locale, '核对字段', 'Review fields')}</button>
+          <button type="button" disabled={busy} onClick={() => void withdraw(material)}>{translate(locale, '撤回', 'Withdraw')}</button>
+        </div></>}
+      </div>
+    </article>;
   };
 
   return (
@@ -886,19 +938,14 @@ export function StudentApplicationHub({ locale, project }: Props) {
                 {!checklist?.configured && <p className="student-hub-provisional" data-testid="checklist-provisional">{translate(locale, '项目未返回材料配置；下方为按在读／毕业状态生成的临时提示，不代表项目已完成。', 'The project returned no configured checklist; the cards below are a provisional status-based view and do not indicate project completion.')}</p>}
                 <div className="student-hub-material-grid">
                   {visibleCategories.map((definition) => {
-                    const material = findMaterial(materials, definition.key);
-                    const busy = busyCategory === definition.key;
-                    return <article className="student-hub-material-card" key={definition.key} data-testid={'material-card-' + definition.slug}>
-                      <input ref={(node) => { fileInputs.current[definition.key] = node; }} className="student-hub-file-input" type="file" accept={fileAccept} aria-label={translate(locale, '上传' + definition.zh, 'Upload ' + definition.en)} onChange={fileChange(definition.key)} />
-                      <button type="button" className="student-hub-upload-button" disabled={busy} onClick={() => fileInputs.current[definition.key]?.click()}><span className="student-hub-material-icon" aria-hidden="true">↑</span><strong>{locale === 'en' ? definition.en : definition.zh}</strong><span>{material ? translate(locale, '替换当前版本', 'Replace current version') : translate(locale, '点击上传', 'Click to upload')}</span></button>
-                      <div className="student-hub-material-meta"><span className={'student-hub-material-status ' + (material ? 'has-material' : 'missing')}>{busy ? translate(locale, '上传中……', 'Uploading…') : materialState(locale, material)}</span>
-                        {material && <><small>v{material.revision}{material.sizeBytes ? ' · ' + sizeLabel(material.sizeBytes) : ''}</small><div className="student-hub-material-actions">
-                          <a href={hubBase + '/students/' + studentId + '/materials/' + material.documentId + '/versions/' + material.versionId + '/download'} download>{translate(locale, '下载', 'Download')}</a>
-                          <button type="button" disabled={busy} onClick={() => void readFieldReview(material)}>{translate(locale, '核对字段', 'Review fields')}</button>
-                          <button type="button" disabled={busy} onClick={() => void withdraw(material)}>{translate(locale, '撤回', 'Withdraw')}</button>
-                        </div></>}
-                      </div>
-                    </article>;
+                    const categoryMaterials = materials.filter((item) => item.category === definition.key);
+                    if ('projectOnly' in definition && definition.projectOnly) {
+                      return <div className="student-hub-material-group" key={definition.key} data-testid={'material-group-' + definition.slug}>
+                        {renderMaterialCard(definition, undefined, definition.key, 'material-card-' + definition.slug)}
+                        {categoryMaterials.map((material) => renderMaterialCard(definition, material, definition.key + ':' + material.documentId, 'material-card-' + definition.slug + '-' + materialOrdinal(materials, material)))}
+                      </div>;
+                    }
+                    return renderMaterialCard(definition, categoryMaterials[0], definition.key, 'material-card-' + definition.slug);
                   })}
                 </div>
                 <p className="student-hub-help">{translate(locale, '支持 PDF、DOCX、JPG、PNG，单个文件不超过 10 MB。材料不齐也可以先提交咨询。', 'PDF, DOCX, JPG, and PNG up to 10 MB each. You can request a consultation before every material is ready.')}</p>
@@ -926,7 +973,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
                   {materials.length > 0 && <fieldset className="student-hub-share-materials">
                     <legend>{translate(locale, '勾选要一同共享的材料', 'Select any materials to share with the profile')}</legend>
                     {materials.map((item) => {
-                      const label = categories.find((category) => category.key === item.category);
+                      const label = categoryDefinition(item.category);
                       if (!label) return null;
                       const checked = shareVersions.includes(item.versionId);
                       return <label key={item.versionId}>
@@ -935,7 +982,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
                             const include = event.target.checked;
                             setShareVersions((old) => include ? [...old, item.versionId] : old.filter((id) => id !== item.versionId));
                           }}/>
-                        {translate(locale, label.zh, label.en)}
+                        {materialLabel(locale, materials, item)}
                       </label>;
                     })}
                   </fieldset>}
@@ -951,10 +998,14 @@ export function StudentApplicationHub({ locale, project }: Props) {
                         locale={locale}
                         snapshotPath={hubBase + '/students/' + studentId + '/projects/' + selectedProject + '/snapshots/' + currentSnapshot.id}
                         materials={currentSnapshot.materials.map((material) => {
-                          const label = categories.find((category) => category.key === material.category);
+                          const label = categoryDefinition(material.category);
+                          const categoryItems = currentSnapshot.materials.filter((item) => item.category === material.category);
+                          const ordinal = categoryItems.findIndex((item) => item.versionId === material.versionId) + 1;
                           return {
                             versionId: material.versionId,
-                            label: label ? translate(locale, label.zh, label.en) : translate(locale, '材料', 'Material'),
+                            label: label
+                              ? translate(locale, label.zh, label.en) + (categoryItems.length > 1 ? ' ' + ordinal : '')
+                              : translate(locale, '材料', 'Material'),
                           };
                         })}
                         onScopeLost={() => { setCurrentSnapshot(null); setSnapshotReview(null); }}

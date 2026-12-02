@@ -313,10 +313,10 @@ export async function exerciseProjectSnapshots(deps) {
     'word/document.xml': fflate.strToU8('<w:document><w:body><w:p><w:r><w:t>Project snapshot ' + label + '</w:t></w:r></w:p></w:body></w:document>'),
     'word/media/synthetic.bin': new Uint8Array(600 * 1024)
   }, { level: 0 }))
-  const upload = async (bytes, key, doc, revision) => {
+  const upload = async (bytes, key, doc, revision, category = 'RESUME') => {
     const form = new FormData()
     form.set('file', new Blob([new Uint8Array(bytes)], { type: docxType }), doc ? 'snapshot-replacement.docx' : 'snapshot.docx')
-    form.set('category', 'RESUME')
+    form.set('category', category)
     if (revision) form.set('revision', String(revision))
     const path = uri() + '/' + studentId(student) + '/materials' + (doc ? '/' + doc : '')
     const response = await fetch(path, {
@@ -506,6 +506,29 @@ export async function exerciseProjectSnapshots(deps) {
   assert.equal((await readDecision(parent, suppliedShare.id, supplied.versionId)).status, 'SUBMITTED')
   assert.equal((await readDecision(managerToken, suppliedShare.id, supplied.versionId, 201, { decision: 'APPROVED', note: '' })).status, 'APPROVED')
   assert.equal((await checklist(parent, 'enrolled')).items.find(item => item.category === 'RESUME').status, 'APPROVED')
+
+  const portfolioBytes = makeDocx('first portfolio original')
+  const portfolio = await upload(portfolioBytes, 'snapshot-portfolio-first', null, null, 'PORTFOLIO')
+  const anotherPortfolio = await upload(makeDocx('separate portfolio original'), 'snapshot-portfolio-second', null, null, 'PORTFOLIO')
+  assert.notEqual(portfolio.documentId, anotherPortfolio.documentId)
+  const portfolioShare = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 2, versionIds: [portfolio.versionId, anotherPortfolio.versionId]
+  }, 'snapshot-portfolio-pair'), 201)
+  const portfolioStatus = async () => (await checklist(parent, 'enrolled')).items.find(item => item.category === 'PORTFOLIO').status
+  assert.equal(await portfolioStatus(), 'AWAITING_REVIEW')
+  assert.equal((await readDecision(managerToken, portfolioShare.id, portfolio.versionId, 201, supplement)).status, 'CHANGES_REQUESTED')
+  assert.equal(await portfolioStatus(), 'AWAITING_REVIEW', 'another original in the category still awaits its review')
+  assert.equal((await readDecision(managerToken, portfolioShare.id, anotherPortfolio.versionId, 201,
+    { decision: 'APPROVED', note: '' })).status, 'APPROVED')
+  assert.equal(await portfolioStatus(), 'APPROVED')
+  assert.equal((await readDecision(parent, portfolioShare.id, portfolio.versionId)).status, 'CHANGES_REQUESTED')
+  assert.equal((await readDecision(parent, portfolioShare.id, anotherPortfolio.versionId)).status, 'APPROVED')
+  const pinnedPortfolio = await fetch(snapshotUrl(studentId(student), project, portfolioShare.id) +
+    '/materials/' + portfolio.versionId + '/download', { headers: { Authorization: 'Bearer ' + parent } })
+  assert.equal(pinnedPortfolio.status, 200)
+  assert.deepEqual(Buffer.from(await pinnedPortfolio.arrayBuffer()), portfolioBytes)
+  console.log(`PASS PG${version} configured portfolio category, separate originals, version decisions and pinned download`)
+
   const noDocuments = await read(request(parent, studentId(student), project, 'POST', {
     profileRevision: 2, versionIds: []
   }, 'snapshot-no-documents-0001'), 201)

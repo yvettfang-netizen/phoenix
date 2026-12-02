@@ -48,7 +48,7 @@
         <view wx:if="{{checklist.length}}" class="hub-project-checklist">
           <view wx:for="{{checklist}}" wx:for-item="checkItem" wx:key="categoryLabel" class="hub-project-check-row">
             <view class="hub-project-check-main"><text class="hub-project-check-name">{{checkItem.categoryLabel}}</text><text wx:if="{{checkItem.timingLabel}}" class="hub-project-small">{{checkItem.timingLabel}}</text></view>
-            <view class="hub-project-check-meta"><text class="hub-project-check-required">{{checkItem.requiredLabel}}</text><text class="hub-project-check-status {{checkItem.complete ? 'hub-project-check-status--done' : ''}}">{{checkItem.statusLabel}}</text></view>
+            <view class="hub-project-check-meta"><text class="hub-project-check-required">{{checkItem.requiredLabel}}</text><text class="hub-project-check-status {{checkItem.complete ? 'hub-project-check-status--done' : ''}}">{{checkItem.statusLabel}}</text><button wx:if="{{checkItem.extra}}" size="mini" class="hub-project-inline-button" data-category="{{checkItem.category}}" bindtap="goUploadMaterials">去学生档案上传</button></view>
           </view>
         </view>
         <text wx:if="{{!checklist.length && !loadingProject}}" class="hub-project-muted">该项目暂未配置材料清单。</text>

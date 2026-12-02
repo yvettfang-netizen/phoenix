@@ -30,6 +30,12 @@ const categories = [
   ["DEGREE", "学位证", "Degree certificate"],
   ["SUPPLEMENTAL", "补充材料", "Supplementary materials"],
 ];
+const configuredExtraCategories = [
+  ["RECOMMENDATION", "推荐信", "Recommendation letter"],
+  ["PERSONAL_STATEMENT", "个人陈述", "Personal statement"],
+  ["CERTIFICATE", "证书材料", "Certificate"],
+  ["PORTFOLIO", "作品集", "Portfolio"],
+];
 const student = { studentId, name: "林晓彤（虚构）", revision: 3 };
 const profile = {
   studentId,
@@ -52,6 +58,7 @@ const state = {
   fieldReview: null,
   snapshots: [],
   checklistRequests: 0,
+  materialWrites: 0,
 };
 const requests = [];
 const contractErrors = [];
@@ -64,6 +71,7 @@ function resetFixture() {
   state.fieldReview = null;
   state.snapshots = [];
   state.checklistRequests = 0;
+  state.materialWrites = 0;
 }
 
 const jsonResponse = (body, status = 200) => ({
@@ -81,7 +89,7 @@ function checklist() {
   return {
     configured: true,
     schoolStatus: "ENROLLED",
-    items: categories.map(([category]) => ({
+    items: [...categories, ...configuredExtraCategories].map(([category]) => ({
       category,
       required: true,
       status: state.materials.some(item => item.category === category) ? "AWAITING_REVIEW" : "MISSING",
@@ -159,18 +167,27 @@ async function handleHubRoute(route) {
       await route.fulfill(jsonResponse(state.materials));
       return true;
     }
-    if (url.pathname === `${base}/materials` && request.method() === "POST") {
+    const creatingMaterial = url.pathname === `${base}/materials` && request.method() === "POST";
+    const replacementDocument = request.method() === "PUT" && url.pathname.startsWith(`${base}/materials/`)
+      ? url.pathname.slice(`${base}/materials/`.length) : null;
+    if (creatingMaterial || replacementDocument) {
       assert.match(request.headers()["content-type"] || "", /^multipart\/form-data/i);
       const payload = request.postData() || "";
-      const category = /name="category"\r?\n\r?\n([A-Z]+)/.exec(payload)?.[1];
-      assert.ok(categories.some(item => item[0] === category), "multipart category must be one of the seven Hub cards");
+      const category = /name="category"\r?\n\r?\n([A-Z_]+)/.exec(payload)?.[1];
+      assert.ok([...categories, ...configuredExtraCategories].some(item => item[0] === category), "multipart category must be configured in the Hub");
       assert.match(payload, /name="file"/, "multipart upload must include the original file part");
       assert.match(payload, /%PDF-1\.7 synthetic Student Application Hub fixture/, "multipart upload must carry the synthetic file bytes");
-      const ordinal = state.materials.length + 1;
+      const existing = replacementDocument && state.materials.find(item => item.documentId === replacementDocument);
+      if (replacementDocument) {
+        assert.equal(existing?.category, category);
+        assert.equal(Number(/name="revision"\r?\n\r?\n([0-9]+)/.exec(payload)?.[1]), existing.revision);
+      }
+      const ordinal = ++state.materialWrites;
+      const suffix = String(ordinal).padStart(3, "0");
       const material = {
-        documentId: `019d6e6a-5b4c-7a0${ordinal}-8000-00000000000${ordinal}`,
-        versionId: `019d6e6a-5b4c-7a1${ordinal}-8000-00000000000${ordinal}`,
-        revision: 1,
+        documentId: existing?.documentId || "019d6e6a-5b4c-7" + suffix + "-8000-000000000" + suffix,
+        versionId: "019d6e6a-5b4c-7" + suffix + "-8000-000000001" + suffix,
+        revision: (existing?.revision || 0) + 1,
         category,
         sizeBytes: 64,
         sha256: `${String(ordinal).padStart(2, "0")}${"b".repeat(62)}`,
@@ -178,8 +195,10 @@ async function handleHubRoute(route) {
         parserStatus: "NEEDS_CONFIRMATION",
         createdAt: "2026-01-01T00:00:00.000Z",
       };
-      state.materials.push(material);
-      await route.fulfill(jsonResponse(material, 201));
+      state.materials = existing
+        ? state.materials.map(item => item.documentId === existing.documentId ? material : item)
+        : [...state.materials, material];
+      await route.fulfill(jsonResponse(material, creatingMaterial ? 201 : 200));
       return true;
     }
     const fieldPath = new RegExp(`^${base}/materials/([^/]+)/versions/([^/]+)/field-review$`);
@@ -362,6 +381,50 @@ async function exerciseLocale(page, locale, evidenceDir) {
   assert.ok(await checklistPanel.locator(".student-hub-checklist-item").count() >= categories.length, `${locale}: checklist covers all seven materials`);
   assert.ok(state.checklistRequests > 0, `${locale}: project-scoped checklist was requested`);
 
+  for (const [category, zh, en] of configuredExtraCategories) {
+    const card = hub.getByTestId("material-card-" + category.toLowerCase().replaceAll("_", "-"));
+    await card.waitFor({ state: "visible" });
+    const upload = page.waitForRequest(request => request.method() === "POST"
+      && new URL(request.url()).pathname === "/api/student-application-hub/students/" + studentId + "/materials");
+    await card.locator('input[type="file"]').first().setInputFiles({
+      name: "synthetic-" + category.toLowerCase() + ".pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.7 synthetic Student Application Hub fixture\n", "utf8"),
+    });
+    await upload;
+    assert.ok((await card.textContent()).includes(locale === "zh" ? zh : en),
+      locale + ": configured " + category + " label is localized");
+  }
+  const recommendationCard = hub.getByTestId("material-card-recommendation");
+  const secondRecommendationUpload = page.waitForRequest(request => request.method() === "POST"
+    && new URL(request.url()).pathname === "/api/student-application-hub/students/" + studentId + "/materials");
+  await recommendationCard.locator('input[type="file"]').first().setInputFiles({
+    name: "synthetic-recommendation-second.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7 synthetic Student Application Hub fixture\n", "utf8"),
+  });
+  await secondRecommendationUpload;
+  await hub.getByTestId("material-card-recommendation-2").waitFor({ state: "visible" });
+  assert.equal(await hub.locator('[data-testid^="material-card-recommendation-"]').count(), 2,
+    locale + ": multiple recommendation originals remain independently visible");
+  const recommendationDocs = state.materials.filter(item => item.category === "RECOMMENDATION");
+  const targetCard = hub.getByTestId("material-card-recommendation-1");
+  const firstVersionPath = await targetCard.getByRole("link", { name: locale === "zh" ? "下载" : "Download" }).getAttribute("href");
+  const targetedOriginal = recommendationDocs.find(item => firstVersionPath.includes(item.versionId));
+  assert.ok(targetedOriginal, locale + ": selected recommendation identifies an exact original");
+  const sibling = recommendationDocs.find(item => item.documentId !== targetedOriginal.documentId);
+  const replacement = page.waitForResponse(response => response.status() === 200 && response.request().method() === "PUT"
+    && new URL(response.url()).pathname.endsWith("/materials/" + targetedOriginal.documentId));
+  await targetCard.locator('input[type="file"]').setInputFiles({
+    name: "synthetic-recommendation-replacement.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7 synthetic Student Application Hub fixture replacement\n", "utf8"),
+  });
+  const replaced = await (await replacement).json();
+  await assertVisibleText(targetCard, "v2", locale + ": only selected original shows the replacement revision");
+  assert.notEqual(replaced.versionId, targetedOriginal.versionId);
+  assert.deepEqual(state.materials.find(item => item.documentId === sibling.documentId), sibling);
+
   const resumeCard = hub.getByTestId("material-card-resume");
   const reviewOpen = resumeCard.getByRole("button", { name: /核对字段|Review fields/ }).first();
   assert.equal(await reviewOpen.count(), 1, `${locale}: resume exposes field review`);
@@ -409,7 +472,9 @@ async function exerciseLocale(page, locale, evidenceDir) {
     schoolStatuses: ["ENROLLED", "GRADUATED", "UNDETERMINED"],
     projectChecklist: true,
     profilePut: true,
-    uploads: categories.length,
+    uploads: categories.length + configuredExtraCategories.length + 1,
+    configuredCategories: configuredExtraCategories.map(([category]) => category),
+    independentOriginalReplacement: true,
     multipartFileBytes: true,
     fieldReview: true,
     profileRefreshAfterReview: true,

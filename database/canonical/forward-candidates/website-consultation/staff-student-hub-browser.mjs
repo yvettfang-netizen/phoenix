@@ -11,6 +11,7 @@ const issuer = "https://core.example.invalid";
 const id = n => "01920000-0000-7000-8000-" + String(n).padStart(12, "0");
 const project = id(10), snapshot = id(11), reviewId = id(12);
 const materialVersion = id(13);
+const portfolioVersions = [id(14), id(15)];
 const student = "stu_" + "1".repeat(32);
 const title = "虚构项目顾问复核";
 const evidence = "https://school.example.invalid/programme";
@@ -52,7 +53,9 @@ const handler = createWebsiteConsultationStaffHandler({
         return Response.json({ items: [share] });
       }
       if (parsed.pathname === reviewPath) return Response.json({ ...share,
-        sections: { education: [{ school: "虚构大学" }] }, materials: [{ versionId: materialVersion, category: "RESUME" }] });
+        sections: { education: [{ school: "虚构大学" }] },
+        materials: [{ versionId: materialVersion, category: "RESUME" },
+          ...portfolioVersions.map(versionId => ({ versionId, category: "PORTFOLIO" }))] });
       if (parsed.pathname === reviewPath + "/materials/" + materialVersion + "/review") {
         if (options.method === "GET") return Response.json(materialDecision || {
           versionId: materialVersion, status: "SUBMITTED", note: "", reviewedAt: null, canReview: !approver
@@ -114,7 +117,12 @@ try {
   }
   await open("reviewer");
   await page.getByRole("heading", { name: "顾问方案草稿" }).waitFor();
-  await page.getByRole("button", { name: "读取材料审核" }).click();
+  for (const [index, versionId] of portfolioVersions.entries()) {
+    const file = page.getByRole("link", { name: "下载固定版本 · 作品集 " + (index + 1), exact: true });
+    assert.ok((await file.getAttribute("href")).endsWith("/materials/" + versionId + "/download"));
+  }
+  const resume = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "下载固定版本 · 简历", exact: true }) });
+  await resume.getByRole("button", { name: "读取材料审核" }).click();
   await page.getByLabel("材料审核结论").selectOption("CHANGES_REQUESTED");
   await page.getByLabel("审核说明，要求补件时必填").fill("请补充虚构实习日期");
   await page.getByRole("button", { name: "提交材料审核" }).click();

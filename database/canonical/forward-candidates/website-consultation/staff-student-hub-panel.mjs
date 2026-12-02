@@ -21,7 +21,8 @@ export function runStudentHubPanel() {
   const project = panel.dataset.projectId;
   const endpoint = "/internal/website-consultations/service-projects/" + project + "/student-application";
   const labels = { RESUME: "简历", TRANSCRIPT: "成绩单", LANGUAGE: "语言成绩", ENROLLMENT: "在读证明",
-    GRADUATION: "毕业证", DEGREE: "学位证", SUPPLEMENTAL: "补充材料", PORTFOLIO: "作品集" };
+    GRADUATION: "毕业证", DEGREE: "学位证", SUPPLEMENTAL: "补充材料", RECOMMENDATION: "推荐信",
+    PERSONAL_STATEMENT: "个人陈述", CERTIFICATE: "证书", PORTFOLIO: "作品集" };
   const fields = { school: "学校", level: "阶段", program: "项目", qualification: "学历／资格",
     start: "开始", end: "结束", subject: "科目", score: "成绩", scale: "评分标准", date: "日期",
     exam: "语言考试", title: "名称", organization: "机构", description: "说明", issuer: "颁发机构", body: "内容" };
@@ -235,10 +236,16 @@ export function runStudentHubPanel() {
       region.append(block);
     }
     const files = el("ul");
-    for (const file of snapshot.materials || []) {
-      if (!file || !id.test(file.versionId)) continue;
+    const materials = (snapshot.materials || []).filter(file => file && id.test(file.versionId));
+    const categoryTotals = new Map();
+    const categoryPositions = new Map();
+    for (const file of materials) categoryTotals.set(file.category, (categoryTotals.get(file.category) || 0) + 1);
+    for (const file of materials) {
+      const position = (categoryPositions.get(file.category) || 0) + 1;
+      categoryPositions.set(file.category, position);
+      const label = (labels[file.category] || "项目材料") + (categoryTotals.get(file.category) > 1 ? " " + position : "");
       const item = el("li");
-      const link = el("a", "下载固定版本 · " + (labels[file.category] || "项目材料"));
+      const link = el("a", "下载固定版本 · " + label);
       link.href = endpoint + path + "/materials/" + file.versionId + "/download";
       link.download = "";
       item.append(link, materialReviewPanel(file, path, epoch));

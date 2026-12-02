@@ -111,6 +111,7 @@
 .student-hub-checklist-item { display: flex; justify-content: space-between; gap: 6px; padding: 8px 9px; border-radius: 7px; background: #fff; color: var(--hub-muted); font-size: 11px; }
 .student-hub-checklist-item strong { color: var(--hub-ink); font-size: 11px; text-align: right; }
 .student-hub-material-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.student-hub-material-group { display: contents; }
 .student-hub-material-card { min-width: 0; overflow: hidden; border: 1px solid var(--hub-line); border-radius: 11px; background: #fbfdfc; }
 .student-hub-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .student-hub-upload-button { display: grid; justify-items: start; gap: 5px; width: 100%; min-height: 124px; padding: 14px; text-align: left; border: 0; border-bottom: 1px solid var(--hub-line); background: linear-gradient(135deg, #f3f8f5, #fffdf9); color: var(--hub-text); }

@@ -5,7 +5,10 @@ const { createIdempotencyKey } = require('./education-compass')
 const prefix = '/v1/student-application-hub'
 const studentPattern = /^stu_[a-f0-9]{32}$/
 const versionPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
-const allowedCategories = new Set(['RESUME', 'TRANSCRIPT', 'LANGUAGE', 'ENROLLMENT', 'GRADUATION', 'DEGREE', 'SUPPLEMENTAL'])
+const allowedCategories = new Set([
+  'RESUME', 'TRANSCRIPT', 'LANGUAGE', 'ENROLLMENT', 'GRADUATION', 'DEGREE', 'SUPPLEMENTAL',
+  'RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO'
+])
 const maxFileSize = 10 * 1024 * 1024
 const extensions = ['pdf', 'docx', 'jpg', 'jpeg', 'png']
 const schoolStatuses = new Set(['ENROLLED', 'GRADUATED', 'UNDETERMINED'])

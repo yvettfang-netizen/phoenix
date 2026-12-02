@@ -2,6 +2,8 @@ const hub = require('../../services/student-application-hub')
 
 const STATUS_VALUES = ['ENROLLED', 'GRADUATED', 'UNDETERMINED']
 const STATUS_LABELS = { ENROLLED: '在读', GRADUATED: '已毕业', UNDETERMINED: '尚未确定' }
+const PROJECT_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+const EXTRA_CATEGORY_KEYS = ['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO']
 const categories = [
   { key: 'RESUME', label: '简历', note: '经历、教育和成果概览' },
   { key: 'TRANSCRIPT', label: '成绩单', note: '学校成绩与课程记录' },
@@ -9,7 +11,11 @@ const categories = [
   { key: 'ENROLLMENT', label: '在读证明', note: '在读状态下显示', when: 'ENROLLED' },
   { key: 'GRADUATION', label: '毕业证', note: '毕业状态下显示', when: 'GRADUATED' },
   { key: 'DEGREE', label: '学位证', note: '毕业状态下显示', when: 'GRADUATED' },
-  { key: 'SUPPLEMENTAL', label: '补充材料', note: '其他支持申请的材料' }
+  { key: 'SUPPLEMENTAL', label: '补充材料', note: '其他支持申请的材料' },
+  { key: 'RECOMMENDATION', label: '推荐信', note: '项目要求的推荐信', extra: true },
+  { key: 'PERSONAL_STATEMENT', label: '个人陈述', note: '项目要求的个人陈述', extra: true },
+  { key: 'CERTIFICATE', label: '证书', note: '项目要求的证书', extra: true },
+  { key: 'PORTFOLIO', label: '作品集', note: '项目要求的作品集', extra: true }
 ]
 const FIELD_LABELS = {
   institution: '学校', major: '专业／项目', degree: '学历／资格', graduationDate: '毕业日期',
@@ -244,11 +250,21 @@ function materialStatusLabel(material) {
   return '已提交'
 }
 
-function visibleCategories(status, materials = []) {
-  return categories.filter((item) => !item.when || status === 'UNDETERMINED' || item.when === status)
+function visibleCategories(status, materials = [], configuredExtraCategories = []) {
+  const configured = new Set(configuredExtraCategories)
+  return categories.filter((item) => (!item.extra || configured.has(item.key) ||
+      materials.some((material) => material.category === item.key)) &&
+    (!item.when || status === 'UNDETERMINED' || item.when === status))
     .map((item) => {
-      const material = materialFor(materials, item.key)
-      return { ...item, submitted: !!material, materialStatus: materialStatusLabel(material) }
+      const categoryMaterials = materials.filter((material) => material.category === item.key)
+      const material = categoryMaterials[0]
+      return {
+        ...item,
+        submitted: categoryMaterials.length > 0,
+        materialCount: categoryMaterials.length,
+        materialStatus: materialStatusLabel(material),
+        uploadLabel: item.extra && categoryMaterials.length ? '再上传一份' : '点击选择并上传'
+      }
     })
 }
 
@@ -271,7 +287,7 @@ Page({
     mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false, missingSections: [],
     schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2, schoolStatuses: ['在读', '已毕业', '尚未确定'],
     schoolStatusValues: STATUS_VALUES, schoolStatusLabels: STATUS_LABELS,
-    visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
+    configuredExtraCategories: [], visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
     guidedSections, reviewChoices, fieldReview: null, reviewMaterial: null, decisions: {},
     revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
     applicationHistory: emptyApplicationHistory(),
@@ -279,7 +295,12 @@ Page({
     status: '', error: ''
   },
 
-  onLoad() {
+  onLoad(options = {}) {
+    this.routeStudentId = typeof options.studentId === 'string' && /^stu_[a-f0-9]{32}$/.test(options.studentId)
+      ? options.studentId : ''
+    this.routeProjectId = typeof options.projectId === 'string' && PROJECT_ID.test(options.projectId)
+      ? options.projectId : ''
+    this.routeSchoolStatus = STATUS_VALUES.includes(options.schoolStatus) ? options.schoolStatus : ''
     if (!hub.isAvailable()) {
       this.setData({ available: false, loading: false, error: '当前小程序环境尚未接入学生资料服务。' })
       return
@@ -307,7 +328,7 @@ Page({
       students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, draftRows: {}, resumeUploaded: false,
       fieldReview: null, reviewMaterial: null, decisions: {}, missingSections: [],
       schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
-      visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
+      configuredExtraCategories: [], visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
       revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
       applicationHistory: emptyApplicationHistory(),
       revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
@@ -338,7 +359,11 @@ Page({
       const students = normalizeStudents(await hub.listStudents())
       if (generation !== this.generation) return
       this.setData({ students, loading: false })
-      if (students.length) await this.selectStudent({ currentTarget: { dataset: { studentId: students[0].studentId } } })
+      if (students.length) {
+        const selected = this.routeStudentId && students.some((item) => item.studentId === this.routeStudentId)
+          ? this.routeStudentId : students[0].studentId
+        await this.selectStudent({ currentTarget: { dataset: { studentId: selected } } })
+      }
       else this.setData({ error: '当前账户没有可查看的学生档案。' })
     } catch (error) {
       if (generation !== this.generation) return
@@ -355,28 +380,37 @@ Page({
     const generation = (this.generation || 0) + 1
     this.generation = generation
     this.historyGeneration = (this.historyGeneration || 0) + 1
+    const initialStatus = studentId === this.routeStudentId && this.routeSchoolStatus
+      ? this.routeSchoolStatus : 'UNDETERMINED'
     this.setData({
       studentId, studentName: student.displayName, profile: null, materials: [], draft: {}, draftRows: {},
       resumeUploaded: false, saving: false, busyCategory: '',
       loadingStudent: true, mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false,
       missingSections: [], fieldReview: null, reviewMaterial: null, decisions: {},
-      schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
-      visibleCategories: visibleCategories('UNDETERMINED'),
+      schoolStatus: initialStatus, schoolStatusIndex: STATUS_VALUES.indexOf(initialStatus),
+      configuredExtraCategories: [], visibleCategories: visibleCategories(initialStatus),
       submittedCount: 0, revisionHistory: [], revisionHistoryOpen: false, revisionHistoryLoading: false,
       applicationHistory: emptyApplicationHistory(),
       revisionHistoryLoaded: false, revisionHistoryBefore: null, revisionHistoryHasMore: false,
       error: '', status: ''
     })
     try {
-      const results = await Promise.all([hub.getProfile(studentId), hub.listMaterials(studentId)])
+      const results = await Promise.all([
+        hub.getProfile(studentId),
+        hub.listMaterials(studentId),
+        studentId === this.routeStudentId
+          ? this.loadConfiguredExtraCategories(studentId, initialStatus)
+          : Promise.resolve([])
+      ])
       if (generation !== this.generation) return
       const profile = normalizeProfile(results[0], studentId)
       const materials = normalizeMaterials(results[1])
+      const configuredExtraCategories = results[2]
       const mode = profile.entryMode || 'RESUME_FIRST'
       const status = this.data.schoolStatus
-      const list = visibleCategories(status, materials)
+      const list = visibleCategories(status, materials, configuredExtraCategories)
       this.setData({
-        profile, materials, mode, guidedOpen: mode === 'GUIDED',
+        profile, materials, mode, guidedOpen: mode === 'GUIDED', configuredExtraCategories,
         resumeUploaded: !!materialFor(materials, 'RESUME'),
         draft: draftFrom(profile.sections), draftRows: draftRowsFrom(profile.sections),
         missingSections: missingSections(profile.sections, !!materialFor(materials, 'RESUME')),
@@ -388,6 +422,23 @@ Page({
       if (generation !== this.generation) return
       this.setData({ loadingStudent: false })
       this.handleError(error, '学生资料读取未完成，请稍后重试。')
+    }
+  },
+
+  async loadConfiguredExtraCategories(studentId, schoolStatus) {
+    if (!this.routeProjectId || !PROJECT_ID.test(this.routeProjectId)) return []
+    try {
+      const projects = await hub.listProjects()
+      const project = projects.find((item) => item && item.domain === 'EDUCATION' && item.id === this.routeProjectId)
+      if (!project) return []
+      const result = unwrap(await hub.getProjectChecklist(studentId, project.id, schoolStatus)) || {}
+      const items = Array.isArray(result.items) ? result.items : []
+      return [...new Set(items
+        .filter((item) => item && EXTRA_CATEGORY_KEYS.includes(item.category))
+        .map((item) => item.category))]
+    } catch (error) {
+      if (error && (error.statusCode === 403 || error.statusCode === 404)) return []
+      throw error
     }
   },
 
@@ -535,14 +586,31 @@ Page({
     this.setData({ draftRows, draft: draftFromRows(draftRows), error: '', status: '' })
   },
 
-  chooseSchoolStatus(event) {
+  async chooseSchoolStatus(event) {
     const schoolStatusIndex = Number(event.detail.value)
     const value = STATUS_VALUES[schoolStatusIndex] || 'UNDETERMINED'
+    const generation = this.generation
+    const request = (this.checklistGeneration || 0) + 1
+    this.checklistGeneration = request
     const list = visibleCategories(value, this.data.materials)
     this.setData({
-      schoolStatus: value, schoolStatusIndex, visibleCategories: list,
+      schoolStatus: value, schoolStatusIndex, configuredExtraCategories: [], visibleCategories: list,
       submittedCount: list.filter((item) => item.submitted).length
     })
+    if (!this.routeProjectId || !this.data.studentId || this.data.studentId !== this.routeStudentId) return
+    try {
+      const configuredExtraCategories = await this.loadConfiguredExtraCategories(this.data.studentId, value)
+      if (generation !== this.generation || request !== this.checklistGeneration) return
+      const refreshed = visibleCategories(value, this.data.materials, configuredExtraCategories)
+      this.setData({
+        configuredExtraCategories, visibleCategories: refreshed,
+        submittedCount: refreshed.filter((item) => item.submitted).length
+      })
+    } catch (error) {
+      if (generation === this.generation && request === this.checklistGeneration) {
+        this.handleError(error, '项目材料配置读取未完成，请重试。')
+      }
+    }
   },
 
   async saveProfile() {
@@ -580,6 +648,16 @@ Page({
   async uploadMaterial(event) {
     const category = event.currentTarget.dataset.category
     if (!category || !this.data.profile || this.data.busyCategory) return
+    const studentId = this.data.studentId
+    const targetDocumentId = event.currentTarget.dataset.documentId || ''
+    const targetRevision = Number(event.currentTarget.dataset.revision)
+    const target = targetDocumentId && Number.isInteger(targetRevision)
+      ? this.data.materials.find((item) => item.documentId === targetDocumentId &&
+        item.category === category && item.revision === targetRevision) : null
+    if (targetDocumentId && !target) {
+      this.setData({ error: '材料版本已更新，请刷新后重试。' })
+      return
+    }
     const generation = this.generation
     this.setData({
       busyCategory: category, fieldReview: null, reviewMaterial: null, decisions: {},
@@ -588,26 +666,30 @@ Page({
     try {
       let profile = this.data.profile
       if (profile.revision === 0) {
-        profile = normalizeProfile(await hub.saveProfile(this.data.studentId, {
+        profile = normalizeProfile(await hub.saveProfile(studentId, {
           expectedRevision: 0, entryMode: this.data.mode, sections: {}
-        }), this.data.studentId)
+        }), studentId)
         if (generation !== this.generation) return
         this.setData({ profile })
       }
       const chosen = await hub.chooseMaterial()
+      if (generation !== this.generation || studentId !== this.data.studentId) return
       if (!chosen) {
-        if (generation === this.generation) this.setData({ busyCategory: '' })
+        this.setData({ busyCategory: '' })
         return
       }
-      const current = materialFor(this.data.materials, category)
-      await hub.uploadMaterial(this.data.studentId, category, chosen, current ? {
+      const current = target || (!categories.find((item) => item.key === category)?.extra
+        ? materialFor(this.data.materials, category) : null)
+      const saved = await hub.uploadMaterial(studentId, category, chosen, current ? {
         documentId: current.documentId, expectedRevision: current.revision
       } : {})
       if (generation !== this.generation) return
-      const materials = normalizeMaterials(await hub.listMaterials(this.data.studentId))
+      const materials = normalizeMaterials(await hub.listMaterials(studentId))
+      if (generation !== this.generation) return
       const definition = categories.find((item) => item.key === category)
-      if (!materialFor(materials, category)) throw new Error('上传结果未出现在材料列表')
-      const list = visibleCategories(this.data.schoolStatus, materials)
+      if (!materials.some((item) => item.versionId === saved.versionId && item.documentId === saved.documentId &&
+        item.category === category)) throw new Error('上传结果未出现在材料列表')
+      const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
       this.setData({
         materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
         missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),
@@ -617,6 +699,14 @@ Page({
     } catch (error) {
       if (generation === this.generation) this.handleError(error, '材料上传未完成，请重试。')
     }
+  },
+
+  replaceMaterial(event) {
+    const category = event.currentTarget.dataset.category
+    const documentId = event.currentTarget.dataset.documentId
+    const revision = Number(event.currentTarget.dataset.revision)
+    if (!category || !documentId || !Number.isInteger(revision)) return
+    return this.uploadMaterial({ currentTarget: { dataset: { category, documentId, revision } } })
   },
 
   async openMaterial(event) {
@@ -650,7 +740,7 @@ Page({
           if (generation !== this.generation) return
           const materials = normalizeMaterials(await hub.listMaterials(studentId))
           if (generation !== this.generation) return
-          const list = visibleCategories(this.data.schoolStatus, materials)
+          const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
           this.setData({
             materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
             missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),

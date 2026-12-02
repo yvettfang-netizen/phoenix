@@ -14,6 +14,10 @@ const student = 'stu_' + '0'.repeat(31) + '1'
 const documentId = '01920000-0000-7000-8000-000000000010'
 const versionId = '01920000-0000-7000-8000-000000000011'
 const nextVersionId = '01920000-0000-7000-8000-000000000012'
+const extraDocumentId = '01920000-0000-7000-8000-000000000013'
+const extraVersionId = '01920000-0000-7000-8000-000000000014'
+const secondExtraDocumentId = '01920000-0000-7000-8000-000000000015'
+const secondExtraVersionId = '01920000-0000-7000-8000-000000000016'
 const project = '01920000-0000-7000-8000-000000000020'
 const snapshot = '01920000-0000-7000-8000-000000000021'
 const review = '01920000-0000-7000-8000-000000000022'
@@ -111,6 +115,27 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     assert.notEqual(replace.header['Idempotency-Key'], upload.header['Idempotency-Key'])
     await hub.uploadMaterial(student, 'RESUME', replacement, target)
     assert.equal(calls.at(-1).options.header['Idempotency-Key'], replace.header['Idempotency-Key'])
+    currentUploadStatus = 201
+    currentUploadReceipt = { ...receipt, documentId: extraDocumentId, versionId: extraVersionId, category: 'RECOMMENDATION', revision: 1 }
+    await hub.uploadMaterial(student, 'RECOMMENDATION', replacement)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/materials')
+    assert.equal(calls.at(-1).options.formData.category, 'RECOMMENDATION')
+    currentUploadReceipt = { ...currentUploadReceipt, documentId: secondExtraDocumentId, versionId: secondExtraVersionId }
+    await hub.uploadMaterial(student, 'RECOMMENDATION', replacement)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/materials')
+    const extraReplace = { documentId: extraDocumentId, expectedRevision: 1 }
+    currentUploadStatus = 200
+    currentUploadReceipt = { ...currentUploadReceipt, documentId: extraDocumentId, versionId: nextVersionId, revision: 2 }
+    await hub.uploadMaterial(student, 'RECOMMENDATION', replacement, extraReplace)
+    assert.equal(calls.at(-1).options.url, origin + pathPrefix + '/' + student + '/materials/' + extraDocumentId)
+    assert.equal(calls.at(-1).options.formData.category, 'RECOMMENDATION')
+    assert.equal(calls.at(-1).options.formData.revision, '1')
+    for (const category of ['PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO']) {
+      currentUploadStatus = 201
+      currentUploadReceipt = { ...currentUploadReceipt, documentId: extraDocumentId, versionId: extraVersionId, category, revision: 1 }
+      await hub.uploadMaterial(student, category, replacement)
+      assert.equal(calls.at(-1).options.formData.category, category)
+    }
     assert.equal(await hub.openMaterial(student, documentId, versionId), true)
     const download = calls.find(({ kind }) => kind === 'download').options
     assert.equal(download.header.Authorization, 'Bearer ' + existingToken)
@@ -310,6 +335,111 @@ test('native page discards an older evidence request and refreshes the authorita
     assert.deepEqual(page.data.applicationHistory.items, [])
   } finally {
     Object.assign(hub, originalHub)
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+  }
+})
+
+test('native Hub exposes only project-configured extra categories and preserves multiple originals', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/index.js')
+  global.Page = (input) => { definition = input }
+  const extraOne = { documentId: extraDocumentId, versionId: extraVersionId, category: 'RECOMMENDATION', revision: 1, sizeBytes: 100 }
+  const extraTwo = { documentId: secondExtraDocumentId, versionId: secondExtraVersionId, category: 'RECOMMENDATION', revision: 1, sizeBytes: 110 }
+  const chosen = { filePath: 'wxfile://extra', fileName: 'synthetic.pdf', size: 100 }
+  const uploads = []
+  const otherStudent = 'stu_' + '0'.repeat(31) + '2'
+  let stored = [extraOne, extraTwo]
+  try {
+    require(modulePath)
+    const page = {
+      ...definition,
+      generation: 1,
+      routeStudentId: student,
+      routeProjectId: project,
+      routeSchoolStatus: 'ENROLLED',
+      data: structuredClone(definition.data),
+      setData(changes) {
+        for (const [key, value] of Object.entries(changes)) {
+          const [root, field] = key.split('.')
+          if (field) this.data[root] = { ...this.data[root], [field]: value }
+          else this.data[root] = value
+        }
+      }
+    }
+    page.data.students = [{ studentId: student, displayName: 'Synthetic student' },
+      { studentId: otherStudent, displayName: 'Another synthetic student' }]
+    hub.getProfile = async () => ({ revision: 1, entryMode: 'RESUME_FIRST', sections: {} })
+    hub.listMaterials = async (studentId) => ({ items: studentId === student ? stored : [] })
+    hub.listProjects = async () => [{ id: project, domain: 'EDUCATION', title: 'Synthetic education service' }]
+    hub.getProjectChecklist = async () => ({ items: [
+      { category: 'RECOMMENDATION', required: true, status: 'MISSING' },
+      { category: 'CERTIFICATE', required: false, status: 'MISSING' }
+    ] })
+    hub.chooseMaterial = async () => chosen
+    hub.uploadMaterial = async (studentId, category, _file, options) => {
+      assert.equal(studentId, student)
+      uploads.push({ category, options })
+      const receipt = options.documentId
+        ? { documentId: options.documentId, versionId: nextVersionId, category, revision: 2, sizeBytes: 120 }
+        : { documentId, versionId, category, revision: 1, sizeBytes: 100 }
+      stored = stored.filter((item) => item.documentId !== receipt.documentId).concat(receipt)
+      return receipt
+    }
+    await page.selectStudent({ currentTarget: { dataset: { studentId: student } } })
+    assert.deepEqual(page.data.configuredExtraCategories, ['RECOMMENDATION', 'CERTIFICATE'])
+    assert.deepEqual(page.data.visibleCategories.filter((item) => item.extra).map((item) => item.key),
+      ['RECOMMENDATION', 'CERTIFICATE'])
+    assert.equal(page.data.materials.filter((item) => item.category === 'RECOMMENDATION').length, 2)
+    hub.getProjectChecklist = async () => { throw { statusCode: 403 } }
+    await page.chooseSchoolStatus({ detail: { value: 1 } })
+    assert.ok(page.data.visibleCategories.some((item) => item.key === 'RESUME'),
+      'a project-scope denial keeps ordinary material cards available')
+    await page.uploadMaterial({ currentTarget: { dataset: { category: 'RECOMMENDATION' } } })
+    assert.deepEqual(uploads[0], { category: 'RECOMMENDATION', options: {} })
+    await page.replaceMaterial({ currentTarget: {
+      dataset: { category: 'RECOMMENDATION', documentId: secondExtraDocumentId, revision: '1' }
+    } })
+    assert.deepEqual(uploads[1], {
+      category: 'RECOMMENDATION', options: { documentId: secondExtraDocumentId, expectedRevision: 1 }
+    })
+    assert.equal(page.data.visibleCategories.find((item) => item.key === 'RECOMMENDATION').materialCount, 3)
+    assert.equal(page.data.materials.find((item) => item.documentId === secondExtraDocumentId).versionId, nextVersionId)
+
+    let finishPicker
+    hub.chooseMaterial = () => new Promise((resolve) => { finishPicker = resolve })
+    const pending = page.uploadMaterial({ currentTarget: { dataset: { category: 'RECOMMENDATION' } } })
+    await page.selectStudent({ currentTarget: { dataset: { studentId: otherStudent } } })
+    finishPicker(chosen)
+    await pending
+    assert.equal(uploads.length, 2, 'a picker opened for a different student cannot upload to the new current selection')
+    assert.equal(page.data.studentId, otherStudent)
+  } finally {
+    Object.assign(hub, originalHub)
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+  }
+})
+
+test('native project sharing labels duplicate material originals by ordinal', () => {
+  const previousPage = global.Page
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/project.js')
+  global.Page = (input) => { definition = input }
+  try {
+    require(modulePath)
+    const rows = definition.buildShareMaterials([
+      { versionId: extraVersionId, category: 'RECOMMENDATION', categoryLabel: '推荐信', revision: 1, createdAtLabel: 'A' },
+      { versionId: secondExtraVersionId, category: 'RECOMMENDATION', categoryLabel: '推荐信', revision: 1, createdAtLabel: 'B' },
+      { versionId: nextVersionId, category: 'CERTIFICATE', categoryLabel: '证书', revision: 2, createdAtLabel: 'C' }
+    ], [secondExtraVersionId])
+    assert.deepEqual(rows.map((row) => row.label), ['推荐信 · 第1份 · v1', '推荐信 · 第2份 · v1', '证书 · v2'])
+    assert.equal(rows[1].checked, true)
+  } finally {
     delete require.cache[modulePath]
     if (previousPage) global.Page = previousPage
     else delete global.Page

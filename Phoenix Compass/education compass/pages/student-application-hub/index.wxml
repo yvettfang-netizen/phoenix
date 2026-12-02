@@ -101,12 +101,13 @@
         <view wx:for="{{visibleCategories}}" wx:key="key" class="material-card">
           <view class="material-card__head"><text class="h3">{{item.label}}</text><text class="material-card__status">{{item.materialStatus}}</text></view>
           <text class="muted">{{item.note}}</text>
-          <button class="upload-button" data-category="{{item.key}}" loading="{{busyCategory === item.key}}" disabled="{{!!busyCategory}}" bindtap="uploadMaterial">点击选择并上传</button>
+          <button class="upload-button" data-category="{{item.key}}" loading="{{busyCategory === item.key}}" disabled="{{!!busyCategory}}" bindtap="uploadMaterial">{{item.uploadLabel}}</button>
           <view wx:for="{{materials}}" wx:for-item="material" wx:key="versionId">
             <view wx:if="{{material.category === item.key}}" class="material-actions">
               <text class="muted">v{{material.revision}} · {{material.statusLabel || '已提交'}}</text>
               <button size="mini" class="link-button" data-version-id="{{material.versionId}}" bindtap="openMaterial">打开</button>
               <button size="mini" class="link-button" data-version-id="{{material.versionId}}" bindtap="openReview">核对字段</button>
+              <button wx:if="{{item.extra}}" size="mini" class="link-button" data-category="{{item.key}}" data-document-id="{{material.documentId}}" data-revision="{{material.revision}}" bindtap="replaceMaterial">替换此版本</button>
               <button size="mini" class="danger-button" data-version-id="{{material.versionId}}" bindtap="withdrawMaterial">撤回</button>
             </view>
           </view>
