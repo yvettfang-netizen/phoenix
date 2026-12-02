@@ -1,6 +1,12 @@
 name: Family OS foundation checks
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
       - ".github/**"
@@ -24,8 +30,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: family-os-foundation-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'family-os-foundation' }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
 
 jobs:
   validate:

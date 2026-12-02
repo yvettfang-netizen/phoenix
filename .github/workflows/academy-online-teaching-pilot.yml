@@ -1,5 +1,11 @@
 name: Academy online teaching pilot
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
       - ".github/**"
@@ -30,8 +36,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: academy-online-teaching-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'academy-online-teaching' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   synthetic-teaching:
     name: Synthetic teaching PG${{ matrix.pg }}

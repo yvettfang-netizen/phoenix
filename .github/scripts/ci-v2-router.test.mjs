@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
+import { fullFallbackWorkflows } from './ci-v2-gate.mjs';
 
 const route = file => routeChanges([{ status: 'M', paths: [file] }]);
 const v5 = 'website/phoenix-nova-website-v5/';
@@ -135,6 +136,41 @@ test('unclassified and cross-repository interface changes conservatively run all
     const plan = route(file);
     assert.deepEqual(plan.modules, moduleNames);
     assert.equal(plan.classification.reliable, false);
+  }
+});
+
+test('FULL_FALLBACK is consumed only when existing triggers do not already fan out', () => {
+  for (const change of [
+    { status: 'A', paths: ['new-service/runtime.ts'] },
+    { status: 'D', paths: ['retired-contract/interface.json'] },
+    { status: 'R100', paths: ['old-owner/api.ts', 'new-owner/api.ts'] }
+  ]) {
+    const plan = routeChanges([change]);
+    assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+    assert.equal(plan.requires_workflow_fallback, true);
+    assert.deepEqual(plan.modules, moduleNames);
+  }
+  for (const file of ['.github/ci/modules.json', 'package.json']) {
+    const plan = route(file);
+    assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+    assert.equal(plan.requires_workflow_fallback, false, 'existing path filters already start every applicable workflow');
+  }
+  assert.equal(routeChanges([], { errors: ['event-file-unreadable'] }).requires_workflow_fallback, true);
+});
+
+test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
+  const canonical = readFileSync(path.join(workflowDirectory, 'canonical-0035-premerge.yml'), 'utf8');
+  const provenance = readFileSync(path.resolve(workflowDirectory, '../actions/ci-v2-provenance/action.yml'), 'utf8');
+  assert.match(canonical, /requires_workflow_fallback: \$\{\{ steps\.route\.outputs\.requires_workflow_fallback \}\}/);
+  assert.match(canonical, /needs: ci-v2-control[\s\S]*?uses: \.\/\.github\/workflows\//);
+  assert.match(canonical, /name: CI V2 aggregate gate[\s\S]*?needs:[\s\S]*fallback_website_consultation_candidate/);
+  assert.match(provenance, /title=CI V2 fallback consumer/);
+  for (const file of fullFallbackWorkflows) {
+    const source = readFileSync(path.join(workflowDirectory, file), 'utf8');
+    const id = `fallback_${file.slice(0, -4).replaceAll('-', '_')}`;
+    assert.match(source, /^  workflow_call:\n    inputs:\n      ci_v2_fallback_consumer:/m, `${file} must declare workflow_call provenance input`);
+    assert.ok(canonical.includes(`uses: ./.github/workflows/${file}`), `${file} must be scheduled by the existing entry`);
+    assert.ok(canonical.includes(`- ${id}\n`), `${file} must complete before the aggregate Gate`);
   }
 });
 

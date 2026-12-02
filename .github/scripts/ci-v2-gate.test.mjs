@@ -84,6 +84,15 @@ test('tampered routing decisions cannot authorize not-applicable', () => {
   assert.ok(result.problems.includes('router-selection-does-not-match-paths'));
 });
 
+test('a tampered full-fallback schedule cannot turn required calls into legal N/A', () => {
+  const plan = planFor('new-service/unknown-contract.json');
+  plan.requires_workflow_fallback = false;
+  plan.routing_digest = planDigest(plan);
+  const result = evaluateGate(plan, evidenceFor(plan), context);
+  assert.equal(result.status, 'CI_BLOCKED');
+  assert.ok(result.problems.includes('fallback-schedule-does-not-match-paths'));
+});
+
 test('unknown changes select every policy check and cannot produce not-applicable', () => {
   const plan = planFor('unknown/interface.json');
   const result = evaluateGate(plan, evidenceFor(plan), context);

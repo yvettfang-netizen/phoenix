@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { moduleNames, planDigest, policy, routeChanges } from './ci-v2-router.mjs';
+import { moduleNames, planDigest, policy, routeChanges, requiresWorkflowFallback } from './ci-v2-router.mjs';
 
 const SHA = /^[a-f0-9]{40}$/;
 const check = (id, modules, always = false) => ({ id, modules, always });
@@ -23,6 +23,8 @@ export const workflowSourceModes = Object.freeze(Object.fromEntries([
   ['p0-learning-catalog.yml', 'merge'], ['service-project-workbench.yml', 'head'],
   ['website-consultation-candidate.yml', 'head'], ['website-pr-checks.yml', 'merge']
 ]));
+export const fullFallbackWorkflows = Object.freeze(Object.keys(workflowSourceModes)
+  .filter(workflow => !['canonical-0035-premerge.yml', 'website-pr-checks.yml'].includes(workflow)));
 
 // IDs are qualified by workflow to avoid accepting an unrelated identically named job.
 // This candidate policy does not replace GitHub's existing required-check configuration.
@@ -88,6 +90,12 @@ function planProblems(plan, context) {
     if (JSON.stringify(derived.modules) !== JSON.stringify(plan.modules)) problems.push('router-selection-does-not-match-paths');
     if (plan.classification.reliable && !derived.classification.reliable) problems.push('unreliable-change-claimed-reliable');
     if (plan.classification.kind !== derived.classification.kind) problems.push('router-classification-kind-mismatch');
+    // Re-derive scheduling authorization from the actual path records. The
+    // caller-supplied boolean is evidence only when it agrees with the policy.
+    const pathDerived = routeChanges(plan.changed_files);
+    if (Boolean(plan.requires_workflow_fallback) !== requiresWorkflowFallback(pathDerived)) {
+      problems.push('fallback-schedule-does-not-match-paths');
+    }
   }
   return problems;
 }

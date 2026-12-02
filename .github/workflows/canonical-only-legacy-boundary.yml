@@ -1,6 +1,12 @@
 name: Canonical-only legacy database boundary
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
       - ".github/**"
@@ -29,8 +35,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ inputs.ci_v2_fallback_consumer || github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
 
 jobs:
   no-parallel-database:

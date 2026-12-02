@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFailureReceipt, checkRunIdentityProblem, completeDerivedTestedShas, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations } from './ci-v2-aggregate-gate.mjs';
+import { buildFailureReceipt, checkRunIdentityProblem, completeDerivedTestedShas, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
 import { workflowSourceModes } from './ci-v2-gate.mjs';
 
 const headSha = 'a'.repeat(40);
@@ -28,13 +28,40 @@ test('selects only the latest run for this PR head and base, never a dispatch or
 });
 
 test('check-run evidence is bound to the expected GitHub Actions check identity and job result', () => {
-  const job = { id: 42, name: 'identity', run_id: 123, status: 'completed', conclusion: 'success' };
-  const run = { id: 123, head_sha: headSha };
+  const job = { id: 42, name: 'identity', run_id: 123, run_attempt: 1, status: 'completed', conclusion: 'success' };
+  const run = { id: 123, run_attempt: 1, head_sha: headSha };
   const checkRun = { id: 42, name: 'identity', app: { id: 15368 }, head_sha: headSha, status: 'completed', conclusion: 'success' };
   assert.equal(checkRunIdentityProblem(job, checkRun, run), null);
   assert.equal(checkRunIdentityProblem(job, { ...checkRun, app: { id: 1 } }, run), 'check-run-app-mismatch');
   assert.equal(checkRunIdentityProblem(job, { ...checkRun, head_sha: baseSha }, run), 'check-run-source-sha-mismatch');
   assert.equal(checkRunIdentityProblem(job, { ...checkRun, conclusion: 'failure' }, run), 'check-run-result-mismatch');
+  const carried = makeWorkflowExpectation('identity-page-validation.yml', { ...run, run_attempt: 2 }, [{ name: 'identity', run_attempt: 1 }], {
+    source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha
+  });
+  assert.equal(carried.run_attempt, '2');
+  assert.equal(carried.check_attempts.identity, '1', 'successful jobs carried from the same run keep their actual Attempt');
+});
+
+test('fallback jobs bind to a declared workflow and exact registered check name', () => {
+  const path = '.github/workflows/education-assessment-candidate.yml';
+  const annotations = [
+    { title: 'CI V2 tested source', message: headSha },
+    { title: 'CI V2 fallback consumer', message: path }
+  ];
+  assert.equal(fallbackConsumerFromAnnotations(annotations), 'education-assessment-candidate.yml');
+  assert.equal(fallbackCheckId('education-assessment-candidate.yml', 'candidate (16)'), 'education-assessment-candidate.yml::candidate (16)');
+  assert.equal(fallbackCheckId('education-assessment-candidate.yml', `${path} :: candidate (17)`), 'education-assessment-candidate.yml::candidate (17)');
+  assert.equal(fallbackCheckId('education-assessment-candidate.yml', 'unmapped job'), null);
+  assert.equal(fallbackConsumerFromAnnotations([{ title: 'CI V2 fallback consumer', message: 'unknown.yml' }]), null);
+});
+
+test('full fallback waits for called jobs in the current run while ordinary routing still waits for Workflow runs', () => {
+  const required = new Set(['identity-page-validation.yml', 'education-page-validation.yml']);
+  const runs = new Map([['identity-page-validation.yml', { id: 21, status: 'in_progress' }]]);
+  assert.deepEqual(unresolvedWorkflows(required, runs, 20, true), ['identity-page-validation.yml:in_progress']);
+  assert.deepEqual(unresolvedWorkflows(required, runs, 20, false), [
+    'identity-page-validation.yml:in_progress', 'education-page-validation.yml:missing-run'
+  ]);
 });
 
 test('collector exceptions produce a structured fail-closed receipt', () => {

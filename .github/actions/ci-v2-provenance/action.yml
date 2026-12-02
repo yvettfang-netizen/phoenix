@@ -9,3 +9,7 @@ runs:
         tested_sha="$(git rev-parse --verify HEAD)"
         [[ "$tested_sha" =~ ^[a-f0-9]{40}$ ]]
         echo "::notice title=CI V2 tested source::$tested_sha"
+        if [[ -n "${CI_V2_FALLBACK_CONSUMER:-}" ]]; then
+          [[ "$CI_V2_FALLBACK_CONSUMER" =~ ^\.github/workflows/[a-z0-9-]+\.yml$ ]]
+          echo "::notice title=CI V2 fallback consumer::$CI_V2_FALLBACK_CONSUMER"
+        fi

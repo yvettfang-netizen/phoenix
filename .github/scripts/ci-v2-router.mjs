@@ -8,6 +8,18 @@ export const policy = JSON.parse(readFileSync(new URL('../ci/modules.json', impo
 export const moduleNames = Object.keys(policy.modules).sort();
 const SHA = /^[a-f0-9]{40}$/;
 const website = 'website/phoenix-nova-website-v5/';
+// These reason classes already fan out through the existing pull_request path
+// filters. Other FULL_FALLBACK causes must be consumed by the Canonical entry.
+const STATIC_FULL_FANOUT_REASONS = new Set([
+  'ci-or-governance-change',
+  'repository-shared-configuration'
+]);
+
+export function requiresWorkflowFallback(plan) {
+  return plan?.classification?.kind === 'FULL_FALLBACK'
+    && Array.isArray(plan.classification.reasons)
+    && plan.classification.reasons.some(reason => !STATIC_FULL_FANOUT_REASONS.has(reason));
+}
 
 export function planDigest(plan) {
   const { routing_digest: _ignored, ...body } = plan;
@@ -145,6 +157,7 @@ export function routeChanges(changes, context = {}) {
       kind: full ? 'FULL_FALLBACK' : modules.length ? 'AFFECTED' : 'DOCS_ONLY',
       reasons: [...new Set(fallback)].sort()
     },
+    requires_workflow_fallback: false,
     changed_files: changes,
     reasons,
     modules,
@@ -153,6 +166,7 @@ export function routeChanges(changes, context = {}) {
     fast_gate_required: true,
     required_legacy_contexts: policy.required_legacy_contexts
   };
+  plan.requires_workflow_fallback = requiresWorkflowFallback(plan);
   plan.routing_digest = planDigest(plan);
   return plan;
 }
@@ -215,7 +229,7 @@ function main(args) {
   if (options.output) writeFileSync(options.output, output);
   else process.stdout.write(output);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrouting_digest=${plan.routing_digest}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nrouting_digest=${plan.routing_digest}\n`);
   }
 }
 

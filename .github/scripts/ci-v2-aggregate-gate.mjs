@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { applicableChecks, adaptWorkflowJobs, checks, evaluateGate, sharedBackendWorkflows, workflowSourceModes } from './ci-v2-gate.mjs';
-import { inspectRepository } from './ci-v2-router.mjs';
+import { applicableChecks, adaptWorkflowJobs, checks, evaluateGate, fullFallbackWorkflows, sharedBackendWorkflows, workflowSourceModes } from './ci-v2-gate.mjs';
+import { inspectRepository, requiresWorkflowFallback } from './ci-v2-router.mjs';
 
 const API = 'https://api.github.com';
 const SHA = /^[a-f0-9]{40}$/;
 const PROVENANCE_TITLE = 'CI V2 tested source';
+const FALLBACK_CONSUMER_TITLE = 'CI V2 fallback consumer';
 const GATE_JOB_NAME = 'CI V2 aggregate gate';
 const ACTIONS_APP_ID = 15368;
 const POLL_MS = 15_000;
@@ -37,6 +38,27 @@ export function testedShaFromAnnotations(annotations) {
   if (matches.length !== 1) return null;
   const sha = String(matches[0].message ?? '').trim();
   return SHA.test(sha) ? sha : null;
+}
+
+export function fallbackConsumerFromAnnotations(annotations) {
+  if (!Array.isArray(annotations)) return null;
+  const matches = annotations.filter(annotation => annotation?.title === FALLBACK_CONSUMER_TITLE);
+  if (matches.length !== 1) return null;
+  const workflow = String(matches[0].message ?? '').trim().replace(/^https?:\/\/[^/]+\//, '');
+  return fullFallbackWorkflows.includes(workflow.replace(/^\.github\/workflows\//, ''))
+    ? workflow.replace(/^\.github\/workflows\//, '') : null;
+}
+
+export function fallbackCheckId(workflow, jobName) {
+  if (!fullFallbackWorkflows.includes(workflow) || typeof jobName !== 'string') return null;
+  const candidates = checks.filter(item => item.id.startsWith(`${workflow}::`))
+    .filter(item => {
+      const expectedName = item.id.slice(workflow.length + 2);
+      return jobName === expectedName
+        || jobName.endsWith(` / ${expectedName}`)
+        || jobName.endsWith(`${workflow} :: ${expectedName}`);
+    });
+  return candidates.length === 1 ? candidates[0].id : null;
 }
 
 export function checkRunIdentityProblem(job, checkRun, run) {
@@ -155,11 +177,14 @@ async function listJobs({ owner, repo, run, token }) {
   const runAttempt = Number(run.run_attempt ?? 1);
   if (!Number.isInteger(runAttempt) || runAttempt < 1) throw new Error(`Invalid run attempt for ${run.id}`);
   for (let attempt = 1; attempt <= runAttempt; attempt++) {
-    const [metadata, result] = await Promise.all([
-      apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}`, token),
-      apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`, token)
-    ]);
-    attempts.push({ attempt, run_started_at: metadata.run_started_at, jobs: result.jobs ?? [] });
+    const metadata = await apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}`, token);
+    const jobs = [];
+    for (let page = 1; ; page++) {
+      const result = await apiJson(`/repos/${owner}/${repo}/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100&page=${page}`, token);
+      jobs.push(...(result.jobs ?? []));
+      if ((result.jobs ?? []).length < 100) break;
+    }
+    attempts.push({ attempt, run_started_at: metadata.run_started_at, jobs });
   }
   return selectExecutedJobsByAttempt(attempts);
 }
@@ -230,9 +255,9 @@ function matchingRuns(allRuns, { event, branch, plan, workflowIds }) {
   return byWorkflow;
 }
 
-function unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId) {
+export function unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId, fallbackActive = false) {
   const unresolved = [];
-  const observedOrRequired = new Set([...requiredWorkflows, ...runsByWorkflow.keys()]);
+  const observedOrRequired = new Set([...runsByWorkflow.keys(), ...[...requiredWorkflows].filter(workflow => !fallbackActive)]);
   for (const workflow of observedOrRequired) {
     const run = runsByWorkflow.get(workflow);
     if (!run) { unresolved.push(`${workflow}:missing-run`); continue; }
@@ -242,24 +267,67 @@ function unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId) {
   return unresolved;
 }
 
+function fallbackWorkflowFromJobName(name) {
+  if (typeof name !== 'string') return null;
+  for (const workflow of fullFallbackWorkflows) {
+    const callerName = `CI V2 fallback call: ${workflow}`;
+    if (name === callerName) return { workflow, wrapper: true };
+    if (name.startsWith(`${callerName} / `)) return { workflow, wrapper: false };
+    if (name.includes(`${workflow} :: `)) return { workflow, wrapper: false };
+  }
+  return null;
+}
+
 async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled }) {
   const workflowExpectations = {};
   const evidence = [];
   const integrityProblems = [];
   const knownChecks = new Set(checks.map(item => item.id));
+  const fallbackJobsByWorkflow = new Map();
+  const directEvidenceChecks = new Set();
+  let callerRun = null;
 
   for (const [workflow, run] of runsByWorkflow) {
     const jobs = await listJobs({ owner, repo, run, token });
+    if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(process.env.GITHUB_RUN_ID)) callerRun = run;
     workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled);
     const mapped = [];
     for (const job of jobs) {
       const checkId = `${workflow}::${job.name}`;
       if (job.name === GATE_JOB_NAME && workflow === 'canonical-0035-premerge.yml') continue;
-      if (!knownChecks.has(checkId)) {
-        integrityProblems.push(`unmapped-job:${checkId}`);
-        continue;
+      if (knownChecks.has(checkId)) { mapped.push(job); continue; }
+      if (workflow === 'canonical-0035-premerge.yml') {
+        const namedConsumer = fallbackWorkflowFromJobName(job.name);
+        if (namedConsumer?.wrapper === true) continue;
+        const annotations = await listAnnotations({ owner, repo, job, token });
+        const annotatedConsumer = fallbackConsumerFromAnnotations(annotations);
+        const consumer = annotatedConsumer ?? namedConsumer?.workflow ?? null;
+        if (consumer && namedConsumer?.wrapper !== true) {
+          const childCheck = fallbackCheckId(consumer, job.name);
+          if (!childCheck) {
+            integrityProblems.push(`unmapped-fallback-job:${consumer}::${job.name}`);
+            continue;
+          }
+          const checkRun = await getCheckRun({ owner, repo, job, token });
+          const identityProblem = checkRunIdentityProblem(job, checkRun, run);
+          if (identityProblem) integrityProblems.push(`${identityProblem}:${consumer}::${job.name}`);
+          const targetJobName = childCheck.slice(consumer.length + 2);
+          const normalized = { ...job, name: targetJobName };
+          const sha = job.status === 'completed' && job.conclusion === 'skipped'
+            ? null : testedShaFromAnnotations(annotations);
+          if (job.status !== 'completed' || job.conclusion !== 'skipped') {
+            if (!sha) integrityProblems.push(`fallback-job-missing-source-annotation:${consumer}::${job.name}`);
+            else if (sha !== (workflowSourceModes[consumer] === 'head' ? plan.source_head_sha : plan.expected_sha)) {
+              integrityProblems.push(`fallback-job-source-sha-mismatch:${consumer}::${job.name}`);
+            }
+          }
+          if (!fallbackJobsByWorkflow.has(consumer)) fallbackJobsByWorkflow.set(consumer, []);
+          fallbackJobsByWorkflow.get(consumer).push({ job: normalized, sha });
+          continue;
+        }
+        if (namedConsumer?.wrapper === true) continue;
       }
-      mapped.push(job);
+      if (!knownChecks.has(checkId)) integrityProblems.push(`unmapped-job:${checkId}`);
     }
     const testedShas = {};
     await Promise.all(mapped.map(async job => {
@@ -271,7 +339,41 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
       const sha = testedShaFromAnnotations(annotations);
       if (sha) testedShas[String(job.id)] = sha;
     }));
-    evidence.push(...adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas)));
+    const mappedEvidence = adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas));
+    evidence.push(...mappedEvidence);
+    for (const item of mappedEvidence) directEvidenceChecks.add(item.check);
+  }
+
+  if (fallbackJobsByWorkflow.size && !callerRun) integrityProblems.push('fallback-jobs-without-current-canonical-pull-request-run');
+  if (callerRun) {
+    for (const [workflow, entries] of fallbackJobsByWorkflow) {
+      const fallbackExpectation = makeWorkflowExpectation(workflow, callerRun, entries.map(entry => entry.job), plan, sharedBackendEnabled);
+      if (!workflowExpectations[workflow]) {
+        workflowExpectations[workflow] = fallbackExpectation;
+      }
+      const calledEvidence = adaptWorkflowJobs(workflow, entries.map(entry => entry.job),
+        Object.fromEntries(entries.filter(entry => entry.sha).map(entry => [String(entry.job.id), entry.sha])));
+      for (const item of calledEvidence) {
+        const expectedFallbackAttempt = fallbackExpectation.check_attempts[item.job_name] ?? fallbackExpectation.run_attempt;
+        if (String(item.run_id) !== fallbackExpectation.run_id
+          || String(item.run_attempt) !== String(expectedFallbackAttempt)) {
+          integrityProblems.push(`fallback-job-run-or-attempt-mismatch:${item.check}`);
+        }
+        if (directEvidenceChecks.has(item.check)) {
+          const existing = evidence.find(record => record.check === item.check);
+          const acceptedDisabledProducer = sharedBackendWorkflows.has(workflow)
+            && workflowExpectations[workflow].shared_backend_enabled === false
+            && item.status === 'skipped' && existing?.status === 'skipped';
+          if (!acceptedDisabledProducer && (item.status !== 'success'
+            || item.tested_sha !== workflowExpectations[workflow].tested_sha
+            || existing?.tested_sha !== item.tested_sha)) {
+            integrityProblems.push(`fallback-duplicate-source-did-not-pass:${item.check}`);
+          }
+          continue;
+        }
+        evidence.push(item);
+      }
+    }
   }
   return { workflowExpectations, evidence, integrityProblems };
 }
@@ -287,6 +389,7 @@ async function main() {
   if (event.action === 'closed' || !event.pull_request?.number) throw new Error('Aggregate Gate requires a pull_request event');
 
   const plan = eventPlan(event);
+  const fallbackActive = requiresWorkflowFallback(plan);
   const requiredWorkflows = new Set(applicableChecks(plan).map(item => item.id.split('::')[0]));
   const branch = event.pull_request.head.ref;
   const sharedBackendEnabled = sharedBackendIsEnabled(branch, process.env.CI_V2_SHARED_BACKEND_OVERRIDE);
@@ -300,7 +403,7 @@ async function main() {
   while (Date.now() - startedAt < TIMEOUT_MS) {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
-    unresolved = unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId);
+    unresolved = unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRunId, fallbackActive);
     const currentRun = runsByWorkflow.get('canonical-0035-premerge.yml');
     if (currentRun && String(currentRun.id) === String(currentRunId)) {
       const jobs = await listJobs({ owner, repo, run: currentRun, token });
@@ -332,6 +435,11 @@ async function main() {
     schema_version: 1,
     evaluator: result,
     required_workflows: [...requiredWorkflows].sort(),
+    fallback_scheduling: {
+      required: fallbackActive,
+      workflow_paths: fallbackActive ? fullFallbackWorkflows.map(name => `.github/workflows/${name}`) : [],
+      evidence_source: fallbackActive ? 'reusable_workflow_jobs_in_current_canonical_pull_request_run' : null
+    },
     observed_workflows: [...runsByWorkflow.keys()].sort(),
     collector_problems: integrityProblems,
     waiting_ms: Date.now() - startedAt

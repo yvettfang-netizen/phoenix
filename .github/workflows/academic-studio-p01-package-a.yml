@@ -1,5 +1,11 @@
 name: Academic Studio P0.1 Package A isolated PostgreSQL smoke
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
       - ".github/**"
@@ -23,8 +29,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: academic-p01-package-a-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'academic-p01-package-a' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   candidate-isolated-pg:
     runs-on: ubuntu-latest

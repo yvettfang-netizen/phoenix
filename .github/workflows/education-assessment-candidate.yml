@@ -1,6 +1,12 @@
 name: Education assessment Canonical candidate
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
       - ".github/**"
@@ -30,10 +36,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: education-assessment-candidate-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'education-assessment-candidate' }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
   CI_V2_SHARED_BACKEND: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
   CI_V2_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
   CI_V2_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -42,7 +49,7 @@ env:
 jobs:
   backend-build:
     if: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
-    name: Prepare backend once
+    name: "${{ inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once' }}"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
