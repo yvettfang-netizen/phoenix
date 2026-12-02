@@ -327,8 +327,18 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       // The unfiltered Website PR entry still records its route. On a full
       // fallback its validation and wrapper must be skipped: the Canonical
       // reusable call owns the actual site jobs and Gate evidence.
-      if (fallbackActive && workflow === 'website-pr-checks.yml' && job.name === 'validate'
-        && job.status === 'completed' && job.conclusion === 'skipped') continue;
+      // GitHub creates a synthetic matrix placeholder when no Website site is
+      // selected (or the direct entry is route-only during fallback). It has no
+      // checkout and no site to validate, but still needs authentic Actions job
+      // identity and a skipped conclusion before we may omit it from evidence.
+      if (workflow === 'website-pr-checks.yml' && ['validate', 'matrix.site'].includes(job.name)
+        && (fallbackActive || plan.website_matrix.site.length === 0)
+        && job.status === 'completed' && job.conclusion === 'skipped') {
+        const checkRun = await readers.getCheckRun({ owner, repo, job, token });
+        const identityProblem = checkRunIdentityProblem(job, checkRun, run);
+        if (identityProblem) integrityProblems.push(`${identityProblem}:${workflow}::${job.name}`);
+        continue;
+      }
       if (knownChecks.has(checkId)) { mapped.push(job); continue; }
       if (workflow === 'canonical-0035-premerge.yml') {
         const namedConsumer = fallbackWorkflowFromJobName(job.name);

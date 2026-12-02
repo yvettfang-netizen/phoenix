@@ -127,6 +127,39 @@ test('Website wrapper evidence binds only to its same-run annotated router check
   assert.deepEqual(completeDerivedTestedShas('identity-page-validation.yml', jobs, { 1: headSha }), { 1: headSha });
 });
 
+test('docs-only Website matrix placeholder is accepted only as an authentic skipped job', async () => {
+  const run = { id: 131, run_attempt: 1, head_sha: headSha };
+  const plan = routeChanges([{ status: 'M', paths: ['docs/handoff/ci-v2-probe.md'] }], {
+    source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
+    source_mode: 'merge', run_id: '131', run_attempt: '1'
+  });
+  assert.equal(plan.classification.kind, 'DOCS_ONLY');
+  const jobs = [
+    { id: 1, name: 'Route Website checks', run_id: 131, status: 'completed', conclusion: 'success' },
+    { id: 2, name: 'matrix.site', run_id: 131, status: 'completed', conclusion: 'skipped' },
+    { id: 3, name: 'Website routed checks', run_id: 131, status: 'completed', conclusion: 'success' }
+  ];
+  let placeholderApp = 15368;
+  const readers = {
+    listJobs: async () => jobs,
+    listAnnotations: async ({ job }) => job.id === 1 ? [{ title: 'CI V2 tested source', message: mergeSha }] : [],
+    getCheckRun: async ({ job }) => ({ id: job.id, name: job.name,
+      app: { id: job.id === 2 ? placeholderApp : 15368 }, head_sha: headSha,
+      status: job.status, conclusion: job.conclusion })
+  };
+  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only',
+    runsByWorkflow: new Map([['website-pr-checks.yml', run]]), plan, sharedBackendEnabled: true,
+    currentRunId: 999, readers });
+  const valid = await collect();
+  assert.deepEqual(valid.integrityProblems, []);
+  assert.deepEqual(valid.evidence.map(item => item.job_name), ['Route Website checks', 'Website routed checks']);
+  placeholderApp = 1;
+  assert.ok((await collect()).integrityProblems.includes('check-run-app-mismatch:website-pr-checks.yml::matrix.site'));
+  placeholderApp = 15368;
+  jobs[1].conclusion = 'success';
+  assert.ok((await collect()).integrityProblems.includes('unmapped-job:website-pr-checks.yml::matrix.site'));
+});
+
 function reusableFixture() {
   const run = { id: 700, run_attempt: 1, head_sha: headSha };
   const plan = routeChanges([{ status: 'A', paths: ['unknown-service/runtime.json'] }], {
