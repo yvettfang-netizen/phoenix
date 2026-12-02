@@ -15,8 +15,15 @@ const protectedHeaders = ['authorization','x-customer-id','x-family-id','x-stude
 const jsonLimit = 512 * 1024;
 const profileReviewJsonLimit = 1024 * 1024;
 const fileLimit = 10 * 1024 * 1024;
-const privateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
-const fail = (status: number, code: string) => Response.json({ error: { code } }, { status, headers: privateHeaders });
+export const hubPrivateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
+export const hubWebFailure = (status: number, code: string) => Response.json({ error: { code } }, { status, headers: hubPrivateHeaders });
+const fail = hubWebFailure;
+
+export function allowedHubWebRequest(request: Request, url: URL) {
+  const origin = request.headers.get('origin');
+  return !url.search && (origin === null || origin === url.origin) &&
+    request.headers.get('sec-fetch-site') !== 'cross-site' && !protectedHeaders.some(name => request.headers.has(name));
+}
 
 export function studentApplicationHubEnabled(values: Bindings, mode: string | undefined) {
   return familyP1Enabled(values, mode) && customerBridgeEnabled(values, mode) &&
@@ -88,18 +95,23 @@ export async function handleStudentApplicationHub(request: Request, values: Bind
   fetchUpstream: FetchUpstream = fetch): Promise<Response> {
   if (!studentApplicationHubEnabled(values, mode)) return fail(404, 'NOT_FOUND');
   const url = new URL(request.url);
-  const origin = request.headers.get('origin');
-  if (!['127.0.0.1','localhost'].includes(url.hostname) || url.search ||
-      (origin !== null && origin !== url.origin) || request.headers.get('sec-fetch-site') === 'cross-site' ||
-      protectedHeaders.some(name => request.headers.has(name))) return fail(403, 'ACCESS_DENIED');
+  if (!['127.0.0.1','localhost'].includes(url.hostname)) return fail(403, 'ACCESS_DENIED');
+  return forwardStudentApplicationHub(request, resource, config, provider, values.STUDENT_APPLICATION_HUB_API_ORIGIN, fetchUpstream);
+}
+
+/** Trusted server compositions supply the customer verifier and private API endpoint. */
+export async function forwardStudentApplicationHub(request: Request, resource: string, config: AuthConfig | null,
+  provider: CustomerCanonicalProvider | undefined, apiOrigin: unknown, fetchUpstream: FetchUpstream = fetch): Promise<Response> {
+  const url = new URL(request.url);
+  if (!allowedHubWebRequest(request, url)) return fail(403, 'ACCESS_DENIED');
   const route = matchResource(resource);
   if (!route) return fail(404, 'NOT_FOUND');
   if (!route.methods.includes(request.method)) return fail(405, 'METHOD_NOT_ALLOWED');
-  if (request.method !== 'GET' && origin !== url.origin) return fail(403, 'ORIGIN_REQUIRED');
+  if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'ORIGIN_REQUIRED');
   let upstream: URL;
   try {
-    if (typeof values.STUDENT_APPLICATION_HUB_API_ORIGIN !== 'string') return fail(503, 'STUDENT_HUB_UNAVAILABLE');
-    upstream = new URL(values.STUDENT_APPLICATION_HUB_API_ORIGIN);
+    if (typeof apiOrigin !== 'string') return fail(503, 'STUDENT_HUB_UNAVAILABLE');
+    upstream = new URL(apiOrigin);
   } catch { return fail(503, 'STUDENT_HUB_UNAVAILABLE'); }
   if (upstream.protocol !== 'http:' || upstream.hostname !== '127.0.0.1' || !upstream.port ||
       upstream.username || upstream.password || upstream.pathname !== '/' || upstream.search || upstream.hash)
@@ -142,7 +154,7 @@ export async function handleStudentApplicationHub(request: Request, values: Bind
       if (response.status !== 200 || !file || (route.format ? file[1] !== route.format || mime !== expected[route.format] :
           file[1] === 'xlsx' || (mime !== expected[file[1]] && mime !== 'application/octet-stream'))) return fail(503, 'STUDENT_HUB_UNAVAILABLE');
       return new Response(await readBounded(response, fileLimit), {
-        headers: { ...privateHeaders, 'Content-Type': mime, 'Content-Disposition': disposition },
+        headers: { ...hubPrivateHeaders, 'Content-Type': mime, 'Content-Disposition': disposition },
       });
     }
     if (![200,201].includes(response.status) || !/^application\/json(?:\s*;|$)/i.test(mime))
@@ -150,6 +162,6 @@ export async function handleStudentApplicationHub(request: Request, values: Bind
     const responseJsonLimit = 'responseJsonLimit' in route && typeof route.responseJsonLimit === 'number'
       ? route.responseJsonLimit : jsonLimit;
     return new Response(await readBounded(response, responseJsonLimit), { status: response.status,
-      headers: { ...privateHeaders, 'Content-Type': 'application/json; charset=utf-8' } });
+      headers: { ...hubPrivateHeaders, 'Content-Type': 'application/json; charset=utf-8' } });
   });
 }

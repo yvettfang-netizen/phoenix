@@ -19,8 +19,11 @@ on:
       - 'database/canonical/forward-candidates/website-consultation/staff-*'
       - 'database/canonical/forward-candidates/website-consultation/gateway.mjs'
       - 'website/phoenix-nova-website-v5/lib/student-application-hub-bff.ts'
+      - 'website/phoenix-nova-website-v5/lib/private-student-hub-web.ts'
       - 'website/phoenix-nova-website-v5/lib/customer-canonical-bridge.ts'
       - 'website/phoenix-nova-website-v5/lib/family-p1-session.ts'
+      - 'website/phoenix-nova-website-v5/lib/service-workbench-bff.ts'
+      - 'website/phoenix-nova-website-v5/worker/index.ts'
       - 'website/phoenix-nova-website-v5/app/**/family-center/page.tsx'
       - 'website/phoenix-nova-website-v5/app/**/student-application/**'
       - 'website/phoenix-nova-website-v5/app/api/student-application-hub/**'
@@ -96,7 +99,7 @@ jobs:
           tar -xzf "$archive"
           # npm omits symlinks; restore them from the integrity-checked package.
           node package/scripts/hydrate-symlinks.js
-      - name: Real TLS PostgreSQL Hub and Family OS HTTP bridge
+      - name: Real TLS PostgreSQL Hub and private Family OS HTTPS bridge
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PG_MAJOR: ${{ matrix.pg }}
@@ -128,7 +131,7 @@ jobs:
           node node_modules/workerd/install.js
           npm run typecheck
           npm run build
-      - name: Scoped bridge and default-disabled Worker tests
+      - name: Scoped bridge and private Worker boundary tests
         run: node --import ./tests/register-typescript.mjs --test tests/customer-canonical-bridge.test.mjs tests/student-application-hub-bff.test.mjs tests/student-application-hub-entry.test.mjs
       - name: Existing CRM staff session and private Hub bridge tests
         run: node --import ./tests/register-typescript.mjs --test ../../database/canonical/forward-candidates/website-consultation/staff-session.test.mjs ../../database/canonical/forward-candidates/website-consultation/staff-student-hub.test.mjs

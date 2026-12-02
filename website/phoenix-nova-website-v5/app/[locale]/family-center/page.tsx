@@ -22,6 +22,7 @@ import {identityReviewPlanningEnabled} from "@/lib/identity-journey-review-plann
 import {identityDelegationManagementEnabled} from "@/lib/identity-journey-delegations";
 import {identityStationConsentEnabled} from "@/lib/identity-journey-station-consent";
 import {studentApplicationHubEnabled} from "@/lib/student-application-hub-bff";
+import {privateStudentHubPageSession} from "@/lib/private-student-hub-web";
 
 function NewCenter({locale,account=false,learningP1=false}:{locale:"zh"|"en";account?:boolean;learningP1?:boolean}) {
   const values=env as unknown as Record<string,unknown>;
@@ -62,6 +63,10 @@ export default async function FamilyCenterPage({params}:{params:Promise<{locale:
   const {locale}=await params;if(locale!=="zh"&&locale!=="en")notFound();
   if((env as unknown as Record<string,unknown>).FAMILY_CENTER_MAINTENANCE_ENABLED==="true")return <main data-family-maintenance style={{maxWidth:700,margin:'10vh auto',padding:24}}><h1>{locale==="zh"?"凤启家序暂时维护":"Family OS temporarily unavailable"}</h1><p>{locale==="zh"?"你的资料不会在此页面显示。请稍后重试或联系顾问。":"No personal records are displayed here. Please retry later or contact an adviser."}</p><nav aria-label={locale==="zh"?"维护期间导航":"Maintenance navigation"}><Link href={`/${locale}`}>{locale==="zh"?"返回首页":"Home"}</Link>{" · "}<Link href={`/${locale}/account`}>{locale==="zh"?"账户与安全":"Account & security"}</Link>{" · "}<Link href={`/${locale}/education#consultation`}>{locale==="zh"?"联系顾问":"Contact an adviser"}</Link></nav></main>;
   const values = env as unknown as Record<string, unknown>;
+  const privateSession = await privateStudentHubPageSession(values, await headers());
+  if (privateSession === "signed-out") redirect(`/${locale}/account`);
+  if (privateSession === "unavailable") notFound();
+  if (privateSession === "active") return <FamilyCenterV2 locale={locale} account studentApplicationHub/>;
   if (familyP1Enabled(values, process.env.NODE_ENV)) {
     if (values.FAMILY_P1_UI_REVIEW === "1") return <FamilyCenterV2 locale={locale} account workbench learningP1 reviewOnly/>;
     const auth = familyP1Auth(values);

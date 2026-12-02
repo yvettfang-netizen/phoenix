@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
+import { createServer as createHttpsServer, request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
-import { handleStudentApplicationHub } from '../../../../website/phoenix-nova-website-v5/lib/student-application-hub-bff.ts'
+import { createPrivateStudentHubWeb, privateStudentHubSessionPath } from '../../../../website/phoenix-nova-website-v5/lib/private-student-hub-web.ts'
 
-/** Real loopback HTTP from synthetic Core sessions through the website adapter into Canonical. */
-export async function exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate }) {
+/** Verified private HTTPS and synthetic Core sessions through the website adapter into real Canonical. */
+export async function exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate, ca, key, cert }) {
   const sessions = new Map([['fixture-family', parent], ['fixture-other', external]].map(([id, bearer]) => {
     const hash = randomBytes(32).toString('hex')
     return [id, { bearer, hash, created: Date.now(), cookie: randomBytes(24).toString('hex') }]
@@ -31,9 +32,22 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       return { token: session.bearer, async assertCurrent() { assert.equal(sessions.get(customerId), session) } }
     }
   }
-  const flags = { STUDENT_APPLICATION_HUB_ENABLED: 'true', FAMILY_P1_ENABLED: '1', SERVICE_WORKBENCH_ENABLED: 'true',
-    CUSTOMER_CANONICAL_BRIDGE_ENABLED: 'true', STUDENT_APPLICATION_HUB_API_ORIGIN: new URL(uri()).origin }
-  const server = createServer(async (incoming, outgoing) => {
+  const project = { id: '01920000-0000-7000-8000-000000002001', title: 'Synthetic education service',
+    domain: 'EDUCATION', status: 'ACTIVE', stage: 'MATERIALS', opened: true, template: 'APPLICATION' }
+  const health = { ...project, id: '01920000-0000-7000-8000-000000002002', title: 'Different service', domain: 'HEALTH' }
+  let projectRequests = 0
+  const workbench = createServer((incoming, outgoing) => {
+    projectRequests++
+    const token = incoming.headers.authorization
+    if (incoming.url !== '/v1/service-workbench/projects' || incoming.method !== 'GET' ||
+        incoming.headers.cookie || incoming.headers['x-phoenix-customer-bridge'] !== 'p1' ||
+        (token !== 'Bearer ' + parent && token !== 'Bearer ' + external)) return outgoing.writeHead(403).end()
+    outgoing.writeHead(200, { 'Content-Type': 'application/json' })
+    outgoing.end(JSON.stringify({ schemaVersion: 'service-project-list.v1',
+      items: token === 'Bearer ' + parent ? [project, health] : [] }))
+  }).listen(0, '127.0.0.1')
+  let gateway
+  const server = createHttpsServer({ key, cert }, async (incoming, outgoing) => {
     try {
       const method = incoming.method
       const options = { method, headers: incoming.headers }
@@ -42,22 +56,43 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
         options.duplex = 'half'
       }
       const url = new URL(incoming.url, config.origin)
-      const result = await handleStudentApplicationHub(new Request(config.origin + url.pathname + url.search, options),
-        flags, 'development', url.pathname.slice(path.length), config, provider)
+      const result = await gateway.fetch(new Request(url, options))
       outgoing.writeHead(result.status, Object.fromEntries(result.headers))
       outgoing.end(Buffer.from(await result.arrayBuffer()))
     } catch { outgoing.writeHead(500).end() }
   }).listen(0, '127.0.0.1')
   try {
-    await once(server, 'listening')
-    config.origin = 'http://127.0.0.1:' + server.address().port
+    await Promise.all([once(server, 'listening'), once(workbench, 'listening')])
+    config.origin = 'https://localhost:' + server.address().port
+    gateway = createPrivateStudentHubWeb({
+      auth: config, customer: provider, hubApiOrigin: new URL(uri()).origin,
+      serviceProjectApiOrigin: 'http://127.0.0.1:' + workbench.address().port,
+    })
+    const send = async (resource, init) => {
+      const request = new Request(new URL(resource, config.origin), init)
+      const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined
+      return new Promise((resolve, reject) => {
+        const client = httpsRequest(request.url, {
+          ca, method: request.method, headers: Object.fromEntries(request.headers), rejectUnauthorized: true,
+          lookup(_hostname, options, callback) {
+            if (options.all) callback(null, [{ address: '127.0.0.1', family: 4 }])
+            else callback(null, '127.0.0.1', 4)
+          },
+        }, response => resolve(new Response(response.statusCode === 204 ? null : Readable.toWeb(response), {
+          status: response.statusCode, headers: response.headers,
+        })))
+        client.setTimeout(20000, () => client.destroy(new Error('Private Family HTTPS timed out')))
+        client.on('error', reject)
+        client.end(body)
+      })
+    }
     const cookie = name => 'family_acceptance=' + sessions.get(name).cookie
     const familyCookie = cookie('fixture-family')
     const otherCookie = cookie('fixture-other')
-    const family = (resource, init) => fetch(config.origin + path + resource, {
+    const family = (resource, init) => send(path + resource, {
       ...init, headers: { Cookie: familyCookie, Origin: config.origin, ...init?.headers }
     })
-    const other = resource => fetch(config.origin + path + resource, { headers: { Cookie: otherCookie } })
+    const other = resource => send(path + resource, { headers: { Cookie: otherCookie } })
     const student = 'students/' + studentId(3)
     const json = async (pending, expected) => {
       const response = await pending
@@ -66,6 +101,15 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
       return data
     }
+    assert.equal((await send(privateStudentHubSessionPath, { headers: { Cookie: familyCookie } })).status, 204)
+    await json(send(privateStudentHubSessionPath), 401)
+    await json(send('/v1/service-workbench/projects', { headers: { Cookie: familyCookie } }), 404)
+    await json(family('projects', { method: 'POST' }), 405)
+    await json(family('projects', { headers: { Origin: 'https://foreign.example.test' } }), 403)
+    assert.equal(projectRequests, 0)
+    assert.deepEqual((await json(family('projects'), 200)).items, [project])
+    assert.deepEqual((await json(other('projects'), 200)).items, [])
+    assert.equal(projectRequests, 2)
     assert.ok((await json(family('students'), 200)).some(row => row.studentId === studentId(3)))
     const draft = await json(family(student + '/profile'), 200)
     const saved = await json(family(student + '/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -98,10 +142,13 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     await json(family(material + '/download'), 403)
     sessions.delete('fixture-family')
     await json(family(student + '/profile'), 401)
+    await json(family('projects'), 401)
+    assert.equal(projectRequests, 2)
     assert.ok(published.has('CANONICAL_ACCESS_PREPARED') && published.has('CANONICAL_ACCESS_DENIED'))
-    console.log(`PASS PG${version} real Family OS website bridge HTTP, session-scoped profile/save, multipart originals, cross-Family scope and withdrawal`)
+    console.log(`PASS PG${version} verified private Family HTTPS into Canonical, session-scoped profile/save, multipart originals, cross-Family scope and withdrawal; isolated Workbench list fixture`)
   } finally {
     server.closeAllConnections()
-    await new Promise(resolve => server.close(resolve))
+    workbench.closeAllConnections()
+    await Promise.all([server, workbench].map(listener => new Promise(resolve => listener.close(resolve))))
   }
 }

@@ -5,6 +5,8 @@ import { getDocumentLocale } from "../lib/locale-navigation";
 import { runIdentityStationSchedule, type IdentityStationScheduleBindings } from "../lib/identity-journey-station-schedule";
 import { wealthEdgeRequest, wealthEdgeResponse } from "../lib/wealth-edge";
 import { recordWebsiteTraffic, type WebsiteTrafficDataset } from "../lib/website-traffic";
+import { handlePrivateStudentHubWebRequest, privateStudentHubPage, privateStudentHubSessionPath } from "../lib/private-student-hub-web";
+import { hubPrivateHeaders, hubWebFailure } from "../lib/student-application-hub-bff";
 
 interface Env extends IdentityStationScheduleBindings {
   WEBSITE_TRAFFIC?: WebsiteTrafficDataset;
@@ -36,6 +38,10 @@ const worker = {
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const original=request;
+    if (new URL(original.url).pathname === privateStudentHubSessionPath) return hubWebFailure(404, "NOT_FOUND");
+    const values = env as unknown as Record<string, unknown>;
+    const privateHub = await handlePrivateStudentHubWebRequest(original, values);
+    if (privateHub) return privateHub;
     const routed=wealthEdgeRequest(request);
     if(routed instanceof Response)return wealthEdgeResponse(routed,original);
     request=routed;
@@ -60,6 +66,11 @@ const worker = {
     headers.delete("x-phoenix-health-locale");
     if (documentLocale) headers.set("x-phoenix-health-locale", documentLocale);
     const response = await wealthEdgeResponse(await handler.fetch(new Request(request, { headers }), env, ctx), original);
+    if (privateStudentHubPage(url, values)) {
+      const responseHeaders = new Headers(response.headers);
+      for (const [name, value] of Object.entries(hubPrivateHeaders)) responseHeaders.set(name, value);
+      return new Response(response.body, { status: response.status, headers: responseHeaders });
+    }
     recordWebsiteTraffic(original, response, env.WEBSITE_TRAFFIC);
     return response;
   },

@@ -294,7 +294,7 @@ async function handleHubRoute(route) {
 async function handleServiceProjectRoute(route) {
   const request = route.request();
   const url = new URL(request.url());
-  if (url.pathname !== "/api/service-workbench/projects" || request.method() !== "GET") return false;
+  if (url.pathname !== "/api/student-application-hub/projects" || request.method() !== "GET") return false;
   record(request, url.pathname, { synthetic: true });
   await route.fulfill(jsonResponse({ items: [{
     id: projectId,

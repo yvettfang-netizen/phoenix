@@ -467,7 +467,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
     let active = true;
     void Promise.all([
       getJson<unknown>(hubBase + '/students'),
-      getJson<unknown>('/api/service-workbench/projects').catch(() => null),
+      getJson<unknown>(hubBase + '/projects').catch(() => null),
     ]).then(([studentPayload, projectPayload]) => {
       if (!active) return;
       const nextStudents = studentsFrom(studentPayload);

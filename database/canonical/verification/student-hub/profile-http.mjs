@@ -224,7 +224,7 @@ try {
         assert.equal(error?.code, 'STUDENT_HUB_PRIVATE_RUNTIME_UNAVAILABLE', label)
         assert.equal(error instanceof AppError, true, label + ' must reject with AppError')
         const serialized = JSON.stringify({ message: error.message, details: error.details, stack: error.stack })
-        assert.doesNotMatch(serialized, /synthetic-core-unavailable|invalid\.synthetic|hub_missing|does not exist|password/i,
+        assert(!/synthetic-core-unavailable|invalid\.synthetic|hub_missing|does not exist|password/i.test(serialized),
           label + ' leaked a startup detail')
         for (const secret of [migrationPassword, appPassword, binderPassword]) assert(!serialized.includes(secret), label + ' leaked a credential')
         return true
@@ -435,7 +435,8 @@ try {
   })
   if (process.env.STUDENT_HUB_TEST_FAMILY_WEB === '1') {
     const { exerciseFamilyWeb } = await import('./family-web-http-cases.mjs')
-    await exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate: require('fflate') })
+    await exerciseFamilyWeb({ version, uri, parent, external, studentId, fflate: require('fflate'), ca,
+      key: readFileSync(path.join(work, 'server.key')), cert: readFileSync(path.join(work, 'server.crt')) })
   }
   tokens.delete(parent)
   await status(call(parent, 3), 401)
