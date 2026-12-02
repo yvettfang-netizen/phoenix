@@ -48,6 +48,19 @@ export function makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackend
   };
 }
 
+export function completeDerivedTestedShas(workflow, jobs, testedShasByJobId) {
+  const testedShas = { ...testedShasByJobId };
+  if (workflow !== 'website-pr-checks.yml') return testedShas;
+  const route = jobs.find(job => job.name === 'Route Website checks');
+  const aggregate = jobs.find(job => job.name === 'Website routed checks');
+  const routeSha = route && testedShas[String(route.id)];
+  // The stable Website wrapper has no checkout; it only evaluates the route and
+  // selected child jobs in this same run. Bind its evidence to the route job's
+  // independently annotated checkout rather than inventing a source SHA.
+  if (aggregate && routeSha && !testedShas[String(aggregate.id)]) testedShas[String(aggregate.id)] = routeSha;
+  return testedShas;
+}
+
 async function apiJson(path, token) {
   const response = await fetch(`${API}${path}`, {
     headers: {
@@ -137,7 +150,7 @@ async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, share
       const sha = testedShaFromAnnotations(annotations);
       if (sha) testedShas[String(job.id)] = sha;
     }));
-    evidence.push(...adaptWorkflowJobs(workflow, mapped, testedShas));
+    evidence.push(...adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas)));
   }
   return { workflowExpectations, evidence, integrityProblems };
 }

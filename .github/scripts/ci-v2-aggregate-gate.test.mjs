@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWorkflowExpectation, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations } from './ci-v2-aggregate-gate.mjs';
+import { completeDerivedTestedShas, makeWorkflowExpectation, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations } from './ci-v2-aggregate-gate.mjs';
 import { workflowSourceModes } from './ci-v2-gate.mjs';
 
 const headSha = 'a'.repeat(40);
@@ -43,4 +43,11 @@ test('shared backend enablement follows explicit disable precedence and exact br
   assert.equal(sharedBackendIsEnabled('feature/x', 'enabled'), true);
   assert.equal(sharedBackendIsEnabled('codex/ci-v2-build-efficiency', 'disabled'), false);
   assert.equal(sharedBackendIsEnabled('feature/x', undefined), false);
+});
+
+test('Website wrapper evidence binds only to its same-run annotated router checkout', () => {
+  const jobs = [{ id: 1, name: 'Route Website checks' }, { id: 2, name: 'Website routed checks' }];
+  assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, { 1: mergeSha }), { 1: mergeSha, 2: mergeSha });
+  assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, {}), {});
+  assert.deepEqual(completeDerivedTestedShas('identity-page-validation.yml', jobs, { 1: headSha }), { 1: headSha });
 });
