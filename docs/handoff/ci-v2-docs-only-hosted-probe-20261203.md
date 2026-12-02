@@ -6,3 +6,6 @@ does not change a workflow, dependency, test, migration, or product runtime.
 
 Acceptance depends on a real `pull_request` run and its exact Head/Base SHA,
 not on this note or a local Router result.
+
+The second documentation commit creates the synchronize event after PR #131
+has been retargeted to the candidate comparison base.
