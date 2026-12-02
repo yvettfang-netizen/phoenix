@@ -61,7 +61,7 @@ export default async function FamilyCenterPage({params}:{params:Promise<{locale:
   if((env as unknown as Record<string,unknown>).FAMILY_CENTER_MAINTENANCE_ENABLED==="true")return <main data-family-maintenance style={{maxWidth:700,margin:'10vh auto',padding:24}}><h1>{locale==="zh"?"凤启家序暂时维护":"Family OS temporarily unavailable"}</h1><p>{locale==="zh"?"你的资料不会在此页面显示。请稍后重试或联系顾问。":"No personal records are displayed here. Please retry later or contact an adviser."}</p><nav aria-label={locale==="zh"?"维护期间导航":"Maintenance navigation"}><Link href={`/${locale}`}>{locale==="zh"?"返回首页":"Home"}</Link>{" · "}<Link href={`/${locale}/account`}>{locale==="zh"?"账户与安全":"Account & security"}</Link>{" · "}<Link href={`/${locale}/education#consultation`}>{locale==="zh"?"联系顾问":"Contact an adviser"}</Link></nav></main>;
   const values = env as unknown as Record<string, unknown>;
   if (familyP1Enabled(values, process.env.NODE_ENV)) {
-    if (values.FAMILY_P1_UI_REVIEW === "1") return <FamilyCenterV2 locale={locale} account workbench learningP1 reviewOnly/>;
+    if (values.FAMILY_P1_UI_REVIEW === "1") return <FamilyCenterV2 locale={locale} account workbench learningP1 reviewOnly realmVisual={realmVisualEnabled(values)} approvedRealmArt={realmArtEnabled(values)}/>;
     const auth = familyP1Auth(values);
     if (auth && customerBridgeEnabled(values, process.env.NODE_ENV)) {
       const request = new Request(`${auth.origin}/api/customer-auth/session`, {headers: await headers()});
@@ -74,5 +74,5 @@ export default async function FamilyCenterPage({params}:{params:Promise<{locale:
   }
   if(customerAuthEnabled())return <ProtectedCenter locale={locale}/>;
   if(centerV2Enabled(env as unknown as Record<string,unknown>))return <NewCenter locale={locale}/>;
-  return <FamilyCenterV2 locale={locale} account workbench learningP1 reviewOnly/>;
+  return <FamilyCenterV2 locale={locale} account workbench learningP1 reviewOnly realmVisual={realmVisualEnabled(values)} approvedRealmArt={realmArtEnabled(values)}/>;
 }
