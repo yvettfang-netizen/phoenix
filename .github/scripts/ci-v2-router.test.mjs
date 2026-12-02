@@ -174,3 +174,25 @@ test('non-Git checkout and empty diff cannot authorize skipping', t => {
   assert.deepEqual(inspectRepository({ root, env: {} }).modules, moduleNames);
   assert.deepEqual(routeChanges([]).modules, moduleNames);
 });
+
+test('independent East and Digital World edits route to exactly one site', () => {
+  for (const [file, expected] of [
+    ['website/phoenix-east/src/app.ts', 'website/phoenix-east'],
+    ['website/phoenix-digital-world/src/app.ts', 'website/phoenix-digital-world']
+  ]) {
+    const plan = route(file);
+    assert.equal(plan.website_matrix_mode, 'active');
+    assert.deepEqual(plan.website_matrix.site, [expected]);
+  }
+});
+
+test('shared and unknown changes route every Website site', () => {
+  for (const file of ['.github/ci/modules.json', 'unknown/runtime-interface.json']) {
+    const plan = route(file);
+    assert.deepEqual(plan.website_matrix.site, [
+      'website/phoenix-nova-website-v5',
+      'website/phoenix-east',
+      'website/phoenix-digital-world'
+    ]);
+  }
+});

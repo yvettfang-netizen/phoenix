@@ -1,7 +1,7 @@
 {
   "base_sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
   "local_code_snapshot": "94eb5490b8153e07a44786ad464b19df081cbe92",
-  "scope": "Static workflow equivalence, actual local tests and explicitly separated first hosted observations; corrected-head hosted acceptance remains independently required",
+  "scope": "Static workflow equivalence plus active Website matrix candidate, actual local tests and explicitly separated first hosted observations; new Website candidate Hosted acceptance and matched-input savings remain pending",
   "workflows": [
     {
       "workflow": "academic-studio-b0.yml",
@@ -431,35 +431,58 @@
     },
     {
       "workflow": "website-pr-checks.yml",
-      "event_trigger_equal": true,
+      "event_trigger_equal": false,
       "permissions_equal": true,
       "original_job_ids": [
         "validate"
       ],
-      "added_job_ids": [],
+      "added_job_ids": [
+        "route",
+        "website-gate"
+      ],
       "jobs": [
+        {
+          "id": "route",
+          "added": true,
+          "notes": [
+            "Full Git history fetched for exact base/head routing",
+            "Any route failure prevents selected-site validation from passing"
+          ]
+        },
         {
           "id": "validate",
           "equal": {
             "name": true,
-            "strategy": true,
+            "strategy": false,
             "runs-on": true,
             "timeout-minutes": true,
             "services": true
-          }
+          },
+          "notes": [
+            "Site matrix comes from router output",
+            "Original npm ci, typecheck, lint, test and V5 high/critical audit retained"
+          ]
+        },
+        {
+          "id": "website-gate",
+          "added": true,
+          "notes": [
+            "Always-run aggregate validates route JSON and all selected site jobs"
+          ]
         }
       ]
     }
   ],
   "ci_contract_tests": {
-    "router": 20,
-    "gate": 26,
+    "router": 22,
+    "gate": 27,
     "artifact": 17,
-    "pass": 63,
+    "pass": 66,
     "fail": 0,
     "skipped": 0,
-    "node": "22.13.0",
-    "npm": "10.9.2"
+    "node": "24.22.3",
+    "hosted_node": "22.13.0",
+    "hosted_status": "PENDING_NEW_HEAD"
   },
   "backend_tests": {
     "unique_test_count": 150,
@@ -532,12 +555,13 @@
   ],
   "actionlint": {
     "version": "1.7.12",
-    "workflows": 18,
+    "previous_workflow_snapshot": 18,
     "exit_code": 0,
     "shellcheck_executed": false,
-    "pyflakes_executed": false
+    "pyflakes_executed": false,
+    "current_website_workflow": "YAML_PARSE_PASS; actionlint pending"
   },
-  "hosted_pg_e2e": "FIRST_HEAD_8_OF_12_PG_CONSUMERS_PASS; CORRECTED_HEAD_VALIDATION_PENDING; see PR #131 for live evidence",
+  "hosted_pg_e2e": "PREVIOUS_HEAD_77E439A_14_OF_14_WORKFLOWS_AND_38_OF_38_JOBS_PASS; NEW_WEBSITE_MATRIX_HOSTED_VALIDATION_PENDING",
   "shared_backend_rollout": {
     "default": "off outside exact candidate branch",
     "override_variable": "PHOENIX_CI_V2_SHARED_BACKEND",
@@ -546,18 +570,19 @@
     "net_benefit": "UNPROVEN"
   },
   "validated_ci_code_sha256": {
-    ".github/scripts/ci-v2-router.mjs": "adfe105d93c60f369da8ca6e331382fdf9c38855008ab6565ad2f9b3a3a531d6",
-    ".github/scripts/ci-v2-gate.test.mjs": "ea2bfb7eaa756e6e87b1b6bcd7325822fffdb58f6c8d4b47b6334e27ff11f84c",
-    ".github/scripts/ci-v2-gate.mjs": "1d4c0b32a4c8712c6abb2aa32d241e96635a31baead3d6a746da6efe73676f6e",
-    ".github/scripts/ci-v2-router.test.mjs": "28ffccb6bf9d143f50855cebddd160ee6b374193de2528e73801e9c606ec6218",
+    ".github/scripts/ci-v2-router.mjs": "fde92890c1ac69ee9b4e2e74c0028c34a6699c748816e4f31af53ec532f48597",
+    ".github/scripts/ci-v2-gate.test.mjs": "befa2f96c9949520fb04833d7698047e8474f6acee014faf5bf393f0f298434a",
+    ".github/scripts/ci-v2-gate.mjs": "c7e3cb41678295427f026b8563a397c92bd6a41db04d12e954887f8e3678bfee",
+    ".github/scripts/ci-v2-router.test.mjs": "b6d9acefc23053848d81914675a0a49e09aebe72853a3bdae9e1de507d2166b4",
     ".github/ci/modules.json": "5b474a8af81828954fdf159afa52248c8e546daf2ccc89579912a27aec346c59",
     "Phoenix Compass/education compass/server/.ci/artifact.mjs": "9a6455aafc61280806ee4959fb9038ac6bfe8c47191ec2e1df428050f8512c9f",
     "Phoenix Compass/education compass/server/.ci/artifact.test.mjs": "4ab55edfa371e52608a2ce8cfb14049e041f03d20970aa1ee689ea4ffa75e25e",
     "Phoenix Compass/education compass/server/.ci/prepare/action.yml": "bc8eb01523786cf118dd17ec462781fdd4859dca45d3d253952b3ead05425ea8",
     "Phoenix Compass/education compass/server/.ci/restore/action.yml": "27e1878c86366f4ff04c7ed42b03c47b4552e256bce4e44a108bc26ce477b4a0",
-    "Phoenix Compass/education compass/server/.ci/download-cache/action.yml": "60a1f908b311035bf97fb1fbe214a8acfb2e502aa41774ef7a168ff23730036a"
+    "Phoenix Compass/education compass/server/.ci/download-cache/action.yml": "60a1f908b311035bf97fb1fbe214a8acfb2e502aa41774ef7a168ff23730036a",
+    ".github/workflows/website-pr-checks.yml": "c889774b7b36a4f186a87669573bf34c77ce4bc5c159860379789085d9770a11"
   },
-  "local_roundtrip_scope": "Original roundtrip uses local_code_snapshot. Corrected compatibility roundtrip uses the explicitly recorded f137936 checkpoint with the final artifact implementation; later documentation changes do not alter its code. 63 final CI contracts passed. Hosted candidate results are separate.",
+  "local_roundtrip_scope": "Original roundtrip uses local_code_snapshot. Corrected compatibility roundtrip uses the explicitly recorded f137936 checkpoint with the final artifact implementation; current Website routing contracts add 3 tests and the expanded 66-contract suite passes on Node 24.22.3. Hosted candidate results remain separate.",
   "compatibility_real_roundtrip": {
     "source_sha": "f13793694da99306948023028bdfaafd7435c5da",
     "scope": "local actual payload; artificial ImageVersion difference; actual OS and runtime unchanged; not hosted timing",
@@ -646,5 +671,62 @@
     "failure_cause": "different GitHub runner ImageVersion with otherwise matching reported provenance; stopped before later business tests",
     "corrective_policy": "linux-js-ts-text-v1",
     "net_efficiency_claimed": false
+  },
+  "website_matrix_candidate": {
+    "mode": "active-in-PR-131",
+    "workflow": "website-pr-checks.yml",
+    "per_site_checks_preserved_for_selected_sites": true,
+    "stable_aggregate": "Website routed checks",
+    "required_check_settings_changed": false,
+    "hosted_acceptance": "pending-new-head",
+    "matched_input_savings": "not-yet-measured",
+    "empty_matrix": "validate job skips only when has_sites=false; aggregate requires skipped result"
+  },
+  "website_matrix_local_validation": {
+    "node": "24.22.3",
+    "router_and_gate_pass": 49,
+    "artifact_pass": 17,
+    "total_pass": 66,
+    "fail": 0,
+    "skipped": 0,
+    "yaml_parse": "PASS",
+    "hosted_node": "22.13.0",
+    "hosted_status": "PENDING_NEW_HEAD",
+    "workflow_sha256": "c889774b7b36a4f186a87669573bf34c77ce4bc5c159860379789085d9770a11"
+  },
+  "previous_head_hosted_ci": {
+    "head_sha": "77e439af179c534297fd290236884bc47e08282f",
+    "workflow_runs": {
+      "success": 14,
+      "failure": 0,
+      "cancelled": 0
+    },
+    "jobs": {
+      "success": 38,
+      "failure": 0,
+      "cancelled": 0
+    },
+    "allocated_runner_seconds": 4494,
+    "runner_minutes": 74.9,
+    "producer_and_restore_seconds": 288,
+    "claims": "baseline evidence only; not billed minutes or matched-input net savings"
+  },
+  "website_old_run_sample": {
+    "run_id": 46840204735,
+    "head_sha": "77e439af179c534297fd290236884bc47e08282f",
+    "jobs": {
+      "website_v5_seconds": 116,
+      "phoenix_east_seconds": 49,
+      "digital_world_seconds": 38,
+      "total_seconds": 203
+    },
+    "candidate_matrix_for_ci_config_change": [
+      "website/phoenix-nova-website-v5",
+      "website/phoenix-east",
+      "website/phoenix-digital-world"
+    ],
+    "east_only_historical_other_site_seconds": 154,
+    "route_and_aggregate_cost_seconds": "PENDING",
+    "matched_input_net_savings": "NOT_MEASURED"
   }
 }

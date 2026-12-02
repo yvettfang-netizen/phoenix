@@ -5,6 +5,9 @@ on:
     paths:
       - "website/**"
       - ".github/workflows/website-pr-checks.yml"
+      - ".github/ci/modules.json"
+      - ".github/scripts/ci-v2-router.mjs"
+      - ".github/scripts/ci-v2-router.test.mjs"
   workflow_dispatch:
 
 permissions:
@@ -15,21 +18,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  route:
+    name: Route Website checks
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_sites: ${{ steps.plan.outputs.has_sites }}
+      website_matrix_mode: ${{ steps.plan.outputs.website_matrix_mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - name: Derive conservative site matrix
+        id: plan
+        run: node .github/scripts/ci-v2-router.mjs --output "$RUNNER_TEMP/ci-v2-route.json"
+
   validate:
     name: ${{ matrix.site }}
+    needs: route
+    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        site:
-          - website/phoenix-nova-website-v5
-          - website/phoenix-digital-world
-          - website/phoenix-east
+      matrix: ${{ fromJSON(needs.route.outputs.matrix || '{"site":["website/phoenix-nova-website-v5","website/phoenix-digital-world","website/phoenix-east"]}') }}
     defaults:
       run:
         working-directory: ${{ matrix.site }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
@@ -50,3 +72,44 @@ jobs:
           path: website/phoenix-nova-website-v5/dependency-audit.json
           if-no-files-found: warn
           retention-days: 14
+
+  website-gate:
+    name: Website routed checks
+    needs: [route, validate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful route and every selected site
+        env:
+          ROUTE_RESULT: ${{ needs.route.result }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          WEBSITE_MATRIX: ${{ needs.route.outputs.matrix }}
+          WEBSITE_MATRIX_MODE: ${{ needs.route.outputs.website_matrix_mode }}
+        run: |
+          node <<'NODE'
+          const allowed = new Set([
+            'website/phoenix-nova-website-v5',
+            'website/phoenix-east',
+            'website/phoenix-digital-world'
+          ]);
+          if (process.env.ROUTE_RESULT !== 'success') {
+            throw new Error(`Website route job ended as ${process.env.ROUTE_RESULT}`);
+          }
+          if (process.env.WEBSITE_MATRIX_MODE !== 'active') {
+            throw new Error('Website dynamic matrix activation is missing');
+          }
+          let matrix;
+          try { matrix = JSON.parse(process.env.WEBSITE_MATRIX ?? ''); }
+          catch { throw new Error('Website route did not provide valid matrix JSON'); }
+          if (!Array.isArray(matrix.site) || matrix.site.some(site => !allowed.has(site))) {
+            throw new Error('Website route matrix is malformed or contains an unknown site');
+          }
+          const selected = matrix.site.length > 0;
+          if (selected && process.env.VALIDATE_RESULT !== 'success') {
+            throw new Error(`Selected Website checks ended as ${process.env.VALIDATE_RESULT}`);
+          }
+          if (!selected && process.env.VALIDATE_RESULT !== 'skipped') {
+            throw new Error(`Empty Website matrix must skip validation, got ${process.env.VALIDATE_RESULT}`);
+          }
+          console.log(`Website routed checks passed for ${matrix.site.length} selected site(s).`);
+          NODE

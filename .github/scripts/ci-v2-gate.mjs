@@ -35,6 +35,7 @@ export const checks = [
   check('canonical-only-legacy-boundary.yml::no-parallel-database', ['canonical', 'education_compass', 'education_backend', 'family_os', 'askwise', 'website_v5', 'phoenix_east', 'digital_world', 'operations']),
   check('canonical-only-legacy-boundary.yml::askwise-retirement', ['askwise', 'nova_hall']),
   ...Object.entries(policy.sites).map(([module, site]) => check(`website-pr-checks.yml::${site}`, [module])),
+  check('website-pr-checks.yml::Website routed checks', Object.keys(policy.sites)),
   check('education-page-validation.yml::education', ['education_compass', 'website_v5']),
   check('identity-page-validation.yml::identity', ['identity', 'website_v5']),
   // The current Health workflow owns the Wealth browser regression too.
@@ -69,6 +70,7 @@ export function applicableChecks(plan) {
 function planProblems(plan, context) {
   const problems = [];
   if (!plan || plan.schema_version !== 1 || plan.mode !== 'shadow' || plan.may_skip_existing_checks !== false) return ['invalid-router-schema-or-mode'];
+  if (plan.website_matrix_mode !== 'active') problems.push('website-matrix-not-active');
   if (plan.routing_digest !== planDigest(plan)) problems.push('router-digest-mismatch');
   if (!Array.isArray(plan.modules) || plan.modules.some(module => !moduleNames.includes(module))) problems.push('invalid-router-modules');
   if (!Array.isArray(plan.changed_files) || !plan.classification || typeof plan.classification.reliable !== 'boolean') problems.push('missing-router-classification');

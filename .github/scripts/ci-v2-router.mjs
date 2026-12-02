@@ -128,6 +128,7 @@ export function routeChanges(changes, context = {}) {
   const plan = {
     schema_version: 1,
     mode: 'shadow',
+    website_matrix_mode: 'active',
     activation: policy.activation,
     may_skip_existing_checks: false,
     base_sha: context.base_sha ?? null,
@@ -214,7 +215,7 @@ function main(args) {
   if (options.output) writeFileSync(options.output, output);
   else process.stdout.write(output);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nmode=shadow\nrouting_digest=${plan.routing_digest}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrouting_digest=${plan.routing_digest}\n`);
   }
 }
 

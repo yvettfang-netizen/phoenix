@@ -78,7 +78,7 @@ New caches hold npm/pnpm/pip download resources and exact pinned browser downloa
 
 `.github/scripts/ci-v2-router.mjs` reads real Git base/head/merge context and NUL-delimited diffs, including both sides of renames and deleted paths. `.github/ci/modules.json` describes dependency propagation across V5, East, Digital World, Education, Backend, Identity, Health, Wealth, Family OS, CRM, Service Project, Nova Hall, ASKWISE, Canonical and operations/integrations. Unknown paths or unreliable context select the full candidate scope.
 
-The router produces a dynamic website matrix and domain flags in **shadow mode**. `may_skip_existing_checks` is always false. The unfiltered Canonical workflow runs the router, artifact and evidence-gate contract tests and archives the routing result. Existing event triggers, site matrices and five required Canonical checks remain authoritative.
+The router produces a dynamic website matrix and domain flags. In this PR candidate, `.github/workflows/website-pr-checks.yml` now runs the router first and consumes its matrix for the three Website site jobs. Router or policy-file changes, shared/security paths, unknown paths and unreliable Git context conservatively fan out to all three sites. The selected site's original npm install, typecheck, lint, test and V5 high/critical audit remain intact. An always-run `Website routed checks` aggregate fails closed on a missing route, malformed matrix, or any failed selected site. The global module router remains in shadow mode and cannot skip the five Canonical required contexts; branch protection, other workflow triggers and required-check enrollment remain unchanged pending complete administrator evidence. The unfiltered Canonical workflow still runs the router, artifact and evidence-gate contract tests and archives routing output.
 
 `.github/scripts/ci-v2-gate.mjs` evaluates PASSED, FAILED, CANCELLED, NOT_APPLICABLE and MISSING_EVIDENCE. Each workflow needs an independently established expected run/attempt and actual checked-out source; the adapter never treats `run.head_sha` as proof of a merge checkout. Applicable but missing, skipped, cancelled or stale evidence blocks. An N/A requires reliable routing. Even a successful candidate evaluation reports product acceptance as unevaluated, human review as pending, and production/release approval as false.
 
@@ -86,14 +86,14 @@ The router produces a dynamic website matrix and domain flags in **shadow mode**
 
 | Layer | Candidate implementation | Activation state |
 |---|---|---|
-| 0 Change Router | Git-aware dependency routing, dynamic matrix output, conservative fallback | Executed for evidence; skipping disabled |
+| 0 Change Router | Git-aware dependency routing, conservative fallback; Website's three-site matrix is consumed in this candidate | Website matrix active in #131; global module routing remains shadow |
 | 1 Fast Gate | Existing security/integrity checks plus new route/artifact/gate tests | Candidate workflow implementation |
 | 2 Affected modules | Versioned dependency policy and tested domain/site selection | Formal selection BLOCKED |
 | 3 Shared preparation | Six experimental producers, verified consumers, exact download caches | Shared build defaults off outside the candidate branch; net benefit requires hosted measurement |
 | 4 Domain integration | Existing independent PG/browser/security/restore suites | Preserved; hosted candidate results required |
 | 5 Release evidence | Fail-closed evaluator with workflow-specific source expectations | Tested engine; not an enrolled required check |
 
-Current files: **18 workflows before and after**. Declared expanded job graph: **39 before, 46 after** (six producers and one control job added). With the shared experiment disabled, six producer records are skipped without allocating runners, and the established preparations still execute. The one new control job remains. All **26 PostgreSQL matrix jobs** remain. Thus this initial safe candidate does not itself reduce workflow-run creation. Fewer backend executions are a separate metric from fewer jobs or net minutes.
+Current files: **18 workflows before and after**. Declared expanded job graph: **39 before, 48 after** (six producers and three CI V2 control jobs added: Canonical contract control, Website route, and Website aggregate). With the shared experiment disabled, six producer records are skipped without allocating runners; the established preparations still execute. All **26 PostgreSQL matrix jobs** remain. Website validation has up to three site jobs, with selection recorded by the route artifact/output. This candidate has not yet demonstrated the overall 30%–40% workflow-run or 20%–30% runner-minute goals.
 
 Full Branch Protection returned **403 Resource not accessible by integration**. Rulesets returned `[]`; the readable branch summary identifies these five required checks, expected app ID 15368:
 
@@ -111,23 +111,24 @@ Activation must also close existing dependency holes, including academic Package
 
 ## D. Equivalence and local validation
 
-`equivalence.json` records the static workflow comparison and test receipts. Validation performed on Node **22.13.0** / npm **10.9.2**:
+`equivalence.json` records the static workflow comparison and test receipts. The previous code checkpoint passed 63/63 contracts on Node **22.13.0** / npm **10.9.2**. After adding Website routing, the current expanded local suite was rerun on Node **24.22.3**:
 
-- Router 20, evidence gate 26 and artifact 17 tests: **63/63 pass**, zero skipped/cancelled.
+- Router 22, evidence gate 27 and artifact 17 tests: **66/66 pass**, zero skipped/cancelled (including the Website matrix selection and stable aggregate contract).
+- The Website workflow YAML parsed successfully with all three jobs present. GitHub Hosted CI on the workflow's pinned Node 22.13.0 is pending for the new SHA.
 - Existing Backend typecheck and build pass; existing unit suite **150/150 pass**.
 - Real Backend payload round-trip into two independent clean worktrees: both restored consumers pass the same **150/150** suite. The second uses consumer attempt 2 with explicitly authorized producer attempt 1.
 - Both restored `dist/index.js` hashes equal the original. Executable npm links remain functional.
 - The corrected compatibility policy was also exercised against a freshly installed/built real payload at local checkpoint `f13793694da99306948023028bdfaafd7435c5da`: 3,358 entries restored into a separate clean worktree, consumer attempt 2 reused producer attempt 1 with deliberately different local ImageVersion fixtures, and the existing **150/150** tests passed. Actual OS/runtime and all source/digest constraints remained unchanged. This is local portability evidence, not a hosted runner benchmark.
-- Actionlint **1.7.12** passes all 18 workflows (`shellcheck`/`pyflakes` integrations not run).
+- Actionlint **1.7.12** passed the previous 18-workflow snapshot (`shellcheck`/`pyflakes` integrations not run). The changed Website workflow currently passes YAML parsing; actionlint and Hosted CI validation for this new file remain pending.
 - All existing event triggers, permissions, job identities, PG matrices, runners, services and checkout source modes compare equal to the fixed main baseline. Formal migrations 0001–0037 have no changes.
 
 The routing/gate fixtures cover documentation, independent sites, domain edits, CRM, Family OS, Service Project, Canonical, shared dependencies, CI changes, rename/delete, unknown paths, cross-system contracts, cancellation and failures. These are code/fixture validations. They do not claim that 17 different hosted PR scenarios or real PostgreSQL/browser acceptance runs have already passed.
 
 ### First hosted candidate and corrective validation
 
-[PR #131](https://github.com/yvettfang-netizen/phoenix/pull/131), initial head `23d3bfea33e1026766433cd3f6b21a0e9b538f9e`, completed 14 workflows: 11 succeeded and 3 failed. All six producer jobs succeeded with 150 Backend tests each; the initial control suite passed 58 tests. Four of twelve PG consumers stopped at restore because their GitHub runner image revisions differed from the producer despite matching ImageOS. These jobs did not execute their later business acceptance commands. The other eight consumers passed. The strict refusal was preserved as a real failure and led to the explicit text-only compatibility policy and five added contract tests above. The corrected head requires its own hosted validation; live final evidence belongs to the PR, without creating a fresh CI run solely to commit a result summary.
+[PR #131](https://github.com/yvettfang-netizen/phoenix/pull/131), initial head `23d3bfea33e1026766433cd3f6b21a0e9b538f9e`, completed 14 workflows: 11 succeeded and 3 failed. All six producer jobs succeeded with 150 Backend tests each; the initial control suite passed 58 tests. Four of twelve PG consumers stopped at restore because their GitHub runner image revisions differed from the producer despite matching ImageOS. These jobs did not execute their later business acceptance commands. The other eight consumers passed. The strict refusal was preserved as a real failure and led to the explicit text-only compatibility policy and five added contract tests above. The corrected head `77e439af179c534297fd290236884bc47e08282f` later completed **14/14 workflows and 38/38 jobs** successfully. Its allocated runner jobs totaled **4,494 seconds**; six producer jobs plus twelve restore steps accounted for 4.80 minutes of that run. This validates that exact earlier HEAD, but is not a matched-input old/new comparison or a net-savings claim.
 
-Initial hosted producer jobs took 30–54 seconds in total, with Backend preparation itself taking 11.52–15.44 seconds. Successful artifact download/verification/restore took 1.57–3.02 seconds per consumer. These observations are not a matched-SHA old/new experiment and do not establish a net saving.
+The same HEAD's [Website workflow run](https://github.com/yvettfang-netizen/phoenix/actions/runs/46840204735) ran all three sites: V5 116 seconds, Phoenix East 49 seconds and Digital World 38 seconds, totaling 203 seconds (3.38 minutes). For an East-only change, the old workflow therefore spent 154 seconds on the other two jobs in this one sample. This is only a gross historical upper bound: the new route and aggregate job costs have not been measured, and this PR's own `.github` changes conservatively select all three sites. A matched-input hosted selective run and net saving remain pending.
 
 ## E. Efficiency acceptance
 
@@ -183,3 +184,8 @@ node .github/scripts/ci-v2-router.mjs --base BASE_SHA --head HEAD_SHA --expected
 ```
 
 Source behavior references: [required checks and skipped jobs](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks), [workflow-run pagination limit](https://docs.github.com/en/rest/actions/workflow-runs), [artifact verification](https://docs.github.com/en/actions/tutorials/store-and-share-data). GitHub's artifact digest mismatch warning is supplemented here by mandatory local digest verification that fails the job.
+
+
+### Website matrix candidate (PR #131)
+
+The Website workflow now evaluates the exact PR base/head diff and executes only the routed site matrix. Independent Phoenix East or Digital World source changes select one site; shared V5 runtime, security/authentication, CI-policy, unknown or unreliable changes select all three. The V5 vulnerability audit remains mandatory whenever V5 is selected. The stable aggregate is an ordinary candidate check; it is not yet enrolled in branch protection. This first dynamic matrix does not switch off other domain workflows or replace any existing required context. Hosted acceptance and matched-input savings remain pending for the new commit SHA.

@@ -225,3 +225,19 @@ test('disabled preparation requires the current skipped record, rejects unexpect
   oldSkip.find(item => item.check === producerId).run_id = '999';
   assert.equal(evaluateGate(plan, oldSkip, disabled).status, 'CI_BLOCKED');
 });
+
+test('Website routing requires the affected site job and stable fail-closed aggregate', () => {
+  const plan = planFor('website/phoenix-east/src/app.ts');
+  const ids = applicableChecks(plan).map(item => item.id);
+  assert.ok(ids.includes('website-pr-checks.yml::website/phoenix-east'));
+  assert.ok(ids.includes('website-pr-checks.yml::Website routed checks'));
+  assert.ok(!ids.includes('website-pr-checks.yml::website/phoenix-nova-website-v5'));
+  assert.equal(evaluateGate(plan, evidenceFor(plan), context).status, 'CI_PASS');
+
+  const missingAggregate = evidenceFor(plan).filter(item => item.check !== 'website-pr-checks.yml::Website routed checks');
+  assert.equal(evaluateGate(plan, missingAggregate, context).status, 'CI_BLOCKED');
+
+  const failedAggregate = evidenceFor(plan);
+  failedAggregate.find(item => item.check === 'website-pr-checks.yml::Website routed checks').status = 'failure';
+  assert.equal(evaluateGate(plan, failedAggregate, context).status, 'CI_BLOCKED');
+});
