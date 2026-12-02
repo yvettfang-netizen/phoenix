@@ -127,6 +127,9 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions,gateway:'
       AND ($1<>'app' OR m.roleid<>$2::regrole OR m.admin_option OR m.inherit_option OR NOT m.set_option)
    )
    AND ($1<>'app' OR pg_catalog.pg_has_role(current_user,$2::name,'SET'))
+   AND (NOT $5::boolean OR NOT EXISTS (
+    SELECT FROM allowed_functions f WHERE f.oid IS NULL OR NOT pg_catalog.has_function_privilege(f.oid,'EXECUTE')
+   ))
    AND NOT EXISTS (
     SELECT FROM app_schemas n WHERE n.nspowner=r.oid OR pg_catalog.has_schema_privilege(n.oid,'CREATE,USAGE WITH GRANT OPTION')
       OR (n.nspname<>ALL($3::name[]) AND pg_catalog.has_schema_privilege(n.oid,'USAGE'))
@@ -148,7 +151,7 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions,gateway:'
         OR NOT EXISTS (SELECT FROM allowed_functions f WHERE f.oid=p.oid)))
    ) AS ok
   FROM pg_catalog.pg_roles r WHERE rolname=current_user
- `,[role,expectedRole,schemas,functions])
+ `,[role,expectedRole,schemas,functions,gateway==='studentHub'])
  if(result.rows[0]?.ok!==true)throw failure()
 }
 export {guard as verifyWorkbenchDatabaseRole}

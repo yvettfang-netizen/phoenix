@@ -18,14 +18,8 @@ const serverRoot = path.join(root, 'Phoenix Compass/education compass/server')
 const require = createRequire(path.join(serverRoot, 'package.json'))
 const { Pool } = require('pg')
 const { AppError } = require('./dist/domain/errors.js')
-const { createHttpHandler } = require('./dist/http/app.js')
 const { InMemoryRateLimiter } = require('./dist/http/rate-limiter.js')
-const { createStudentHubProfileHandler } = require('./dist/student-application-hub/profile-http.js')
-const { createStudentHubProfileExecutor } = require('./dist/student-application-hub/profile-store.js')
-const { createStudentHubContextExecutor } = require('./dist/student-application-hub/profile-store.js')
-const { createStudentHubMaterialHandler } = require('./dist/student-application-hub/material-http.js')
-const { createStudentHubMaterialServiceFromCore } = require('./dist/student-application-hub/material-store.js')
-const { createStudentHubProjectHandler } = require('./dist/student-application-hub/project-http.js')
+const { startPrivateStudentHub } = require('./dist/student-application-hub/private-runtime.js')
 const postgres = name => path.join(bin, name + (process.platform === 'win32' ? '.exe' : ''))
 const openssl = process.env.STUDENT_HUB_TEST_OPENSSL || 'openssl'
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)))
@@ -47,7 +41,7 @@ const pools = []
 const pool = config => { const p = new Pool(config); pools.push(p); return p }
 const id = n => '01920000-0000-7000-8000-' + n.toString(16).padStart(12, '0')
 const studentId = n => 'stu_' + n.toString(16).padStart(32, '0')
-let started = false, http
+let started = false, http, runtime
 try {
   if (process.platform === 'win32') {
     const sid = run('whoami.exe', ['/user', '/fo', 'csv', '/nh']).match(/S-1-5-[0-9-]+/)?.[0]
@@ -175,35 +169,131 @@ try {
   const materialKey = randomBytes(32)
   let rateLimitTimeOffset = 0
   const nextRateLimitWindow = () => { rateLimitTimeOffset += 60_000 }
-  async function startHttp(database = db, key = materialKey) {
-    if (http) await new Promise(resolve => http.close(resolve))
-    const canonical = { app: database === db ? app : pool(config('hub_app', appPassword, database)),
-      binder: database === db ? binder : pool(config('hub_binder', binderPassword, database)), async resolve(header) {
-      const token = header?.startsWith('Bearer ') && header.slice(7)
-      const assertCurrent = async () => {
-        if (!tokens.has(token) && !staffTokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
-      }
-      await assertCurrent()
-      const staff = staffTokens.get(token)
-      if (staff) return { principalId: id(200 + staff.n), actorPersonId: id(staff.n), familyId: id(staff.family),
-        channel: 'ADVISOR', profile: 'STAFF', organizationId: staff.organizationId, assertCurrent }
-      const [n, family] = tokens.get(token)
-      return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
-    } }
-    const execute = createStudentHubContextExecutor(canonical)
-    const keyring = new Map([['acceptance-v1', key]])
-    const deps = {
-      isolatedCanonical: true,
-      rateLimiter: new InMemoryRateLimiter(() => Date.now() + rateLimitTimeOffset),
-      studentHubProfile: createStudentHubProfileHandler(createStudentHubProfileExecutor(canonical, execute)),
-      studentHubMaterials: createStudentHubMaterialHandler(createStudentHubMaterialServiceFromCore({
-        ...canonical, retentionDays: 7, activeKeyId: 'acceptance-v1', keyring
-      }, execute)),
-      studentHubProjects: createStudentHubProjectHandler(canonical, keyring)
+  async function closeRuntime(candidate = runtime) {
+    if (!candidate) return
+    await candidate.close()
+    if (candidate === runtime) {
+      runtime = undefined
+      http = undefined
     }
-    http = createServer(createHttpHandler(deps)).listen(0, '127.0.0.1')
-    await once(http, 'listening')
   }
+  async function coreResolve(header) {
+    const token = header?.startsWith('Bearer ') && header.slice(7)
+    const assertCurrent = async () => {
+      if (!tokens.has(token) && !staffTokens.has(token)) throw new AppError(401, 'SIGN_IN_REQUIRED', '请登录')
+    }
+    await assertCurrent()
+    const staff = staffTokens.get(token)
+    if (staff) return { principalId: id(200 + staff.n), actorPersonId: id(staff.n), familyId: id(staff.family),
+      channel: 'ADVISOR', profile: 'STAFF', organizationId: staff.organizationId, assertCurrent }
+    const [n, family] = tokens.get(token)
+    return { principalId: id(200 + n), actorPersonId: id(n), familyId: id(family), channel: 'FAMILY', profile: 'CUSTOMER', assertCurrent }
+  }
+  function runtimeOptions(database = db, key = materialKey, overrides = {}) {
+    const databaseOverrides = overrides.database ?? {}
+    const coreOverrides = overrides.core ?? {}
+    const { database: _database, core: _core, ...topLevelOverrides } = overrides
+    return {
+      mode: 'private-staging',
+      port: 0,
+      database: {
+        host: '127.0.0.1', port, name: database, serverName: 'localhost', ca, major: Number(version),
+        ...databaseOverrides,
+        app: { user: 'hub_app', password: appPassword, ...(databaseOverrides.app ?? {}) },
+        binder: { user: 'hub_binder', password: binderPassword, ...(databaseOverrides.binder ?? {}) }
+      },
+      core: { resolve: coreResolve, assertReady: async () => {}, ...coreOverrides },
+      activeKeyId: 'acceptance-v1',
+      keyring: new Map([['acceptance-v1', key]]),
+      retentionDays: 7,
+      rateLimiter: new InMemoryRateLimiter(() => Date.now() + rateLimitTimeOffset),
+      ...topLevelOverrides
+    }
+  }
+  async function startHttp(database = db, key = materialKey) {
+    await closeRuntime()
+    runtime = await startPrivateStudentHub(runtimeOptions(database, key))
+    http = runtime.server
+  }
+  async function expectRuntimeUnavailable(label, overrides = {}) {
+    let candidate
+    try {
+      await assert.rejects(async () => {
+        candidate = await startPrivateStudentHub(runtimeOptions(db, materialKey, overrides))
+      }, error => {
+        assert.equal(error?.code, 'STUDENT_HUB_PRIVATE_RUNTIME_UNAVAILABLE', label)
+        assert.equal(error instanceof AppError, true, label + ' must reject with AppError')
+        const serialized = JSON.stringify({ message: error.message, details: error.details, stack: error.stack })
+        assert.doesNotMatch(serialized, /synthetic-core-unavailable|invalid\.synthetic|hub_missing|does not exist|password/i,
+          label + ' leaked a startup detail')
+        for (const secret of [migrationPassword, appPassword, binderPassword]) assert(!serialized.includes(secret), label + ' leaked a credential')
+        return true
+      })
+    } finally {
+      if (candidate) await candidate.close()
+    }
+    console.log(`PASS PG${version} private runtime rejects ${label} with sanitized startup error`)
+  }
+  await expectRuntimeUnavailable('invalid configuration', { database: { port: -1 } })
+  await expectRuntimeUnavailable('TLS hostname mismatch', { database: { serverName: 'invalid.synthetic' } })
+  await expectRuntimeUnavailable('swapped application and binder roles', {
+    database: {
+      app: { user: 'hub_binder', password: binderPassword },
+      binder: { user: 'hub_app', password: appPassword }
+    }
+  })
+  await expectRuntimeUnavailable('missing application role', {
+    database: { app: { user: 'hub_missing', password: randomBytes(32).toString('hex') } }
+  })
+  await expectRuntimeUnavailable('unhealthy Core callback', {
+    core: { assertReady: async () => { throw new Error('synthetic-core-unavailable') } }
+  })
+  const requiredHubFunction = 'education.student_hub_project_profile_review(text,uuid,uuid,text,jsonb,uuid)'
+  const revokeHubFunction = () => seed.query(`REVOKE EXECUTE ON FUNCTION ${requiredHubFunction} FROM phoenix_canonical_student_hub`)
+  const restoreHubFunction = () => seed.query(`GRANT EXECUTE ON FUNCTION ${requiredHubFunction} TO phoenix_canonical_student_hub`)
+  await revokeHubFunction()
+  try {
+    await expectRuntimeUnavailable('missing required Hub execute grant')
+  } finally {
+    await restoreHubFunction()
+  }
+  let coreReady = true
+  const readinessRuntime = await startPrivateStudentHub(runtimeOptions(db, materialKey, {
+    core: { assertReady: async () => { if (!coreReady) throw new Error('synthetic-core-readiness-failed') } }
+  }))
+  const readinessUri = `http://127.0.0.1:${readinessRuntime.server.address().port}`
+  try {
+    assert.equal(readinessRuntime.server.address().address, '127.0.0.1')
+    const ready = await fetch(readinessUri + '/health')
+    assert.equal(ready.status, 200)
+    assert.deepEqual(await ready.json(), { ok: true })
+    coreReady = false
+    const failed = await fetch(readinessUri + '/health')
+    assert.equal(failed.status, 503)
+    const failedBody = await failed.json()
+    assert.equal(failedBody.error?.code, 'SERVICE_NOT_READY')
+    assert.doesNotMatch(JSON.stringify(failedBody), /synthetic-core-readiness-failed/)
+    coreReady = true
+    assert.equal((await fetch(readinessUri + '/health')).status, 200)
+    await revokeHubFunction()
+    try {
+      const drift = await fetch(readinessUri + '/health')
+      assert.equal(drift.status, 503)
+      assert.equal((await drift.json()).error?.code, 'SERVICE_NOT_READY')
+    } finally {
+      await restoreHubFunction()
+    }
+    assert.equal((await fetch(readinessUri + '/health')).status, 200)
+    const legacyAuth = await fetch(readinessUri + '/v1/auth/wechat/session', { method: 'POST' })
+    assert.equal(legacyAuth.status, 404)
+    assert.equal((await legacyAuth.json()).error?.code, 'ROUTE_NOT_FOUND')
+    const legacyWorkbench = await fetch(readinessUri + '/v1/service-workbench/cases')
+    assert.equal(legacyWorkbench.status, 404)
+    assert.equal((await legacyWorkbench.json()).error?.code, 'ROUTE_NOT_FOUND')
+  } finally {
+    await readinessRuntime.close()
+  }
+  console.log(`PASS PG${version} private runtime loopback, Core and ACL drift readiness recovery, and legacy route isolation`)
   await startHttp()
   const uri = () => `http://127.0.0.1:${http.address().port}/v1/student-application-hub/students`
   const call = (token, n, body, headers = {}) => fetch(uri() + (n ? '/' + studentId(n) + '/profile' : ''), {
@@ -353,7 +443,7 @@ try {
   assert.ok(audit.rows[0].denied >= 6)
   console.log(`PASS PG${version} verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access`)
 } finally {
-  if (http) await new Promise(resolve => http.close(resolve))
+  if (runtime) await runtime.close()
   await Promise.allSettled(pools.map(connection => connection.end()))
   if (started) run(postgres('pg_ctl'), ['-D', data, '-m', 'fast', '-w', 'stop'])
   assert.equal(path.dirname(realpathSync(work)), temp)

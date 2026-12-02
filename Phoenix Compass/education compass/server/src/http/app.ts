@@ -51,10 +51,17 @@ export interface AppDependencies extends CanonicalRoutes {
 
 type IsolatedCanonicalDependencies = CanonicalRoutes & {
   isolatedCanonical: true
+  readiness: () => Promise<void>
+} & ({
+  studentHubOnly: true
+  studentHubProfile: NonNullable<CanonicalRoutes['studentHubProfile']>
+  studentHubMaterials: NonNullable<CanonicalRoutes['studentHubMaterials']>
+  studentHubProjects: NonNullable<CanonicalRoutes['studentHubProjects']>
+} | {
+  studentHubOnly?: false
   learningCatalog: LearningCatalog
   familyProjection: FamilyProjection
-  readiness: () => Promise<void>
-}
+})
 
 const MAX_BODY_BYTES = 1_100_000
 const MAX_WEBHOOK_BODY_BYTES = 128_000
@@ -210,6 +217,10 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
     try {
       const url = new URL(request.url ?? '/', 'http://localhost')
       route = url.pathname
+      if (deps.isolatedCanonical && deps.studentHubOnly) {
+        invariant(route === '/health' || route.startsWith('/v1/student-application-hub/'),
+          404, 'ROUTE_NOT_FOUND', '接口不存在')
+      }
       if (route === '/v1/education-compass/free-assessment/evaluate') {
         invariant(process.env.EDUCATION_FREE_ASSESSMENT_PREVIEW === 'true', 404, 'ROUTE_NOT_FOUND', '接口不存在')
         invariant(method === 'POST', 405, 'METHOD_NOT_ALLOWED', '请求方式不受支持')

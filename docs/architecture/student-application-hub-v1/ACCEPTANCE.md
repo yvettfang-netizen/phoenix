@@ -1,6 +1,6 @@
 # 学生申请资料中心 V1.0
 
-This implementation increment follows [Draft #122](https://github.com/yvettfang-netizen/phoenix/pull/122) at `db864152e39e6dadbf55e2e9520f07d053661213`, which contains `main@51eccfdf5d19c2d75204b97f280c3a50f921726e`. The original rescue candidate `1494235f` is separate. This code comes from verified remote assets and has its own evidence.
+This implementation increment follows [Draft #122](https://github.com/yvettfang-netizen/phoenix/pull/122) at `36eac53a2442c51d67c9e63ddad569bcc524bdf4`, which contains `main@51eccfdf5d19c2d75204b97f280c3a50f921726e`. The original rescue candidate `1494235f` is separate. This code comes from verified remote assets and has its own evidence.
 
 | Source | Verified source HEAD | Absorption / retirement state |
 | --- | --- | --- |
@@ -75,6 +75,16 @@ The default builds keep the Hub disabled. The existing `build:development` comma
 The existing private Corporate OS CRM workbench supports scoped project links using `?serviceProject=<projectId>` when its server-only Student Hub bridge is configured. The current STAFF broker session is verified, an approved host adapter resolves the selected project scope, and the bridge forwards to the same Hub HTTP handlers. Canonical discovery returns up to 20 eligible shares for the selected project. Each item requires the active organization, staff project and case assignments, the family share and applicable consent. Revoked shares and obsolete material pins are excluded. The existing CRM lead queue is unchanged. The scoped workbench exposes the pinned profile and original, human-authored recommendations with HTTPS sources, independent approval of each revision and exact approved PDF/XLSX exports. Automated school selection is `NOT_IMPLEMENTED`.
 
 The private host still needs an approved Core session resolver, organization and project assignments, canonical application/binder credentials, key custody and same-origin gateway configuration. The current normal development launcher does not infer this mapping from customer, staff or environment labels. Engineering coverage uses synthetic staff and family sessions. Named human approval, WeChat Developer Tools and iOS/Android, and target-host recovery need separate evidence.
+
+## Private test host composition
+
+The approved host's existing supervisor can import `startPrivateStudentHub` from the built `dist/student-application-hub/private-runtime.js`. It supplies the runtime's existing opaque Core session resolver with live revocation checks, a Core readiness check, two distinct Canonical logins for the approved non-production database, and the keyring and retention configuration from the host's approved secret store. The built-in application launcher remains dark. Startup never installs SQL or exchanges a user credential for a new app login.
+
+The runtime listens on IPv4 loopback. It exposes `GET /health` and the existing Hub HTTP routes. The approved host routes the Hub namespace through its existing private HTTPS gateway and keeps the usual login, Family OS and Service Project routes with their current owners. The Family Web candidate still uses the development-mode loopback bridge. Its selected private HTTPS ingress and current-session mapping require a host-specific acceptance run. The runtime owns its two pools. The supervisor awaits `close()` during shutdown.
+
+Both logins use PostgreSQL 16 or 17 with TLS certificate and hostname checks equivalent to `sslmode=verify-full`, a trusted CA and separate credentials. Startup verifies that they reach the same database instance and hold the expected execute-only privileges. It checks the required Hub SQL functions and rejects both missing capability and excessive grants. Readiness repeats these checks and a bounded Core readiness probe, and reports failure without returning endpoint, credential or database details. The Hub executor rechecks the live session before and after its scoped operations. The encrypted original storage continues to use Canonical, with the approved active and retained prior key IDs. The runtime receives keys as server-owned bindings.
+
+The isolated HTTP suite runs this same composition with disposable PostgreSQL and synthetic Core sessions. The external record must still identify the approved test origin and gateway mapping, exact source and built artifact, current Core provider with live organization and project assignments, Canonical test database and role references, key custody, and target-host recovery. For WeChat, attach the authorized AppID and legal request, upload and download domains to the same candidate. Use secret-manager references in the operator handoff.
 
 | Area | State for this increment |
 | --- | --- |
