@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { SiteFooter, SiteHeader } from "@/components/v5-site";
-import { RealmVisualBanner } from "@/components/four-realms-v21";
 import { realmVisualEnabled, realmArtEnabled } from "@/lib/four-realms-v21";
 import { AcademyOnlineWorkspace, type AcademyWorkspace } from "@/components/academy-online-workspace";
 import { AcademyAssignmentWorkspace } from "@/components/academy-assignment-workspace";
@@ -64,8 +63,7 @@ export default async function AcademyWorkspacePage({ params }: Props) {
     <div>
       <SiteHeader locale={locale} page="education" appearance="v3" />
       <main>
-        {realmVisualEnabled(settings)&&<div style={{maxWidth:1100,margin:"20px auto",padding:"0 16px"}}><RealmVisualBanner locale={locale} realm="hall" approvedArt={realmArtEnabled(settings)}/></div>}
-        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
+        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} realmVisual={realmVisualEnabled(settings)} approvedRealmArt={realmArtEnabled(settings)} />
         <AcademyAssignmentWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
       </main>
       <SiteFooter locale={locale} appearance="v3" consultationPath="/education#consultation" />

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {realms,realmVisualEnabled,realmArtEnabled,protectedRealmDestination} from "../lib/four-realms-v21.ts";
+import {realms,realmVisualEnabled,realmArtEnabled,protectedRealmDestination,identityHomeReadEnabled} from "../lib/four-realms-v21.ts";
 test("four canonical realms, exact space IDs and names",()=>{assert.deepEqual(realms.map(x=>[x.space,x.id]),[["SP01","peak"],["SP02","nexus"],["SP08","hall"],["SP07","harmony"]]);});
 test("visual and art default off, strict opt-in",()=>{assert.equal(realmVisualEnabled({}),false);assert.equal(realmArtEnabled({FOUR_REALMS_V21_APPROVED_ART:"1"}),false);assert.equal(realmArtEnabled({FOUR_REALMS_V21_ENABLED:"1",FOUR_REALMS_V21_APPROVED_ART:"1"}),true);});
 test("private routes fail closed and are fixed, never arbitrary",()=>{assert.equal(protectedRealmDestination("peak",{}),null);assert.equal(protectedRealmDestination("nexus",{FOUR_REALMS_V21_ENABLED:"1"}),null);assert.equal(protectedRealmDestination("peak",{FOUR_REALMS_V21_ENABLED:"1",FOUR_REALMS_PEAK_GATEWAY_VERIFIED:"1"}),"/nova");assert.equal(protectedRealmDestination("nexus",{FOUR_REALMS_V21_ENABLED:"1",FOUR_REALMS_NEXUS_GATEWAY_VERIFIED:"1"}),"/realms/qinglong/corporate-os");assert.equal(protectedRealmDestination("hall",{FOUR_REALMS_V21_ENABLED:"1"}),null);});
+
+test("homepage only reads signed-in self; review/demo/member selection fail closed",()=>{const valid={account:true,demo:false,reviewOnly:false,member:null};assert.equal(identityHomeReadEnabled(valid),true);for(const denied of [{account:false},{demo:true},{reviewOnly:true},{member:"another-member"}])assert.equal(identityHomeReadEnabled({...valid,...denied}),false);});

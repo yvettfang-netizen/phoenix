@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./academy-online-workspace.module.css";
+import { RealmVisualBanner, AoyuLearningStatus } from "./four-realms-v21";
 
 export type AcademyWorkspace = "teacher" | "student";
 type Locale = "zh" | "en";
@@ -47,6 +48,8 @@ type RequestError = Error & { status?: number; code?: string };
 type Props = {
   locale: Locale;
   workspace: AcademyWorkspace;
+  realmVisual?: boolean;
+  approvedRealmArt?: boolean;
 };
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -343,7 +346,7 @@ function ActionState({ locale, busy, error, notice }: { locale: Locale; busy: bo
   );
 }
 
-export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
+export function AcademyOnlineWorkspace({ locale, workspace, realmVisual = false, approvedRealmArt = false }: Props) {
   const isTeacher = workspace === "teacher";
   const heading = isTeacher ? t(locale, "teacherTitle") : t(locale, "studentTitle");
 
@@ -380,6 +383,8 @@ export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
           <Link href={`/${locale}/academy/student`} className={!isTeacher ? styles.activeNav : undefined} aria-current={!isTeacher ? "page" : undefined}>{t(locale, "switchToStudent")}</Link>
         </nav>
 
+        {realmVisual&&<RealmVisualBanner locale={locale} realm="hall" approvedArt={approvedRealmArt}/>}
+        {realmVisual&&!isTeacher&&<AoyuLearningStatus locale={locale}/>}
         {isTeacher ? <TeacherWorkspace locale={locale} /> : <StudentWorkspace locale={locale} />}
 
         <aside className={styles.privateNote} role="note">

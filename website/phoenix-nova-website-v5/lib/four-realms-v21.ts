@@ -16,3 +16,6 @@ export function protectedRealmDestination(id:RealmId,settings:Record<string,unkn
  if(id==="nexus"&&settings.FOUR_REALMS_NEXUS_GATEWAY_VERIFIED==="1")return "/realms/qinglong/corporate-os";
  return null;
 }
+
+/** A homepage identity summary is explicitly the signed-in subject, never a selected demo family/member. */
+export function identityHomeReadEnabled(input:{account:boolean;demo:boolean;reviewOnly:boolean;member:string|null}):boolean { return input.account&&!input.demo&&!input.reviewOnly&&input.member===null; }

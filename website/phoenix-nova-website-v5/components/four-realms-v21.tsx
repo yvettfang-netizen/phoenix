@@ -26,3 +26,16 @@ export function IdentityJourneyEntry({locale,onRenewal,onResidence,available}:{l
  const zh=locale==="zh";
  return <section className={styles.journey} aria-labelledby="realm-identity-title"><p className={styles.eyebrow}>IDENTITY JOURNEY · HARMONY</p><h2 id="realm-identity-title">{zh?"我的身份 · 七年旅程":"My identity · seven-year journey"}</h2><p>{zh?"身份启程、续签准备、居留记录、永居资格复核。实际节点以获授权记录为准，不代表法定续签周期或自动获永居。":"Start, renewal, residence records and eligibility review. Actual milestones depend on authorized evidence; no fixed renewal cycle or automatic permanent residency is implied."}</p><div className={styles.actions}><button className={styles.action} type="button" onClick={onRenewal}>{zh?"查看续签记录":"Review stay dates"}</button><button className={styles.action} type="button" onClick={onResidence}>{zh?"查看七年居留":"Review residence"}</button></div>{!available&&<p role="status" className={styles.pending}>{zh?"实际身份资料待授权接入":"Authorized identity records pending"}</p>}</section>;
 }
+
+/** Visual only. Current FamilyLearning projection has no authoritative growth snapshot.
+ * Never turn assignment submission, time, payment or demo numbers into growth.
+ */
+export function AoyuLearningStatus({locale}:{locale:RealmLocale}){
+ const zh=locale==="zh";
+ return <section className={styles.companion} aria-labelledby="aoyu-current-growth-title" data-aoyu-growth-state="pending">
+ <p className={styles.eyebrow}>AOYU · ASKWISE</p>
+ <h2 id="aoyu-current-growth-title">{zh?"我的鳌鱼 · 成长伙伴":"My Aoyu · learning companion"}</h2>
+ <p role="status" className={styles.pending}>{zh?"成长记录待同步":"Growth record pending"}</p>
+ <p>{zh?"当前尚未取得获授权的成长记录；课堂与作业可照常使用。":"An authorized growth record is not available yet. Lessons and assignments remain available."}</p>
+ </section>;
+}

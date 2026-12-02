@@ -6,7 +6,7 @@ import { identityTimelinePath, type IdentityStayDate } from "@/lib/identity-jour
 
 type State = "loading" | "ready" | "denied" | "unavailable" | "stale";
 
-export function FamilyIdentityTimeline({ locale }: { locale: "zh" | "en" }) {
+export function FamilyIdentityTimeline({ locale, summaryOnly = false }: { locale: "zh" | "en"; summaryOnly?: boolean }) {
   const [reload, setReload] = useState(0);
   const [state, setState] = useState<State>("loading");
   const [dates, setDates] = useState<IdentityStayDate[]>([]);
@@ -54,13 +54,14 @@ export function FamilyIdentityTimeline({ locale }: { locale: "zh" | "en" }) {
     setReload(value => value + 1);
   }
 
-  return <section className="fc-panel" aria-labelledby="identity-timeline-title">
+  const visibleDates = summaryOnly ? dates.filter(date => date.current) : dates;
+  return <section className="fc-panel" aria-labelledby="identity-timeline-title" data-identity-summary={summaryOnly ? "true" : undefined}>
     <div className="fc-heading"><h2 id="identity-timeline-title"><CalendarDays aria-hidden="true"/>
       {t("获准逗留期限", "Permitted stay timeline")}</h2></div>
     <p className="fc-muted">{t("下列日期为获授权的个案期限记录，以香港日期显示。", "These authorized case records use Hong Kong calendar dates.")}</p>
     {state === "ready" ? <>
       {!dates.some(date => date.current) && <p role="status">{t("暂无可显示的当前核验期限。", "No current verified stay date is available.")}</p>}
-      {dates.length > 0 && <ol>{dates.map(date => <li key={date.id} data-date-status={date.current ? "current" : "historical"}>
+      {visibleDates.length > 0 && <ol>{visibleDates.map(date => <li key={date.id} data-date-status={date.current ? "current" : "historical"}>
         <p><strong>{date.current ? t("当前记录", "Current record") : t("历史记录", "Previous record")}</strong>{" · "}
           <time dateTime={date.validUntil}>{civilDate.format(new Date(date.validUntil + "T00:00:00.000Z"))}</time></p>
         <p className="fc-muted">{t("记录日期", "Recorded")}{": "}
