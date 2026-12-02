@@ -7,6 +7,7 @@ import {createAcademyPilotProvider} from '../../forward-candidates/academic-stud
 import {createAcademyFamilyLearningProvider} from '../../forward-candidates/academic-studio/runtime/academy-family-learning.mjs';
 import {academyRecordId} from '../../forward-candidates/academic-studio/runtime/academy-scheduling.mjs';
 import {prepareTeachingScreenshots} from './teaching-screenshots.mjs';
+import {lesson09} from '../../../../website/phoenix-nova-website-v5/lib/academy-lesson-templates.ts';
 
 const pilot = JSON.parse(readFileSync(new URL('./year8-pilot.json', import.meta.url), 'utf8'));
 const engine = new URL('../../../../askwise/askwise-learning-engine/src/lib/engine/', import.meta.url);
@@ -263,6 +264,69 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert(!JSON.stringify(familyProjection).includes(request.answer.response));
     const browserEvidence = await screenshots?.capture({origin,tokens,slotId:slot.id,summary,attemptId:recognized.attemptId});
     if (screenshots) assert(typeof browserEvidence?.browserAttemptId === 'string');
+    // Both real reusable prompts, with synthetic submissions and teacher-only review notes.
+    // Run on both PG versions; in the browser-enabled run, also render the saved prompts.
+    const lesson09AttemptIds = [];
+    const lesson09Reviews = [];
+    for (const preset of lesson09) {
+      const versionId = academyRecordId();
+      const exercise = {exerciseId:academyRecordId(),versionId,courseVersionId:refs.courseVersionId,
+        key:preset.key,title:preset.title,version:1,prompt:preset.question,rubric:{kind:'teacher-review'}};
+      const privateNote = 'SYNTHETIC_TEACHER_ONLY_REVIEW_NOTE_'+preset.key;
+      if (screenshots) {
+        // The real teacher component loads this exact shared template, then saves,
+        // reviews and publishes it. Use the IDs returned by its HTTP responses.
+        const published = await screenshots.publishLesson09({origin,tokens,preset,privateNote});
+        exercise.versionId = published.versionId;
+        exercise.exerciseId = published.exerciseId;
+        exercise.assignmentId = published.assignmentId;
+      } else {
+        await call('teacher','/exercises/create',201,exercise);
+        await call('teacher','/exercises/review',201,{versionId,requestId:academyRecordId(),note:privateNote});
+        const published = await call('teacher','/assignments/publish',201,{
+          versionId,classId:refs.classId,enrollmentId:refs.enrollmentId,requestId:academyRecordId(),
+        });
+        exercise.assignmentId = published.assignmentId;
+      }
+      const list = await call('student','/assignments',200);
+      const visible = list.assignments.find(item=>item.id===exercise.assignmentId);
+      assert.equal(visible?.question,preset.question);
+      assert.equal(visible?.title,preset.title);
+      assert.equal(visible?.versionId,exercise.versionId);
+      assert(!JSON.stringify(list).includes(privateNote));
+      assert(!Object.hasOwn(visible,'rubric'));
+      const foreign = await call('otherStudent','/assignments',200);
+      assert(!foreign.assignments.some(item=>item.id===exercise.assignmentId));
+      const raw = 'SYNTHETIC_RESPONSE_'+preset.key+': I tried a new strategy and showed my working.';
+      const submission = {assignmentId:exercise.assignmentId,versionId:exercise.versionId,
+        requestId:academyRecordId(),answer:{response:raw}};
+      await call('otherStudent','/assignments/submit',403,submission);
+      await call('student','/assignments/submit',409,{...submission,versionId:academyRecordId()});
+      const result = await call('student','/assignments/submit',201,submission);
+      assert.equal((await call('student','/assignments/submit',200,submission)).attemptId,result.attemptId);
+      await call('otherTeacher','/attempts/detail?attemptId='+result.attemptId,403);
+      const detail = await call('teacher','/attempts/detail?attemptId='+result.attemptId,200);
+      assert.equal(detail.answer.response,raw);
+      const suggestion = await call('teacher','/attempts/suggest',201,{attemptId:result.attemptId,requestId:academyRecordId()});
+      assert.equal(suggestion.suggestion.source,'TEACHER_ONLY');
+      assert.equal(suggestion.suggestion.publishable,false);
+      const summary = 'Synthetic teacher feedback for '+preset.key+': explain one reason and show working.';
+      const review = await call('teacher','/attempts/review',201,{attemptId:result.attemptId,versionId:exercise.versionId,
+        requestId:academyRecordId(),decision:'NEEDS_REVISION',summary});
+      const reviewPath = '/reviews/summary?reviewId='+review.reviewId;
+      await call('guardian',reviewPath,403);
+      await call('teacher','/reviews/publish',201,{reviewId:review.reviewId,requestId:academyRecordId()});
+      const guardianReview = await call('guardian',reviewPath,200);
+      assert.equal(guardianReview.summary,summary);
+      assert(!JSON.stringify(guardianReview).includes(raw));
+      assert(!JSON.stringify(guardianReview).includes(privateNote));
+      await call('otherStudent',reviewPath,403);
+      lesson09AttemptIds.push(result.attemptId);
+      lesson09Reviews.push({reviewPath,summary});
+    }
+    assert.equal(lesson09AttemptIds.length,2);
+    if (screenshots) await screenshots.captureLesson09({origin,tokens,presets:lesson09});
+    console.log('PASS both Lesson 09 templates: scoped publication, exact multiline prompt, submission, teacher-only review, guardian publication');
     await revokeTeacher();
     await call('student','/lessons/join?id='+slot.id,403);
     assert.deepEqual((await call('student','/lessons/student-calendar?'+calendar,200)).lessons,[]);
@@ -272,6 +336,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     assert.deepEqual(afterRevocation.work,[]);
     console.log('PASS teacher roster and latest unpublished queue, scoped before and after assignment revocation');
     await revokeGuardian();
+    for (const {reviewPath} of lesson09Reviews) await call('guardian',reviewPath,403);
     await call('guardian',summaryRoute,403);
     const revokedProjection = await fetch(origin+'/api/family-learning',{
       headers:{cookie:'academy_fixture='+tokens.guardian},
@@ -283,7 +348,7 @@ export async function verifyOnlineTeachingFlow({appPool, binderPool, actors, ref
     console.log('PASS synthetic Academy HTTP versioned submission, replay, conflicts, official feedback and revoked guardian session');
     return {attemptId: attempt.attemptId,retryAttemptId:retry.attemptId,reviewId: review.reviewId,slotId: slot.id,
       suggestionId: proposal.suggestionId, hintAssignmentId:hinted.assignmentId,
-      browserAttemptId:browserEvidence?.browserAttemptId};
+      browserAttemptId:browserEvidence?.browserAttemptId,lesson09AttemptIds};
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
