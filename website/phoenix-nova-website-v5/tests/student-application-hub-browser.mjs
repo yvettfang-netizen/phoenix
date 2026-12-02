@@ -356,7 +356,8 @@ async function exerciseLocale(page, locale, evidenceDir) {
 
   const checklistPanel = hub.getByTestId("project-checklist");
   await checklistPanel.waitFor({ state: "visible" });
-  await assertVisibleText(hub.getByTestId("project-selector"), locale === "zh" ? "材料准备" : "Preparing materials",
+  const selectedProjectLabel = await hub.getByTestId("project-selector").locator("option:checked").textContent();
+  assert.ok(selectedProjectLabel.includes(locale === "zh" ? "材料准备" : "Preparing materials"),
     `${locale}: the authorized project's current stage is localized`);
   assert.ok(await checklistPanel.locator(".student-hub-checklist-item").count() >= categories.length, `${locale}: checklist covers all seven materials`);
   assert.ok(state.checklistRequests > 0, `${locale}: project-scoped checklist was requested`);
