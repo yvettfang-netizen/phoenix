@@ -48,7 +48,7 @@ export function makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackend
   };
 }
 
-async function apiJson(path, token, allow404 = false) {
+async function apiJson(path, token) {
   const response = await fetch(`${API}${path}`, {
     headers: {
       Accept: 'application/vnd.github+json',
@@ -56,7 +56,6 @@ async function apiJson(path, token, allow404 = false) {
       'X-GitHub-Api-Version': '2022-11-28'
     }
   });
-  if (allow404 && response.status === 404) return null;
   if (!response.ok) throw new Error(`GitHub API ${response.status} for ${path}`);
   return response.json();
 }
@@ -156,8 +155,7 @@ async function main() {
   const plan = eventPlan(event);
   const requiredWorkflows = new Set(applicableChecks(plan).map(item => item.id.split('::')[0]));
   const branch = event.pull_request.head.ref;
-  const variable = await apiJson(`/repos/${owner}/${repo}/actions/variables/PHOENIX_CI_V2_SHARED_BACKEND`, token, true);
-  const sharedBackendEnabled = sharedBackendIsEnabled(branch, variable?.value);
+  const sharedBackendEnabled = sharedBackendIsEnabled(branch, process.env.CI_V2_SHARED_BACKEND_OVERRIDE);
   const currentRunId = process.env.GITHUB_RUN_ID;
   const startedAt = Date.now();
   let allRuns = [];

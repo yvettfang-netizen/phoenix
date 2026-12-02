@@ -60,6 +60,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CI_V2_GATE_SUMMARY: ${{ runner.temp }}/ci-v2-gate-summary.json
+          CI_V2_SHARED_BACKEND_OVERRIDE: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND }}
         run: node .github/scripts/ci-v2-aggregate-gate.mjs
       - name: Preserve candidate Gate summary
         if: always()
