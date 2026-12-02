@@ -1,7 +1,9 @@
 # Corporate OS CRM role views — V1 candidate
 
-Status: Draft PR #116 / release HOLD. Architecture frozen by Founder on 2026-11-25:
+Status: sole CRM implementation candidate PR #74 / release HOLD. PR #116 is an absorbed source candidate, not a second engineering authority. Architecture frozen by Founder on 2026-11-25:
 Phoenix Core → Corporate OS → CRM → Service Project. Family OS remains the family-facing entrance.
+
+Single-authority decision (2026-12-02): maintain lead, client, deal and adviser-follow-up logic in this existing Canonical-backed Corporate OS CRM candidate. Family OS and Meta consume authorized services; neither may introduce another customer database, staff login or permission authority. Historical ancestry, semantic replacements, retirement conditions and exact-SHA release gates are maintained in the existing [governance PR #126](https://github.com/yvettfang-netizen/phoenix/pull/126). Source absorption and synthetic CI do not authorize a main merge or production release.
 
 ## Verified integration boundary
 

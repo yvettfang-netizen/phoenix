@@ -1,3 +1,4 @@
+import { websitePrivacyContent } from "../../../../website/phoenix-nova-website-v5/lib/website-privacy-content.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
@@ -62,7 +63,9 @@ export async function verifyBrowserConsultation({ browser, config, receiver }) {
         assert.equal(await policy.getAttribute("href"), config[zh ? "WEBSITE_CONSULTATION_PRIVACY_ZH_URL" : "WEBSITE_CONSULTATION_PRIVACY_EN_URL"]);
         assert.equal(await page.locator("html").getAttribute("lang"), zh ? "zh-Hans" : "en");
         await Promise.all([page.waitForURL(origin + "/" + locale + "/privacy"), policy.click()]);
-        await page.getByText(config[zh ? "WEBSITE_PRIVACY_POLICY_ZH" : "WEBSITE_PRIVACY_POLICY_EN"], { exact: true }).waitFor();
+        await page.getByText(websitePrivacyContent[locale].introduction, { exact: true }).waitFor();
+        assert.equal(await page.locator("[data-privacy-content-sha256]").getAttribute("data-privacy-content-sha256"), config.WEBSITE_PRIVACY_CONTENT_SHA256);
+        assert.equal(await page.locator("[data-publication-state]").getAttribute("data-publication-state"), "approved");
         assert.equal(await page.locator("html").getAttribute("lang"), zh ? "zh-Hans" : "en");
         await page.goto(origin + "/" + locale + "/consultation");
         await page.getByLabel(zh ? "咨询方向" : "Service area").selectOption("wealth");

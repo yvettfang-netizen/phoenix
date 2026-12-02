@@ -41,7 +41,7 @@ async function readBounded(body: ReadableStream<Uint8Array> | null) {
   }
 }
 
-function receiverConfig(env: Bindings) {
+async function receiverConfig(env: Bindings) {
   if (env.WEBSITE_CONSULTATION_ENABLED !== "true") return null;
   try {
     const origin = new URL(String(env.WEBSITE_CONSULTATION_PUBLIC_ORIGIN ?? ""));
@@ -52,11 +52,10 @@ function receiverConfig(env: Bindings) {
     if (origin.protocol !== "https:" || env.WEBSITE_CONSULTATION_PUBLIC_ORIGIN !== origin.origin ||
         endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
         endpoint.search || endpoint.hash || endpoint.origin === origin.origin ||
-        !websitePrivacyPolicy(env) ||
+        !await websitePrivacyPolicy(env) ||
         [privacyZh, privacyEn].some(policy => policy.origin !== origin.origin ||
           policy.username || policy.password || policy.search || policy.hash ||
-          !policy.pathname.startsWith(policy === privacyZh ? "/zh/" : "/en/") ||
-          /\/(?:consultation|api)(?:\/|$)/.test(policy.pathname)) ||
+          policy.pathname !== (policy === privacyZh ? "/zh/privacy" : "/en/privacy")) ||
         typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) return null;
     return { origin: origin.origin, endpoint, token, policy: { zh: privacyZh.href, en: privacyEn.href } };
   } catch {
@@ -64,14 +63,14 @@ function receiverConfig(env: Bindings) {
   }
 }
 
-export function websiteConsultationPrivacyUrl(env: Bindings, locale: "zh" | "en") {
-  return receiverConfig(env)?.policy[locale] ?? null;
+export async function websiteConsultationPrivacyUrl(env: Bindings, locale: "zh" | "en") {
+  return (await receiverConfig(env))?.policy[locale] ?? null;
 }
 
 /** The intake service owns durable persistence, deduplication and shared abuse limits. */
 export async function handleWebsiteConsultation(request: Request, env: Bindings, send = fetch) {
   const unavailable = () => reply(503, { code: "CONSULTATION_UNAVAILABLE" });
-  const config = receiverConfig(env);
+  const config = await receiverConfig(env);
   if (!config) return unavailable();
   const { origin, endpoint, token } = config;
   if (new URL(request.url).origin !== origin || request.headers.get("origin") !== origin) {

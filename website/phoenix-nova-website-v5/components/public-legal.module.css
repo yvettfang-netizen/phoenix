@@ -1,0 +1,28 @@
+.document{background:var(--surface-ivory);color:var(--brand-ink);padding:clamp(9rem,13vw,12rem) 0 clamp(4rem,7vw,7rem)}
+.container{max-width:1240px}
+.intro{max-width:880px;margin-bottom:clamp(2.5rem,6vw,5rem)}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:#947445;font-weight:700}
+.intro h1{font:400 clamp(2.5rem,5vw,4.5rem)/1.15 var(--serif);margin:16px 0 20px;overflow-wrap:anywhere}
+.lead{font-size:clamp(15px,1.5vw,18px);line-height:1.85;max-width:760px}
+.version{font-size:12px;line-height:1.8;color:#52666a;margin-top:24px}
+.notice{border-left:3px solid #8caea4;padding:12px 16px;margin:18px 0 0;background:#eef3ef;color:#365b55;font-size:13px;line-height:1.8}
+.body{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:clamp(30px,5vw,80px);align-items:start}
+.toc{position:sticky;top:30px;border-top:1px solid #cddbd4;padding-top:20px}
+.toc h2{font:400 21px/1.4 var(--serif);margin:0 0 18px}
+.toc ol{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.toc a{display:flex;align-items:baseline;gap:12px;padding:8px 0;min-height:40px;font-size:13px;line-height:1.6;color:#365b55}
+.toc a span{color:#9d845d;font-size:10px}
+.sections{min-width:0}
+.section{padding:0 0 clamp(32px,4vw,55px);margin:0 0 clamp(30px,4vw,52px);border-bottom:1px solid #d2ded8;scroll-margin-top:5rem}
+.sectionNumber{font-size:11px;letter-spacing:.1em;color:#a27e45;margin:0 0 12px}
+.section h2{font:400 clamp(22px,2.4vw,30px)/1.4 var(--serif);margin:0 0 16px;color:#123f48}
+.section p,.section li{font-size:14px;line-height:1.95;color:#354e52;overflow-wrap:anywhere}
+.section p{margin:0 0 14px}
+.section ul{padding-left:22px;margin:10px 0 0}
+.section li{margin:0 0 8px}
+.related{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-top:20px}
+.related a{font-size:13px;line-height:1.6;color:#123f48;text-decoration:underline;text-underline-offset:4px;padding:10px 0}
+.related a[aria-current=page]{font-weight:700}
+.document a:focus-visible{outline:2px solid #123f48;outline-offset:3px}
+@media(max-width:800px){.body{grid-template-columns:1fr;gap:25px}.toc{position:static}.toc ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}.section{scroll-margin-top:2rem}}
+@media(max-width:500px){.document{padding-top:8rem}.toc ol{grid-template-columns:1fr}.section p,.section li{font-size:13px}.related{gap:5px 18px}}

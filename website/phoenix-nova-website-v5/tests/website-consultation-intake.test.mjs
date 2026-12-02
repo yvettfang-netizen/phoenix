@@ -1,28 +1,45 @@
+import { websitePrivacyContent, websitePrivacyContentSha256 } from "../lib/website-privacy-content.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { handleWebsiteConsultation } from "../lib/website-consultation-intake.ts";
 import { websitePrivacyPolicy } from "../lib/website-privacy-policy.mjs";
 
 const origin = "https://preview.example";
-test("approved bilingual parameters and publication date are complete", () => {
-  const document = readFileSync(new URL("../docs/WEBSITE_CONSULTATION_PRIVACY_FOUNDER_REVIEW.md", import.meta.url), "utf8");
-  const [, bilingual] = document.split("## 中文正文");
-  const [zh, enWithChecks] = bilingual.split("## English publication text");
-  const [en] = enWithChecks.split("## Publication checks");
-  for (const body of [zh, en]) {
-    for (const value of ["凤启环球信息科技（深圳）有限公司", "nova@phoenixnova.com.cn", "180", "24", "30", "15"]) {
-      assert.ok(body.includes(value));
-    }
+test("one reviewed bilingual body requires exact content approval and a valid publication date", async () => {
+  assert.equal(createHash("sha256").update(JSON.stringify(websitePrivacyContent)).digest("hex"), websitePrivacyContentSha256);
+  for (const body of Object.values(websitePrivacyContent)) {
+    const text = JSON.stringify(body);
+    for (const value of ["凤启环球信息科技（深圳）有限公司", "nova@phoenixnova.com.cn", "180", "24", "30", "15"]) assert.ok(text.includes(value));
+    assert.equal(body.sections.length, 13);
   }
-  const config = { ...env, WEBSITE_PRIVACY_POLICY_ZH: zh, WEBSITE_PRIVACY_POLICY_EN: en };
-  assert.equal(websitePrivacyPolicy(config, "2025-01-01").zh[0], "生效日期：2025-01-01");
-  assert.equal(websitePrivacyPolicy(config, "2025-01-01").en[0], "Effective date: 2025-01-01");
+  const approved = await websitePrivacyPolicy(env, "2025-01-01");
+  assert.equal(approved.content, websitePrivacyContent);
+  assert.equal(approved.effectiveDate, "2025-01-01");
+  assert.equal(approved.contentSha256, websitePrivacyContentSha256);
   for (const date of [undefined, "2025-02-29", "2025-01-02"]) {
-    assert.equal(websitePrivacyPolicy({ ...config, WEBSITE_PRIVACY_LAUNCH_DATE: date }, "2025-01-01"), null);
+    assert.equal(await websitePrivacyPolicy({ ...env, WEBSITE_PRIVACY_LAUNCH_DATE: date }, "2025-01-01"), null);
   }
-  assert.equal(websitePrivacyPolicy({ ...config, WEBSITE_PRIVACY_POLICY_EN: "" }, "2025-01-01"), null);
-  assert.equal(websitePrivacyPolicy({ ...config, WEBSITE_PRIVACY_APPROVED: "false" }, "2025-01-01"), null);
+  for (const config of [
+    { WEBSITE_PRIVACY_APPROVED: "false" },
+    { WEBSITE_PRIVACY_CONTENT_SHA256: undefined },
+    { WEBSITE_PRIVACY_CONTENT_SHA256: "0".repeat(64) },
+    { WEBSITE_PRIVACY_POLICY_EN: "" },
+    { WEBSITE_PRIVACY_POLICY_ZH: "An alternative body must not replace the source." },
+  ]) assert.equal(await websitePrivacyPolicy({ ...env, ...config }, "2025-01-01"), null);
+});
+
+test("a changed rendered body invalidates the existing approval even if its manifest is not updated", async () => {
+  const original = websitePrivacyContent.en.introduction;
+  try {
+    websitePrivacyContent.en.introduction = original + " Changed content.";
+    assert.equal(await websitePrivacyPolicy(env, "2025-01-01"), null);
+    const response = await handleWebsiteConsultation(request(), env, () => assert.fail("unapproved content must not send"));
+    assert.equal(response.status, 503);
+  } finally {
+    websitePrivacyContent.en.introduction = original;
+  }
+  assert.ok(await websitePrivacyPolicy(env, "2025-01-01"));
 });
 const env = {
   WEBSITE_CONSULTATION_ENABLED: "true",
@@ -32,8 +49,7 @@ const env = {
   WEBSITE_PRIVACY_APPROVED: "true",
   WEBSITE_PRIVACY_LAUNCH_DATE: "2025-01-01",
   WEBSITE_PRIVACY_VERSION: "website-consultation.v1",
-  WEBSITE_PRIVACY_POLICY_ZH: "合成验收政策，非正式文案。",
-  WEBSITE_PRIVACY_POLICY_EN: "Synthetic test policy, not approved publication copy.",
+  WEBSITE_PRIVACY_CONTENT_SHA256: websitePrivacyContentSha256,
   WEBSITE_CONSULTATION_RECEIVER_URL: "https://intake.example/v1/website-consultations",
   WEBSITE_CONSULTATION_RECEIVER_TOKEN: "test".repeat(8),
 };
@@ -87,6 +103,11 @@ test("rejects disabled intake, foreign origins, absent consent and unexpected pe
   for (const [req, config, status] of [
     [request(), {}, 503],
     [request(), { ...env, WEBSITE_CONSULTATION_PRIVACY_EN_URL: undefined }, 503],
+    [request(), { ...env, WEBSITE_PRIVACY_CONTENT_SHA256: undefined }, 503],
+    [request(), { ...env, WEBSITE_PRIVACY_CONTENT_SHA256: "0".repeat(64) }, 503],
+    [request(), { ...env, WEBSITE_CONSULTATION_PRIVACY_EN_URL: origin + "/en/about" }, 503],
+    [request(), { ...env, WEBSITE_CONSULTATION_PRIVACY_EN_URL: origin + "/en/privacy/" }, 503],
+    [request(), { ...env, WEBSITE_CONSULTATION_PRIVACY_EN_URL: origin + "/en/privacy?draft=true" }, 503],
     [request(), { ...env, WEBSITE_PRIVACY_POLICY_EN: "" }, 503],
     [request(), { ...env, WEBSITE_PRIVACY_POLICY_EN: "Contact [privacy contact]." }, 503],
     [request(), { ...env, WEBSITE_PRIVACY_POLICY_ZH: "请联系【隐私联系渠道】。" }, 503],
