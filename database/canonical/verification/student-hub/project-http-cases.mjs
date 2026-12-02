@@ -23,10 +23,13 @@ export async function exerciseProjectSnapshots(deps) {
   const studentPerson = id(student)
   const staffA = 8
   const staffB = 9
+  const staffC = 10
   const staffAPerson = id(staffA)
   const staffBPerson = id(staffB)
+  const staffCPerson = id(staffC)
   const staffAPrincipal = id(200 + staffA)
   const staffBPrincipal = id(200 + staffB)
+  const staffCPrincipal = id(200 + staffC)
 
   // IDs are in a range not used by profile/material fixtures.  They are
   // deterministic so a failure can be investigated without exposing secrets.
@@ -42,9 +45,11 @@ export async function exerciseProjectSnapshots(deps) {
   const assignmentA = id(6050)
   const assignmentB = id(6051)
   const healthAssignment = id(6052)
+  const assignmentC = id(6053)
   const caseId = id(6060)
   const caseAssignmentA = id(6070)
   const caseAssignmentB = id(6071)
+  const caseAssignmentC = id(6072)
   const educationGrant = id(6080)
   const documentGrant = id(6081)
   const staffAEducationGrant = id(6082)
@@ -52,6 +57,8 @@ export async function exerciseProjectSnapshots(deps) {
   const staffBEducationGrant = id(6084)
   const staffBDocumentGrant = id(6085)
   const studentGrant = id(6086)
+  const staffCEducationGrant = id(6087)
+  const staffCDocumentGrant = id(6088)
   const guardian = id(6090)
   const capacity = id(6091)
   const principalStudent = id(260)
@@ -92,7 +99,8 @@ export async function exerciseProjectSnapshots(deps) {
 
     for (const [person, principal, name] of [
       [staffAPerson, staffAPrincipal, 'Synthetic Education Advisor A'],
-      [staffBPerson, staffBPrincipal, 'Synthetic Cross Organization Advisor']
+      [staffBPerson, staffBPrincipal, 'Synthetic Cross Organization Advisor'],
+      [staffCPerson, staffCPrincipal, 'Synthetic Project Manager']
     ]) {
       await seed.query(
         'INSERT INTO core.people(person_id,display_name) VALUES($1,$2) ON CONFLICT DO NOTHING',
@@ -110,6 +118,8 @@ export async function exerciseProjectSnapshots(deps) {
       [staffADocumentGrant, parentPerson, staffAPerson, 'DOCUMENT_READ'],
       [staffBEducationGrant, parentPerson, staffBPerson, 'EDUCATION_CASE'],
       [staffBDocumentGrant, parentPerson, staffBPerson, 'DOCUMENT_READ'],
+      [staffCEducationGrant, parentPerson, staffCPerson, 'EDUCATION_CASE'],
+      [staffCDocumentGrant, parentPerson, staffCPerson, 'DOCUMENT_READ'],
       // Student consent is not used by this case, but keeps the synthetic
       // subject's independent grant path explicit for later probes.
       [studentGrant, studentPerson, studentPerson, 'EDUCATION_CASE']
@@ -146,17 +156,28 @@ export async function exerciseProjectSnapshots(deps) {
     await seed.query(
       "INSERT INTO service.project_subjects(project_subject_id,service_project_id,family_id,subject_person_id,subject_role,data_scope,access_status,status,valid_from,created_by_principal_id) VALUES($1,$2,$3,$4,'SERVICE_RECIPIENT','HEALTH','REFERENCE_ONLY','ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
       [healthSubject, healthProject, family, studentPerson, parentPrincipal])
-    for (const [assignment, principal, assignmentOrg] of [
-      [assignmentA, staffAPrincipal, organization],
-      [assignmentB, staffBPrincipal, otherOrganization]
+    for (const [assignment, principal, assignmentOrg, assignmentRole] of [
+      [assignmentA, staffAPrincipal, organization, 'OBSERVER'],
+      [assignmentB, staffBPrincipal, otherOrganization, 'SPECIALIST']
     ]) {
       await seed.query(
-        "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,'SPECIALIST','ACTIVE',now()-interval '1 hour',$4) ON CONFLICT DO NOTHING",
-        [assignment, project, principal, parentPrincipal])
+        "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,$4,'ACTIVE',now()-interval '1 hour',$5) ON CONFLICT DO NOTHING",
+        [assignment, project, principal, assignmentRole, parentPrincipal])
       await seed.query(
         "INSERT INTO service.student_hub_assignment_org(assignment_id,organization_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
         [assignment, assignmentOrg])
     }
+    await seed.query(
+      "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,'PROJECT_MANAGER','ACTIVE',now()-interval '1 hour',$4) ON CONFLICT DO NOTHING",
+      [assignmentC, project, staffCPrincipal, parentPrincipal])
+    await seed.query(
+      "INSERT INTO service.student_hub_assignment_org(assignment_id,organization_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+      [assignmentC, organization])
+    // Approval is a separately provisioned capability; the manager title and
+    // ordinary project assignment alone must not confer it.
+    await seed.query(
+      'INSERT INTO service.student_hub_project_approval_assignments(assignment_id) VALUES($1) ON CONFLICT DO NOTHING',
+      [assignmentC])
     await seed.query(
       "INSERT INTO service.project_assignments(project_assignment_id,service_project_id,principal_id,assignment_role,status,valid_from,assigned_by_principal_id) VALUES($1,$2,$3,'SPECIALIST','ACTIVE',now()-interval '1 hour',$4) ON CONFLICT DO NOTHING",
       [healthAssignment, healthProject, staffAPrincipal, parentPrincipal])
@@ -166,7 +187,7 @@ export async function exerciseProjectSnapshots(deps) {
     await seed.query(
       "INSERT INTO casework.cases(case_id,family_id,subject_person_id,title,status,created_by_principal_id) VALUES($1,$2,$3,'Synthetic Student Hub project case','OPEN',$4) ON CONFLICT DO NOTHING",
       [caseId, family, studentPerson, parentPrincipal])
-    for (const [assignment, advisor] of [[caseAssignmentA, staffAPerson], [caseAssignmentB, staffBPerson]]) {
+    for (const [assignment, advisor] of [[caseAssignmentA, staffAPerson], [caseAssignmentB, staffBPerson], [caseAssignmentC, staffCPerson]]) {
       await seed.query(
         "INSERT INTO casework.advisor_assignments(assignment_id,case_id,advisor_person_id,valid_from,valid_until,assigned_by_principal_id) VALUES($1,$2,$3,now()-interval '1 hour',now()+interval '1 day',$4) ON CONFLICT DO NOTHING",
         [assignment, caseId, advisor, parentPrincipal])
@@ -192,8 +213,10 @@ export async function exerciseProjectSnapshots(deps) {
 
   const staffToken = randomBytes(24).toString('hex')
   const otherStaffToken = randomBytes(24).toString('hex')
+  const managerToken = randomBytes(24).toString('hex')
   addStaffToken(staffToken, { n: staffA, family: 100, organizationId: organization })
   addStaffToken(otherStaffToken, { n: staffB, family: 100, organizationId: otherOrganization })
+  addStaffToken(managerToken, { n: staffC, family: 100, organizationId: organization })
 
   const snapshotUrl = (studentPublicId, projectId, snapshotId = '') =>
     uri() + '/' + studentPublicId + '/projects/' + projectId + '/snapshots' + (snapshotId ? '/' + snapshotId : '')
@@ -290,6 +313,16 @@ export async function exerciseProjectSnapshots(deps) {
     profileRevision: 2, versionIds: [replacement.versionId]
   }, 'snapshot-current-v2-0001'), 201)
   assert.equal(current.materials[0].versionId, replacement.versionId)
+  // Keep the existing consent-withdrawal probe on its own live snapshot.
+  const reviewSnapshot = await read(request(parent, studentId(student), project, 'POST', {
+    profileRevision: 2, versionIds: [replacement.versionId]
+  }, 'snapshot-for-review-0001'), 201)
+  const { exerciseProjectReviews } = await import('./project-review-http-cases.mjs')
+  await exerciseProjectReviews({
+    version, uri, seed, id, studentId, parent, project, snapshot: reviewSnapshot.id, student,
+    organization, staffAPrincipal, parentPrincipal,
+    staffToken, otherStaffToken, managerToken
+  })
   await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id=$1", [documentGrant])
   await readSnapshot(parent, project, current.id, 403)
   await readSnapshot(staffToken, project, current.id, 403)
@@ -304,8 +337,9 @@ export async function exerciseProjectSnapshots(deps) {
 
   // Leave no active source material for this synthetic student in the later
   // material counts, while preserving immutable versions and snapshot audit.
-  await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5)",
-    [educationGrant, staffAEducationGrant, staffADocumentGrant, staffBEducationGrant, staffBDocumentGrant])
+  await seed.query("UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id IN ($1,$2,$3,$4,$5,$6,$7)",
+    [educationGrant, staffAEducationGrant, staffADocumentGrant, staffBEducationGrant, staffBDocumentGrant,
+      staffCEducationGrant, staffCDocumentGrant])
   console.log(`PASS PG${version} project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation`)
   return { project, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
 }

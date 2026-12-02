@@ -105,7 +105,7 @@ try {
       try { await connection.query(sql) }
       catch (error) { throw Error('Fresh migration failed: ' + file + ' (' + error.code + '). ' + error.message) }
     }
-    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql']) {
+    for (const candidate of ['profile.sql', 'materials.sql', 'reviews.sql', 'project-snapshots.sql', 'project-reviews.sql']) {
       let sql = readFileSync(path.join(root, 'database/canonical/forward-candidates/student-application-hub', candidate), 'utf8')
       if (!installRoles) sql = sql.replace(/^CREATE ROLE [^;]+;/gm, '')
       await connection.query(sql)

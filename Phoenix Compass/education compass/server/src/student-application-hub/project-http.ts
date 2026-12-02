@@ -6,9 +6,46 @@ import { createStudentHubContextExecutor, type StudentHubProfileDependencies } f
 
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}'
 const versionId = new RegExp(`^${uuid}$`)
-const route = new RegExp(`^/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})/snapshots(?:/(${uuid}))?$`)
+const route = new RegExp(`^/v1/student-application-hub/students/(stu_[a-f0-9]{32})/projects/(${uuid})/snapshots(?:/(${uuid})(?:/(review)(/approve)?)?)?$`)
 const deny = () => new AppError(403, 'STUDENT_HUB_PROJECT_DENIED', '无法访问该项目的学生资料')
 const invalid = () => new AppError(422, 'STUDENT_HUB_PROJECT_INPUT_INVALID', '请核对档案和材料版本')
+const invalidReview = () => new AppError(422, 'STUDENT_HUB_PROJECT_REVIEW_INVALID', '请核对方案版本、内容和来源链接')
+
+function isReviewText(value: unknown): value is string {
+  // The Unicode regex only matches unpaired surrogates, which PostgreSQL rejects.
+  return typeof value === 'string' && value.trim() !== '' && !/[\u0000\uD800-\uDFFF]/u.test(value)
+}
+
+function isReviewItem(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+    Object.keys(value).sort().join(',') !== 'assessment,sourceUrl,title') return false
+  const { assessment, sourceUrl, title } = value as Record<string, unknown>
+  return isReviewText(assessment) && isReviewText(title) && isReviewText(sourceUrl) &&
+    sourceUrl.startsWith('https://') && URL.canParse(sourceUrl)
+}
+
+async function readReviewChange(request: IncomingMessage, approval: boolean) {
+  invariant(/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''),
+    415, 'JSON_REQUIRED', '请提交 JSON 格式的资料')
+  const body = await readHubJson(request, approval ? 1024 : 256 * 1024)
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+    Object.keys(body).sort().join(',') !== (approval ? 'expectedRevision,reviewId' : 'content,expectedRevision')) {
+    throw invalidReview()
+  }
+  const { expectedRevision, reviewId, content } = body as Record<string, unknown>
+  if (typeof expectedRevision !== 'number' || !Number.isInteger(expectedRevision) ||
+    expectedRevision < (approval ? 1 : 0) || expectedRevision >= 2147483647) throw invalidReview()
+  if (approval) {
+    if (typeof reviewId !== 'string' || !versionId.test(reviewId)) throw invalidReview()
+    return { expectedRevision, reviewId, content: null }
+  }
+  if (!content || typeof content !== 'object' || Array.isArray(content) ||
+    Object.keys(content).sort().join(',') !== 'items,summary') throw invalidReview()
+  const { summary, items } = content as Record<string, unknown>
+  if (!isReviewText(summary) || !Array.isArray(items) || items.length < 1 || items.length > 20 ||
+    !items.every(isReviewItem)) throw invalidReview()
+  return { expectedRevision, reviewId: workbenchUuid(), content: JSON.stringify({ summary, items }) }
+}
 
 export function createStudentHubProjectHandler(deps: StudentHubProfileDependencies) {
   const execute = createStudentHubContextExecutor(deps, 'project')
@@ -29,7 +66,30 @@ export function createStudentHubProjectHandler(deps: StudentHubProfileDependenci
         invariant(!url.search, 400, 'QUERY_NOT_ALLOWED', '该接口不接受查询参数')
         const match = route.exec(url.pathname)
         invariant(match, 404, 'ROUTE_NOT_FOUND', '接口不存在')
-        const [, student, project, snapshot] = match
+        const [, student, project, snapshot, review, approval] = match
+        if (review) {
+          const method = request.method
+          const operation = method === 'GET' && !approval ? 'GET' :
+            method === 'POST' ? (approval ? 'APPROVE' : 'REVIEW') : null
+          invariant(operation, 405, 'METHOD_NOT_ALLOWED', '请求方式无效')
+          const change = operation === 'GET' ? null : await readReviewChange(request, Boolean(approval))
+          const result = await execute<{ status: string; data?: unknown }>(request.headers.authorization, { status: 'DENY' },
+            async (client, org) => {
+              const { rows: [{ result }] } = await client.query(
+                'SELECT education.student_hub_project_review($1,$2,$3,$4,$5,$6,$7::jsonb,$8) AS result',
+                [student, project, snapshot, operation, change?.expectedRevision ?? null,
+                  change?.reviewId ?? null, change?.content ?? null, org ?? null]
+              )
+              return result
+            })
+          if (result.status === 'DENY') throw deny()
+          if (result.status === 'NOT_FOUND') throw new AppError(404, 'STUDENT_HUB_PROJECT_REVIEW_NOT_FOUND', '暂无可查看的方案')
+          if (result.status === 'CONFLICT') throw new AppError(409, 'STUDENT_HUB_PROJECT_REVIEW_STALE', '方案版本已变更，请刷新后重试')
+          if (result.status === 'INVALID') throw invalidReview()
+          invariant(result.status === 'ALLOW' && result.data, 503, 'STUDENT_HUB_PROJECT_UNAVAILABLE', '暂时无法读取该项目的学生资料')
+          reply(operation === 'REVIEW' ? 201 : 200, result.data)
+          return
+        }
         let operation: 'CREATE' | 'GET' | 'REVOKE'
         let expected: number | null = null
         let versions: string[] | null = null
