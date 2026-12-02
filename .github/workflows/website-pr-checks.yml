@@ -38,6 +38,32 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Four-realms actual V5 browser smoke (synthetic, no role access)
+        if: matrix.site == 'website/phoenix-nova-website-v5'
+        timeout-minutes: 8
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/four-realms-browser/node_modules/playwright
+          FOUR_REALMS_EVIDENCE_DIR: ${{ runner.temp }}/four-realms-site-evidence
+        run: |
+          npm install --prefix "$RUNNER_TEMP/four-realms-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/four-realms-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          node tests/four-realms-v21-site-browser.mjs
+      - name: Four-realms authorized component and handler regression (synthetic providers)
+        if: matrix.site == 'website/phoenix-nova-website-v5'
+        timeout-minutes: 6
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/four-realms-browser/node_modules/playwright
+          FOUR_REALMS_AUTHORIZED_EVIDENCE_DIR: ${{ runner.temp }}/four-realms-site-evidence/authorized
+          FOUR_REALMS_CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node --import ./tests/register-typescript.mjs tests/four-realms-v21-authorized-browser.mjs
+      - name: Preserve four-realms actual route evidence
+        if: always() && matrix.site == 'website/phoenix-nova-website-v5'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5-four-realms-browser-${{ github.sha }}
+          path: ${{ runner.temp }}/four-realms-site-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Preserve V5 dependency audit evidence
         if: always() && matrix.site == 'website/phoenix-nova-website-v5'
         uses: actions/upload-artifact@v4

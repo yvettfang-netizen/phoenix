@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { BrandMark } from './brand-mark';
+import { RealmVisualBanner } from './four-realms-v21';
+import { IdentityJourneyEntry } from './four-realms-identity-entry';
+import { identityHomeReadEnabled } from '@/lib/four-realms-v21';
 import Link from 'next/link';
 import { Home, CalendarDays, GraduationCap, Layers, Users, ArrowRight, Bell, ShieldCheck, Heart, Globe, Coins, Sparkles, X, Check, Pin, Settings, Briefcase, BookOpen, LockKeyhole } from 'lucide-react';
 import { emptyDashboard, domains, preferredServices, scopedDashboard, verifiedDates, parseCanonicalSummaries, type DashboardView, type Domain, type ModuleState } from '@/lib/family-center-v2';
@@ -26,6 +29,8 @@ type Props = {
   canonical?: boolean;
   personalized?: boolean;
   harmony?: boolean;
+  realmVisual?: boolean;
+  approvedRealmArt?: boolean;
   account?: boolean;
   workbench?: boolean;
   learningP1?: boolean;
@@ -69,7 +74,7 @@ export function FamilyCenterV2(props: Props) {
   return <ScopedCenter key={`${props.demo?'demo':props.canonical?'canonical':'account'}:${props.locale}`} {...props}/>;
 }
 function ScopedCenter({
-  locale, demo=false, canonical=false, personalized=false, harmony=false, account=false, workbench=false,
+  locale, demo=false, canonical=false, personalized=false, harmony=false, account=false, workbench=false, realmVisual=false, approvedRealmArt=false,
   learningP1=false, reviewOnly=false, identityJourneyPreview=false, identityInbox=false,
   identityConsultation=false, identityTimeline=false, identityResidence=false, identityProfile=false,
   identityMemberResidence=false, identityReviewPlanning=false, identityDelegationManagement=false,
@@ -85,6 +90,7 @@ function ScopedCenter({
   const p1AccountWorkbench=workbench&&account&&!demo&&!reviewOnly;
   const [identitySection, setIdentitySection] = useState<(typeof identitySections)[number][0]>('profile');
   const identityPreview=identityJourneyPreview&&demo&&!account;
+  const identityHomeRead = realmVisual && identityHomeReadEnabled({account,demo,reviewOnly,member});
   useEffect(()=>{
     if(!canonical || account || demo) return;
     const controller=new AbortController(); let timer:ReturnType<typeof setTimeout>;
@@ -192,6 +198,17 @@ function ScopedCenter({
           (['travel','residence'].includes(identitySection)&&!identityResidence))&&
           <section className="fc-panel family-os-v3-panel"><CenterState state="unavailable" en={en}/></section>}
       </>:identityPreview&&view==='identity'?<FamilyIdentityJourney locale={locale}/>:<>
+      {view==='overview'&&realmVisual&&<><RealmVisualBanner locale={locale} realm="harmony" approvedArt={approvedRealmArt}/>
+        <IdentityJourneyEntry locale={locale} available={identityHomeRead&&identityTimeline&&identityResidence}
+          onRenewal={()=>{setIdentitySection('renewal');go('identity');}}
+          onResidence={()=>{setIdentitySection('residence');go('identity');}}/>
+        {identityHomeRead&&(identityTimeline||identityResidence)&&<section aria-labelledby="identity-home-self-heading" className="fc-panel" data-identity-home-summary="self">
+          <h2 id="identity-home-self-heading">{t('登录本人 · 已授权身份记录','Signed-in member · authorized identity records')}</h2>
+          <p className="fc-muted">{t('以下为本人记录，与家庭成员选择分开。其他成员请在身份档案中核对授权后查看。','These are your own records, separate from household member selection. Open an authorized member profile to see their records.')}</p>
+          {identityTimeline&&<FamilyIdentityTimeline locale={locale} summaryOnly/>}
+          {identityResidence&&<FamilyIdentityResidence locale={locale} summaryOnly/>}
+        </section>}
+      </>}
       {view==='overview'&&<div className="family-os-v3-dashboard">
         <section className="family-os-v3-highlight">
           <div><small>{t('下一件重要的事','Next priority')}</small>
