@@ -25,6 +25,51 @@ These are the source SHAs recorded in the existing #126 CRM_RETIREMENT_REGISTER.
 
 Before a close decision, refresh each PR's live head SHA, state, CI, and branch ref. #126's existing path/blob evidence remains authoritative for reviewed history and should not be repeated.
 
+## Live governance and implementation refresh — 2026-12-02 (Asia/Shanghai)
+
+### Governance PR and current source heads
+
+The live repository was refreshed before this update. These are current remote refs, distinct from the historical path-audit inputs above.
+
+| Ref | Current live head / base | State and evidence |
+|---|---|---|
+| main | `51eccfdf5d19c2d75204b97f280c3a50f921726e` | #74 is merged and is now the sole CRM implementation on main. |
+| #9 | `c03af7ceeee508d75ac5cd4c9d01b780b1e6ca83`, base `846f77c120cd00a49d89635dd4297b020af7d03a` | Open / Draft. Accepted historical test baseline remains `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44`; live HEAD is five commits ahead. |
+| #25 | `e2c78186ccef2c441459eabc89276daadd771cd6`, based on #9 at `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` | Open; real-device remediation and Mini Program packaging lineage retained. |
+| #26 | `fee6c9eb47f3f6b63b331069247e3cb8d5eb88f6`, based on #9 at `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` | Open; independent login/role architecture remains prohibited. |
+| #27 | `89089831155df0b89d0835451dba5354cc628f78`, based on #9 at `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` | Open; GitHub compare confirms #27 is exactly one commit ahead of #26, commit `89089831155df0b89d0835451dba5354cc628f78`. Preserve this ancestry and both source refs. |
+| #122 | `6e0860e66a422eb831765bbe9ce28022c4749d9a`, base `e9bd41afc4e3720639a94245ea50c90abc8f5e3c` | Open / Draft. Existing Service Project foundation; candidate CI is not a substitute for the new absorption candidate's tests. |
+| #126 | `92023fe48a88813b5cb7e1b86b58186ef8c507c0`, base main `51eccfdf5d19c2d75204b97f280c3a50f921726e` | Open / Draft; the existing governance ledger is the single tracking location. |
+| #129 | head `e4177ac0c23dfe88fc7ecc0cccc977ebfe366831`, target `codex/pr-consolidation-v1` | Its only changed path was this register. Exact-head workflow run [46818526618](https://github.com/yvettfang-netizen/phoenix/actions/runs/46818526618) succeeded. It was merged into #126 with merge commit `92023fe48a88813b5cb7e1b86b58186ef8c507c0`. Continue governance tracking in #126; do not open a replacement audit PR. |
+
+The five commits added to #9 after accepted baseline `ebeaa1538eaf8c1476b1c63b6d7e77f6b42c4c44` are `ef74fba6e1f264180eb0f65f749a200298ce88d9`, `218cb1181f79ae78363ab77c0e1860c07cec3956`, `568d33d15694f81c43c98770696a0093a2520dda`, `3cc9dff987daea27423d3098d02d4dbd174bedf0`, and current merge HEAD `c03af7ceeee508d75ac5cd4c9d01b780b1e6ca83`. The accepted baseline's historical tests are not attributed to these later commits.
+
+### Local implementation candidate — not published
+
+A focused implementation commit was created locally on branch `codex/masters-capability-absorption-v1`: `1494235f539ffe75bad301b5e00d181691b616b1`, parent `6e0860e66a422eb831765bbe9ce28022c4749d9a` (#122 HEAD). It changes nine files in the existing Service Project workbench and its website contract/tests. It is **not on GitHub**, has no remote PR or exact-head CI, and must not be treated as integrated into #122, main, or a production build.
+
+The code adds seven-class material classification and category immutability across document versions, a visible missing-material checklist/reminder and classified upload control, and manager-only report revocation with an audit event. XLSX export is bound to the displayed report revision; PDF currently uses the browser print/save flow. The existing #122 workbench remains the source for application progress, assignment, document-version links, and report review/publication foundations. This commit does not implement a new customer database or identity system.
+
+Local website verification: 237 tests discovered, 233 passed, 0 failed, 4 existing conditional skips; the production build completed. The 10 targeted workbench checks, type checks, lint, OpenXML ZIP/XML parsing, and Canonical candidate-source integrity checks also passed. Website source did not change after its test run; a final SQL-only validation edit followed that run, so the website result does not verify the final SQL candidate. The new SQL regression suite has not been run against PostgreSQL.
+
+### Current acceptance status on the absorption candidate
+
+| Required capability / gate | Status on local candidate `1494235f539ffe75bad301b5e00d181691b616b1` |
+|---|---|
+| Typed seven-class materials, category immutability, checklist/reminder, version-bound XLSX UI and manager revoke path | Implemented in source; local website checks passed, but end-to-end service behavior is not yet functionally accepted. |
+| CV-upload and guided intake converging on one #74 client; deduplication and idempotency | NOT IMPLEMENTED / NOT RUN on this candidate. |
+| Core STAFF sign-in, RBAC, organization and client/project isolation, real revocation | NOT RUN. |
+| Seven attachment classes: upload, replace, authorized download, revoke and restore on Canonical | PostgreSQL regression suite added; actual run NOT RUN. |
+| Material parsing, provenance, conflict resolution and human confirmation | NOT IMPLEMENTED / NOT RUN on this candidate. |
+| School/program planning and complete admissions progress flow | Existing project/application foundation only; Masters end-to-end acceptance NOT RUN. |
+| Report edit → independent review → approval → release → withdrawal; PDF/XLSX same approved-version evidence | Partial source adaptation only. Browser print-to-PDF is not a generated-PDF parity test; complete lifecycle/version/revocation acceptance NOT RUN. |
+| Family OS customer consent, material submission, progress/report access and withdrawal | NOT RUN. |
+| Authorized WeChat developer-tools build, subpackage interaction, iOS/Android device flows | NOT RUN. |
+| PostgreSQL 16 and 17 dual-version regression on candidate SHA | NOT RUN. |
+| Legacy services, real data, consumers, external dependencies, backup/restore and recovery owner | NOT RUN; requires Jimson's environment evidence. |
+
+No historical green run is substituted for any NOT RUN result above. Formal migrations 0001–0037 are unchanged; new schema remains only a forward candidate (0038). All #9/#25/#26/#27 remain **KEEP / NOT SAFE_TO_CLOSE**. The candidate has not been published because GitHub publication was blocked by the automatic approval review; see the active execution record and obtain authorization before retrying publication. No service, database, branch, or production system was retired.
+
 ## Capability absorption matrix
 
 | Legacy capability | Disposition | Destination / required acceptance |
@@ -129,4 +174,4 @@ No claim is made here that the entire #122 tree lacks such capability. This is a
 
 ## Gate decision
 
-The #122 Service Project workbench is reusable foundation, not an accepted Masters feature-complete destination. The Masters capability work is **NOT FUNCTIONAL_VERIFIED**. Do not set #9, #25, #26, or #27 to SAFE_TO_CLOSE from this review. Continue using #129/#126 to track implementation and exact-version acceptance.
+The #122 Service Project workbench is reusable foundation, not an accepted Masters feature-complete destination. The Masters capability work is **NOT FUNCTIONAL_VERIFIED**. Do not set #9, #25, #26, or #27 to SAFE_TO_CLOSE from this review. Continue tracking implementation and exact-version acceptance in existing #126. PR #129 was a single-document governance change and is merged; it does not establish functional acceptance or close the legacy PRs.
