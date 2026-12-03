@@ -56,11 +56,13 @@ async function jsonFrom(response, label) {
  * The caller owns the server, Miniflare Worker and synthetic session lifetime.
  */
 export async function exerciseBuiltFamilyWeb({
-  origin, familyCookie, otherCookie, student, projectEvidence, send, sessions, docx, certificateSpki,
+  origin, familyCookie, otherCookie, student, projectEvidence, send, sessions, docx, certificateSpki, approveSnapshot, fflate,
 }) {
   assert.ok(origin && origin.startsWith('https://'), 'built Family browser test requires HTTPS')
   assert.ok(projectEvidence?.student && projectEvidence?.project, 'project evidence must identify a student and project')
   assert.equal(typeof send, 'function', 'built Family browser test requires the HTTPS send helper')
+  assert.equal(typeof approveSnapshot, 'function', 'built Family browser test requires synthetic adviser approval callback')
+  assert.equal(typeof fflate?.unzipSync, 'function', 'built report test requires XLSX content verification')
   assert.ok(certificateSpki, 'Chromium must receive the temporary certificate SPKI pin')
   assert.ok(sessions && typeof sessions.has === 'function', 'the synthetic session map must be supplied')
 
@@ -93,6 +95,11 @@ export async function exerciseBuiltFamilyWeb({
       supplementalListed: false,
       supplementalDownloaded: false,
       foreignProfileDenied: false,
+      profileOnlySnapshotShared: false,
+      approvedReportRead: false,
+      reportExportsDownloaded: false,
+      snapshotRevoked: false,
+      revokedReportDenied: false,
       sessionRevocationDeferredToCaller: true,
     },
   }
@@ -195,6 +202,106 @@ export async function exerciseBuiltFamilyWeb({
     await page.waitForFunction((expected) => document.querySelector('[data-testid="project-selector"]')?.value === expected,
       projectEvidence.project, { timeout: 30000 })
     evidence.operations.projectSelected = true
+
+    // The browser creates a fresh profile-only share.  Adviser drafting and
+    // independent approval deliberately remain in the supplied synthetic
+    // callback; the page then reads the approved report through real HTTPS.
+    const share = reloadedHub.getByRole('button', { name: '共享当前版本' }).first()
+    assert.equal(await share.count(), 1, 'profile-only share control must be present')
+    const shareResponse = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === `${API_ROOT}/students/${projectEvidence.student}/projects/${projectEvidence.project}/snapshots`, { timeout: 60000 })
+    await share.click()
+    const createdResponse = await shareResponse
+    assert.equal(createdResponse.status(), 201, 'profile-only share must return HTTP 201')
+    const createdSnapshot = await createdResponse.json()
+    assert.ok(createdSnapshot?.id, 'profile-only share must identify a snapshot')
+    assert.equal(Array.isArray(createdSnapshot.materials) ? createdSnapshot.materials.length : 0, 0,
+      'profile-only browser share must not pin a material')
+    evidence.operations.profileOnlySnapshotShared = true
+    evidence.snapshot = { id: createdSnapshot.id, projectId: projectEvidence.project, studentId: projectEvidence.student }
+
+    const approvedReview = await approveSnapshot(createdSnapshot.id)
+    assert.ok(approvedReview?.id && approvedReview.status === 'APPROVED',
+      'synthetic adviser callback must return an approved review')
+    assert.ok(approvedReview.content?.summary && Array.isArray(approvedReview.content?.items),
+      'approved review must include a synthetic summary and source items')
+    evidence.approvedReview = {
+      id: approvedReview.id,
+      status: approvedReview.status,
+      summary: approvedReview.content.summary,
+      itemCount: approvedReview.content.items.length,
+    }
+
+    const snapshotList = reloadedHub.getByTestId('snapshot-list')
+    const latestSnapshot = snapshotList.locator('article').first()
+    await latestSnapshot.waitFor({ state: 'visible', timeout: 30000 })
+    const readReview = page.waitForResponse(response => response.request().method() === 'GET'
+      && new URL(response.url()).pathname === `${API_ROOT}/students/${projectEvidence.student}/projects/${projectEvidence.project}/snapshots/${createdSnapshot.id}/review`, { timeout: 60000 })
+    await latestSnapshot.getByRole('button', { name: '查看' }).click()
+    const reviewResponse = await readReview
+    assert.equal(reviewResponse.status(), 200, 'approved review must be readable from the Family page')
+    const current = reloadedHub.getByTestId('current-snapshot')
+    await current.waitFor({ state: 'visible', timeout: 30000 })
+    await current.getByText(approvedReview.content.summary, { exact: true }).waitFor({ state: 'visible', timeout: 30000 })
+    const sourceItem = approvedReview.content.items.find(item => typeof item?.sourceUrl === 'string' && item.sourceUrl.startsWith('https://'))
+    assert.ok(sourceItem, 'approved synthetic review must include a HTTPS source URL')
+    const sourceLink = current.getByRole('link', { name: '来源' }).first()
+    await sourceLink.waitFor({ state: 'visible', timeout: 30000 })
+    assert.equal(await sourceLink.getAttribute('href'), sourceItem.sourceUrl, 'Family UI must show the approved source URL')
+    evidence.operations.approvedReportRead = true
+
+    const exportLinks = [
+      ['pdf', current.getByRole('link', { name: '导出 PDF' }).first()],
+      ['xlsx', current.getByRole('link', { name: '导出 Excel' }).first()],
+    ]
+    const exportEvidence = {}
+    const exportResources = {}
+    for (const [kind, linkLocator] of exportLinks) {
+      await linkLocator.waitFor({ state: 'visible', timeout: 30000 })
+      const href = await linkLocator.getAttribute('href')
+      assert.ok(href, `${kind} export link must have a real URL`)
+      const resource = new URL(href, origin).pathname
+      exportResources[kind] = resource
+      const exported = await send(resource, { headers })
+      assert.equal(exported.status, 200, `${kind} export must be readable by the authorized Family session`)
+      const exportedBytes = Buffer.from(await exported.arrayBuffer())
+      if (kind === 'pdf') {
+        assert.equal(exportedBytes.subarray(0, 4).toString('ascii'), '%PDF', 'PDF export must be a PDF')
+      } else {
+        assert.equal(exportedBytes.subarray(0, 2).toString('ascii'), 'PK', 'Excel export must be an XLSX ZIP')
+        {
+          const archive = fflate.unzipSync(new Uint8Array(exportedBytes))
+          const worksheet = Buffer.from(archive['xl/worksheets/sheet1.xml'] || []).toString('utf8')
+          assert.ok(worksheet.includes(approvedReview.id), 'XLSX must contain the approved review id')
+          assert.ok(worksheet.includes(approvedReview.content.summary), 'XLSX must contain the approved summary')
+          assert.ok(worksheet.includes(sourceItem.sourceUrl), 'XLSX must contain the approved source URL')
+        }
+      }
+      exportEvidence[kind] = { bytes: exportedBytes.length, header: exportedBytes.subarray(0, 4).toString('ascii') }
+    }
+    evidence.exports = exportEvidence
+    evidence.operations.reportExportsDownloaded = true
+
+    // Revoke through the rendered share record, then fence the approved
+    // report and its exports at the real gateway.
+    const revoke = latestSnapshot.getByRole('button', { name: '撤回共享' })
+    const revokeResponse = page.waitForResponse(response => response.request().method() === 'DELETE'
+      && new URL(response.url()).pathname === `${API_ROOT}/students/${projectEvidence.student}/projects/${projectEvidence.project}/snapshots/${createdSnapshot.id}`, { timeout: 60000 })
+    await revoke.click()
+    const revoked = await revokeResponse
+    assert.equal(revoked.status(), 200, 'Family UI snapshot withdrawal must return HTTP 200')
+    await current.waitFor({ state: 'detached', timeout: 30000 })
+    assert.equal(await reloadedHub.getByText(approvedReview.content.summary, { exact: true }).count(), 0,
+      'revoked approved report must be removed from the Family page')
+    for (const resource of Object.values(exportResources)) {
+      const revokedExport = await send(resource, { headers })
+      assert.equal(revokedExport.status, 403, 'revoked approved export must be denied')
+      await revokedExport.arrayBuffer()
+    }
+    const revokedReview = await send(`${API_ROOT}/students/${projectEvidence.student}/projects/${projectEvidence.project}/snapshots/${createdSnapshot.id}/review`, { headers })
+    assert.equal(revokedReview.status, 403, 'revoked approved report must be denied')
+    evidence.operations.snapshotRevoked = true
+    evidence.operations.revokedReportDenied = true
 
     otherContext = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 } })
     await otherContext.addCookies([{ ...cookieParts(otherCookie), url: origin + '/', secure: true, httpOnly: true }])

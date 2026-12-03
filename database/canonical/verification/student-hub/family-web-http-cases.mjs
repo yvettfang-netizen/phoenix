@@ -172,7 +172,8 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       } })
       const certificateSpki = createHash('sha256').update(createPublicKey(key).export({ type: 'spki', format: 'der' })).digest('base64')
       await exerciseBuiltFamilyWeb({ origin: config.origin, familyCookie, otherCookie,
-        student: studentId(3), projectEvidence, send, sessions, docx, certificateSpki })
+        student: studentId(3), projectEvidence, send, sessions, docx, certificateSpki,
+        approveSnapshot: projectEvidence.approveSnapshot, fflate })
     }
     sessions.delete('fixture-family')
     await json(family(student + '/profile'), 401)

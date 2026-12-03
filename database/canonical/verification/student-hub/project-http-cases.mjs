@@ -731,7 +731,27 @@ export async function exerciseProjectSnapshots(deps) {
   const projectEvidence = { project, mixedProject, student: studentId(student), snapshot: created.id, staffToken, otherStaffToken }
   if (verifyFamilyWeb) {
     nextRateLimitWindow()
-    await verifyFamilyWeb({ project, mixedProject, student: studentId(student) })
+    await verifyFamilyWeb({ project, mixedProject, student: studentId(student),
+      async approveSnapshot(snapshotId) {
+        const url = snapshotUrl(studentId(student), project, snapshotId) + '/review'
+        const content = {
+          summary: 'Synthetic browser adviser review',
+          items: [{ title: 'Synthetic browser programme',
+            sourceUrl: 'https://synthetic.example.edu/programs/browser',
+            assessment: 'Synthetic source reviewed by the isolated adviser fixture' }]
+        }
+        const post = (token, suffix, body) => fetch(url + suffix, { method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body) })
+        const reviewed = await read(post(staffToken, '', { expectedRevision: 0, content }), 201)
+        const approval = { reviewId: reviewed.id, expectedRevision: reviewed.revision }
+        await read(post(staffToken, '/approve', approval), 403)
+        const approved = await read(post(managerToken, '/approve', approval), 200)
+        assert.equal(approved.status, 'APPROVED')
+        assert.deepEqual(approved.content, content)
+        return approved
+      }
+    })
   }
   // Leave no active source material for this synthetic student in the later
   // material counts, while preserving immutable versions and snapshot audit.
