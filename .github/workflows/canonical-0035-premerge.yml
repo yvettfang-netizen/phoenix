@@ -26,7 +26,7 @@ jobs:
       - name: Validate conservative routing and fail-closed artifact and gate contracts
         shell: bash
         run: |
-          node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs .github/scripts/ci-v2-aggregate-gate.test.mjs \
+          node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs .github/scripts/ci-v2-aggregate-gate.test.mjs .github/scripts/ci-v2-execution-event.test.mjs \
             'Phoenix Compass/education compass/server/.ci/artifact.test.mjs' \
             | tee "$RUNNER_TEMP/ci-v2-contracts.tap"
       - name: Record affected modules and fallback scheduling plan
