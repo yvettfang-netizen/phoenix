@@ -1,0 +1,142 @@
+<view class="hub-page">
+  <view class="hub-hero">
+    <text class="eyebrow">STUDENT APPLICATION HUB</text>
+    <text class="h1">学生申请资料中心</text>
+    <text class="muted">在授权范围内整理学生档案、材料和顾问核验记录。材料可分批补充，当前版本会保留已提交内容。</text>
+  </view>
+
+  <view wx:if="{{!available}}" class="panel notice-panel">
+    <text class="h3">当前入口尚未接入</text>
+    <text class="body">请使用已配置 HTTPS、合法域名和 Core 会话的正式测试环境。</text>
+  </view>
+
+  <view wx:if="{{available}}">
+    <view wx:if="{{loading}}" class="panel state-panel"><text class="body">正在读取授权学生……</text></view>
+    <view wx:if="{{!loading && !students.length}}" class="panel state-panel"><text class="body">当前账户没有可查看的学生档案。</text></view>
+    <view wx:if="{{students.length}}" class="panel">
+      <view class="section-head"><view><text class="eyebrow">STEP ONE</text><text class="h2">选择学生档案</text></view><text class="pill">授权范围内</text></view>
+      <scroll-view scroll-x class="student-tabs">
+        <view wx:for="{{students}}" wx:key="studentId" class="student-tab {{item.studentId === studentId ? 'student-tab--active' : ''}}" data-student-id="{{item.studentId}}" bindtap="selectStudent">{{item.displayName}}</view>
+      </scroll-view>
+      <text wx:if="{{loadingStudent}}" class="muted">正在读取档案与材料……</text>
+    </view>
+
+    <view wx:if="{{profile}}" class="panel">
+      <view class="section-head"><view><text class="eyebrow">STEP TWO</text><text class="h2">先从最方便的方式开始</text></view><text class="revision">版本 {{profile.revision}}</text></view>
+      <view class="profile-meta">
+        <text class="muted">来源：{{profile.sourceLabel}} · 核验：{{profile.reviewLabel}}</text>
+        <text class="muted">更新时间：{{profile.updatedAtLabel}}</text>
+        <button class="text-button" bindtap="toggleRevisionHistory">{{revisionHistoryOpen ? '收起历史版本' : '查看历史版本'}}</button>
+        <view wx:if="{{revisionHistoryOpen}}" class="revision-history">
+          <text wx:if="{{revisionHistoryLoading}}" class="muted">正在读取历史版本……</text>
+          <text wx:if="{{!revisionHistoryLoading && !revisionHistory.length}}" class="muted">暂无更早的档案版本。</text>
+          <view wx:for="{{revisionHistory}}" wx:for-item="item" wx:key="revision" class="revision-history__row">
+            <view class="revision-history__head"><text class="field-label">版本 {{item.revision}}</text><text class="revision-history__mode">{{item.entryModeLabel}}</text></view>
+            <text class="muted">来源：{{item.sourceLabel}} · 核验：{{item.reviewLabel}}</text>
+            <text class="muted">更新时间：{{item.updatedAtLabel}}</text>
+          </view>
+          <button wx:if="{{revisionHistoryHasMore}}" class="text-button" loading="{{revisionHistoryLoading}}" disabled="{{revisionHistoryLoading}}" bindtap="loadMoreRevisionHistory">加载更早版本</button>
+        </view>
+      </view>
+      <view class="profile-meta">
+        <text class="h3">历次申请记录</text>
+        <button class="text-button" bindtap="toggleApplicationHistory">{{applicationHistory.open ? '收起申请记录' : '查看申请记录'}}</button>
+        <view wx:if="{{applicationHistory.open}}" class="revision-history">
+          <text wx:if="{{applicationHistory.loading}}" class="muted">正在读取申请记录……</text>
+          <text wx:if="{{applicationHistory.error}}" class="muted">{{applicationHistory.error}}</text>
+          <text wx:if="{{!applicationHistory.loading && !applicationHistory.error && !applicationHistory.items.length}}" class="muted">该学生暂无申请记录。</text>
+          <view wx:for="{{applicationHistory.items}}" wx:for-item="application" wx:key="id" class="revision-history__row">
+            <text class="field-label">{{application.program}}</text>
+            <text class="muted">{{application.institution}} · {{application.cycle}}</text>
+            <text class="muted">{{application.label}} · {{application.updated}}</text>
+            <view wx:for="{{application.events}}" wx:for-item="applicationEvent" wx:key="key">
+              <text class="muted">{{applicationEvent.date}} · {{applicationEvent.label}}</text>
+            </view>
+          </view>
+          <button wx:if="{{applicationHistory.nextBefore}}" class="text-button" disabled="{{applicationHistory.loading}}" bindtap="loadOlderApplications">加载更早申请</button>
+        </view>
+      </view>
+      <view class="mode-grid">
+        <button class="mode-card {{mode === 'RESUME_FIRST' ? 'mode-card--active' : ''}}" data-mode="RESUME_FIRST" bindtap="chooseMode"><text class="h3">简历优先</text><text class="muted">上传后只补缺项，不默认展开长表单。</text></button>
+        <button class="mode-card {{mode === 'GUIDED' ? 'mode-card--active' : ''}}" data-mode="GUIDED" bindtap="chooseMode"><text class="h3">分步填写</text><text class="muted">按教育、成绩、语言、经历和文书逐项整理。</text></button>
+      </view>
+      <view wx:if="{{mode === 'RESUME_FIRST'}}" class="resume-note">
+        <text class="h3">简历优先模式已开启</text>
+        <text class="muted">请先上传简历；核对提取内容后，只显示需要补齐的字段。</text>
+        <button class="text-button" bindtap="toggleMissing">{{missingOpen ? '收起补缺项' : '查看补缺项'}}</button>
+        <view wx:if="{{missingOpen && resumeUploaded && missingSections.length}}" class="missing-fields">
+          <view wx:for="{{missingSections}}" wx:for-item="section" wx:key="key" class="missing-section">
+            <text class="field-section-title">{{section.label}}</text>
+            <view wx:for="{{section.fields}}" wx:for-item="field" wx:key="0" class="field">
+              <text class="field-label">{{field[1]}}</text>
+              <input class="input" maxlength="{{field[0] === 'description' ? 2000 : field[0] === 'body' ? 12000 : 300}}" data-section="{{section.key}}" data-field="{{field[0]}}" value="{{draft[section.key][field[0]]}}" bindinput="inputField" />
+            </view>
+          </view>
+        </view>
+        <text wx:if="{{missingOpen && !resumeUploaded}}" class="muted">上传简历后，这里只显示材料核对发现的缺项；没有简历时请切换到分步填写。</text>
+        <text wx:if="{{missingOpen && resumeUploaded && !missingSections.length}}" class="muted">当前没有需要补齐的结构化字段。</text>
+      </view>
+      <view wx:if="{{mode === 'GUIDED'}}" class="guided-editor">
+        <view wx:for="{{guidedSections}}" wx:for-item="section" wx:key="key" class="guided-section">
+          <text class="field-section-title">{{section.label}}</text>
+          <view wx:for="{{draftRows[section.key]}}" wx:for-item="row" wx:for-index="rowIndex" wx:key="rowIndex" class="history-row">
+            <view class="history-row__head"><text class="muted">第 {{rowIndex + 1}} 条</text><button wx:if="{{draftRows[section.key].length > 1 || rowIndex === 0}}" size="mini" class="danger-button" data-section="{{section.key}}" data-row-index="{{rowIndex}}" bindtap="removeHistoryRow">删除</button></view>
+            <view wx:for="{{section.fields}}" wx:for-item="field" wx:key="0" class="field">
+              <text class="field-label">{{field[1]}}</text>
+              <textarea wx:if="{{field[0] === 'description' || field[0] === 'body'}}" class="textarea" maxlength="{{field[0] === 'body' ? 12000 : 2000}}" data-section="{{section.key}}" data-row-index="{{rowIndex}}" data-field="{{field[0]}}" value="{{row[field[0]]}}" bindinput="inputHistoryField"></textarea>
+              <input wx:else class="input" maxlength="300" data-section="{{section.key}}" data-row-index="{{rowIndex}}" data-field="{{field[0]}}" value="{{row[field[0]]}}" bindinput="inputHistoryField" />
+            </view>
+          </view>
+          <button class="text-button" data-section="{{section.key}}" bindtap="addHistoryRow">添加一条{{section.label}}</button>
+        </view>
+      </view>
+      <button class="btn btn--primary" loading="{{saving}}" disabled="{{saving}}" bindtap="saveProfile">保存档案版本</button>
+      <button wx:if="{{studentId}}" data-testid="student-hub-project-link" class="btn btn--secondary" bindtap="openProjectHub">项目材料与授权</button>
+    </view>
+
+    <view wx:if="{{profile}}" class="panel">
+      <view class="section-head"><view><text class="eyebrow">STEP THREE</text><text class="h2">材料与核验</text></view><text wx:if="{{!materialsUnavailable}}" class="pill">{{submittedCount}} / {{visibleCategories.length}} 已提交</text></view>
+      <view class="status-row"><text class="field-label">材料清单学籍状态</text><picker mode="selector" range="{{schoolStatuses}}" value="{{schoolStatusIndex}}" bindchange="chooseSchoolStatus"><view class="picker">{{schoolStatusLabels[schoolStatus]}}</view></picker></view>
+      <text wx:if="{{materialsUnavailable}}" class="muted" role="status">材料暂不可读取，请核对文件访问授权后重试。</text>
+      <view wx:if="{{pendingUpload}}" class="upload-retry-card" role="status">
+        <text class="h3">{{pendingUpload.categoryLabel}}上传未完成</text>
+        <text class="muted">{{pendingUpload.message}}</text>
+        <view class="upload-retry-actions">
+          <button size="mini" class="link-button" data-category="{{pendingUpload.category}}" bindtap="retryUpload">重试上传</button>
+          <button size="mini" class="danger-button" data-category="{{pendingUpload.category}}" bindtap="discardUpload">取消本次上传</button>
+        </view>
+      </view>
+      <view wx:if="{{!materialsUnavailable}}" class="material-grid">
+        <view wx:for="{{visibleCategories}}" wx:key="key" class="material-card">
+          <view class="material-card__head"><text class="h3">{{item.label}}</text><text class="material-card__status">{{item.materialStatus}}</text></view>
+          <text class="muted">{{item.note}}</text>
+          <button class="upload-button" data-category="{{item.key}}" loading="{{busyCategory === item.key}}" disabled="{{!!busyCategory}}" bindtap="uploadMaterial">{{item.uploadLabel}}</button>
+          <view wx:for="{{materials}}" wx:for-item="material" wx:key="versionId">
+            <view wx:if="{{material.category === item.key}}" class="material-actions">
+              <text class="muted">v{{material.revision}} · {{material.statusLabel || '已提交'}}</text>
+              <button size="mini" class="link-button" data-version-id="{{material.versionId}}" bindtap="openMaterial">打开</button>
+              <button size="mini" class="link-button" data-version-id="{{material.versionId}}" bindtap="openReview">核对字段</button>
+              <button wx:if="{{item.extra}}" size="mini" class="link-button" data-category="{{item.key}}" data-document-id="{{material.documentId}}" data-revision="{{material.revision}}" bindtap="replaceMaterial">替换此版本</button>
+              <button size="mini" class="danger-button" data-version-id="{{material.versionId}}" bindtap="withdrawMaterial">撤回</button>
+            </view>
+          </view>
+        </view>
+      </view>
+      <text class="muted privacy-note">原件只通过已授权接口上传到私有存储，不写入小程序本地资料库。</text>
+    </view>
+
+    <view wx:if="{{reviewMaterial && fieldReview}}" class="panel review-panel">
+      <view class="section-head"><view><text class="eyebrow">FIELD REVIEW</text><text class="h2">核对 {{reviewMaterial.categoryLabel}}</text></view><button size="mini" class="link-button" bindtap="closeReview">关闭</button></view>
+      <text class="muted">选择“采用材料字段”会写入当前档案版本。存在冲突时必须明确确认，否则留待人工核验。</text>
+      <view wx:for="{{fieldReview.candidates}}" wx:key="evidenceIndex" class="review-row">
+        <text class="field-label">{{item.fieldLabel}} · {{item.value}}</text>
+        <picker mode="selector" range="{{reviewChoices}}" value="{{item.decisionIndex}}" data-index="{{item.evidenceIndex}}" bindchange="chooseDecision"><view class="picker">{{item.decisionLabel}}</view></picker>
+        <switch wx:if="{{item.decision === 'USE_EVIDENCE' && item.conflictingEvidence}}" checked="{{item.acknowledgeConflict}}" data-index="{{item.evidenceIndex}}" bindchange="toggleConflict" color="#966313" /><text wx:if="{{item.decision === 'USE_EVIDENCE' && item.conflictingEvidence}}" class="muted">我确认采用此冲突字段</text>
+      </view>
+      <button class="btn btn--primary" loading="{{saving}}" disabled="{{saving}}" bindtap="submitReview">提交字段核对</button>
+    </view>
+
+    <view wx:if="{{error}}" class="alert" role="alert">{{error}}<button wx:if="{{!students.length && !loading}}" size="mini" class="link-button" bindtap="loadStudents">重新读取</button></view>
+    <view wx:if="{{status}}" class="success" role="status">{{status}}</view>
+  </view>
+</view>

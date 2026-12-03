@@ -63,6 +63,10 @@ export async function privateWorkbenchObjects(directory:string):Promise<Workbenc
 export interface WorkbenchDependencies {
  app:Pool;binder:Pool;objects:WorkbenchObjects
  resolve(authorization:string|undefined):Promise<WorkbenchIdentity>
+ /** Private trusted adapter; never configured by normal application bootstrap. */
+ completeIdentityRenewal?:(identity:WorkbenchIdentity,input:{projectId:string;taskId:string;revision:number})=>Promise<Record<string,unknown>>
+ /** Private read adapter; only exposed alongside the trusted renewal writer. */
+ readIdentityRenewal?:(identity:WorkbenchIdentity,projectId:string)=>Promise<Record<string,unknown>>
  /** Explicit local synthetic preview only; never set by normal application bootstrap. */
  syntheticLogin?:(alias:string)=>Promise<string>
  /** The private staging composition installs the 0040 staff safety gate. */
@@ -83,8 +87,27 @@ const roleFunctions={
   'service.workbench_staging_staff_mixed_health(uuid)'
  ]
 }
-async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<void>{
- const schemas=role==='workbench'?['auth','service']:['auth']
+const studentHubRole='phoenix_canonical_student_hub'
+const studentHubFunctions=[
+ 'auth.clear_context()','auth.redeem_context_ticket(uuid,uuid)','education.student_hub_list()',
+ 'education.student_hub_profile(text)','education.student_hub_save(text,integer,text,jsonb)',
+ 'education.student_hub_profile_history(text,integer)',
+ 'education.student_hub_application_history(text,uuid)',
+ 'education.student_hub_material(text,text,uuid,uuid,jsonb,bytea)',
+ 'education.student_hub_material_review(text,uuid,uuid,jsonb)',
+ 'education.student_hub_staff_project_shares(uuid,uuid)',
+ 'education.student_hub_family_projects(text,uuid)',
+ 'education.student_hub_project_snapshot(text,uuid,uuid,text,integer,uuid[],uuid,text)',
+ 'education.student_hub_project_review(text,uuid,uuid,text,integer,uuid,jsonb,uuid)',
+ 'education.student_hub_project_material_review(text,uuid,uuid,uuid,text,text,text,uuid)',
+ 'education.student_hub_project_profile_review(text,uuid,uuid,text,jsonb,uuid)',
+ 'education.student_hub_project_delivery(text,uuid,uuid,uuid,text,boolean,uuid)',
+ 'education.student_hub_project_checklist(text,uuid)'
+]
+async function guard(client:PoolClient,role:keyof typeof roleFunctions,gateway:'workbench'|'studentHub'='workbench'):Promise<void>{
+ const schemas=role==='workbench'?['auth',gateway==='workbench'?'service':'education']:['auth']
+ const expectedRole=gateway==='workbench'?workbenchRole:studentHubRole
+ const functions=role==='workbench'&&gateway==='studentHub'?studentHubFunctions:roleFunctions[role]
  const result=await client.query(`
   WITH app_schemas AS (
    SELECT oid,nspname,nspowner FROM pg_catalog.pg_namespace
@@ -105,6 +128,9 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<
       AND ($1<>'app' OR m.roleid<>$2::regrole OR m.admin_option OR m.inherit_option OR NOT m.set_option)
    )
    AND ($1<>'app' OR pg_catalog.pg_has_role(current_user,$2::name,'SET'))
+   AND (NOT $5::boolean OR NOT EXISTS (
+    SELECT FROM allowed_functions f WHERE f.oid IS NULL OR NOT pg_catalog.has_function_privilege(f.oid,'EXECUTE')
+   ))
    AND NOT EXISTS (
     SELECT FROM app_schemas n WHERE n.nspowner=r.oid OR pg_catalog.has_schema_privilege(n.oid,'CREATE,USAGE WITH GRANT OPTION')
       OR (n.nspname<>ALL($3::name[]) AND pg_catalog.has_schema_privilege(n.oid,'USAGE'))
@@ -126,8 +152,12 @@ async function guard(client:PoolClient,role:keyof typeof roleFunctions):Promise<
         OR NOT EXISTS (SELECT FROM allowed_functions f WHERE f.oid=p.oid)))
    ) AS ok
   FROM pg_catalog.pg_roles r WHERE rolname=current_user
- `,[role,workbenchRole,schemas,roleFunctions[role]])
+ `,[role,expectedRole,schemas,functions,gateway==='studentHub'])
  if(result.rows[0]?.ok!==true)throw failure()
+}
+export {guard as verifyWorkbenchDatabaseRole}
+export function verifyStudentHubDatabaseRole(client:PoolClient,role:keyof typeof roleFunctions){
+ return guard(client,role,'studentHub')
 }
 export function createServiceWorkbench(deps:WorkbenchDependencies){
  if(!['test','development','private-staging'].includes(deps.mode))throw failure()
@@ -186,8 +216,117 @@ export function createServiceWorkbench(deps:WorkbenchDependencies){
    resource==='download'?[project??null,version??null]:[project??null]
   return (await c.query(query,params)).rows[0].result
  },project)
+ async function completeIdentityRenewal(authorization:string|undefined,project:string,body:Record<string,unknown>,customerRoute:boolean){
+  const writer=deps.completeIdentityRenewal
+  if(!writer)throw failure(404,'NOT_FOUND')
+  if(Object.keys(body).sort().join(',')!=='kind,payload'||body.kind!=='IDENTITY_RENEWAL_COMPLETE'||
+    !body.payload||typeof body.payload!=='object'||Array.isArray(body.payload))throw failure(422,'INVALID_COMMAND')
+  const payload=body.payload as Record<string,unknown>
+  if(Object.keys(payload).sort().join(',')!=='revision,taskId'||typeof payload.taskId!=='string'||!uuid.test(payload.taskId)||
+    typeof payload.revision!=='number'||!Number.isSafeInteger(payload.revision)||payload.revision<1||payload.revision>=2147483647)throw failure(422,'INVALID_COMMAND')
+  const taskId=payload.taskId,revision=payload.revision
+  let verifiedIdentity:WorkbenchIdentity|undefined
+  await run(authorization,customerRoute,async(c,identity)=>{
+   if((identity.profile!=='STAFF'&&identity.profile!=='SYNTHETIC')||identity.channel!=='ADVISOR')return {status:'DENY'}
+   const asRecord=(value:unknown):Record<string,unknown>|undefined=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:undefined
+   const snapshot=asRecord((await c.query('SELECT service.workbench_snapshot($1) AS result',[project])).rows[0]?.result)
+   const data=asRecord(snapshot?.data),projectData=asRecord(data?.project)
+   const taskData=Array.isArray(data?.tasks)?asRecord(data.tasks.find(item=>asRecord(item)?.id===taskId)):undefined
+   const snapshotRevision=projectData?.revision
+   if(snapshot?.status!=='ALLOW'||data?.schemaVersion!=='service-workbench.v1'||projectData?.id!==project||
+     projectData.domain!=='IDENTITY'||projectData.status!=='ACTIVE'||projectData.opened!==true||projectData.staff!==true||projectData.write!==true||
+     projectData.viewerPrincipalId!==identity.principalId||typeof snapshotRevision!=='number'||!Number.isSafeInteger(snapshotRevision)||snapshotRevision<1||
+     !taskData||taskData.status!=='IN_PROGRESS'&&taskData.status!=='COMPLETED'||taskData.audience!=='STAFF'||taskData.assignee!==identity.principalId)return {status:'DENY'}
+   if(taskData.status==='IN_PROGRESS'&&snapshotRevision!==revision)return {status:'CONFLICT'}
+   verifiedIdentity=identity
+   return {status:'ALLOW'}
+  },project)
+  if(!verifiedIdentity)throw failure()
+  let written:Record<string,unknown>
+  try{
+   written=await writer(verifiedIdentity,{projectId:project,taskId,revision})
+   await verifiedIdentity.assertCurrent()
+  }catch(error){
+   if(error instanceof AppError&&error.status===401)throw failure(401,'SIGN_IN_REQUIRED')
+   if(error instanceof AppError&&error.status===403)throw failure(403,'ACCESS_DENIED')
+   throw failure()
+  }
+  const status=written?.status
+  if(status==='DENY')throw failure(403,'ACCESS_DENIED')
+  if(status==='CONFLICT')throw failure(409,'REVISION_OR_IDEMPOTENCY_CONFLICT')
+  if(status==='INVALID')throw failure(422,'INVALID_COMMAND')
+  const writtenResult=written&&typeof written.result==='object'&&!Array.isArray(written.result)?written.result as Record<string,unknown>:undefined
+  if(status!=='ALLOW'||!writtenResult||typeof writtenResult.eventId!=='string'||!uuid.test(writtenResult.eventId)||
+    writtenResult.taskId!==taskId||writtenResult.revision!==revision+1||typeof written.replayed!=='boolean')throw failure()
+  return {status:'ALLOW',result:{eventId:writtenResult.eventId,taskId,revision:writtenResult.revision},replayed:written.replayed}
+ }
+ async function readIdentityRenewal(authorization:string|undefined,project:string,customerRoute:boolean){
+  const reader=deps.readIdentityRenewal
+  // A read projection is deliberately not exposed unless the write adapter is
+  // present too: this keeps the workbench on one approved renewal composition.
+  if(!reader||!deps.completeIdentityRenewal)throw failure(404,'NOT_FOUND')
+  let verifiedIdentity:WorkbenchIdentity|undefined
+  let snapshotRevision:number|undefined
+  let boundTaskIds:Set<string>|undefined
+  await run(authorization,customerRoute,async(c,identity)=>{
+   const staff=identity.profile==='STAFF'&&identity.channel==='ADVISOR'
+   const synthetic=identity.profile==='SYNTHETIC'&&!!deps.syntheticLogin&&identity.channel==='ADVISOR'
+   if(!staff&&!synthetic)return {status:'DENY'}
+   const asRecord=(value:unknown):Record<string,unknown>|undefined=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:undefined
+   const snapshot=asRecord((await c.query('SELECT service.workbench_snapshot($1) AS result',[project])).rows[0]?.result)
+   const data=asRecord(snapshot?.data),projectData=asRecord(data?.project)
+   if(snapshot?.status==='DENY')return {status:'DENY'}
+   if(snapshot?.status!=='ALLOW')return {status:'UNAVAILABLE'}
+   if(data?.schemaVersion!=='service-workbench.v1'||!projectData)return {status:'UNAVAILABLE'}
+   if(projectData.id!==project||projectData.domain!=='IDENTITY'||projectData.status!=='ACTIVE'||projectData.opened!==true||projectData.staff!==true||projectData.write!==true||
+    projectData.viewerPrincipalId!==identity.principalId)return {status:'DENY'}
+   if(typeof projectData.revision!=='number'||!Number.isSafeInteger(projectData.revision)||projectData.revision<1||!Array.isArray(data.tasks)||data.tasks.length>2000)return {status:'UNAVAILABLE'}
+   const ids=new Set<string>()
+   for(const item of data.tasks){
+    const task=asRecord(item)
+    if(!task||typeof task.id!=='string'||!uuid.test(task.id)||(task.assignee!==null&&(typeof task.assignee!=='string'||!uuid.test(task.assignee)))||typeof task.audience!=='string')throw failure()
+    if(task.audience==='STAFF'&&task.assignee===identity.principalId)ids.add(task.id)
+   }
+   verifiedIdentity=identity;snapshotRevision=projectData.revision;boundTaskIds=ids
+   return {status:'ALLOW'}
+  },project)
+  if(!verifiedIdentity||snapshotRevision===undefined||!boundTaskIds)throw failure()
+  let upstream:Record<string,unknown>
+  try{
+   upstream=await reader(verifiedIdentity,project)
+   await verifiedIdentity.assertCurrent()
+  }catch(error){
+   if(error instanceof AppError&&error.status===403)throw failure(403,'ACCESS_DENIED')
+   if(error instanceof AppError&&error.status===409)throw failure(409,'REVISION_OR_IDEMPOTENCY_CONFLICT')
+   throw failure()
+  }
+  const exact=(value:unknown,list:string)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value as Record<string,unknown>).sort().join(',')===list.split(',').sort().join(',')
+  if(upstream.status==='DENY'){
+   if(!exact(upstream,'status'))throw failure()
+   throw failure(403,'ACCESS_DENIED')
+  }
+  if(upstream.status==='CONFLICT'){
+   if(!exact(upstream,'status'))throw failure()
+   throw failure(409,'REVISION_OR_IDEMPOTENCY_CONFLICT')
+  }
+  if(!exact(upstream,'data,status'))throw failure()
+  if(upstream.status!=='ALLOW')throw failure()
+  const data=upstream.data as Record<string,unknown>|undefined
+  if(!exact(data,'projectId,revision,schemaVersion,tasks')||data?.schemaVersion!=='workbench-renewal-review.v1'||
+   data.projectId!==project||typeof data.revision!=='number'||!Number.isSafeInteger(data.revision)||data.revision<1||!Array.isArray(data.tasks)||data.tasks.length>2000)throw failure()
+  if(data.revision!==snapshotRevision)throw failure(409,'REVISION_OR_IDEMPOTENCY_CONFLICT')
+  const seen=new Set<string>()
+  for(const item of data.tasks){
+   if(!exact(item,'ready,taskId'))throw failure()
+   const task=item as Record<string,unknown>
+   if(typeof task.taskId!=='string'||!uuid.test(task.taskId)||typeof task.ready!=='boolean'||seen.has(task.taskId)||!boundTaskIds.has(task.taskId))throw failure()
+   seen.add(task.taskId)
+  }
+  return data
+ }
  async function command(authorization:string|undefined,project:string,body:Record<string,unknown>,key:string,upload:boolean,customerRoute=false){
   if(!/^[A-Za-z0-9_-]{16,100}$/.test(key))throw failure(400,'IDEMPOTENCY_KEY_REQUIRED')
+  if(!upload&&body.kind==='IDENTITY_RENEWAL_COMPLETE')return completeIdentityRenewal(authorization,project,body,customerRoute)
   return run(authorization,customerRoute,async(c,identity)=>{
    if(identity.profile==='CUSTOMER'){
     const gate=(await c.query('SELECT service.workbench_customer_snapshot($1) AS result',[project])).rows[0].result
@@ -260,6 +399,7 @@ export function createServiceWorkbench(deps:WorkbenchDependencies){
    if(method==='GET'&&route==='projects')return json(200,(await read(authorization,'list',undefined,undefined,undefined,summaryPageSize,customerRoute)).data)
    if(method==='GET'&&route==='catalogue')return json(200,(await read(authorization,'catalogue',undefined,undefined,undefined,summaryPageSize,customerRoute)).data)
    const parts=route.split('/');if(parts[0]!=='projects'||!uuid.test(parts[1]??''))throw failure(404,'NOT_FOUND')
+   if(method==='GET'&&parts.length===3&&parts[2]==='renewal-review')return json(200,await readIdentityRenewal(authorization,parts[1],customerRoute))
    if(method==='GET'&&parts.length===2)return json(200,(await read(authorization,'project',parts[1],undefined,undefined,summaryPageSize,customerRoute)).data)
    if(method==='POST'&&parts.length===3&&['commands','materials'].includes(parts[2]))return json(200,await command(authorization,parts[1],body,key,parts[2]==='materials',customerRoute))
    if(method==='GET'&&parts.length===5&&parts[2]==='materials'&&uuid.test(parts[3])&&parts[4]==='download'){

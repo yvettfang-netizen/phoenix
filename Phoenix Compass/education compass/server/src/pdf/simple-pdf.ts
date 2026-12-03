@@ -174,12 +174,16 @@ function unicodeMap(chars: string[]): string {
   ].join('\n')
 }
 export function renderSimpleReportPdf(report: Report): Buffer {
-  const lines = reportPdfRows(report).flatMap(wrap)
+  return renderCjkTextPdf(reportPdfRows(report), '凤启教育罗盘 ｜ Phoenix Education Compass')
+}
+
+export function renderCjkTextPdf(rows: readonly Row[], pageHeading: string): Buffer {
+  const lines = rows.flatMap(wrap)
   invariant(lines.length > 0, 409, 'REPORT_NOT_READY', '报告内容为空')
   const pages: Row[][] = []
   for (let i = 0; i < lines.length; i += 38) pages.push(lines.slice(i, i + 38))
   const pageRows = pages.map((page, index) => [
-    { text: '凤启教育罗盘 ｜ Phoenix Education Compass', heading: true },
+    { text: pageHeading, heading: true },
     ...page, { text: '第 ' + (index + 1) + ' / ' + pages.length + ' 页' }
   ])
   const chars = [...new Set(Array.from(pageRows.flat().map(row => row.text).join('')))]

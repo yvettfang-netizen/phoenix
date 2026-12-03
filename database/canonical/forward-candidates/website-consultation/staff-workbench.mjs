@@ -1,3 +1,5 @@
+import { projectIdPattern, runStudentHubPanel, studentHubPanel } from "./staff-student-hub-panel.mjs";
+
 function runWorkbench() {
   const endpoint = "/internal/website-consultations";
   const list = document.querySelector("#lead-list");
@@ -274,9 +276,10 @@ function runWorkbench() {
   void loadQueue();
 }
 
-export function workbenchHtml(nonce) {
+export function workbenchHtml(nonce, studentHubProjectId) {
+  const project = typeof studentHubProjectId === "string" && projectIdPattern.test(studentHubProjectId) ? studentHubProjectId : null;
   return `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>官网咨询工作台｜Phoenix Nova</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${project ? "学生申请资料" : "官网咨询工作台"}｜Phoenix Nova</title>
 <style nonce="${nonce}">
 :root{--brand-deepsea:#003b46;--brand-ink:#123f48;--brand-celadon:#8caea4;--brand-champagne:#c99b50;--surface-ivory:#f8f6f1;--surface-moon:#edf3f0;--muted:#617476;--line:rgba(18,63,72,.16)}
 *{box-sizing:border-box}[hidden]{display:none!important}body{font:15px/1.6 "Avenir Next","Helvetica Neue","PingFang SC","Microsoft YaHei",Arial,sans-serif;margin:0;background:var(--surface-ivory);color:var(--brand-ink)}
@@ -288,10 +291,11 @@ article,.panel{background:#fff;padding:1.2rem;border:1px solid var(--line);borde
 #duplicate-actions label{flex:1 1 14rem}#duplicate-actions select{width:100%;min-width:0}
 button,select{font:inherit;min-height:44px;border:1px solid var(--brand-deepsea);border-radius:.4rem;padding:.35rem .8rem}
 select{max-width:100%;box-sizing:border-box}button{background:var(--brand-deepsea);color:var(--surface-ivory);cursor:pointer}button[data-view]{background:transparent;color:var(--brand-deepsea)}button[aria-pressed="true"]{background:var(--brand-deepsea);color:var(--surface-ivory);box-shadow:inset 0 -3px var(--brand-champagne)}button:disabled{opacity:.6}button:focus-visible,a:focus-visible{outline:3px solid var(--brand-champagne);outline-offset:3px}
+#student-hub section{padding:1rem 0;border-top:1px solid var(--line)}#student-hub form{max-width:48rem}#student-hub label{margin:.6rem 0}#student-hub textarea,#student-hub input{font:inherit;max-width:100%;min-width:0;padding:.5rem;border:1px solid var(--line);border-radius:.3rem}#student-hub textarea{min-height:6rem}#student-hub fieldset{border:1px solid var(--line);border-radius:.4rem;margin:.8rem 0}#student-hub dd{margin:0 0 .6rem;overflow-wrap:anywhere;white-space:pre-wrap}#student-hub dt{color:var(--muted)}
 @media(max-width:480px){#summary{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:.8rem}.metric strong{font-size:1.65rem}}
 </style></head><body><header><strong>PHOENIX NOVA</strong><small>Corporate OS · 员工统一工作入口候选</small>
-<nav aria-label="员工导航"><a href="#overview">Overview</a><a href="#crm">CRM</a><span>Service Projects · 待接入</span><a href="#my-work">My Work</a></nav></header>
-<main id="crm"><h1>官网咨询工作台</h1><p>客户经营与跟进 · Phoenix Core</p>
+<nav aria-label="员工导航">${project ? `<a href="/internal/website-consultations/workbench">CRM 工作台</a><a href="#student-hub">服务项目</a>` : `<a href="#overview">Overview</a><a href="#crm">CRM</a><span>Service Projects · 待接入</span><a href="#my-work">My Work</a>`}</nav></header>
+<main id="crm">${project ? studentHubPanel(project) : `<h1>官网咨询工作台</h1><p>客户经营与跟进 · Phoenix Core</p>
 <div class="actions" aria-label="工作视图"><button data-view="FOUNDER" type="button">Founder · 设计预览</button><button data-view="DISPATCHER" type="button" hidden>Dispatcher</button><button data-view="ADVISER" type="button" hidden>Adviser</button><button id="refresh-queue" type="button">刷新队列</button></div>
 <section id="overview"><h2 id="view-title">正在核对员工授权</h2><p id="view-scope"></p><div id="summary" aria-label="工作概览"></div><div id="distribution" aria-label="业务分布及转化"></div></section>
 <p id="workbench-status" role="status">正在读取线索…</p>
@@ -303,6 +307,6 @@ select{max-width:100%;box-sizing:border-box}button{background:var(--brand-deepse
 <label>第二条线索<select id="duplicate-second"></select></label>
 </div><ol id="duplicate-list" aria-label="待处理重复候选"></ol></section>
 <section id="my-work"><ol id="lead-list" aria-label="咨询线索"></ol></section>
-<section id="integration-boundary" class="panel"><h2>Clients · Conversion · Service Projects</h2><p>正式客户身份关联申请、合同和服务交接待接入现有授权流程。核验及家庭服务资料需独立授权；此咨询工作台不展示家庭私人资料。</p></section><noscript>此工作台需要 JavaScript。</noscript>
-</main><script nonce="${nonce}">(${runWorkbench.toString()})();</script></body></html>`;
+<section id="integration-boundary" class="panel"><h2>Clients · Conversion · Service Projects</h2><p>正式客户身份关联申请、合同和服务交接待接入现有授权流程。核验及家庭服务资料需独立授权；此咨询工作台不展示家庭私人资料。</p></section>`}<noscript>此工作台需要 JavaScript。</noscript>
+</main><script nonce="${nonce}">(${(project ? runStudentHubPanel : runWorkbench).toString()})();</script></body></html>`;
 }

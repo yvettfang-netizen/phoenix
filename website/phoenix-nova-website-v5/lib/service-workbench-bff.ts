@@ -12,8 +12,9 @@ export async function handleServiceWorkbench(request:Request,env:WorkbenchEnv,mo
  if(!["GET","POST"].includes(request.method))return reply(405,"METHOD_NOT_ALLOWED");
  if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return reply(403,"ORIGIN_REQUIRED");
  const uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
- const route=new RegExp("^(projects|summary|catalogue|dev-session)$|^projects/"+uuid+"(?:/(commands|materials)|/materials/"+uuid+"/download)?$");
+ const route=new RegExp("^(projects|summary|catalogue|dev-session)$|^projects/"+uuid+"(?:/(commands|materials|renewal-review)|/materials/"+uuid+"/download)?$");
  if(!route.test(resource))return reply(404,"NOT_FOUND");
+ if(/\/renewal-review$/.test(resource)&&request.method!=="GET")return reply(405,"METHOD_NOT_ALLOWED");
  const login=resource==="dev-session";
  if(login&&(request.method!=="POST"||env.SERVICE_WORKBENCH_SYNTHETIC_PREVIEW!=="true"))return reply(404,"NOT_FOUND");
  const entries=(request.headers.get("cookie")??"").split(";").map(x=>x.trim()).filter(x=>x.startsWith("phoenix_workbench_session="));

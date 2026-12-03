@@ -40,7 +40,19 @@ export async function browserRegression(rt,origin,output,project=310){
   await tab(advisor,'Materials');await advisor.getByRole('button',{name:'Refresh',exact:true}).click();
   const review=advisor.locator('form').filter({has:advisor.getByRole('heading',{name:'Review material',exact:true})}).first();await review.locator('select').selectOption('CHANGES_REQUESTED');await review.getByLabel('Review note / change request',{exact:true}).fill('Synthetic additional page required');await review.getByRole('button',{name:'Record review',exact:true}).click();await saved(advisor);
   await client.getByText('Synthetic additional page required',{exact:true}).waitFor();await upload.locator('select[name=documentId]').selectOption({label:'SYNTHETIC_TRANSCRIPT'});await upload.getByLabel('Choose file',{exact:true}).setInputFiles({name:'synthetic-transcript.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic browser transcript v2 complete')});await upload.getByRole('button',{name:'Upload',exact:true}).click();await saved(client);
-  await advisor.getByRole('button',{name:'Refresh',exact:true}).click();const secondReview=advisor.locator('form').filter({has:advisor.getByRole('heading',{name:'Review material',exact:true})}).first();await secondReview.locator('select').selectOption('APPROVED');await secondReview.getByLabel('Review note / change request',{exact:true}).fill('Synthetic browser review approved');await secondReview.getByRole('button',{name:'Record review',exact:true}).click();await saved(advisor);await client.getByText('Synthetic browser review approved',{exact:true}).waitFor();check('actual upload, review return, immutable second version and adviser/client synchronization');
+  await advisor.getByRole('button',{name:'Refresh',exact:true}).click();
+  const secondMaterial=advisor.locator('article').filter({has:advisor.getByText('SYNTHETIC_TRANSCRIPT · v2',{exact:true})});
+  const secondReview=secondMaterial.locator('form').filter({has:advisor.getByRole('heading',{name:'Review material',exact:true})});
+  const approvalNote='Synthetic browser review approved';
+  await secondReview.locator('select').selectOption('APPROVED');
+  await secondReview.getByLabel('Review note / change request',{exact:true}).fill(approvalNote);
+  const [reviewResponse]=await Promise.all([
+   advisor.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/commands')&&response.request().method()==='POST'),
+   secondReview.getByRole('button',{name:'Record review',exact:true}).click(),
+  ]);
+  assert.equal(reviewResponse.request().postDataJSON().payload.note,approvalNote,'the material review sends the entered note');
+  assert.equal(reviewResponse.status(),200,'the second material review is committed');
+  await saved(advisor);await client.getByText(approvalNote,{exact:true}).waitFor();check('actual upload, review return, immutable second version and adviser/client synchronization');
   await tab(advisor,'Applications');const form=advisor.locator('form').filter({has:advisor.getByRole('heading',{name:'Add a school / programme application',exact:true})});await form.getByLabel('Application round',{exact:true}).fill('BROWSER_R1');await form.getByRole('button',{name:'Create application',exact:true}).click();await saved(advisor);await advisor.getByText('BROWSER_R1',{exact:false}).waitFor();check('canonical catalogue creates persisted school/programme application');
   await tab(client,'Contract & payment');assert.equal(await client.getByRole('button',{name:/confirm payment|edit contract/i}).count(),0);await client.getByRole('heading',{name:'Contract & payment · read only',exact:true}).waitFor();check('contract/payment display has no mutation controls');
   for(const lang of ['en','zh']){await detail(client,lang);for(const width of [1440,390]){await client.setViewportSize({width,height:1050});await client.screenshot({path:path.join(output,'workbench-'+lang+'-'+width+'.png'),fullPage:true});assert(await client.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' '+width+' overflow');}}check('English/Chinese and desktop/mobile layout');

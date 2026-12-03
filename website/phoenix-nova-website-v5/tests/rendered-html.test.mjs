@@ -107,11 +107,11 @@ test("keeps the three admissions goals together and exposes no real intake endpo
   assert.match(intake, /name="robots" content="noindex, nofollow, nocache"/i);
 });
 
-test("Family OS serves the seven-entry V3 navigation and keeps the prototype honest", async () => {
+test("Family OS keeps seven navigation entries and pending account access without private preview data", async () => {
   const html = await (await get("/zh/family-center")).text();
-  for (const label of ["总览", "我的身份", "我的学习", "我的服务", "通知与待办", "我的家人", "账户与授权"]) assert.ok(html.includes(label), label);
-  assert.match(html, /新版家序已开放浏览/);
-  assert.match(html, /家庭账号与个人资料接入中/);
+  for (const label of ["总览", "我的身份", "我的学习", "我的服务", "通知与待办", "我的家人", "账户与授权", "家庭账号与个人资料接入中"]) assert.ok(html.includes(label), label);
+  assert.match(html, /data-family-center-v2/);
+  assert.doesNotMatch(html, /获准逗留期限|回乡证|demo-xiao|选择测试会话/);
   assert.match(html, /name="robots" content="noindex, nofollow, nocache"/i);
 });
 

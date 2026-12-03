@@ -178,12 +178,17 @@ try{
   const web='http://127.0.0.1:4499';let ready=false;
   for(let n=0;n<100;n++){if(vite.exitCode!==null)throw Error('Website exited');try{const r=await fetch(web+'/api/canonical/projections/family',{signal:AbortSignal.timeout(2000)});if(r.status===403){ready=true;break;}}catch{}await sleep(500);}assert(ready);
   browser=await chromium.launch({headless:true,channel:process.env.CATALOG_BROWSER_CHANNEL||(process.platform==='win32'&&!existsSync(chromium.executablePath())?'msedge':'chromium')});
-  const context=await browser.newContext();await context.route('**/*',route=>['127.0.0.1','localhost'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
-  const page=await context.newPage();
-  async function refresh(subject='usr_parent_a',family=familyKey('a')){
-    await context.addCookies([{name:'phoenix_family_preview',value:jwt(subject,family),url:web,httpOnly:true,sameSite:'Strict'}]);
-    await page.goto(web+'/zh/canonical-family-preview',{waitUntil:'domcontentloaded',timeout:60000});
+  async function openPreviewContext() {
+    const context=await browser.newContext();
+    await context.route('**/*',route=>['127.0.0.1','localhost'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
+    const page=await context.newPage();
+    async function refresh(subject='usr_parent_a',family=familyKey('a')){
+      await context.addCookies([{name:'phoenix_family_preview',value:jwt(subject,family),url:web,httpOnly:true,sameSite:'Strict'}]);
+      await page.goto(web+'/zh/canonical-family-preview',{waitUntil:'domcontentloaded',timeout:60000});
+    }
+    return { context, page, refresh };
   }
+  const { context, page, refresh }=await openPreviewContext();
   await refresh();await page.locator('[data-family-name]').filter({hasText:'Synthetic Family A'}).waitFor();
   await page.locator('[data-student-summary]').filter({hasText:'Synthetic Student A'}).waitFor();
   sql(db,`UPDATE core.people SET display_name='Synthetic student from Canonical PG${version}' WHERE person_id='${id(3)}';`);
@@ -222,7 +227,16 @@ try{
   sql(restored,`ALTER ROLE projection_app PASSWORD '${appPassword}';ALTER ROLE projection_binder PASSWORD '${binderPassword}';`);
   await close(api);api=undefined;await projection.close();projection=await adapter(restored,'restored');api=await serve(projection,apiPort);
   assert.equal((await call()).status,200);assert.equal((await call('students/'+id(4))).status,404);
-  await refresh();await page.locator('[data-student-summary]').filter({hasText:`Synthetic student from Canonical PG${version}`}).waitFor();
+  // A freshly signed-in browser must fetch the restored data through the website.
+  // The earlier context deliberately finished on the revoked identity view.
+  await context.close();
+  const restoredBrowser=await openPreviewContext();
+  const restoredResponse=restoredBrowser.page.waitForResponse(
+    response=>response.url()===web+'/api/canonical/projections/students' && response.request().method()==='GET');
+  const [studentResponse]=await Promise.all([restoredResponse,restoredBrowser.refresh()]);
+  assert.equal(studentResponse.status(),200);
+  await restoredBrowser.page.locator('[data-student-summary]')
+    .filter({hasText:'Synthetic student from Canonical PG'+version}).waitFor();
   assert.equal(sql(restored,'SELECT count(*) FROM auth.session_contexts'),'0');assert.equal(sql(restored,'SELECT count(*) FROM auth.context_exchange_tickets'),'0');
   console.log(`PASS PG${version} backup integrity and fresh-cluster restore ledger=35 tables=92 policies=83; separate LOGINs and actual browser replay; all fixtures synthetic`);
 }catch(error){if(webLog)console.error(redact(webLog).slice(-1800));console.error(redact(error.stack??error));throw error;}

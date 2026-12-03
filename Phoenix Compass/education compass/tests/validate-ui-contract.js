@@ -661,11 +661,17 @@ for (const page of ['pages/admin-families', 'pages/admin-family']) {
   assert(EXCLUDED.has(page), `release builder must continue to exclude demo-only ${page}`)
 }
 
-for (const lockPath of ['package-lock.json', 'server/package-lock.json']) {
-  const baseline = protectedBaseline.files.find((item) => normalizeSlashes(item.path) === lockPath)
-  assert(baseline, `protected baseline is missing ${lockPath}`)
-  assert.strictEqual(sha256(path.join(root, ...lockPath.split('/'))), baseline.sha256, `${lockPath} changed during the UI-only update`)
-}
+const miniProgramLock = protectedBaseline.files.find((item) => normalizeSlashes(item.path) === 'package-lock.json')
+assert(miniProgramLock, 'protected baseline is missing package-lock.json')
+assert.strictEqual(sha256(path.join(root, 'package-lock.json')), miniProgramLock.sha256,
+  'Mini Program package-lock.json changed from the protected UI baseline')
+
+// Student Hub added pinned server-side document parsers in 3ea9e4d. Keep that
+// server lock pinned separately from the archived UI-only evidence.
+const serverLock = readSource('server/package-lock.json').replace(/\r\n/g, '\n')
+assert.strictEqual(crypto.createHash('sha256').update(serverLock).digest('hex'),
+  'dba0e400ff13f7e34898e6355441976a9e2b8f05e86cd939cc4b8a6be761f917',
+  'server/package-lock.json differs from the Student Hub dependency baseline')
 
 console.log('✓ UI route contract: original 16 ordered pages plus order center and legal review, 3 tab paths and lazy loading preserved')
 console.log('✓ UI interaction contract: required WXML handlers and data-* bindings preserved')
@@ -674,4 +680,4 @@ console.log('✓ UI share contract: native sharing is limited to preview/report 
 console.log('✓ UI safety contract: dynamic presentation facts, native-only assets, privacy controls and raster budgets verified')
 console.log('✓ UI WXSS contract: compiler compatibility, 44px targets, safe fixed bars, selected state and narrow layouts verified')
 console.log('✓ UI spacing contract: non-root content cannot force large viewport-height blanks')
-console.log('✓ UI release contract: demo admin pages remain excluded and package lockfiles are unchanged')
+console.log('✓ UI release contract: demo admins excluded, Mini Program and Student Hub lockfiles match their pinned baselines')

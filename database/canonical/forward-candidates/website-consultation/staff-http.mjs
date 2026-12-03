@@ -2,6 +2,7 @@ import { readStaffConsultationEmail } from "./staff-contact.mjs";
 import { readPayload, uuidV7 } from "./receiver.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { workbenchHtml } from "./staff-workbench.mjs";
+import { createStaffStudentHubHandler, isStudentHubStaffPath } from "./staff-student-hub.mjs";
 
 const leadUuid = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const detailsPath = new RegExp("^/internal/website-consultations/(" + leadUuid + ")/(contact|assign|reassign|cancel|complete|assignees)$");
@@ -10,6 +11,8 @@ const queuePath = "/internal/website-consultations";
 const workbenchPath = queuePath + "/workbench";
 const duplicatePath = new RegExp("^" + queuePath + "/duplicates/(propose|review|merge)$");
 const viewPath = new RegExp("^" + queuePath + "/views/(DISPATCHER|ADVISER|FOUNDER)$");
+const serviceProjectId = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+const serviceProjectValue = new RegExp("^" + serviceProjectId + "$");
 
 function duplicateArgs(operation, body) {
   const fields = {
@@ -51,27 +54,35 @@ function reply(status, body) {
 }
 
 /** Host this handler behind the existing staff-session verifier on the private gateway. */
-export function createWebsiteConsultationStaffHandler({ origin, authenticateStaff, gatewayPool, contactKey }) {
+export function createWebsiteConsultationStaffHandler({ origin, authenticateStaff, gatewayPool, contactKey, studentHub }) {
   if (typeof origin !== "string" || new URL(origin).origin !== origin || !origin.startsWith("https://") ||
       typeof authenticateStaff !== "function" || typeof gatewayPool?.connect !== "function" ||
       !Buffer.isBuffer(contactKey) || contactKey.length !== 32) {
     throw new Error("Invalid website staff gateway configuration");
   }
   const key = Buffer.from(contactKey);
+  const studentHubHandler = studentHub
+    ? createStaffStudentHubHandler({ origin, ...studentHub })
+    : null;
 
   return async function handle(request) {
     const url = new URL(request.url);
+    const studentHubPath = isStudentHubStaffPath(url.pathname);
     const contact = detailsPath.exec(url.pathname);
     const duplicate = duplicatePath.exec(url.pathname)?.[1];
     const duplicateList = url.pathname === queuePath + "/duplicates";
     const workbench = url.pathname === workbenchPath;
     const views = url.pathname === queuePath + "/views";
     const view = viewPath.exec(url.pathname)?.[1];
-    if (url.origin !== origin || url.search || (url.pathname !== queuePath && !workbench && !contact && !duplicate && !duplicateList && !views && !view)) {
+    const query = [...url.searchParams.entries()];
+    const serviceProject = query.length === 1 && query[0][0] === "serviceProject" && serviceProjectValue.test(query[0][1])
+      ? query[0][1] : null;
+    const allowedWorkbenchQuery = !url.search || (workbench && studentHubHandler && serviceProject !== null && query.length === 1);
+    if (url.origin !== origin || !allowedWorkbenchQuery || (url.pathname !== queuePath && !workbench && !contact && !duplicate && !duplicateList && !views && !view && !studentHubPath)) {
       return reply(404, { code: "NOT_FOUND" });
     }
-    const write = duplicate || (contact && contact[2] !== "assignees");
-    if (request.method !== (write ? "POST" : "GET")) return reply(405, { code: "METHOD_NOT_ALLOWED" });
+    const write = studentHubPath ? request.method !== "GET" : duplicate || (contact && contact[2] !== "assignees");
+    if (!studentHubPath && request.method !== (write ? "POST" : "GET")) return reply(405, { code: "METHOD_NOT_ALLOWED" });
     const sourceOrigin = request.headers.get("origin");
     if ((write && sourceOrigin !== origin) || (sourceOrigin && sourceOrigin !== origin) ||
         request.headers.get("sec-fetch-site") === "cross-site") return reply(403, { code: "ACCESS_DENIED" });
@@ -83,12 +94,23 @@ export function createWebsiteConsultationStaffHandler({ origin, authenticateStaf
           identity.issuer.length > 500 || identity.subject.length > 500) {
         return reply(401, { code: "STAFF_AUTH_REQUIRED" });
       }
+      if (studentHubPath) {
+        if (!studentHubHandler) return reply(404, { code: "NOT_FOUND" });
+        return studentHubHandler(request, identity);
+      }
+      if (serviceProject) {
+        const snapshotRequest = new Request(`${origin}/internal/website-consultations/service-projects/${serviceProject}/student-application/snapshots`, {
+          method: "GET", headers: { origin },
+        });
+        const snapshotResponse = await studentHubHandler(snapshotRequest, identity);
+        if (snapshotResponse.status !== 200) return snapshotResponse;
+      }
       // No confirmed Founder-to-organization contract exists. A business title,
       // browser role header or dispatcher grant must never confer this scope.
       if (view === "FOUNDER") return reply(403, { code: "FOUNDER_SCOPE_UNCONFIRMED" });
       if (workbench) {
         const nonce = randomBytes(18).toString("base64");
-        return new Response(workbenchHtml(nonce), { headers: {
+        return new Response(workbenchHtml(nonce, serviceProject), { headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "private, no-store",
           "Referrer-Policy": "no-referrer",

@@ -8,6 +8,7 @@ import {startWorkbench} from './runtime.mjs';
 import {runWorkbenchSuite} from './regression-suite.mjs';
 import {migrationFaults,restoreFresh} from './recovery.mjs';
 import {commercialRegression} from './commercial-regression.mjs';
+import {advisorReadAuditRegression} from './advisor-read-audit.mjs';
 const version=process.argv[2];assert(['16','17'].includes(version));
 const output=path.resolve(process.env.WORKBENCH_EVIDENCE_DIR||'out/service-project-workbench-v1');mkdirSync(output,{recursive:true});
 const record={started:new Date().toISOString(),sourceSha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),sourceState:execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()?'WORKING TREE':'COMMITTED',version,checks:[],requests:[],status:'FAIL'};
@@ -15,6 +16,7 @@ let db,rt,restored;
 try{
  db=await createCluster(version);record.candidateSha=db.candidateSha;migrationFaults(db);
  const credentials=seedWorkbench(db);rt=await startWorkbench(db,credentials);
+ record.checks.push(await advisorReadAuditRegression(db,rt));
  record.checks.push(await commercialRegression(db,rt,credentials));await runWorkbenchSuite(db,rt,310,0,record.checks);record.requests.push(...rt.receipts);
  const objects=rt.objectsRoot;await rt.close();rt=null;
  const recovery=await restoreFresh(db,objects);restored=recovery.db;record.restore=recovery.record;

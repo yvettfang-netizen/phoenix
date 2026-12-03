@@ -7,6 +7,7 @@ const DIST_ROOT = path.join(SOURCE_ROOT, 'dist')
 const RELEASE_VERSION = '0.5.0'
 const ROOT_FILES = ['app.js', 'app.json', 'app.wxss', 'project.config.json', 'sitemap.json']
 const ROOT_DIRECTORIES = ['assets', 'components', 'config', 'models', 'pages', 'services', 'utils']
+const STUDENT_HUB_SUBPACKAGE = 'pages/student-application-hub'
 const FORBIDDEN_ARTIFACT_SEGMENTS = new Set(['.git', '.next', 'node_modules', 'server'])
 const PRIVATE_ARTIFACT_FILE = /(?:^|\/)(?:project\.private\.config\.json|\.env(?:\.[^/]*)?|id_(?:ed25519|rsa)|[^/]+\.(?:jks|key|keystore|p12|p8|pem|pfx|ppk))$/i
 const NEXT_GENERATED_BASENAMES = new Set([
@@ -97,23 +98,30 @@ function relativeName(value) {
   return value.split(path.sep).join('/')
 }
 
-function isExcluded(relative) {
+function isExcluded(relative, includeStudentHub) {
+  if (!includeStudentHub && (relative === STUDENT_HUB_SUBPACKAGE || relative.startsWith(`${STUDENT_HUB_SUBPACKAGE}/`))) return true
   return [...EXCLUDED].some((entry) => relative === entry || relative.startsWith(`${entry}/`))
 }
 
-function copyTree(source, destination, relative) {
-  if (isExcluded(relativeName(relative))) return
+function copyTree(source, destination, relative, includeStudentHub = false) {
+  if (isExcluded(relativeName(relative), includeStudentHub)) return
   const stats = fs.lstatSync(source)
   invariant(!stats.isSymbolicLink(), `release source must not contain symbolic links: ${relativeName(relative)}`)
   if (stats.isDirectory()) {
     fs.mkdirSync(destination, { recursive: true })
     for (const name of fs.readdirSync(source)) copyTree(
-      path.join(source, name), path.join(destination, name), path.join(relative, name)
+      path.join(source, name), path.join(destination, name), path.join(relative, name), includeStudentHub
     )
     return
   }
   fs.mkdirSync(path.dirname(destination), { recursive: true })
   fs.copyFileSync(source, destination)
+}
+
+function stripStudentHubSubpackage(appConfig) {
+  if (!Array.isArray(appConfig.subPackages)) return
+  appConfig.subPackages = appConfig.subPackages.filter((bundle) => bundle.root !== STUDENT_HUB_SUBPACKAGE)
+  if (!appConfig.subPackages.length) delete appConfig.subPackages
 }
 
 function validateMiniProgramArtifactBoundary(outputDirectory, provenanceFile) {
@@ -350,6 +358,7 @@ function buildRelease(options = {}) {
     const appConfig = JSON.parse(fs.readFileSync(appConfigPath, 'utf8'))
     const sourcePageCount = appConfig.pages.length
     appConfig.pages = appConfig.pages.filter((page) => !page.startsWith('pages/admin-'))
+    stripStudentHubSubpackage(appConfig)
     invariant(appConfig.pages.includes('pages/agent-chat/index'), 'release must include the paid-report Agent page')
     invariant(appConfig.pages.includes('pages/assessment-analysis/index'), 'release must include the dual analysis result page')
     invariant(appConfig.pages.includes('pages/compass/index'), 'release must include the Education Compass entry page')
@@ -407,6 +416,6 @@ if (require.main === module) {
 
 module.exports = {
   buildArtifactAtomically, buildRelease, canonicalWritePath, copyTree, DIST_ROOT, EXCLUDED,
-  isStrictDescendant, normalizeArtifactProjectConfig, RELEASE_VERSION, validateApiBaseUrl,
+  isStrictDescendant, normalizeArtifactProjectConfig, RELEASE_VERSION, stripStudentHubSubpackage, validateApiBaseUrl,
   validateMiniProgramArtifactBoundary, validateReleaseOutput
 }

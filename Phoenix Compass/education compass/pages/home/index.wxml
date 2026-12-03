@@ -8,6 +8,10 @@
     <text class="home__hello">你好，{{user.name || '新家庭'}}</text>
   </view>
 
+  <view wx:if="{{studentHubAvailable}}" class="home__hub-entry">
+    <button class="btn btn--outline" bindtap="goStudentApplicationHub">学生申请资料中心</button>
+  </view>
+
   <view wx:if="{{loading}}" class="home-state">
     <image class="home-state__compass" src="/assets/ui/compass-champagne.png" mode="aspectFit" aria-hidden="true" />
     <text class="h3">正在读取家庭成长状态…</text>

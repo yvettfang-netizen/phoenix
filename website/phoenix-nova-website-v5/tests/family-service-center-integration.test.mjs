@@ -7,15 +7,15 @@ const extras=readFileSync(new URL("../components/family-service-center-panels.ts
 const id="01920000-0000-7000-8000-000000000136";
 const id2="01920000-0000-7000-8000-000000000137";
 function project(projectId,compass="EDUCATION"){
- return {service_project_id:projectId,name:"Synthetic authorized service",compass,status:"ACTIVE",
- current_stage:"MATERIALS",adviser:null,next_milestone:compass==="HEALTH"?null:{
+ return {service_project_id:projectId,name:compass==="HEALTH"?"HEALTH_SERVICE":"Synthetic authorized service",compass,status:"ACTIVE",
+ current_stage:compass==="HEALTH"?null:"MATERIALS",adviser:null,next_milestone:compass==="HEALTH"?null:{
   id:"01920000-0000-7000-8000-000000000139",title:"Confirm document list",target_at:null
- },customer_todo_count:compass==="HEALTH"?0:2,overdue_count:0,
+ },customer_todo_count:compass==="HEALTH"?0:2,self_todo_count:compass==="HEALTH"?0:1,authorized_child_todo_count:compass==="HEALTH"?0:1,overdue_count:0,
  latest_progress:null,detail_href:"/en/my-services/"+projectId};
 }
-function summary(){return {schemaVersion:"service-project-summary.v1",
+function summary(){return {schemaVersion:"service-project-summary.v2",
  projects:[project(id)],as_of:new Date().toISOString(),
- expires_at:new Date(Date.now()+50000).toISOString(),next_cursor:null};}
+ expires_at:new Date(Date.now()+1500).toISOString(),next_cursor:null};}
 
 test("one canonical Family OS retains the existing Service Project summary and old preview",()=>{
  assert.match(center,/p1AccountWorkbench\?<FamilyServiceOverview locale=\{locale\}\/>/);

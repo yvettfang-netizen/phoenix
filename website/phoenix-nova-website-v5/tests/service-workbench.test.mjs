@@ -3,6 +3,19 @@ import {handleServiceWorkbench} from '../lib/service-workbench-bff.ts';
 const env={SERVICE_WORKBENCH_ENABLED:'true',SERVICE_WORKBENCH_SYNTHETIC_PREVIEW:'true',SERVICE_WORKBENCH_API_ORIGIN:'http://127.0.0.1:4678'};
 const cookie='phoenix_workbench_session='+'a'.repeat(43),origin='http://127.0.0.1:4677';
 const request=(resource='projects',options={})=>new Request(origin+'/api/service-workbench/'+resource,{headers:{cookie,...options.headers},...options});
+test('summary BFF accepts the paired v2 producer and fails closed against a v1 deployment',async()=>{
+ const original=globalThis.fetch;
+ const payload=()=>({schemaVersion:'service-project-summary.v2',projects:[],as_of:new Date().toISOString(),expires_at:new Date(Date.now()+1500).toISOString(),next_cursor:null});
+ try{
+  globalThis.fetch=async()=>Response.json(payload());
+  const ok=await handleServiceWorkbench(request('summary'),env,'development','summary');
+  assert.equal(ok.status,200);assert.equal((await ok.json()).schemaVersion,'service-project-summary.v2');
+  globalThis.fetch=async()=>Response.json({...payload(),schemaVersion:'service-project-summary.v1'});
+  const mixed=await handleServiceWorkbench(request('summary'),env,'development','summary');
+  assert.equal(mixed.status,503);assert.equal(mixed.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await mixed.json(),{error:{code:'WORKBENCH_UNAVAILABLE'}});
+ }finally{globalThis.fetch=original;}
+});
 test('workbench is closed in production, without flags, for foreign hosts and forged identity headers',async()=>{
  assert.equal((await handleServiceWorkbench(request(),env,'production','projects')).status,404);
  assert.equal((await handleServiceWorkbench(request(),{},'development','projects')).status,404);
@@ -35,6 +48,16 @@ test('unknown or sensitive fields fail the response contract rather than becomin
    globalThis.fetch=async()=>Response.json({schemaVersion:'service-project-list.v1',items:[{...item,[field]:{privateClinicalNote:'must not leak through an allowed key'}}]});
    const nested=await handleServiceWorkbench(request(),env,'development','projects');assert.equal(nested.status,503);assert(!(await nested.text()).includes('privateClinicalNote'));
   }
+ }finally{globalThis.fetch=original;}
+});
+test('identity renewal review is GET-only and validates its exact bounded DTO',async()=>{
+ const original=globalThis.fetch,project='01920000-0000-7000-8000-000000000137',resource='projects/'+project+'/renewal-review';let calls=0;
+ try{
+  globalThis.fetch=async(_url,options)=>{calls++;assert.equal(options.method,'GET');return Response.json({schemaVersion:'workbench-renewal-review.v1',projectId:project,revision:1,tasks:[]});};
+  const ok=await handleServiceWorkbench(request(resource),env,'development',resource);assert.equal(ok.status,200);assert.equal(ok.headers.get('cache-control'),'private, no-store');assert.deepEqual(await ok.json(),{schemaVersion:'workbench-renewal-review.v1',projectId:project,revision:1,tasks:[]});
+  const post=await handleServiceWorkbench(request(resource,{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'}),env,'development',resource);assert.equal(post.status,405);assert.equal(calls,1);
+  globalThis.fetch=async()=>Response.json({schemaVersion:'workbench-renewal-review.v1',projectId:'01920000-0000-7000-8000-000000000138',revision:1,tasks:[]});
+  const invalid=await handleServiceWorkbench(request(resource),env,'development',resource);assert.equal(invalid.status,503);
  }finally{globalThis.fetch=original;}
 });
 test('untrusted upstream origins and unauthorized redirects are not followed',async()=>{

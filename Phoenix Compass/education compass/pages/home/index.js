@@ -2,6 +2,7 @@ const familyData = require('../../services/family-data')
 const assessmentService = require('../../services/assessment')
 const payment = require('../../services/payment')
 const educationCompass = require('../../services/education-compass')
+const studentHub = require('../../services/student-application-hub')
 const educationNavigation = require('../../utils/education-compass-navigation')
 const currentStudent = require('../../utils/current-student')
 const runtime = require('../../config/runtime')
@@ -77,6 +78,7 @@ function stageCopy(state, student) {
 Page({
   data: {
     isV05: !runtime.isDemo(),
+    studentHubAvailable: false,
     user: { name: '' }, family: null, students: [], latestReport: null,
     primaryStudent: null, stage: '', v05State: null, error: '',
     nextStep: { title: '建立家庭档案', note: '用 2 分钟告诉我们家庭最关心的成长目标', url: '/pages/family-edit/index' },
@@ -88,6 +90,7 @@ Page({
   async onShow() {
     const user = session.guard(['family_user'])
     if (!user) return
+    this.setData({ studentHubAvailable: studentHub.isAvailable() })
     if (runtime.isDemo()) return this.loadLegacy(user)
     return this.loadV05(user)
   },
@@ -224,6 +227,9 @@ Page({
   },
 
   retry() { this.onShow() },
+  goStudentApplicationHub() {
+    if (studentHub.isAvailable()) wx.navigateTo({ url: '/pages/student-application-hub/index' })
+  },
   goNext() {
     if (this.data.isV05) {
       try { educationNavigation.navigateFromState(this.data.v05State) }

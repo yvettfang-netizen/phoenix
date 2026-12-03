@@ -23,6 +23,10 @@ interface CanonicalRoutes {
   readiness?: () => Promise<void>
   learningCatalog?: LearningCatalog
   familyProjection?: FamilyProjection
+  /** Explicit private composition with Core identity and Canonical profile SQL. */
+  studentHubProfile?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
+  studentHubMaterials?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
+  studentHubProjects?: { handle(request: IncomingMessage, response: ServerResponse): Promise<void> }
   logger?: { error(message: string, context?: Record<string, unknown>): void }
 }
 
@@ -47,10 +51,17 @@ export interface AppDependencies extends CanonicalRoutes {
 
 type IsolatedCanonicalDependencies = CanonicalRoutes & {
   isolatedCanonical: true
+  readiness: () => Promise<void>
+} & ({
+  studentHubOnly: true
+  studentHubProfile: NonNullable<CanonicalRoutes['studentHubProfile']>
+  studentHubMaterials: NonNullable<CanonicalRoutes['studentHubMaterials']>
+  studentHubProjects: NonNullable<CanonicalRoutes['studentHubProjects']>
+} | {
+  studentHubOnly?: false
   learningCatalog: LearningCatalog
   familyProjection: FamilyProjection
-  readiness: () => Promise<void>
-}
+})
 
 const MAX_BODY_BYTES = 1_100_000
 const MAX_WEBHOOK_BODY_BYTES = 128_000
@@ -206,6 +217,10 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
     try {
       const url = new URL(request.url ?? '/', 'http://localhost')
       route = url.pathname
+      if (deps.isolatedCanonical && deps.studentHubOnly) {
+        invariant(route === '/health' || route.startsWith('/v1/student-application-hub/'),
+          404, 'ROUTE_NOT_FOUND', '接口不存在')
+      }
       if (route === '/v1/education-compass/free-assessment/evaluate') {
         invariant(process.env.EDUCATION_FREE_ASSESSMENT_PREVIEW === 'true', 404, 'ROUTE_NOT_FOUND', '接口不存在')
         invariant(method === 'POST', 405, 'METHOD_NOT_ALLOWED', '请求方式不受支持')
@@ -227,6 +242,15 @@ export function createHttpHandler(deps: AppDependencies | IsolatedCanonicalDepen
       if (route.startsWith('/v1/service-workbench/')) {
         invariant(!deps.isolatedCanonical && deps.serviceWorkbench, 404, 'ROUTE_NOT_FOUND', '接口不存在')
         return deps.serviceWorkbench.handle(request, response)
+      }
+      if (route.startsWith('/v1/student-application-hub/')) {
+        const projectRoute = route.startsWith('/v1/student-application-hub/projects/') ||
+          /^\/v1\/student-application-hub\/students\/[^/]+\/projects(?:\/|$)/.test(route)
+        const hub = /^\/v1\/student-application-hub\/students\/[^/]+\/materials(?:\/|$)/.test(route)
+          ? deps.studentHubMaterials : projectRoute ? deps.studentHubProjects : deps.studentHubProfile
+        invariant(hub, 404, 'ROUTE_NOT_FOUND', '接口不存在')
+        invariant(await rateLimiter.consume('student-hub-profile', 120, 60_000), 429, 'RATE_LIMITED', '请求过于频繁')
+        return hub.handle(request, response)
       }
       if (url.pathname.startsWith('/v1/canonical/projections/') || url.pathname.startsWith('/v1/canonical/session-projections/')) {
         const sessionMode = url.pathname.startsWith('/v1/canonical/session-projections/')

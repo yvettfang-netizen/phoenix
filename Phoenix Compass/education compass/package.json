@@ -16,7 +16,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test:web",
     "ci:gate": "pnpm check && pnpm build",
     "test": "npm run test:client",
-    "test:client": "node tests/run-tests.js && node tests/validate-project.js && node tests/validate-ui-contract.js && node tests/validate-release-build.js",
+    "test:client": "node tests/run-tests.js && node --test tests/student-application-hub-native.test.js && node tests/validate-project.js && node tests/validate-ui-contract.js && node tests/validate-release-build.js",
     "test:ui-contract": "node tests/validate-ui-contract.js",
     "test:tooling": "node --test tests/tooling-scripts.test.js",
     "test:server": "npm --prefix server test",

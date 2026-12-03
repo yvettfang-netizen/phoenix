@@ -10,6 +10,7 @@ on:
       - 'docs/database/combined-0036-0037-20261105/**'
       - 'docs/database/family-center-v2-20261105/**'
       - '.github/workflows/canonical-0037-read-audit.yml'
+      - '.github/scripts/pull-pinned-gitleaks.sh'
 permissions:
   contents: read
 concurrency:
@@ -33,20 +34,21 @@ jobs:
           node-version: '22.13.0'
       - name: Immutable SQL bytes and exact candidate inventory
         run: node database/canonical/verification/v0037/verify-source.mjs
+      - name: Pull the pinned Gitleaks image
+        run: bash .github/scripts/pull-pinned-gitleaks.sh
       - name: Scoped public candidate scan
         run: |
-          image='ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f'
           for path in 'docs/database/canonical-0037' 'docs/database/broker-session-bridge-20261105' 'docs/database/closeout-gates-20261105' 'Phoenix Compass/education compass/server/src/services/canonical-family-projection.ts' 'Phoenix Compass/education compass/server/src/auth/broker-identity.ts' 'Phoenix Compass/education compass/server/src/auth/session-family-bridge.ts' 'Phoenix Compass/education compass/server/tests/broker-session-bridge.test.ts' 'database/canonical/verification/v0037/broker-session-regression.mjs' 'Phoenix Compass/education compass/server/src/http/app.ts' 'website/phoenix-nova-website-v5/lib/canonical-family-projection.ts' 'website/phoenix-nova-website-v5/tests/canonical-family-projection.test.mjs' '.github/workflows/canonical-0037-read-audit.yml'; do
-            docker run --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+            docker run --pull=never --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$GITLEAKS_IMAGE" dir /scan --redact=100 --no-banner --exit-code=1
           done
           for path in 'docs/database/combined-0036-0037-20261105' 'database/canonical/verification/v0037/ui-state-review-regression.mjs' 'Phoenix Compass/education compass/server/src/index.ts' 'website/phoenix-nova-website-v5/components/canonical-family-preview.tsx' 'website/phoenix-nova-website-v5/app/api/canonical/session-projections/[...path]/route.ts' 'website/phoenix-nova-website-v5/app/[locale]/canonical-session-preview/page.tsx' 'website/phoenix-nova-website-v5/tests/canonical-session-projection.test.mjs'; do
-            docker run --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+            docker run --pull=never --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$GITLEAKS_IMAGE" dir /scan --redact=100 --no-banner --exit-code=1
           done
           for path in 'docs/database/family-center-v2-20261105' 'database/canonical/verification/v0037/family-center-v2-regression.mjs' 'database/canonical/verification/v0037/browser-failure-drills.mjs' 'database/canonical/verification/v0037/database-failure-drills.mjs' 'database/canonical/verification/v0037/failure-drill-recorder.mjs' 'website/phoenix-nova-website-v5/components/family-center-v2.tsx' 'website/phoenix-nova-website-v5/components/family-center-v2.css' 'website/phoenix-nova-website-v5/lib/family-center-v2.ts' 'website/phoenix-nova-website-v5/lib/family-center-v2-fixtures.ts' 'website/phoenix-nova-website-v5/tests/family-center-v2.test.mjs' 'website/phoenix-nova-website-v5/app/[locale]/family-center/page.tsx'; do
-            docker run --rm --network none --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+            docker run --pull=never --rm --network none --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$GITLEAKS_IMAGE" dir /scan --redact=100 --no-banner --exit-code=1
           done
       - name: Scan synthetic drill record summarizer
-        run: docker run --rm --network none --mount "type=bind,source=$PWD/database/canonical/verification/v0037/summarize-failure-drills.mjs,target=/scan,readonly" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /scan --redact=100 --no-banner --exit-code=1
+        run: docker run --pull=never --rm --network none --mount "type=bind,source=$PWD/database/canonical/verification/v0037/summarize-failure-drills.mjs,target=/scan,readonly" "$GITLEAKS_IMAGE" dir /scan --redact=100 --no-banner --exit-code=1
       - name: Existing backend validation
         working-directory: Phoenix Compass/education compass/server
         run: |

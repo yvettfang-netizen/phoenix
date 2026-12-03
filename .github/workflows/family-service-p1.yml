@@ -8,6 +8,7 @@ on:
       - 'website/phoenix-nova-website-v5/**'
       - 'docs/database/p1-integration-20261106/**'
       - '.github/workflows/family-service-p1.yml'
+      - '.github/scripts/pull-pinned-gitleaks.sh'
 permissions:
   contents: read
 concurrency:
@@ -31,11 +32,12 @@ jobs:
           node-version: '22.13.0'
       - name: Verify immutable P0 and P1 candidate manifests
         run: node database/canonical/verification/p1/verify-source.mjs
+      - name: Pull the pinned Gitleaks image
+        run: bash .github/scripts/pull-pinned-gitleaks.sh
       - name: Scoped P1 secret scan
         run: |
-          image='ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f'
           for path in 'database/canonical/verification/p1' 'database/canonical/forward-candidates/service-workbench/0039_service_project_summary.sql' 'docs/database/p1-integration-20261106' 'website/phoenix-nova-website-v5/lib/customer-canonical-bridge.ts' 'website/phoenix-nova-website-v5/lib/family-service-summary.ts' 'website/phoenix-nova-website-v5/components/family-service-overview.tsx' 'website/phoenix-nova-website-v5/app/api/family-services'; do
-            docker run --rm --network none --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+            docker run --pull=never --rm --network none --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$GITLEAKS_IMAGE" dir /scan --redact=100 --no-banner --exit-code=1
           done
       - name: Backend build for the real PostgreSQL API
         working-directory: Phoenix Compass/education compass/server
@@ -60,6 +62,22 @@ jobs:
           node "$RUNNER_TEMP/p1-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Synthetic Canonical identity fixture contracts
         run: node --test database/canonical/verification/p1/canonical-auth-fixture.test.mjs
+      - name: Bilingual Family OS V3 review browser
+        if: matrix.pg == '17'
+        timeout-minutes: 10
+        working-directory: website/phoenix-nova-website-v5
+        env:
+          FAMILY_V3_EVIDENCE_DIR: ${{ runner.temp }}/family-os-v3-review
+          FAMILY_V3_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/p1-browser/node_modules/playwright
+        run: node tests/family-os-v3-browser.mjs
+      - name: Upload Family OS V3 review evidence
+        if: always() && matrix.pg == '17'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: family-os-v3-bilingual-browser
+          path: ${{ runner.temp }}/family-os-v3-review/**
+          if-no-files-found: warn
       - name: Synthetic Canonical identity to BFF to PostgreSQL acceptance
         timeout-minutes: 10
         env:
