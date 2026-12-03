@@ -43,6 +43,7 @@ jobs:
       has_sites: ${{ steps.experiment.outputs.has_sites || steps.plan.outputs.has_sites }}
       website_matrix_mode: ${{ steps.experiment.outputs.website_matrix_mode || steps.plan.outputs.website_matrix_mode }}
       requires_workflow_fallback: ${{ steps.plan.outputs.requires_workflow_fallback }}
+      website_fallback: ${{ steps.plan.outputs.website_fallback }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,7 +78,7 @@ jobs:
   validate:
     name: ${{ matrix.site }}
     needs: route
-    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true' && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.requires_workflow_fallback != 'true')
+    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true' && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.website_fallback != 'true')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -114,9 +115,13 @@ jobs:
   website-gate:
     name: Website routed checks
     needs: [route, validate]
-    if: always() && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.requires_workflow_fallback != 'true')
+    if: always() && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.website_fallback != 'true')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - name: Require successful route and every selected site
         env:
           ROUTE_RESULT: ${{ needs.route.result }}

@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { fallbackWorkflowsForChanges, inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
+import { applicableWorkflowNames, directWorkflowNamesForChanges, fallbackWorkflowsForChanges, inspectRepository, moduleNames, parseNameStatus, routeChanges } from './ci-v2-router.mjs';
 import { fullFallbackWorkflows } from './ci-v2-gate.mjs';
+import { buildChecks } from './ci-v2-check-catalog.mjs';
 
 const route = file => routeChanges([{ status: 'M', paths: [file] }]);
 const v5 = 'website/phoenix-nova-website-v5/';
@@ -207,6 +208,91 @@ test('mixed unknown and known paths call only workflows absent from direct PR tr
   assert.deepEqual(fallbackWorkflowsForChanges([{ status: 'A', paths: ['new-service/runtime.ts'] }]), [...fullFallbackWorkflows].sort());
 });
 
+function assertSchedulingCoverage(plan) {
+  const applicable = new Set(plan.applicable_workflows);
+  const direct = new Set(plan.direct_workflows);
+  const called = new Set(plan.fallback_workflows);
+  for (const workflow of applicable) {
+    if (workflow === 'canonical-0035-premerge.yml') continue;
+    assert.ok(direct.has(workflow) || called.has(workflow), `${workflow} must be direct or called`);
+  }
+  for (const workflow of called) {
+    assert.ok(applicable.has(workflow), `${workflow} must be applicable before it is called`);
+    if (workflow !== 'website-pr-checks.yml') assert.ok(!direct.has(workflow), `${workflow} cannot be direct and called`);
+  }
+}
+
+test('shared catalog preserves the exact existing check IDs and source mapping', async () => {
+  const { checks } = await import('./ci-v2-gate.mjs');
+  const { policy } = await import('./ci-v2-router.mjs');
+  assert.deepEqual(buildChecks(policy), checks);
+});
+
+for (const [label, file, expectedFallback] of [
+  ['V5 homepage', `${v5}app/[locale]/page.tsx`, ['academic-studio-b0.yml', 'academic-studio-c0.yml', 'academic-studio-p01-package-a.yml', 'academy-online-teaching-pilot.yml']],
+  ['Education page', `${v5}app/[locale]/education/[section]/page.tsx`, ['education-assessment-candidate.yml', 'website-consultation-candidate.yml']],
+  ['backend package', 'Phoenix Compass/education compass/server/package.json', ['academic-studio-b0.yml', 'academic-studio-c0.yml', 'education-page-validation.yml', 'family-os-foundation.yml', 'health-compass-validation.yml', 'identity-page-validation.yml']],
+  ['Canonical migration', 'database/canonical/migrations/0037_scoped_public_id_projection_read_audit.sql', ['education-page-validation.yml', 'family-os-foundation.yml', 'health-compass-validation.yml', 'identity-page-validation.yml']],
+  ['Family OS source', 'Phoenix Family OS/phoenix-family-os-mvp/src/app.ts', ['academic-studio-b0.yml', 'academic-studio-c0.yml', 'academy-online-teaching-pilot.yml', 'education-page-validation.yml']]
+]) test(`AFFECTED ${label} closes applicable-to-scheduled coverage`, () => {
+  const plan = route(file);
+  assert.equal(plan.classification.kind, 'AFFECTED');
+  assertSchedulingCoverage(plan);
+  for (const workflow of expectedFallback) assert.ok(plan.fallback_workflows.includes(workflow), `${workflow} must be called`);
+  assert.equal(plan.website_fallback, false, 'Website remains direct for ordinary AFFECTED routes');
+});
+
+test('AFFECTED docs-only keeps the unfiltered Website route direct and has no called consumer', () => {
+  const plan = route('docs/handoff/ci-v2-probe.md');
+  assert.equal(plan.classification.kind, 'DOCS_ONLY');
+  assert.ok(plan.direct_workflows.includes('canonical-0035-premerge.yml'));
+  assert.ok(plan.direct_workflows.includes('website-pr-checks.yml'));
+  assert.deepEqual(plan.fallback_workflows, []);
+  assert.equal(plan.website_fallback, false);
+  assertSchedulingCoverage(plan);
+});
+
+test('mixed known and unknown paths schedules missing applicable consumers and Website once', () => {
+  const plan = routeChanges([
+    { status: 'M', paths: [`${v5}app/[locale]/education/[section]/page.tsx`] },
+    { status: 'A', paths: ['unknown-runtime/new-contract.ts'] }
+  ]);
+  assert.equal(plan.classification.kind, 'FULL_FALLBACK');
+  assert.equal(plan.website_fallback, true);
+  assertSchedulingCoverage(plan);
+  assert.ok(plan.fallback_workflows.includes('website-pr-checks.yml'));
+  for (const workflow of plan.fallback_workflows.filter(name => name !== 'website-pr-checks.yml')) {
+    assert.ok(!plan.direct_workflows.includes(workflow));
+  }
+});
+
+test('deletion and cross-module rename use conservative destination trigger coverage', () => {
+  const deleted = routeChanges([{ status: 'D', paths: [`${v5}app/[locale]/education/[section]/page.tsx`] }]);
+  assertSchedulingCoverage(deleted);
+  assert.ok(deleted.fallback_workflows.includes('education-assessment-candidate.yml'));
+  const renamed = routeChanges([{ status: 'R100', paths: [
+    'Phoenix Family OS/phoenix-family-os-mvp/src/app.ts',
+    'website/phoenix-east/src/app.ts'
+  ] }]);
+  assertSchedulingCoverage(renamed);
+  assert.ok(renamed.direct_workflows.includes('canonical-only-legacy-boundary.yml'));
+  assert.ok(renamed.fallback_workflows.includes('family-os-foundation.yml'), 'old rename path cannot authorize direct trigger');
+});
+
+test('shared dependency and direct-filter boundary produce a complete scheduling manifest', () => {
+  const backend = route('Phoenix Compass/education compass/server/package.json');
+  assertSchedulingCoverage(backend);
+  const shared = route('.github/ci/modules.json');
+  assert.equal(shared.classification.kind, 'FULL_FALLBACK');
+  assert.deepEqual(shared.fallback_workflows, []);
+  assert.equal(shared.website_fallback, false);
+  assert.deepEqual(shared.direct_workflows, [...new Set([
+    'canonical-0035-premerge.yml', ...fullFallbackWorkflows
+  ])].sort());
+  assert.deepEqual(directWorkflowNamesForChanges([{ status: 'M', paths: ['.github/ci/modules.json'] }]), shared.direct_workflows);
+  assert.deepEqual(applicableWorkflowNames(shared.modules), shared.applicable_workflows);
+});
+
 test('every fallback target is callable and joined to the existing Canonical aggregate Gate', () => {
   const inventory = readdirSync(workflowDirectory).filter(file => file.endsWith('.yml') && file !== 'canonical-0035-premerge.yml').sort();
   assert.deepEqual([...fullFallbackWorkflows].sort(), inventory, 'every retained business workflow, including Website, needs a same-run fallback');
@@ -226,8 +312,9 @@ test('every fallback target is callable and joined to the existing Canonical agg
   }
   const website = readFileSync(path.join(workflowDirectory, 'website-pr-checks.yml'), 'utf8');
   assert.match(website, /requires_workflow_fallback: \$\{\{ steps\.plan\.outputs\.requires_workflow_fallback \}\}/);
-  assert.match(website, /name: \$\{\{ matrix\.site \}\}[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
-  assert.match(website, /name: Website routed checks[\s\S]*?if: .*requires_workflow_fallback != 'true'/);
+  assert.match(website, /website_fallback: \$\{\{ steps\.plan\.outputs\.website_fallback \}\}/);
+  assert.match(website, /name: \$\{\{ matrix\.site \}\}[\s\S]*?if: .*website_fallback != 'true'/);
+  assert.match(website, /name: Website routed checks[\s\S]*?if: .*website_fallback != 'true'/);
 });
 
 test('NUL parsing preserves spaces, newlines, deletes and both rename/copy paths', () => {

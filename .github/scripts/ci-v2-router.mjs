@@ -1,22 +1,17 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { buildChecks, fullFallbackWorkflows } from './ci-v2-check-catalog.mjs';
 
 export const policy = JSON.parse(readFileSync(new URL('../ci/modules.json', import.meta.url), 'utf8'));
 export const moduleNames = Object.keys(policy.modules).sort();
 const SHA = /^[a-f0-9]{40}$/;
 const website = 'website/phoenix-nova-website-v5/';
-// These reason classes already fan out through the existing pull_request path
-// filters. Other FULL_FALLBACK causes must be consumed by the Canonical entry.
-const STATIC_FULL_FANOUT_REASONS = new Set([
-  'ci-or-governance-change',
-  'repository-shared-configuration'
-]);
 const workflowDirectory = new URL('../workflows/', import.meta.url);
-const fallbackWorkflowNames = readdirSync(workflowDirectory)
-  .filter(name => name.endsWith('.yml') && name !== 'canonical-0035-premerge.yml').sort();
+const checks = buildChecks(policy);
+const workflowNames = ['canonical-0035-premerge.yml', ...fullFallbackWorkflows];
 
 function workflowGlob(pattern) {
   if (/[!{}\[\]]/.test(pattern)) throw new Error(`Unsupported PR path pattern: ${pattern}`);
@@ -55,24 +50,66 @@ function directPrPaths(workflow) {
   return patterns;
 }
 
-const directWorkflowPaths = new Map(fallbackWorkflowNames.map(name => [name, directPrPaths(name)]));
+const directWorkflowPaths = new Map(workflowNames.map(name => [name, directPrPaths(name)]));
 
-export function fallbackWorkflowsForChanges(changes) {
-  const changedPaths = changes.flatMap(change => /^[RC]/.test(change.status) ? change.paths.slice(-1) : change.paths);
-  return fallbackWorkflowNames.filter(workflow => {
+function validChangeRecord(change) {
+  return Boolean(change && typeof change.status === 'string' && Array.isArray(change.paths)
+    && change.paths.length === (/^[RC]/.test(change.status) ? 2 : 1)
+    && change.paths.every(file => typeof file === 'string' && file.length > 0));
+}
+
+function triggerPaths(changes) {
+  return changes.filter(validChangeRecord)
+    .flatMap(change => /^[RC]/.test(change.status) ? change.paths.slice(-1) : change.paths);
+}
+
+export function applicableWorkflowNames(modules) {
+  const selected = new Set(modules ?? []);
+  return [...new Set(checks
+    .filter(item => item.always || item.modules.some(module => selected.has(module)))
+    .map(item => item.id.split('::')[0]))].sort();
+}
+
+export function directWorkflowNamesForChanges(changes, { uncertain = false } = {}) {
+  if (uncertain || !Array.isArray(changes) || !changes.length || changes.some(change => !validChangeRecord(change))) return [];
+  const paths = triggerPaths(changes);
+  return workflowNames.filter(workflow => {
     const patterns = directWorkflowPaths.get(workflow);
-    // The unfiltered Website entry is deliberately route-only during fallback.
+    // Canonical and Website have unfiltered PR entries and therefore always
+    // receive a reliable PR event when a valid diff is available.
     if (patterns === null) return true;
-    return !changedPaths.some(file => patterns.some(pattern => pattern.test(file)));
-  });
+    return paths.some(file => patterns.some(pattern => pattern.test(file)));
+  }).sort();
+}
+
+export function schedulingCoverage(changes, modules, classificationKind, { uncertain = false } = {}) {
+  const applicable = applicableWorkflowNames(modules);
+  const direct = directWorkflowNamesForChanges(changes, { uncertain });
+  const filteredApplicable = applicable.filter(workflow => fullFallbackWorkflows.includes(workflow));
+  const missingFiltered = filteredApplicable.filter(workflow => !direct.includes(workflow));
+  // Website is unfiltered for ordinary AFFECTED and DOCS_ONLY routes. A
+  // FULL_FALLBACK with any missing filtered consumer must move Website's
+  // validation into Canonical as well, so the caller can suppress duplicate
+  // direct site validation while retaining its route-only wrapper.
+  const websiteFallback = classificationKind === 'FULL_FALLBACK' && missingFiltered.length > 0;
+  const fallback = [...missingFiltered];
+  if (websiteFallback && !fallback.includes('website-pr-checks.yml')) fallback.push('website-pr-checks.yml');
+  return {
+    applicable_workflows: applicable,
+    direct_workflows: direct,
+    fallback_workflows: fallback.sort(),
+    website_fallback: websiteFallback
+  };
+}
+
+export function fallbackWorkflowsForChanges(changes, options = {}) {
+  const modules = options.modules ?? moduleNames;
+  const kind = options.classificationKind ?? 'FULL_FALLBACK';
+  return schedulingCoverage(changes, modules, kind, options).fallback_workflows;
 }
 
 export function requiresWorkflowFallback(plan) {
-  return plan?.classification?.kind === 'FULL_FALLBACK'
-    && Array.isArray(plan.classification.reasons)
-    // A shared CI/configuration change already wakes every filtered PR
-    // workflow. Do not call all of them a second time for a mixed diff.
-    && !plan.classification.reasons.some(reason => STATIC_FULL_FANOUT_REASONS.has(reason));
+  return Array.isArray(plan?.fallback_workflows) && plan.fallback_workflows.length > 0;
 }
 
 export function planDigest(plan) {
@@ -212,6 +249,9 @@ export function routeChanges(changes, context = {}) {
       reasons: [...new Set(fallback)].sort()
     },
     requires_workflow_fallback: false,
+    website_fallback: false,
+    applicable_workflows: [],
+    direct_workflows: [],
     fallback_workflows: [],
     changed_files: changes,
     reasons,
@@ -221,8 +261,14 @@ export function routeChanges(changes, context = {}) {
     fast_gate_required: true,
     required_legacy_contexts: policy.required_legacy_contexts
   };
+  const coverage = schedulingCoverage(changes, modules, plan.classification.kind, {
+    uncertain: !changes.length || changes.some(change => !validChangeRecord(change))
+  });
+  plan.applicable_workflows = coverage.applicable_workflows;
+  plan.direct_workflows = coverage.direct_workflows;
+  plan.fallback_workflows = coverage.fallback_workflows;
+  plan.website_fallback = coverage.website_fallback;
   plan.requires_workflow_fallback = requiresWorkflowFallback(plan);
-  plan.fallback_workflows = plan.requires_workflow_fallback ? fallbackWorkflowsForChanges(changes) : [];
   plan.routing_digest = planDigest(plan);
   return plan;
 }
@@ -285,7 +331,7 @@ function main(args) {
   if (options.output) writeFileSync(options.output, output);
   else process.stdout.write(output);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nwebsite_fallback=${plan.website_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\n`);
   }
 }
 

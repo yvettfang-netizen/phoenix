@@ -1,14 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindFallbackWebsiteGateToRoute, buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
+import { buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
 import { checks, evaluateGate, workflowSourceModes } from './ci-v2-gate.mjs';
 import { routeChanges } from './ci-v2-router.mjs';
+import { createExecutionEvent, encodeExecutionEvent, EXECUTION_EVENT_TITLE } from './ci-v2-execution-event.mjs';
+import { jobKeyForCheck } from './ci-v2-check-catalog.mjs';
 
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
 const mergeSha = 'c'.repeat(40);
+const policyTree = 'd'.repeat(40);
+const repository = 'test/phoenix';
 
-test('selects only the latest run for this PR head and base, never a dispatch or stale base', () => {
+function jobAnnotations(workflow, runId, checkoutSha, { called = false, jobName } = {}) {
+  const path = `.github/workflows/${workflow}`;
+  const event = { action: 'synchronize', number: 131, repository: { id: 1346413559, full_name: repository },
+    pull_request: { number: 131, head: { sha: headSha }, base: { sha: baseSha } } };
+  const env = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REPOSITORY: repository,
+    GITHUB_REPOSITORY_ID: '1346413559', GITHUB_SHA: mergeSha,
+    GITHUB_WORKFLOW_REF: `${repository}/${called ? '.github/workflows/canonical-0035-premerge.yml' : path}@refs/pull/131/merge`,
+    GITHUB_WORKFLOW_SHA: mergeSha, GITHUB_REF: 'refs/pull/131/merge',
+    GITHUB_RUN_ID: String(runId), GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: jobKeyForCheck(workflow, jobName),
+    CI_V2_FALLBACK_CONSUMER: called ? path : '' };
+  const receipt = createExecutionEvent({ event, env, checkoutSha, policyDigest: policyTree });
+  return [
+    { title: 'CI V2 tested source', message: checkoutSha },
+    ...(called ? [{ title: 'CI V2 fallback consumer', message: path }] : []),
+    { title: EXECUTION_EVENT_TITLE, message: encodeExecutionEvent(receipt) }
+  ];
+}
+
+test('selects only matching immutable run API identity, leaving historical Base to receipts', () => {
   const run = (id, created_at, event = 'pull_request', head = headSha, base = baseSha, overrides = {}) => ({
     id, path: '.github/workflows/identity-page-validation.yml@refs/pull/131/merge', workflow_id: 402782791,
     repository: { id: 1346413559 }, head_repository: { id: 1346413559 }, head_branch: 'codex/test', head_sha: head,
@@ -81,16 +103,21 @@ test('checkout annotation is the only accepted tested-source proof', () => {
   assert.equal(testedShaFromAnnotations([{ title: 'CI V2 tested source', message: 'refs/pull/131/merge' }]), null);
 });
 
-test('workflow expectations use configured source mode and independently supplied PR SHA context', () => {
+test('workflow expectations originate in the execution receipt, not the current Router plan', () => {
   const workflow = 'identity-page-validation.yml';
-  const run = { id: 123, run_attempt: 2 };
+  const run = { id: 123, run_attempt: 2, workflow_id: 456 };
   const jobs = [{ name: 'identity', run_attempt: 2 }];
-  const plan = { source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha };
-  assert.deepEqual(makeWorkflowExpectation(workflow, run, jobs, plan), {
+  const receipt = { checkout_sha: headSha, source_mode: 'head', head_sha: headSha, base_sha: baseSha,
+    merge_sha: mergeSha, repository_id: 1346413559, pr_number: 131, event_type: 'pull_request',
+    workflow_path: `.github/workflows/${workflow}`, policy_digest: policyTree };
+  assert.deepEqual(makeWorkflowExpectation(workflow, run, jobs, receipt), {
     tested_sha: headSha, source_mode: workflowSourceModes[workflow], head_sha: headSha,
-    base_sha: baseSha, merge_sha: mergeSha, run_id: '123', run_attempt: '2', check_attempts: { identity: '2' }
+    base_sha: baseSha, merge_sha: mergeSha, repository_id: 1346413559, pr_number: 131,
+    event_type: 'pull_request', workflow_path: `.github/workflows/${workflow}`,
+    workflow_id: 456, policy_digest: policyTree,
+    run_id: '123', run_attempt: '2', check_attempts: { identity: '2' }
   });
-  assert.throws(() => makeWorkflowExpectation('unknown.yml', run, jobs, plan), /Invalid workflow expectation/);
+  assert.throws(() => makeWorkflowExpectation('unknown.yml', run, jobs, receipt), /Invalid workflow expectation/);
 });
 
 test('partial workflow reruns retain the exact earlier attempt for untouched jobs', () => {
@@ -120,15 +147,15 @@ test('shared backend enablement follows explicit disable precedence and exact br
   assert.equal(sharedBackendIsEnabled('feature/x', undefined), false);
 });
 
-test('Website wrapper evidence binds only to its same-run annotated router checkout', () => {
+test('Website wrapper needs its own checkout annotation', () => {
   const jobs = [{ id: 1, name: 'Route Website checks' }, { id: 2, name: 'Website routed checks' }];
-  assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, { 1: mergeSha }), { 1: mergeSha, 2: mergeSha });
+  assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, { 1: mergeSha }), { 1: mergeSha });
   assert.deepEqual(completeDerivedTestedShas('website-pr-checks.yml', jobs, {}), {});
   assert.deepEqual(completeDerivedTestedShas('identity-page-validation.yml', jobs, { 1: headSha }), { 1: headSha });
 });
 
 test('docs-only Website matrix placeholder is accepted only as an authentic skipped job', async () => {
-  const run = { id: 131, run_attempt: 1, head_sha: headSha };
+  const run = { id: 131, run_attempt: 1, head_sha: headSha, workflow_id: 50 };
   const plan = routeChanges([{ status: 'M', paths: ['docs/handoff/ci-v2-probe.md'] }], {
     source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
     source_mode: 'merge', run_id: '131', run_attempt: '1'
@@ -142,12 +169,13 @@ test('docs-only Website matrix placeholder is accepted only as an authentic skip
   let placeholderApp = 15368;
   const readers = {
     listJobs: async () => jobs,
-    listAnnotations: async ({ job }) => job.id === 1 ? [{ title: 'CI V2 tested source', message: mergeSha }] : [],
+    listAnnotations: async ({ job }) => job.id === 2 ? [] : jobAnnotations('website-pr-checks.yml', run.id, mergeSha, { jobName: job.name }),
+    policyDigestAtCheckout: () => policyTree,
     getCheckRun: async ({ job }) => ({ id: job.id, name: job.name,
       app: { id: job.id === 2 ? placeholderApp : 15368 }, head_sha: headSha,
       status: job.status, conclusion: job.conclusion })
   };
-  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only',
+  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only', repositoryId: 1346413559, prNumber: 131,
     runsByWorkflow: new Map([['website-pr-checks.yml', run]]), plan, sharedBackendEnabled: true,
     currentRunId: 999, readers });
   const valid = await collect();
@@ -161,7 +189,7 @@ test('docs-only Website matrix placeholder is accepted only as an authentic skip
 });
 
 function reusableFixture() {
-  const run = { id: 700, run_attempt: 1, head_sha: headSha };
+  const run = { id: 700, run_attempt: 1, head_sha: headSha, workflow_id: 51 };
   const plan = routeChanges([{ status: 'A', paths: ['unknown-service/runtime.json'] }], {
     source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
     source_mode: 'merge', run_id: String(run.id), run_attempt: '1'
@@ -172,19 +200,17 @@ function reusableFixture() {
     const called = workflow !== 'canonical-0035-premerge.yml';
     const job = { id: 1000 + index, name: called ? `CI V2 fallback call: ${workflow} / ${name}` : name,
       run_id: run.id, run_attempt: 1, status: 'completed', conclusion: 'success' };
-    const summary = workflow === 'website-pr-checks.yml' && name === 'Website routed checks';
-    annotations.set(job.id, summary ? [] : [
-      { title: 'CI V2 tested source', message: workflowSourceModes[workflow] === 'head' ? headSha : mergeSha },
-      ...(called ? [{ title: 'CI V2 fallback consumer', message: `.github/workflows/${workflow}` }] : [])
-    ]);
+    annotations.set(job.id, jobAnnotations(workflow, run.id,
+      workflowSourceModes[workflow] === 'head' ? headSha : mergeSha, { called, jobName: name }));
     return job;
   });
   const readers = {
     listJobs: async () => jobs,
     listAnnotations: async ({ job }) => annotations.get(job.id) ?? [],
+    policyDigestAtCheckout: () => policyTree,
     getCheckRun: async ({ job }) => ({ id: job.id, name: job.name, app: { id: 15368 }, head_sha: headSha, status: job.status, conclusion: job.conclusion })
   };
-  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only',
+  const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only', repositoryId: 1346413559, prNumber: 131,
     runsByWorkflow: new Map([['canonical-0035-premerge.yml', run]]), plan, sharedBackendEnabled: true,
     currentRunId: run.id, readers });
   const evaluate = result => evaluateGate(plan, result.evidence, { tested_sha: mergeSha, run_id: String(run.id), run_attempt: '1',
@@ -232,19 +258,11 @@ test('called workflow annotation cannot relabel another workflow with the same j
   assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
 });
 
-test('full fallback uses the called Website route and site jobs, while direct validation stays dormant', () => {
+test('full fallback keeps direct Website validation dormant', () => {
   const direct = [{ job_name: 'Route Website checks', status: 'success' }];
   assert.deepEqual(directWebsiteFallbackProblems(direct), []);
   assert.ok(directWebsiteFallbackProblems([...direct, { job_name: 'website/phoenix-east', status: 'success' }])
     .includes('duplicate-direct-website-validation-executed'));
   assert.ok(directWebsiteFallbackProblems([{ job_name: 'Route Website checks', status: 'failure' }])
     .includes('direct-website-fallback-route-did-not-pass'));
-  const called = [
-    { job: { name: 'Route Website checks' }, sha: mergeSha },
-    { job: { name: 'website/phoenix-east' }, sha: mergeSha },
-    { job: { name: 'Website routed checks' }, sha: null }
-  ];
-  assert.equal(bindFallbackWebsiteGateToRoute(called), true);
-  assert.equal(called[2].sha, mergeSha);
-  assert.equal(bindFallbackWebsiteGateToRoute(called.slice(1)), false);
 });

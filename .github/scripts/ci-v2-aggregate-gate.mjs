@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applicableChecks, adaptWorkflowJobs, checks, evaluateGate, fullFallbackWorkflows, sharedBackendWorkflows, workflowSourceModes } from './ci-v2-gate.mjs';
 import { inspectRepository, requiresWorkflowFallback } from './ci-v2-router.mjs';
+import { executionEventFromAnnotations, executionEventProblems, policyDigestAtCheckout } from './ci-v2-execution-event.mjs';
+import { jobKeyForCheck } from './ci-v2-check-catalog.mjs';
 
 const API = 'https://api.github.com';
 const SHA = /^[a-f0-9]{40}$/;
@@ -11,12 +13,12 @@ const ACTIONS_APP_ID = 15368;
 const POLL_MS = 15_000;
 const TIMEOUT_MS = 45 * 60_000;
 
-export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId, headRepositoryId, headBranch, pullRequestNumber, headSha, baseSha }) {
+export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId, headRepositoryId, headBranch, headSha }) {
   return runs
     .filter(run => {
       const runPath = String(run.path ?? '').split('@')[0];
-      const prMetadataMatches = (run.pull_requests ?? []).some(pr =>
-        Number(pr.number) === Number(pullRequestNumber) && pr.head?.sha === headSha && pr.base?.sha === baseSha);
+      // Nested pull_requests metadata can change after a PR base edit. The
+      // execution receipt below supplies the original PR/Base/Merge identity.
       return runPath === `.github/workflows/${workflow}`
         && String(run.workflow_id) === String(workflowId)
         && run.event === 'pull_request'
@@ -24,10 +26,7 @@ export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId,
         && String(run.head_repository?.id) === String(headRepositoryId)
         && run.head_branch === headBranch
         && run.head_sha === headSha
-        && Number.isInteger(Number(run.run_attempt)) && Number(run.run_attempt) > 0
-        // PR metadata is corroboration; run identity is independently pinned by
-        // repository, workflow ID/path, source repository, branch and immutable SHA.
-        && prMetadataMatches;
+        && Number.isInteger(Number(run.run_attempt)) && Number(run.run_attempt) > 0;
     })
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] ?? null;
 }
@@ -76,16 +75,22 @@ export function sharedBackendIsEnabled(headBranch, configuredValue) {
   return configuredValue !== 'disabled' && (headBranch === 'codex/ci-v2-build-efficiency' || configuredValue === 'enabled');
 }
 
-export function makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled) {
+export function makeWorkflowExpectation(workflow, run, jobs, receipt, sharedBackendEnabled) {
   const sourceMode = workflowSourceModes[workflow];
-  if (!sourceMode || !run || !Array.isArray(jobs)) throw new Error(`Invalid workflow expectation input: ${workflow}`);
+  if (!sourceMode || !run || !Array.isArray(jobs) || !receipt) throw new Error(`Invalid workflow expectation input: ${workflow}`);
   const checkAttempts = Object.fromEntries(jobs.map(job => [job.name, String(job.run_attempt ?? run.run_attempt ?? 1)]));
   return {
-    tested_sha: sourceMode === 'head' ? plan.source_head_sha : plan.expected_sha,
-    source_mode: sourceMode,
-    head_sha: plan.source_head_sha,
-    base_sha: plan.base_sha,
-    merge_sha: plan.expected_sha,
+    tested_sha: receipt.checkout_sha,
+    source_mode: receipt.source_mode,
+    head_sha: receipt.head_sha,
+    base_sha: receipt.base_sha,
+    merge_sha: receipt.merge_sha,
+    repository_id: receipt.repository_id,
+    pr_number: receipt.pr_number,
+    event_type: receipt.event_type,
+    workflow_path: receipt.workflow_path,
+    workflow_id: run.workflow_id,
+    policy_digest: receipt.policy_digest,
     run_id: String(run.id),
     run_attempt: String(run.run_attempt ?? 1),
     check_attempts: checkAttempts,
@@ -114,16 +119,27 @@ export function selectExecutedJobsByAttempt(attempts) {
 }
 
 export function completeDerivedTestedShas(workflow, jobs, testedShasByJobId) {
-  const testedShas = { ...testedShasByJobId };
-  if (workflow !== 'website-pr-checks.yml') return testedShas;
-  const route = jobs.find(job => job.name === 'Route Website checks');
-  const aggregate = jobs.find(job => job.name === 'Website routed checks');
-  const routeSha = route && testedShas[String(route.id)];
-  // The stable Website wrapper has no checkout; it only evaluates the route and
-  // selected child jobs in this same run. Bind its evidence to the route job's
-  // independently annotated checkout rather than inventing a source SHA.
-  if (aggregate && routeSha && !testedShas[String(aggregate.id)]) testedShas[String(aggregate.id)] = routeSha;
-  return testedShas;
+  return { ...testedShasByJobId };
+}
+
+function verifyJobExecutionEvent({ annotations, workflow, consumer = null, run, job, plan,
+  repositoryId, repository, prNumber, readers }) {
+  const receipt = executionEventFromAnnotations(annotations);
+  let policyDigest = null;
+  try {
+    const source = workflowSourceModes[workflow] === 'head' ? plan.source_head_sha : plan.expected_sha;
+    policyDigest = readers.policyDigestAtCheckout(source);
+  } catch { return { receipt: null, problems: ['unverifiable-event-policy-tree'] }; }
+  const problems = executionEventProblems(receipt, {
+    repositoryId, repository, prNumber, headSha: plan.source_head_sha,
+    baseSha: plan.base_sha, mergeSha: plan.expected_sha, workflow, consumer,
+    run, job, jobKey: jobKeyForCheck(workflow, consumer
+      ? fallbackCheckId(consumer, job.name)?.slice(consumer.length + 2) : job.name),
+    policyDigest, sourceMode: workflowSourceModes[workflow]
+  });
+  const annotatedSha = testedShaFromAnnotations(annotations);
+  if (!annotatedSha || annotatedSha !== receipt?.checkout_sha) problems.push('event-checkout-annotation-mismatch');
+  return { receipt: problems.length ? null : receipt, problems };
 }
 
 export function directWebsiteFallbackProblems(records) {
@@ -138,14 +154,6 @@ export function directWebsiteFallbackProblems(records) {
     problems.push('duplicate-direct-website-validation-executed');
   }
   return problems;
-}
-
-export function bindFallbackWebsiteGateToRoute(entries) {
-  const routeSha = entries.find(entry => entry.job.name === 'Route Website checks')?.sha;
-  const wrapper = entries.find(entry => entry.job.name === 'Website routed checks');
-  if (!routeSha || !wrapper) return false;
-  wrapper.sha = routeSha;
-  return true;
 }
 
 async function apiJson(path, token) {
@@ -301,9 +309,10 @@ function fallbackWorkflowFromJobName(name) {
 }
 
 export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled,
+  repositoryId, prNumber,
   fallbackActive = requiresWorkflowFallback(plan),
   currentRunId = process.env.GITHUB_RUN_ID,
-  readers = { listJobs, listAnnotations, getCheckRun } }) {
+  readers = { listJobs, listAnnotations, getCheckRun, policyDigestAtCheckout } }) {
   const workflowExpectations = {};
   const evidence = [];
   const integrityProblems = [];
@@ -319,7 +328,6 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
     }
     const jobs = await readers.listJobs({ owner, repo, run, token });
     if (workflow === 'canonical-0035-premerge.yml' && String(run.id) === String(currentRunId)) callerRun = run;
-    workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, plan, sharedBackendEnabled);
     const mapped = [];
     for (const job of jobs) {
       const checkId = `${workflow}::${job.name}`;
@@ -332,7 +340,7 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       // checkout and no site to validate, but still needs authentic Actions job
       // identity and a skipped conclusion before we may omit it from evidence.
       if (workflow === 'website-pr-checks.yml' && ['validate', 'matrix.site'].includes(job.name)
-        && (fallbackActive || plan.website_matrix.site.length === 0)
+        && (plan.website_fallback || plan.website_matrix.site.length === 0)
         && job.status === 'completed' && job.conclusion === 'skipped') {
         const checkRun = await readers.getCheckRun({ owner, repo, job, token });
         const identityProblem = checkRunIdentityProblem(job, checkRun, run);
@@ -362,17 +370,18 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
           const normalized = { ...job, name: targetJobName };
           const sha = job.status === 'completed' && job.conclusion === 'skipped'
             ? null : testedShaFromAnnotations(annotations);
-          // The Website summary has no checkout. As with its independent run,
-          // derive its source only from the same reusable invocation's router.
-          const websiteSummary = consumer === 'website-pr-checks.yml' && targetJobName === 'Website routed checks';
           if (job.status !== 'completed' || job.conclusion !== 'skipped') {
-            if (!sha && !websiteSummary) integrityProblems.push(`fallback-job-missing-source-annotation:${consumer}::${job.name}`);
+            if (!sha) integrityProblems.push(`fallback-job-missing-source-annotation:${consumer}::${job.name}`);
             else if (sha && sha !== (workflowSourceModes[consumer] === 'head' ? plan.source_head_sha : plan.expected_sha)) {
               integrityProblems.push(`fallback-job-source-sha-mismatch:${consumer}::${job.name}`);
             }
           }
+          const verified = job.status === 'completed' && job.conclusion === 'skipped' ? { receipt: null, problems: [] }
+            : verifyJobExecutionEvent({ annotations, workflow: consumer, consumer, run, job, plan,
+              repositoryId, repository: `${owner}/${repo}`, prNumber, readers });
+          integrityProblems.push(...verified.problems.map(problem => `${problem}:${consumer}::${job.name}`));
           if (!fallbackJobsByWorkflow.has(consumer)) fallbackJobsByWorkflow.set(consumer, []);
-          fallbackJobsByWorkflow.get(consumer).push({ job: normalized, sha });
+          fallbackJobsByWorkflow.get(consumer).push({ job: normalized, sha, receipt: verified.receipt });
           continue;
         }
         if (namedConsumer?.wrapper === true) continue;
@@ -380,6 +389,7 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       if (!knownChecks.has(checkId)) integrityProblems.push(`unmapped-job:${checkId}`);
     }
     const testedShas = {};
+    const receipts = [];
     await Promise.all(mapped.map(async job => {
       const checkRun = await readers.getCheckRun({ owner, repo, job, token });
       const identityProblem = checkRunIdentityProblem(job, checkRun, run);
@@ -388,9 +398,15 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       const annotations = await readers.listAnnotations({ owner, repo, job, token });
       const sha = testedShaFromAnnotations(annotations);
       if (sha) testedShas[String(job.id)] = sha;
+      const verified = verifyJobExecutionEvent({ annotations, workflow, run, job, plan,
+        repositoryId, repository: `${owner}/${repo}`, prNumber, readers });
+      integrityProblems.push(...verified.problems.map(problem => `${problem}:${workflow}::${job.name}`));
+      if (verified.receipt) receipts.push(verified.receipt);
     }));
+    if (receipts.length) workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, receipts[0], sharedBackendEnabled);
+    else integrityProblems.push(`workflow-without-event-provenance:${workflow}`);
     const mappedEvidence = adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas));
-    if (fallbackActive && workflow === 'website-pr-checks.yml') {
+    if (plan.website_fallback && workflow === 'website-pr-checks.yml') {
       integrityProblems.push(...directWebsiteFallbackProblems(mappedEvidence));
     } else {
       evidence.push(...mappedEvidence);
@@ -404,16 +420,14 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
   }
   if (callerRun) {
     for (const [workflow, entries] of fallbackJobsByWorkflow) {
-      if (workflow === 'website-pr-checks.yml') {
-        if (!bindFallbackWebsiteGateToRoute(entries)) integrityProblems.push('fallback-website-route-or-gate-missing');
-      }
-      const fallbackExpectation = makeWorkflowExpectation(workflow, callerRun, entries.map(entry => entry.job), plan, sharedBackendEnabled);
-      if (!workflowExpectations[workflow] || (fallbackActive && workflow === 'website-pr-checks.yml')) {
+      const firstReceipt = entries.find(entry => entry.receipt)?.receipt;
+      if (!firstReceipt) { integrityProblems.push(`fallback-without-event-provenance:${workflow}`); continue; }
+      const fallbackExpectation = makeWorkflowExpectation(workflow, callerRun, entries.map(entry => entry.job), firstReceipt, sharedBackendEnabled);
+      if (!workflowExpectations[workflow] || (plan.website_fallback && workflow === 'website-pr-checks.yml')) {
         workflowExpectations[workflow] = fallbackExpectation;
       }
       const fallbackJobs = entries.map(entry => entry.job);
-      const fallbackShas = completeDerivedTestedShas(workflow, fallbackJobs,
-        Object.fromEntries(entries.filter(entry => entry.sha).map(entry => [String(entry.job.id), entry.sha])));
+      const fallbackShas = Object.fromEntries(entries.filter(entry => entry.sha).map(entry => [String(entry.job.id), entry.sha]));
       const calledEvidence = adaptWorkflowJobs(workflow, fallbackJobs, fallbackShas);
       for (const item of calledEvidence) {
         const expectedFallbackAttempt = fallbackExpectation.check_attempts[item.job_name] ?? fallbackExpectation.run_attempt;
@@ -478,7 +492,8 @@ async function main() {
     allRuns = await listWorkflowRuns({ owner, repo, branch, token });
     runsByWorkflow = matchingRuns(allRuns, { event, branch, plan, workflowIds });
   }
-  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan, sharedBackendEnabled, fallbackActive });
+  const { workflowExpectations, evidence, integrityProblems } = await collectEvidence({ owner, repo, token, runsByWorkflow, plan,
+    sharedBackendEnabled, fallbackActive, repositoryId: event.repository.id, prNumber: event.pull_request.number });
   if (timedOut) integrityProblems.push(`workflow-results-timeout:${unresolved.join(',')}`);
 
   const context = {
