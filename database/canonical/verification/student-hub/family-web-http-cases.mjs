@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { createServer as createHttpsServer, request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
@@ -18,7 +21,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     async verifySession(request) {
       const cookie = request.headers.get('cookie')
       for (const [id, session] of sessions) if (cookie === 'family_acceptance=' + session.cookie) return {
-        id, username: 'synthetic', token_hash: session.hash, created_at: session.created, valid_until: session.created + 60000
+        id, username: 'synthetic', token_hash: session.hash, created_at: session.created, valid_until: session.created + 300000
       }
       return null
     },
@@ -32,7 +35,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     }
   }
   assert(projectEvidence?.project && projectEvidence?.student, 'project discovery fixture must be returned by the real PG case')
-  let gateway
+  let gateway, worker
   const server = createHttpsServer({ key, cert }, async (incoming, outgoing) => {
     try {
       const method = incoming.method
@@ -42,7 +45,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
         options.duplex = 'half'
       }
       const url = new URL(incoming.url, config.origin)
-      const result = await gateway.fetch(new Request(url, options))
+      const result = worker ? await worker.dispatchFetch(url.href, options) : await gateway.fetch(new Request(url, options))
       outgoing.writeHead(result.status, Object.fromEntries(result.headers))
       outgoing.end(Buffer.from(await result.arrayBuffer()))
     } catch { outgoing.writeHead(500).end() }
@@ -139,12 +142,41 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     await json(other(material + '/download'), 403)
     await json(family(material, { method: 'DELETE' }), 200)
     await json(family(material + '/download'), 403)
+    if (process.env.STUDENT_HUB_TEST_BUILT_WEB === '1') {
+      const { createV5Worker } = await import('../../../../website/phoenix-nova-website-v5/tests/worker-fixture.mjs')
+      const { exerciseBuiltFamilyWeb } = await import('./family-web-browser-cases.mjs')
+      const assetRoot = resolve(fileURLToPath(new URL('../../../../website/phoenix-nova-website-v5/dist/client/', import.meta.url)))
+      const assets = async request => {
+        const target = resolve(assetRoot, '.' + decodeURIComponent(new URL(request.url).pathname))
+        if (!target.startsWith(assetRoot + sep)) return new Response(null, { status: 404 })
+        try {
+          const bytes = await readFile(target)
+          const mime = target.endsWith('.js') ? 'text/javascript' : target.endsWith('.css') ? 'text/css' : 'application/octet-stream'
+          return new Response(bytes, { headers: { 'Content-Type': mime } })
+        } catch { return new Response(null, { status: 404 }) }
+      }
+      worker = createV5Worker({
+        STUDENT_HUB_PRIVATE_WEB_ENABLED: 'true', STUDENT_APPLICATION_HUB_ENABLED: 'true',
+        STUDENT_HUB_PRIVATE_WEB_ORIGIN: config.origin,
+      }, { serviceBindings: {
+        ASSETS: assets,
+        STUDENT_HUB_PRIVATE_WEB: async request => {
+          const method = request.method
+          return gateway.fetch(new Request(request.url, { method, headers: request.headers,
+            ...(method === 'GET' || method === 'HEAD' ? {} : { body: await request.arrayBuffer() }) }))
+        },
+      } })
+      const certificateSpki = createHash('sha256').update(createPublicKey(key).export({ type: 'spki', format: 'der' })).digest('base64')
+      await exerciseBuiltFamilyWeb({ origin: config.origin, familyCookie, otherCookie,
+        student: studentId(3), projectEvidence, send, sessions, docx, certificateSpki })
+    }
     sessions.delete('fixture-family')
     await json(family(student + '/profile'), 401)
     await json(family(projectsPath), 401)
     assert.ok(published.has('CANONICAL_ACCESS_PREPARED') && published.has('CANONICAL_ACCESS_DENIED'))
     console.log(`PASS PG${version} verified private Family HTTPS into Canonical, student-bound Education project discovery, profile/save, multipart originals, cross-Family scope and withdrawal`)
   } finally {
+    if (worker) await worker.dispose()
     server.closeAllConnections()
     await new Promise(resolve => server.close(resolve))
   }

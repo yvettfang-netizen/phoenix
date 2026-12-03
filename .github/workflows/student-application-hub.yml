@@ -153,3 +153,36 @@ jobs:
           path: ${{ runner.temp }}/student-hub-web-evidence/**
           if-no-files-found: warn
           retention-days: 14
+      - name: Prepare isolated PostgreSQL for the built website
+        working-directory: .
+        env:
+          PG_INTEGRITY: 'sha512-8N6O9R9fadbb8Fnab2DUwhjVr4zKck8+Z1kTuEKiMdPvlzySv1vVNZLCttsv3ErkIkDwvHq0eWBNi9kAmfrPcw=='
+        run: |
+          npm ci --prefix "Phoenix Compass/education compass/server" --ignore-scripts --no-audit --no-fund
+          npm run build --prefix "Phoenix Compass/education compass/server"
+          dir="$RUNNER_TEMP/student-hub-built-web-pg"
+          mkdir -p "$dir"
+          cd "$dir"
+          archive="$(npm pack --ignore-scripts --silent "@embedded-postgres/linux-x64@17.12.0-beta.19")"
+          node -e 'const fs=require("node:fs"),crypto=require("node:crypto");const got="sha512-"+crypto.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64");if(got!==process.env.PG_INTEGRITY)process.exit(1)' "$archive"
+          tar -xzf "$archive"
+          node package/scripts/hydrate-symlinks.js
+      - name: Built Family Web browser through private HTTPS and real PostgreSQL
+        working-directory: .
+        env:
+          STUDENT_HUB_TEST_FAMILY_WEB: '1'
+          STUDENT_HUB_TEST_BUILT_WEB: '1'
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/student-hub-browser-tools/node_modules/playwright
+          STUDENT_HUB_EVIDENCE_DIR: ${{ runner.temp }}/student-hub-live-web-evidence
+          STUDENT_HUB_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$STUDENT_HUB_SOURCE_SHA"
+          node --import ./website/phoenix-nova-website-v5/tests/register-typescript.mjs database/canonical/verification/student-hub/profile-http.mjs 17 "$RUNNER_TEMP/student-hub-built-web-pg/package/native/bin"
+      - name: Archive built website PostgreSQL evidence with synthetic identities
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: student-hub-built-web-postgres-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/student-hub-live-web-evidence/**
+          if-no-files-found: warn
+          retention-days: 14
