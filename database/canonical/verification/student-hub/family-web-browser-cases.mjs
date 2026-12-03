@@ -108,6 +108,9 @@ export async function exerciseBuiltFamilyWeb({
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 1000 } })
     await context.addCookies([{ ...cookieParts(familyCookie), url: origin + '/', secure: true, httpOnly: true }])
     page = await context.newPage()
+    page.on('requestfailed', request => console.log('built_web_request_failed', new URL(request.url()).pathname, request.failure()?.errorText))
+    page.on('pageerror', error => console.log('built_web_page_error', error.message))
+    page.on('response', response => { if (response.status() >= 400) console.log('built_web_http_error', response.status(), new URL(response.url()).pathname) })
     const hub = await openHub(page, origin)
     evidence.operations.pageLoaded = true
 

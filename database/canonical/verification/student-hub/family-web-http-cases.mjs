@@ -153,7 +153,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
           const bytes = await readFile(target)
           const mime = target.endsWith('.js') ? 'text/javascript' : target.endsWith('.css') ? 'text/css' : 'application/octet-stream'
           return new Response(bytes, { headers: { 'Content-Type': mime } })
-        } catch { return new Response(null, { status: 404 }) }
+        } catch { console.log('built_web_asset_missing', new URL(request.url).pathname); return new Response(null, { status: 404 }) }
       }
       worker = createV5Worker({
         STUDENT_HUB_PRIVATE_WEB_ENABLED: 'true', STUDENT_APPLICATION_HUB_ENABLED: 'true',
