@@ -181,6 +181,10 @@ export async function exerciseBuiltFamilyWeb({
     }
 
     await chooseStudent(page, reloadedHub, projectEvidence.student)
+    await reloadedHub.getByTestId('materials-unavailable').waitFor()
+    assert.equal(await reloadedHub.locator('input[type="file"]').count(), 0,
+      'withdrawn document authority closes upload controls while the profile remains available')
+    evidence.operations.profileWithoutDocumentGrant = true
     const projectSelector = reloadedHub.getByTestId('project-selector')
     await projectSelector.waitFor({ state: 'visible', timeout: 30000 })
     await reloadedHub.getByTestId('load-more-projects').click()

@@ -392,6 +392,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
   const [checklistStudyStatus, setChecklistStudyStatus] = useState<SchoolStatus | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
+  const [materialsUnavailable, setMaterialsUnavailable] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsNextBefore, setProjectsNextBefore] = useState<string | null>(null);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -459,7 +460,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
     selectedProjectRef.current = '';
     setSelectedProject('');
     setChecklistStudyStatus(null);
-    setProfile(null); setMaterials([]); setDraft({}); setBusyCategory(''); setSaving(false); setSharing(false);
+    setProfile(null); setMaterials([]); setMaterialsUnavailable(false); setDraft({}); setBusyCategory(''); setSaving(false); setSharing(false);
     setProfileHistory([]); setProfileHistoryNextBefore(null); setProfileHistoryOpen(false); setProfileHistoryLoaded(false); setProfileHistoryLoading(false);
     setChecklist(null); setSnapshots([]); setCurrentSnapshot(null); setSnapshotReview(null);
     setShareVersions([]); setFieldReview(null); setReviewMaterial(null); setDecisions({});
@@ -555,14 +556,16 @@ export function StudentApplicationHub({ locale, project }: Props) {
   useEffect(() => {
     if (!studentId) return;
     let active = true;
-    void Promise.all([
+    void Promise.allSettled([
       getJson<unknown>(hubBase + '/students/' + studentId + '/profile'),
       getJson<unknown>(hubBase + '/students/' + studentId + '/materials'),
-    ]).then(([profilePayload, materialPayload]) => {
+    ]).then(([profileResult, materialResult]) => {
       if (!active) return;
-      const next = profileFrom(profilePayload, studentId);
+      if (profileResult.status === 'rejected') throw profileResult.reason;
+      const next = profileFrom(profileResult.value, studentId);
       setProfile(next);
-      setMaterials(materialsFrom(materialPayload));
+      setMaterialsUnavailable(materialResult.status === 'rejected');
+      setMaterials(materialResult.status === 'fulfilled' ? materialsFrom(materialResult.value) : []);
       const nextMode = next.entryMode || 'RESUME_FIRST';
       setMode(nextMode); setGuidedOpen(nextMode === 'GUIDED'); setDraft(draftFrom(next.sections));
     }).catch((cause: unknown) => { if (active) { setProfile(null); setMaterials([]); setError(requestError(locale, cause)); } })
@@ -866,6 +869,7 @@ export function StudentApplicationHub({ locale, project }: Props) {
   };
 
   const renderMaterialCard = (definition: typeof categories[number], material: Material | undefined, inputKey: string, testId: string) => {
+    if (materialsUnavailable) return null;
     const operationKey = material ? definition.key + ':' + material.documentId : inputKey;
     const busy = busyCategory === operationKey;
     const label = material ? materialLabel(locale, materials, material) : translate(locale, definition.zh, definition.en);
@@ -990,8 +994,9 @@ export function StudentApplicationHub({ locale, project }: Props) {
               <section className="student-hub-panel" aria-labelledby="student-hub-material-title">
                 <div className="student-hub-panel-heading">
                   <div><p className="student-hub-section-kicker">{translate(locale, '第三步', 'Step three')}</p><h2 id="student-hub-material-title">{translate(locale, '材料与核验', 'Materials and review')}</h2></div>
-                  <span className="student-hub-completeness" data-testid="material-completeness">{submittedCount}/{visibleCategories.length} {translate(locale, '已提交', 'submitted')}</span>
+                  {!materialsUnavailable && <span className="student-hub-completeness" data-testid="material-completeness">{submittedCount}/{visibleCategories.length} {translate(locale, '已提交', 'submitted')}</span>}
                 </div>
+                {materialsUnavailable && <p role="status" data-testid="materials-unavailable">{translate(locale, '材料暂不可读取，请核对文件访问授权后重试。', 'Materials are unavailable. Verify document access before retrying.')}</p>}
                 <div className="student-hub-status-row">
                   <label htmlFor="student-hub-study-status">{translate(locale, '材料清单学籍状态', 'Study status for this checklist')}</label>
                   <select id="student-hub-study-status" data-testid="school-status" value={currentStatus} onChange={(event) => {
