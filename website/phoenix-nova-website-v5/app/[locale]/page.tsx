@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { HomepageV6 } from "@/components/homepage-v6";
 import { homepageMetadata, homepageStructuredData } from "@/lib/homepage-v6-seo";
 
+// CI V2 P1 isolated AFFECTED scheduling probe; removed after Hosted acceptance.
+
 type Props = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
