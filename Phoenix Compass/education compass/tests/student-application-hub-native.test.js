@@ -439,6 +439,100 @@ test('native Hub exposes only project-configured extra categories and preserves 
   }
 })
 
+test('native Hub keeps the authorised profile and project usable when materials are unavailable', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  const previousWx = global.wx
+  let indexDefinition
+  let projectDefinition
+  const indexModulePath = require.resolve('../pages/student-application-hub/index.js')
+  const projectModulePath = require.resolve('../pages/student-application-hub/project.js')
+  let chooseCalls = 0
+  let uploadCalls = 0
+  let shareCalls = 0
+  global.Page = (input) => { indexDefinition = input }
+  try {
+    require(indexModulePath)
+    const indexPage = {
+      ...indexDefinition,
+      generation: 0,
+      routeStudentId: student,
+      routeProjectId: '',
+      data: structuredClone(indexDefinition.data),
+      setData(changes) { this.data = { ...this.data, ...changes } }
+    }
+    indexPage.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+    hub.getProfile = async () => ({ revision: 4, entryMode: 'RESUME_FIRST', sections: { education: [{ school: 'Synthetic' }] } })
+    hub.listMaterials = async () => { throw { statusCode: 403 } }
+    hub.chooseMaterial = async () => { chooseCalls++; return { filePath: 'wxfile://unreachable', fileName: 'never.pdf' } }
+    hub.uploadMaterial = async () => { uploadCalls++; return {} }
+    await indexPage.selectStudent({ currentTarget: { dataset: { studentId: student } } })
+    assert.equal(indexPage.data.profile.revision, 4, 'profile remains available after a material-scope denial')
+    assert.deepEqual(indexPage.data.materials, [])
+    assert.equal(indexPage.data.materialsUnavailable, true)
+    assert.equal(indexPage.data.submittedCount, null, 'unavailable materials never fabricate a completion count')
+    await indexPage.uploadMaterial({ currentTarget: { dataset: { category: 'RESUME' } } })
+    assert.equal(chooseCalls, 0, 'file picker is not opened while material access is unavailable')
+    assert.equal(uploadCalls, 0, 'upload handler is not invoked while material access is unavailable')
+    assert.match(indexPage.data.error, /材料暂不可读取/)
+
+    const relaunches = []
+    global.wx = { reLaunch: (options) => relaunches.push(options) }
+    hub.listMaterials = async () => { throw { statusCode: 401 } }
+    const authPage = {
+      ...indexDefinition,
+      generation: 0,
+      routeStudentId: student,
+      routeProjectId: '',
+      data: structuredClone(indexDefinition.data),
+      setData(changes) { this.data = { ...this.data, ...changes } }
+    }
+    authPage.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+    await authPage.selectStudent({ currentTarget: { dataset: { studentId: student } } })
+    assert.equal(authPage.data.profile, null, 'a session denial clears the profile instead of becoming a material-only state')
+    assert.deepEqual(relaunches, [{ url: '/pages/welcome/index' }])
+
+    global.Page = (input) => { projectDefinition = input }
+    require(projectModulePath)
+    const projectPage = {
+      ...projectDefinition,
+      generation: 0,
+      routeStudentId: student,
+      routeProjectId: project,
+      routeSchoolStatus: 'ENROLLED',
+      data: structuredClone(projectDefinition.data),
+      setData(changes) { this.data = { ...this.data, ...changes } }
+    }
+    hub.listMaterials = async () => { throw { statusCode: 403 } }
+    hub.listProjects = async () => ({ items: [{ id: project, title: 'Synthetic education service', domain: 'EDUCATION', status: 'ACTIVE' }], nextBefore: null })
+    hub.getProjectChecklist = async () => ({ items: [] })
+    hub.listProjectSnapshots = async () => ({ items: [], nextBefore: null })
+    hub.shareProjectSnapshot = async (_studentId, _projectId, body) => {
+      shareCalls++
+      assert.deepEqual(body.versionIds, [], 'profile-only sharing never invents unavailable material versions')
+      return { id: snapshot, profileRevision: body.profileRevision, materials: [] }
+    }
+    await projectPage.loadInitial()
+    assert.equal(projectPage.data.profileRevision, 4, 'project page keeps the authorised profile revision')
+    assert.equal(projectPage.data.projectId, project, 'authorised project remains selectable')
+    assert.equal(projectPage.data.materialsUnavailable, true)
+    assert.deepEqual(projectPage.data.shareMaterials, [])
+    assert.match(projectPage.data.selectedMaterialCountLabel, /材料暂不可读取/)
+    projectPage.toggleProfileShare({ detail: { value: true } })
+    await projectPage.shareProject()
+    assert.equal(shareCalls, 1, 'profile-only project sharing remains available')
+    assert.match(projectPage.data.status, /未共享材料原件/)
+  } finally {
+    Object.assign(hub, originalHub)
+    delete require.cache[indexModulePath]
+    delete require.cache[projectModulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+    if (previousWx) global.wx = previousWx
+    else delete global.wx
+  }
+})
+
 test('native project discovery is student-scoped, follows a deep-link cursor, and never opens a fallback project', async () => {
   const originalHub = { ...hub }
   const previousPage = global.Page

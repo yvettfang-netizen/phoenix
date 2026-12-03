@@ -32,6 +32,7 @@ const CHECKLIST_STATUS_LABELS = {
 const MATERIAL_DECISIONS = { SUBMITTED: '待顾问核验', APPROVED: '已核验', CHANGES_REQUESTED: '需补件' }
 const EXTRA_CATEGORY_KEYS = new Set(['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO'])
 const MAX_PROJECT_DISCOVERY_PAGES = 20
+const MATERIALS_UNAVAILABLE_MESSAGE = '材料暂不可读取，请核对文件访问授权后重试。'
 const PROFILE_REVIEW_SECTION_LABELS = {
   education: '教育经历',
   scores: '成绩',
@@ -272,6 +273,7 @@ Page({
     schoolStatusLabels: ['在读', '已毕业', '尚未确定'],
     checklist: [],
     shareMaterials: [],
+    materialsUnavailable: false,
     selectedMaterialCountLabel: '未选择材料原件',
     shareProfileChecked: false,
     snapshots: [],
@@ -341,6 +343,7 @@ Page({
       schoolStatusIndex: 2,
       checklist: [],
       shareMaterials: [],
+      materialsUnavailable: false,
       selectedMaterialCountLabel: '未选择材料原件',
       shareProfileChecked: false,
       snapshots: [],
@@ -377,15 +380,19 @@ Page({
     this.projectCursorHistory = new Set()
     this.setData({ loading: true, error: '', status: '' })
     try {
-      const [profileValue, materialValue, projectValue] = await Promise.all([
+      const [profileResult, materialResult, projectResult] = await Promise.allSettled([
         hub.getProfile(this.routeStudentId),
         hub.listMaterials(this.routeStudentId),
         hub.listProjects(this.routeStudentId)
       ])
+      if (profileResult.status === 'rejected') throw profileResult.reason
+      if (projectResult.status === 'rejected') throw projectResult.reason
+      if (materialResult.status === 'rejected' && isAuthError(materialResult.reason)) throw materialResult.reason
       if (generation !== this.generation || this.destroyed) return
-      const profile = normalizeProfile(profileValue, this.routeStudentId)
-      const materials = normalizeMaterials(materialValue)
-      const discovery = await this.discoverProjects(projectValue, generation)
+      const profile = normalizeProfile(profileResult.value, this.routeStudentId)
+      const materialsUnavailable = materialResult.status === 'rejected'
+      const materials = materialsUnavailable ? [] : normalizeMaterials(materialResult.value)
+      const discovery = await this.discoverProjects(projectResult.value, generation)
       if (!discovery || generation !== this.generation || this.destroyed) return
       const { projects } = discovery
       this.projectCursorHistory = new Set(discovery.cursors || [])
@@ -410,7 +417,8 @@ Page({
         schoolStatus,
         schoolStatusIndex: STATUS_VALUES.indexOf(schoolStatus),
         shareMaterials: this.buildShareMaterials(materials, []),
-        selectedMaterialCountLabel: '未选择材料原件',
+        materialsUnavailable,
+        selectedMaterialCountLabel: materialsUnavailable ? MATERIALS_UNAVAILABLE_MESSAGE : '未选择材料原件',
         error: projectLinkUnavailable && !discovery.complete
           ? '暂未在首轮安全范围内核对到链接中的教育项目，请点击“加载更多项目”继续核对。'
           : projectLinkUnavailable
@@ -617,6 +625,10 @@ Page({
 
   chooseMaterials(event) {
     if (this.data.busy) return
+    if (this.data.materialsUnavailable) {
+      this.setData({ selectedMaterialCountLabel: MATERIALS_UNAVAILABLE_MESSAGE, error: MATERIALS_UNAVAILABLE_MESSAGE })
+      return
+    }
     const values = event.detail && Array.isArray(event.detail.value) ? event.detail.value : []
     const allowed = new Set(this.data.shareMaterials.map((material) => material.versionId))
     const selected = values.filter((value) => allowed.has(value))

@@ -63,7 +63,8 @@
           <switch checked="{{shareProfileChecked}}" disabled="{{busy}}" bindchange="toggleProfileShare" color="#966313" />
           <view><text class="hub-project-check-name">同意共享当前档案版本 v{{profileRevision}}</text><text class="hub-project-muted">顾问只会看到这一个档案版本，后续修改不会悄悄替换它。</text></view>
         </label>
-        <checkbox-group bindchange="chooseMaterials">
+        <text wx:if="{{materialsUnavailable}}" class="hub-project-muted" role="status">材料暂不可读取，请核对文件访问授权后重试；本次可以只共享档案，不共享材料原件。</text>
+        <checkbox-group wx:if="{{!materialsUnavailable}}" bindchange="chooseMaterials">
           <view wx:for="{{shareMaterials}}" wx:for-item="shareMaterial" wx:key="versionId" class="hub-project-material-row">
             <label class="hub-project-material-label"><checkbox value="{{shareMaterial.versionId}}" checked="{{shareMaterial.checked}}" disabled="{{busy}}" color="#966313" /><view><text class="hub-project-check-name">{{shareMaterial.label}}</text><text class="hub-project-muted">{{shareMaterial.detail}}</text></view></label>
           </view>

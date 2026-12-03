@@ -562,6 +562,8 @@ export function StudentApplicationHub({ locale, project }: Props) {
     ]).then(([profileResult, materialResult]) => {
       if (!active) return;
       if (profileResult.status === 'rejected') throw profileResult.reason;
+      if (materialResult.status === 'rejected' && isObject(materialResult.reason) && materialResult.reason.status === 401)
+        throw materialResult.reason;
       const next = profileFrom(profileResult.value, studentId);
       setProfile(next);
       setMaterialsUnavailable(materialResult.status === 'rejected');

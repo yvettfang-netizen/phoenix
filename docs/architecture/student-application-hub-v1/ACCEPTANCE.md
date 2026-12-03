@@ -1,5 +1,7 @@
 # 学生申请资料中心 V1.0
 
+The [capability takeover register](CAPABILITY_TAKEOVER.md) maps legacy source capabilities to current owners, engineering evidence and remaining acceptance.
+
 This implementation increment follows [Draft #122](https://github.com/yvettfang-netizen/phoenix/pull/122) at `36eac53a2442c51d67c9e63ddad569bcc524bdf4`, which contains `main@51eccfdf5d19c2d75204b97f280c3a50f921726e`. The original rescue candidate `1494235f` is separate. This code comes from verified remote assets and has its own evidence.
 
 | Source | Verified source HEAD | Absorption / retirement state |

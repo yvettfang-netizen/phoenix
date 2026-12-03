@@ -5,6 +5,7 @@ const STATUS_LABELS = { ENROLLED: '在读', GRADUATED: '已毕业', UNDETERMINED
 const PROJECT_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const EXTRA_CATEGORY_KEYS = ['RECOMMENDATION', 'PERSONAL_STATEMENT', 'CERTIFICATE', 'PORTFOLIO']
 const MAX_PROJECT_DISCOVERY_PAGES = 20
+const MATERIALS_UNAVAILABLE_MESSAGE = '材料暂不可读取，请核对文件访问授权后重试。'
 const categories = [
   { key: 'RESUME', label: '简历', note: '经历、教育和成果概览' },
   { key: 'TRANSCRIPT', label: '成绩单', note: '学校成绩与课程记录' },
@@ -284,7 +285,8 @@ function isAuthError(error) {
 Page({
   data: {
     available: true, loading: true, loadingStudent: false, saving: false, busyCategory: '',
-    students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, draftRows: {}, resumeUploaded: false,
+    students: [], studentId: '', studentName: '', profile: null, materials: [], materialsUnavailable: false,
+    draft: {}, draftRows: {}, resumeUploaded: false,
     mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false, missingSections: [],
     schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2, schoolStatuses: ['在读', '已毕业', '尚未确定'],
     schoolStatusValues: STATUS_VALUES, schoolStatusLabels: STATUS_LABELS,
@@ -326,7 +328,8 @@ Page({
   clearSensitive() {
     this.historyGeneration = (this.historyGeneration || 0) + 1
     this.setData({
-      students: [], studentId: '', studentName: '', profile: null, materials: [], draft: {}, draftRows: {}, resumeUploaded: false,
+      students: [], studentId: '', studentName: '', profile: null, materials: [], materialsUnavailable: false,
+      draft: {}, draftRows: {}, resumeUploaded: false,
       fieldReview: null, reviewMaterial: null, decisions: {}, missingSections: [],
       schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
       configuredExtraCategories: [], visibleCategories: visibleCategories('UNDETERMINED'), submittedCount: 0,
@@ -349,6 +352,18 @@ Page({
       this.clearSensitive()
     }
     this.setData({ error: messageFor(error, fallback), saving: false, busyCategory: '' })
+  },
+
+  markMaterialsUnavailable() {
+    this.reviewGeneration = (this.reviewGeneration || 0) + 1
+    const materials = []
+    const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
+    this.setData({
+      materials, materialsUnavailable: true, resumeUploaded: false,
+      missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, false),
+      visibleCategories: list, submittedCount: null, error: MATERIALS_UNAVAILABLE_MESSAGE,
+      busyCategory: '', fieldReview: null, reviewMaterial: null, decisions: {}
+    })
   },
 
   async loadStudents() {
@@ -384,7 +399,8 @@ Page({
     const initialStatus = studentId === this.routeStudentId && this.routeSchoolStatus
       ? this.routeSchoolStatus : 'UNDETERMINED'
     this.setData({
-      studentId, studentName: student.displayName, profile: null, materials: [], draft: {}, draftRows: {},
+      studentId, studentName: student.displayName, profile: null, materials: [], materialsUnavailable: false,
+      draft: {}, draftRows: {},
       resumeUploaded: false, saving: false, busyCategory: '',
       loadingStudent: true, mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false,
       missingSections: [], fieldReview: null, reviewMaterial: null, decisions: {},
@@ -396,7 +412,7 @@ Page({
       error: '', status: ''
     })
     try {
-      const results = await Promise.all([
+      const results = await Promise.allSettled([
         hub.getProfile(studentId),
         hub.listMaterials(studentId),
         studentId === this.routeStudentId
@@ -404,19 +420,23 @@ Page({
           : Promise.resolve([])
       ])
       if (generation !== this.generation) return
-      const profile = normalizeProfile(results[0], studentId)
-      const materials = normalizeMaterials(results[1])
-      const configuredExtraCategories = results[2]
+      if (results[0].status === 'rejected') throw results[0].reason
+      if (results[2].status === 'rejected') throw results[2].reason
+      if (results[1].status === 'rejected' && isAuthError(results[1].reason)) throw results[1].reason
+      const profile = normalizeProfile(results[0].value, studentId)
+      const materialsUnavailable = results[1].status === 'rejected'
+      const materials = materialsUnavailable ? [] : normalizeMaterials(results[1].value)
+      const configuredExtraCategories = results[2].value
       const mode = profile.entryMode || 'RESUME_FIRST'
       const status = this.data.schoolStatus
       const list = visibleCategories(status, materials, configuredExtraCategories)
       this.setData({
-        profile, materials, mode, guidedOpen: mode === 'GUIDED', configuredExtraCategories,
-        resumeUploaded: !!materialFor(materials, 'RESUME'),
+        profile, materials, materialsUnavailable, mode, guidedOpen: mode === 'GUIDED', configuredExtraCategories,
+        resumeUploaded: !materialsUnavailable && !!materialFor(materials, 'RESUME'),
         draft: draftFrom(profile.sections), draftRows: draftRowsFrom(profile.sections),
-        missingSections: missingSections(profile.sections, !!materialFor(materials, 'RESUME')),
+        missingSections: missingSections(profile.sections, !materialsUnavailable && !!materialFor(materials, 'RESUME')),
         visibleCategories: list,
-        submittedCount: list.filter((item) => item.submitted).length,
+        submittedCount: materialsUnavailable ? null : list.filter((item) => item.submitted).length,
         loadingStudent: false
       })
     } catch (error) {
@@ -612,7 +632,7 @@ Page({
     const list = visibleCategories(value, this.data.materials)
     this.setData({
       schoolStatus: value, schoolStatusIndex, configuredExtraCategories: [], visibleCategories: list,
-      submittedCount: list.filter((item) => item.submitted).length
+      submittedCount: this.data.materialsUnavailable ? null : list.filter((item) => item.submitted).length
     })
     if (!this.routeProjectId || !this.data.studentId || this.data.studentId !== this.routeStudentId) return
     try {
@@ -621,7 +641,7 @@ Page({
       const refreshed = visibleCategories(value, this.data.materials, configuredExtraCategories)
       this.setData({
         configuredExtraCategories, visibleCategories: refreshed,
-        submittedCount: refreshed.filter((item) => item.submitted).length
+        submittedCount: this.data.materialsUnavailable ? null : refreshed.filter((item) => item.submitted).length
       })
     } catch (error) {
       if (generation === this.generation && request === this.checklistGeneration) {
@@ -665,6 +685,10 @@ Page({
   async uploadMaterial(event) {
     const category = event.currentTarget.dataset.category
     if (!category || !this.data.profile || this.data.busyCategory) return
+    if (this.data.materialsUnavailable) {
+      this.setData({ error: MATERIALS_UNAVAILABLE_MESSAGE })
+      return
+    }
     const studentId = this.data.studentId
     const targetDocumentId = event.currentTarget.dataset.documentId || ''
     const targetRevision = Number(event.currentTarget.dataset.revision)
@@ -701,7 +725,15 @@ Page({
         documentId: current.documentId, expectedRevision: current.revision
       } : {})
       if (generation !== this.generation) return
-      const materials = normalizeMaterials(await hub.listMaterials(studentId))
+      let materials
+      try {
+        materials = normalizeMaterials(await hub.listMaterials(studentId))
+      } catch (error) {
+        if (generation !== this.generation) return
+        if (isAuthError(error)) throw error
+        this.markMaterialsUnavailable()
+        return
+      }
       if (generation !== this.generation) return
       const definition = categories.find((item) => item.key === category)
       if (!materials.some((item) => item.versionId === saved.versionId && item.documentId === saved.documentId &&
@@ -727,6 +759,10 @@ Page({
   },
 
   async openMaterial(event) {
+    if (this.data.materialsUnavailable) {
+      this.setData({ error: MATERIALS_UNAVAILABLE_MESSAGE })
+      return
+    }
     const material = this.data.materials.find((item) => item.versionId === event.currentTarget.dataset.versionId)
     if (!material) return
     const generation = this.generation
@@ -740,6 +776,10 @@ Page({
   },
 
   withdrawMaterial(event) {
+    if (this.data.materialsUnavailable) {
+      this.setData({ error: MATERIALS_UNAVAILABLE_MESSAGE })
+      return
+    }
     const material = this.data.materials.find((item) => item.versionId === event.currentTarget.dataset.versionId)
     if (!material || this.data.busyCategory) return
     const generation = this.generation
@@ -755,7 +795,15 @@ Page({
         try {
           await hub.withdrawMaterial(studentId, material.documentId, material.versionId)
           if (generation !== this.generation) return
-          const materials = normalizeMaterials(await hub.listMaterials(studentId))
+          let materials
+          try {
+            materials = normalizeMaterials(await hub.listMaterials(studentId))
+          } catch (error) {
+            if (generation !== this.generation) return
+            if (isAuthError(error)) throw error
+            this.markMaterialsUnavailable()
+            return
+          }
           if (generation !== this.generation) return
           const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
           this.setData({
@@ -770,6 +818,10 @@ Page({
   },
 
   async openReview(event) {
+    if (this.data.materialsUnavailable) {
+      this.setData({ error: MATERIALS_UNAVAILABLE_MESSAGE })
+      return
+    }
     const material = this.data.materials.find((item) => item.versionId === event.currentTarget.dataset.versionId)
     if (!material || this.data.saving) return
     const generation = this.generation
