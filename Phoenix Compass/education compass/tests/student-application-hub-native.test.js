@@ -193,7 +193,8 @@ test('native Hub uses the existing session for scoped JSON, native upload, downl
     assert.equal(api.accessToken(), replacementToken)
     currentUploadStatus = 401
     swapUploadSession = false
-    await assert.rejects(hub.uploadMaterial(student, 'RESUME', file), { statusCode: 401 })
+    const refreshedFile = await hub.chooseMaterial()
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', refreshedFile), { statusCode: 401 })
     assert.equal(api.accessToken(), '')
     assert.deepEqual(Array.from(storage.keys()), [])
   } finally {
@@ -249,6 +250,65 @@ test('only the dedicated test build enables the Hub and it requires HTTPS and an
     assert.equal(path.dirname(target), artifactRoot)
     assert.match(path.basename(target), /^\.student-hub-contract-test-/)
     fs.rmSync(target, { recursive: true, force: true })
+  }
+})
+
+test('native transport retry replays the same file, idempotency key and revision after a lost response', async () => {
+  const originalRuntime = { ...runtime }
+  const previousWx = global.wx
+  const calls = []
+  const chosen = { path: 'wxfile://lost-response.tmp', name: 'synthetic.pdf', size: 240000 }
+  const receipt = { documentId, versionId: nextVersionId, category: 'RESUME', revision: 2, sizeBytes: chosen.size,
+    mimeType: 'application/pdf' }
+  const target = { documentId, expectedRevision: 1 }
+  let attempts = 0
+  let switchSessionOnFailure = false
+  global.wx = {
+    chooseMessageFile(options) { options.success({ tempFiles: [chosen] }) },
+    uploadFile(options) {
+      calls.push(options)
+      if (switchSessionOnFailure) {
+        switchSessionOnFailure = false
+        api.setAccessToken(replacementToken)
+        options.fail({ errMsg: 'request:fail timeout' })
+      } else if (attempts++ === 0) options.fail({ errMsg: 'request:fail timeout' })
+      else options.success({ statusCode: 200, data: JSON.stringify(receipt) })
+    }
+  }
+  try {
+    Object.assign(runtime, { STUDENT_APPLICATION_HUB_ENABLED: true, apiBaseUrl: () => origin,
+      accountEnvironment: () => 'develop', isDemo: () => false })
+    api.setAccessToken(existingToken)
+    const file = await hub.chooseMaterial()
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', file, target), { code: 'STUDENT_HUB_UPLOAD_FAILED' })
+    const saved = await hub.uploadMaterial(student, 'RESUME', file, target)
+    assert.deepEqual(saved, receipt)
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0].filePath, calls[1].filePath)
+    assert.equal(calls[0].header.Authorization, calls[1].header.Authorization)
+    assert.equal(calls[0].header['Idempotency-Key'], calls[1].header['Idempotency-Key'])
+    assert.deepEqual(calls[0].formData, calls[1].formData)
+    assert.equal(calls[1].formData.revision, '1', 'a replay retains the pre-upload revision')
+    assert.equal(calls[1].url, origin + pathPrefix + '/' + student + '/materials/' + documentId)
+    const beforeSwitch = await hub.chooseMaterial()
+    api.setAccessToken(replacementToken)
+    const callsBeforeSwitch = calls.length
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', beforeSwitch, target), { code: 'SIGN_IN_REQUIRED' })
+    assert.equal(calls.length, callsBeforeSwitch, 'session change after picking prevents the first network upload')
+    assert.equal(api.accessToken(), replacementToken)
+    api.setAccessToken(existingToken)
+    const switchedFile = await hub.chooseMaterial()
+    switchSessionOnFailure = true
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', switchedFile, target), { code: 'SIGN_IN_REQUIRED' })
+    assert.equal(api.accessToken(), replacementToken, 'a newly signed-in session is never cleared by the old request')
+    const callsAfterFailure = calls.length
+    await assert.rejects(hub.uploadMaterial(student, 'RESUME', switchedFile, target), { code: 'SIGN_IN_REQUIRED' })
+    assert.equal(calls.length, callsAfterFailure, 'a failed old-session upload cannot retry under the new account')
+  } finally {
+    api.setAccessToken('')
+    Object.assign(runtime, originalRuntime)
+    if (previousWx) global.wx = previousWx
+    else delete global.wx
   }
 })
 
@@ -705,5 +765,158 @@ test('native project shows only exact-snapshot profile field decisions and clear
     delete require.cache[modulePath]
     if (previousPage) global.Page = previousPage
     else delete global.Page
+  }
+})
+
+test('native upload retry reuses the same private file and version fence, then clears on hide or session change', async () => {
+  const originalHub = { ...hub }
+  const previousPage = global.Page
+  const previousWx = global.wx
+  let definition
+  const modulePath = require.resolve('../pages/student-application-hub/index.js')
+  const chosen = { filePath: 'wxfile://retry-original', fileName: 'synthetic.pdf', size: 220000,
+    idempotencyKey: 'retry_key_1234567890' }
+  const existing = { documentId, versionId, category: 'RECOMMENDATION', revision: 4, sizeBytes: chosen.size }
+  const replacement = { documentId, versionId: nextVersionId, category: 'RECOMMENDATION', revision: 5, sizeBytes: chosen.size }
+  const makePage = () => ({
+    ...definition,
+    generation: 1,
+    data: structuredClone(definition.data),
+    setData(changes) { this.data = { ...this.data, ...changes } }
+  })
+  const relaunches = []
+  global.Page = (input) => { definition = input }
+  global.wx = { reLaunch: (options) => relaunches.push(options) }
+  try {
+    require(modulePath)
+    const page = makePage()
+    page.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+    page.data.studentId = student
+    page.data.profile = { studentId: student, revision: 2, entryMode: 'RESUME_FIRST', sections: {} }
+    page.data.materials = [existing]
+    page.data.configuredExtraCategories = ['RECOMMENDATION']
+    let pickerCalls = 0
+    let uploadCalls = 0
+    const uploads = []
+    hub.chooseMaterial = async () => { pickerCalls++; return chosen }
+    hub.assertUploadSession = () => true
+    hub.listMaterials = async () => ({ items: [replacement] })
+    hub.uploadMaterial = async (studentId, category, file, options) => {
+      uploads.push({ studentId, category, file, options })
+      uploadCalls++
+      if (uploadCalls === 1) throw Object.assign(new Error('network interrupted'), {
+        code: 'STUDENT_HUB_UPLOAD_FAILED'
+      })
+      return { documentId, versionId: nextVersionId, category, revision: 5, sizeBytes: chosen.size }
+    }
+    const replacementEvent = { currentTarget: { dataset: {
+      category: 'RECOMMENDATION', documentId, revision: '4'
+    } } }
+    await page.uploadMaterial(replacementEvent)
+    assert.equal(pickerCalls, 1, 'initial failure opens the picker only once')
+    assert.equal(uploads[0].file, chosen)
+    assert.deepEqual(uploads[0].options, { documentId, expectedRevision: 4 })
+    assert.equal(page.data.pendingUpload.category, 'RECOMMENDATION')
+    assert.equal('filePath' in page.data.pendingUpload, false, 'retry card never exposes the local path')
+    assert.equal('idempotencyKey' in page.data.pendingUpload, false, 'retry card never exposes the idempotency key')
+
+    await page.retryUpload({ currentTarget: { dataset: { category: 'RECOMMENDATION' } } })
+    assert.equal(uploadCalls, 2)
+    assert.equal(uploads[1].file, chosen, 'retry reuses the same in-memory picker payload')
+    assert.deepEqual(uploads[1].options, uploads[0].options, 'replacement revision fence is unchanged')
+    assert.equal(page.data.pendingUpload, null)
+    assert.equal(page.data.materials[0].versionId, nextVersionId)
+
+    uploadCalls = 0
+    hub.uploadMaterial = async () => {
+      uploadCalls++
+      throw Object.assign(new Error('network interrupted'), { code: 'STUDENT_HUB_UPLOAD_FAILED' })
+    }
+    await page.uploadMaterial({ currentTarget: { dataset: { category: 'RECOMMENDATION' } } })
+    assert.ok(page.data.pendingUpload)
+    page.onHide()
+    assert.equal(page.pendingUploadContext, null, 'leaving the page clears the private retry payload')
+    assert.equal(page.data.pendingUpload, null)
+    assert.equal(page.data.studentId, '')
+
+    const expiredPage = makePage()
+    expiredPage.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+    expiredPage.data.studentId = student
+    expiredPage.data.profile = { studentId: student, revision: 2, entryMode: 'RESUME_FIRST', sections: {} }
+    expiredPage.data.materials = [existing]
+    hub.uploadMaterial = async () => { throw Object.assign(new Error('upload failed'), {
+      code: 'STUDENT_HUB_UPLOAD_FAILED', nativeMessage: 'upload file not found'
+    }) }
+    hub.assertUploadSession = () => true
+    await expiredPage.uploadMaterial(replacementEvent)
+    assert.equal(expiredPage.data.pendingUpload, null, 'an expired temporary file is not offered for retry')
+    assert.match(expiredPage.data.error, /临时文件已失效.*重新选择/)
+
+    const authPage = makePage()
+    authPage.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+    authPage.data.studentId = student
+    authPage.data.profile = { studentId: student, revision: 2, entryMode: 'RESUME_FIRST', sections: {} }
+    authPage.data.materials = [existing]
+    hub.uploadMaterial = async () => { throw Object.assign(new Error('network interrupted'), {
+      code: 'STUDENT_HUB_UPLOAD_FAILED'
+    }) }
+    hub.assertUploadSession = () => true
+    await authPage.uploadMaterial(replacementEvent)
+    assert.ok(authPage.data.pendingUpload)
+    hub.assertUploadSession = () => { throw Object.assign(new Error('session changed'), {
+      code: 'SIGN_IN_REQUIRED', statusCode: 401
+    }) }
+    await authPage.retryUpload({ currentTarget: { dataset: { category: 'RECOMMENDATION' } } })
+    assert.equal(authPage.pendingUploadContext, null, 'a changed session cannot retry with a new credential')
+    assert.equal(authPage.data.pendingUpload, null)
+    assert.deepEqual(relaunches, [{ url: '/pages/welcome/index' }])
+
+    const readyPage = () => {
+      const candidate = makePage()
+      candidate.data.students = [{ studentId: student, displayName: 'Synthetic student' }]
+      candidate.data.studentId = student
+      candidate.data.profile = { studentId: student, revision: 2, entryMode: 'RESUME_FIRST', sections: {} }
+      candidate.data.materials = [existing]
+      return candidate
+    }
+    hub.assertUploadSession = () => true
+    for (const statusCode of [403, 409, 415, 503]) {
+      const candidate = readyPage()
+      hub.uploadMaterial = async () => { throw Object.assign(new Error('upload rejected'), {
+        code: statusCode === 503 ? 'STUDENT_HUB_OBJECT_UNAVAILABLE' : 'STUDENT_HUB_DOCUMENT_INVALID', statusCode
+      }) }
+      await candidate.uploadMaterial(replacementEvent)
+      assert.equal(!!candidate.data.pendingUpload, statusCode === 503, `retry state for HTTP ${statusCode}`)
+      assert.equal(!!candidate.pendingUploadContext, statusCode === 503)
+      if (statusCode === 403) assert.equal(candidate.data.studentId, '', 'permission refusal clears the student view')
+    }
+    hub.uploadMaterial = async () => { throw Object.assign(new Error('connection interrupted'), {
+      code: 'STUDENT_HUB_UPLOAD_FAILED'
+    }) }
+    for (const clear of ['markMaterialsUnavailable', 'onUnload']) {
+      const candidate = readyPage()
+      await candidate.uploadMaterial(replacementEvent)
+      assert.ok(candidate.data.pendingUpload)
+      candidate[clear]()
+      assert.equal(candidate.data.pendingUpload, null, `${clear} clears the rendered retry card`)
+      assert.equal(candidate.pendingUploadContext, null, `${clear} clears the private file context`)
+    }
+    const switchingPage = readyPage()
+    await switchingPage.uploadMaterial(replacementEvent)
+    const otherStudent = 'stu_' + '2'.repeat(32)
+    switchingPage.data.students.push({ studentId: otherStudent, displayName: 'Other synthetic student' })
+    hub.getProfile = async () => ({ studentId: otherStudent, revision: 1, entryMode: 'RESUME_FIRST', sections: {} })
+    hub.listMaterials = async () => ({ items: [] })
+    await switchingPage.selectStudent({ currentTarget: { dataset: { studentId: otherStudent } } })
+    assert.equal(switchingPage.data.studentId, otherStudent)
+    assert.equal(switchingPage.data.pendingUpload, null)
+    assert.equal(switchingPage.pendingUploadContext, null)
+  } finally {
+    Object.assign(hub, originalHub)
+    delete require.cache[modulePath]
+    if (previousPage) global.Page = previousPage
+    else delete global.Page
+    if (previousWx) global.wx = previousWx
+    else delete global.wx
   }
 })

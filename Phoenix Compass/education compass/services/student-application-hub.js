@@ -11,6 +11,7 @@ const allowedCategories = new Set([
 ])
 const maxFileSize = 10 * 1024 * 1024
 const extensions = ['pdf', 'docx', 'jpg', 'jpeg', 'png']
+const uploadSessions = new WeakMap()
 const schoolStatuses = new Set(['ENROLLED', 'GRADUATED', 'UNDETERMINED'])
 const documentTypes = {
   'application/pdf': 'pdf',
@@ -56,6 +57,12 @@ function snapshotPath(studentId, projectId, snapshotId) {
 
 function retainSession(token) {
   if (api.accessToken() !== token) throw failure('登录已更新，请重新打开资料', 'SIGN_IN_REQUIRED', 401)
+}
+
+function assertUploadSession(chosen) {
+  const token = chosen && typeof chosen === 'object' ? (uploadSessions.get(chosen) || '') : ''
+  if (token) retainSession(token)
+  return true
 }
 
 async function request(path, options) {
@@ -112,7 +119,12 @@ async function chooseMaterial() {
   const file = picked.tempFiles && picked.tempFiles[0]
   const filePath = file && (file.path || file.tempFilePath)
   const fileName = file && (file.name || (typeof filePath === 'string' ? filePath.split('/').pop() : ''))
-  return { ...fileInfo({ filePath, fileName, size: file && file.size }), idempotencyKey: createIdempotencyKey('hub_upload') }
+  const chosen = { ...fileInfo({ filePath, fileName, size: file && file.size }), idempotencyKey: createIdempotencyKey('hub_upload') }
+  // Bind the picker result to the session that authorized the picker before
+  // returning it to the page. A session change between picker completion and
+  // the first upload is therefore rejected just like a retry.
+  uploadSessions.set(chosen, token)
+  return chosen
 }
 
 function uploadResponse(response, token, documentId, category) {
@@ -120,6 +132,7 @@ function uploadResponse(response, token, documentId, category) {
   let body
   try { body = JSON.parse(response && response.data) } catch (_) { body = null }
   if (status === 401) api.clearAccessTokenIfCurrent(token)
+  else retainSession(token)
   if (status !== (documentId ? 200 : 201)) {
     const code = body && body.error && body.error.code
     throw failure('材料上传未完成', typeof code === 'string' ? code : 'STUDENT_HUB_UPLOAD_FAILED', status)
@@ -142,6 +155,15 @@ async function uploadMaterial(studentId, category, chosen, options = {}) {
     throw failure('材料版本已更新，请刷新列表', 'STUDENT_HUB_DOCUMENT_INVALID', 422)
   }
   const { token, url } = api.authenticatedTarget(materialPath(studentId, documentId))
+  // A failed upload can be retried with the same temporary file and idempotency
+  // key, but never with a newly acquired session. Keep this binding private in
+  // a WeakMap keyed by the in-memory picker payload; it never enters page data
+  // or persistent storage, and it also supports frozen picker payloads.
+  const boundToken = chosen && typeof chosen === 'object' ? (uploadSessions.get(chosen) || '') : ''
+  if (boundToken && boundToken !== token) {
+    throw failure('登录已更新，请重新打开资料', 'SIGN_IN_REQUIRED', 401)
+  }
+  if (chosen && typeof chosen === 'object' && !boundToken) uploadSessions.set(chosen, token)
   const idempotencyKey = typeof chosen.idempotencyKey === 'string' && /^[a-zA-Z0-9_-]{16,96}$/.test(chosen.idempotencyKey)
     ? chosen.idempotencyKey : createIdempotencyKey('hub_upload')
   const response = await new Promise((resolve, reject) => wx.uploadFile({
@@ -149,7 +171,20 @@ async function uploadMaterial(studentId, category, chosen, options = {}) {
     header: { Authorization: 'Bearer ' + token, 'Idempotency-Key': idempotencyKey },
     formData: { category, fileExtension: extension, ...(documentId ? { revision: String(expectedRevision) } : {}) },
     success: resolve,
-    fail: () => reject(failure('上传连接中断，请刷新材料列表', 'STUDENT_HUB_UPLOAD_FAILED'))
+    fail: (error) => {
+      try {
+        // A network callback can arrive after the user has signed in as a
+        // different account. Do not retain the old file/key as retryable data
+        // in that case.
+        retainSession(token)
+      } catch (sessionError) {
+        reject(sessionError)
+        return
+      }
+      const failureValue = failure('上传连接中断，请重试；若文件已失效请重新选择。', 'STUDENT_HUB_UPLOAD_FAILED')
+      if (error && typeof error.errMsg === 'string') failureValue.nativeMessage = error.errMsg
+      reject(failureValue)
+    }
   }))
   return uploadResponse(response, token, documentId, category)
 }
@@ -246,6 +281,7 @@ module.exports = {
   saveProfile: (studentId, data) => request(studentPath(studentId) + '/profile', { method: 'PUT', data }),
   listMaterials: studentId => request(materialPath(studentId)),
   chooseMaterial,
+  assertUploadSession,
   uploadMaterial,
   withdrawMaterial: (studentId, documentId, versionId) =>
     request(versionPath(studentId, documentId, versionId), { method: 'DELETE' }),

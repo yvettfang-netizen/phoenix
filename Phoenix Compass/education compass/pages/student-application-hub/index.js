@@ -282,10 +282,27 @@ function isAuthError(error) {
   return !!error && (error.statusCode === 401 || error.code === 'CANONICAL_SIGN_IN_REQUIRED' || error.code === 'SIGN_IN_REQUIRED')
 }
 
+function isRetryableUploadError(error) {
+  if (!error) return false
+  if (Number.isInteger(error.statusCode)) return error.statusCode >= 500
+  return error.code === 'STUDENT_HUB_UPLOAD_FAILED'
+}
+
+function isExpiredUploadError(error) {
+  // The user-facing error intentionally mentions that a temporary file may
+  // have expired. Only the native wx failure detail can classify that case;
+  // otherwise every ordinary network interruption would lose its retry card.
+  const message = error && error.nativeMessage
+  if (typeof message !== 'string' || !message) return false
+  return /(temp|file|path).*(expired|invalid|not found|does not exist|unavailable)/i.test(message) ||
+    /(文件|临时文件).*(过期|失效|不存在|无效)/.test(message)
+}
+
 Page({
   data: {
     available: true, loading: true, loadingStudent: false, saving: false, busyCategory: '',
     students: [], studentId: '', studentName: '', profile: null, materials: [], materialsUnavailable: false,
+    pendingUpload: null,
     draft: {}, draftRows: {}, resumeUploaded: false,
     mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false, missingSections: [],
     schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2, schoolStatuses: ['在读', '已毕业', '尚未确定'],
@@ -315,6 +332,11 @@ Page({
     if (this.data.available && !this.data.students.length && !this.data.loading) this.loadStudents()
   },
 
+  clearPendingUpload(render = true) {
+    this.pendingUploadContext = null
+    if (render) this.setData({ pendingUpload: null })
+  },
+
   onHide() {
     this.generation = (this.generation || 0) + 1
     this.clearSensitive()
@@ -327,8 +349,10 @@ Page({
 
   clearSensitive() {
     this.historyGeneration = (this.historyGeneration || 0) + 1
+    this.clearPendingUpload(false)
     this.setData({
       students: [], studentId: '', studentName: '', profile: null, materials: [], materialsUnavailable: false,
+      pendingUpload: null,
       draft: {}, draftRows: {}, resumeUploaded: false,
       fieldReview: null, reviewMaterial: null, decisions: {}, missingSections: [],
       schoolStatus: 'UNDETERMINED', schoolStatusIndex: 2,
@@ -356,10 +380,11 @@ Page({
 
   markMaterialsUnavailable() {
     this.reviewGeneration = (this.reviewGeneration || 0) + 1
+    this.clearPendingUpload(false)
     const materials = []
     const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
     this.setData({
-      materials, materialsUnavailable: true, resumeUploaded: false,
+      materials, materialsUnavailable: true, resumeUploaded: false, pendingUpload: null,
       missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, false),
       visibleCategories: list, submittedCount: null, error: MATERIALS_UNAVAILABLE_MESSAGE,
       busyCategory: '', fieldReview: null, reviewMaterial: null, decisions: {}
@@ -396,10 +421,12 @@ Page({
     const generation = (this.generation || 0) + 1
     this.generation = generation
     this.historyGeneration = (this.historyGeneration || 0) + 1
+    this.clearPendingUpload(false)
     const initialStatus = studentId === this.routeStudentId && this.routeSchoolStatus
       ? this.routeSchoolStatus : 'UNDETERMINED'
     this.setData({
       studentId, studentName: student.displayName, profile: null, materials: [], materialsUnavailable: false,
+      pendingUpload: null,
       draft: {}, draftRows: {},
       resumeUploaded: false, saving: false, busyCategory: '',
       loadingStudent: true, mode: 'RESUME_FIRST', guidedOpen: false, missingOpen: false,
@@ -682,6 +709,68 @@ Page({
     }
   },
 
+  handleUploadFailure(error, context, generation) {
+    if (generation !== this.generation || context !== this.pendingUploadContext ||
+        context.studentId !== this.data.studentId) return
+    if (isRetryableUploadError(error) && !isExpiredUploadError(error)) {
+      this.setData({
+        pendingUpload: {
+          category: context.category,
+          categoryLabel: context.categoryLabel,
+          message: '可重试上传原文件。若微信临时文件已失效，请重新选择。'
+        },
+        busyCategory: '', error: messageFor(error, '材料上传未完成，请重试。'), status: ''
+      })
+      return
+    }
+    if (isExpiredUploadError(error)) {
+      this.clearPendingUpload(false)
+      this.setData({ busyCategory: '', error: '微信临时文件已失效，请重新选择文件。', status: '' })
+      return
+    }
+    this.clearPendingUpload(false)
+    this.handleError(error, '材料上传未完成，请重新选择或刷新材料列表。')
+  },
+
+  async performMaterialUpload(context, generation) {
+    if (generation !== this.generation || context !== this.pendingUploadContext ||
+        context.studentId !== this.data.studentId) return
+    this.setData({
+      busyCategory: context.category, fieldReview: null, reviewMaterial: null, decisions: {},
+      pendingUpload: null, error: '', status: ''
+    })
+    try {
+      if (typeof hub.assertUploadSession === 'function') hub.assertUploadSession(context.chosen)
+      const saved = await hub.uploadMaterial(context.studentId, context.category, context.chosen,
+        context.documentId ? { documentId: context.documentId, expectedRevision: context.expectedRevision } : {})
+      if (generation !== this.generation || context !== this.pendingUploadContext ||
+          context.studentId !== this.data.studentId) return
+      let materials
+      try {
+        materials = normalizeMaterials(await hub.listMaterials(context.studentId))
+      } catch (error) {
+        if (generation !== this.generation) return
+        if (isAuthError(error)) throw error
+        this.markMaterialsUnavailable()
+        return
+      }
+      if (generation !== this.generation) return
+      const definition = categories.find((item) => item.key === context.category)
+      if (!materials.some((item) => item.versionId === saved.versionId && item.documentId === saved.documentId &&
+        item.category === context.category)) throw new Error('上传结果未出现在材料列表')
+      const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
+      this.clearPendingUpload(false)
+      this.setData({
+        materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
+        missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),
+        visibleCategories: list, pendingUpload: null, busyCategory: '', submittedCount: list.filter((item) => item.submitted).length,
+        status: (definition ? definition.label : '材料') + '已上传。'
+      })
+    } catch (error) {
+      this.handleUploadFailure(error, context, generation)
+    }
+  },
+
   async uploadMaterial(event) {
     const category = event.currentTarget.dataset.category
     if (!category || !this.data.profile || this.data.busyCategory) return
@@ -699,9 +788,10 @@ Page({
       this.setData({ error: '材料版本已更新，请刷新后重试。' })
       return
     }
+    this.clearPendingUpload(false)
     const generation = this.generation
     this.setData({
-      busyCategory: category, fieldReview: null, reviewMaterial: null, decisions: {},
+      pendingUpload: null, busyCategory: category, fieldReview: null, reviewMaterial: null, decisions: {},
       error: '', status: ''
     })
     try {
@@ -721,33 +811,37 @@ Page({
       }
       const current = target || (!categories.find((item) => item.key === category)?.extra
         ? materialFor(this.data.materials, category) : null)
-      const saved = await hub.uploadMaterial(studentId, category, chosen, current ? {
-        documentId: current.documentId, expectedRevision: current.revision
-      } : {})
-      if (generation !== this.generation) return
-      let materials
-      try {
-        materials = normalizeMaterials(await hub.listMaterials(studentId))
-      } catch (error) {
-        if (generation !== this.generation) return
-        if (isAuthError(error)) throw error
-        this.markMaterialsUnavailable()
-        return
-      }
-      if (generation !== this.generation) return
       const definition = categories.find((item) => item.key === category)
-      if (!materials.some((item) => item.versionId === saved.versionId && item.documentId === saved.documentId &&
-        item.category === category)) throw new Error('上传结果未出现在材料列表')
-      const list = visibleCategories(this.data.schoolStatus, materials, this.data.configuredExtraCategories)
-      this.setData({
-        materials, resumeUploaded: !!materialFor(materials, 'RESUME'),
-        missingSections: missingSections(this.data.profile ? this.data.profile.sections : {}, !!materialFor(materials, 'RESUME')),
-        visibleCategories: list, busyCategory: '', submittedCount: list.filter((item) => item.submitted).length,
-        status: (definition ? definition.label : '材料') + '已上传。'
-      })
+      const context = {
+        studentId, category, categoryLabel: definition ? definition.label : '材料', chosen,
+        documentId: current ? current.documentId : '', expectedRevision: current ? current.revision : null,
+        generation
+      }
+      this.pendingUploadContext = context
+      await this.performMaterialUpload(context, generation)
     } catch (error) {
       if (generation === this.generation) this.handleError(error, '材料上传未完成，请重试。')
     }
+  },
+
+  async retryUpload(event) {
+    const category = event.currentTarget.dataset.category
+    if (this.data.busyCategory) return
+    const context = this.pendingUploadContext
+    if (!context || context.category !== category || context.studentId !== this.data.studentId ||
+        context.generation !== this.generation || this.data.materialsUnavailable) {
+      this.clearPendingUpload()
+      this.setData({ error: '重试资料已失效，请重新选择文件。' })
+      return
+    }
+    await this.performMaterialUpload(context, this.generation)
+  },
+
+  discardUpload(event) {
+    const category = event.currentTarget.dataset.category
+    if (!this.pendingUploadContext || this.pendingUploadContext.category !== category) return
+    this.clearPendingUpload()
+    this.setData({ error: '已取消本次上传，请重新选择文件。', status: '' })
   },
 
   replaceMaterial(event) {

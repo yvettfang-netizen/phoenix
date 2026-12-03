@@ -54,6 +54,9 @@ button.btn { border-radius: 999rpx; font-size: 29rpx; font-weight: 600; margin-t
 .material-card__head { align-items: center; display: flex; justify-content: space-between; }
 .material-card__status { color: #5b7562; font-size: 23rpx; }
 button.upload-button { background: #fff; border: 1rpx solid #b98426; border-radius: 999rpx; color: #89580c; font-size: 25rpx; margin-top: 18rpx; width: 100%; }
+.upload-retry-card { background: #fff0ed; border: 1rpx solid #e8b7aa; border-radius: 18rpx; margin-bottom: 18rpx; padding: 20rpx; }
+.upload-retry-card .muted { margin-top: 8rpx; }
+.upload-retry-actions { align-items: center; display: flex; gap: 22rpx; margin-top: 12rpx; }
 .material-actions { align-items: center; border-top: 1rpx solid #eadfce; display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 18rpx; padding-top: 14rpx; }
 .material-actions .muted { flex-basis: 100%; font-size: 23rpx; }
 .link-button,.danger-button { background: transparent; border: 0; color: #89580c; font-size: 23rpx; padding: 6rpx 0; }

@@ -98,6 +98,14 @@
       <view class="section-head"><view><text class="eyebrow">STEP THREE</text><text class="h2">材料与核验</text></view><text wx:if="{{!materialsUnavailable}}" class="pill">{{submittedCount}} / {{visibleCategories.length}} 已提交</text></view>
       <view class="status-row"><text class="field-label">材料清单学籍状态</text><picker mode="selector" range="{{schoolStatuses}}" value="{{schoolStatusIndex}}" bindchange="chooseSchoolStatus"><view class="picker">{{schoolStatusLabels[schoolStatus]}}</view></picker></view>
       <text wx:if="{{materialsUnavailable}}" class="muted" role="status">材料暂不可读取，请核对文件访问授权后重试。</text>
+      <view wx:if="{{pendingUpload}}" class="upload-retry-card" role="status">
+        <text class="h3">{{pendingUpload.categoryLabel}}上传未完成</text>
+        <text class="muted">{{pendingUpload.message}}</text>
+        <view class="upload-retry-actions">
+          <button size="mini" class="link-button" data-category="{{pendingUpload.category}}" bindtap="retryUpload">重试上传</button>
+          <button size="mini" class="danger-button" data-category="{{pendingUpload.category}}" bindtap="discardUpload">取消本次上传</button>
+        </view>
+      </view>
       <view wx:if="{{!materialsUnavailable}}" class="material-grid">
         <view wx:for="{{visibleCategories}}" wx:key="key" class="material-card">
           <view class="material-card__head"><text class="h3">{{item.label}}</text><text class="material-card__status">{{item.materialStatus}}</text></view>
