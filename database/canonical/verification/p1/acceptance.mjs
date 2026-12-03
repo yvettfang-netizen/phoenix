@@ -5,12 +5,13 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {createCluster,id} from '../v0038/cluster.mjs'
+import {id} from '../v0038/cluster.mjs'
 import {seedWorkbench} from '../v0038/fixtures.mjs'
 import {startWorkbench} from '../v0038/runtime.mjs'
 import {seedIdentityProject} from './fixture.mjs'
 import {verifyBridgeSecurity,verifyGatewaySecurity} from './security-regression.mjs'
 import {createSyntheticAuthFixture} from './canonical-auth-fixture.mjs'
+import {createP1Cluster} from './cluster.mjs'
 
 const version=process.argv[2]||'16'
 assert(['16','17'].includes(version),'PostgreSQL matrix version must be 16 or 17')
@@ -75,7 +76,8 @@ async function run(){
  const summaryManifest=JSON.parse(readFileSync(path.resolve(root,'database/canonical/forward-candidates/service-workbench/manifest-0039-summary.json'),'utf8'))
  assert.equal(sha(summarySql).toUpperCase(),summaryManifest.sha256,'0039 candidate changed without its manifest')
  record.dependencies={serviceWorkbench0038Sha:manifest.sha256,serviceSummary0039Sha:sha(summarySql)}
- db=await createCluster(version)
+ db=await createP1Cluster(version)
+ record.postgres.backend=db.backend
  record.postgres.candidateSha=db.candidateSha
  db.sql(readFileSync(summarySql,'utf8'))
  assert.equal(db.sql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='service' AND p.proname='workbench_summary'"),'1')
@@ -304,10 +306,10 @@ async function run(){
  assert.ok(auditRows.find(x=>x.action==='CANONICAL_ACCESS_DENIED')?.count>0)
  assert.ok(auditRows.find(x=>x.action==='CANONICAL_ACCESS_UNAVAILABLE')?.count>0)
  check('trusted audit callback records attempts and outcomes')
- // Stop only this harness's owned Canonical container, after other assertions.
+ // Stop only this harness's owned Canonical cluster, after other assertions.
  // Identity availability alone must never make a failed Canonical read look empty.
  env.SERVICE_WORKBENCH_API_ORIGIN=rt.origin
- db.call(['stop',db.container])
+ db.stop()
  const canonicalFault=await summary('outsider')
  assert.equal(canonicalFault.status,503)
  assert.equal(canonicalFault.data.projects,undefined)

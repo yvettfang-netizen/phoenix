@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import {spawnSync, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {chmodSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
 // Never connects to a supplied database or data directory.
-export async function openNativeFixture({bin, root, version, password}) {
+export async function openNativeFixture({bin, root, version, password, scratchParent}) {
   assert(path.isAbsolute(bin), 'Absolute POSIX or Windows PostgreSQL bin directory required');
-  const parent=path.join(root,'out','academy-consolidation');
+  const parent=scratchParent ?? path.join(root,'out','academy-consolidation');
+  assert(path.isAbsolute(parent), 'Absolute scratch parent directory required');
   mkdirSync(parent,{recursive:true});
   const owned=realpathSync(mkdtempSync(path.join(parent,'native-regression-')));
   assert.equal(path.dirname(owned),realpathSync(parent));
@@ -61,7 +62,7 @@ export async function openNativeFixture({bin, root, version, password}) {
     const log=path.join(owned,'postgres.log');
     try {
       // All fixture clients use loopback TCP; do not depend on or expose a host socket directory.
-      control('-l',log,'-o',"-h 127.0.0.1 -p "+port+" -c unix_socket_directories=''",'start');
+      control('-l',log,'-o','-h 127.0.0.1 -p '+port+' -c unix_socket_directories=','start');
     } catch (error) {
       const startup=existsSync(log) ? readFileSync(log,'utf8').split(/\r?\n/)
         .filter(line=>/\bFATAL:/.test(line)).slice(-1)[0]?.replaceAll(password,'[REDACTED]') : '';
@@ -83,17 +84,21 @@ export async function openNativeFixture({bin, root, version, password}) {
     if(process.platform!=='win32') chmodSync(checkedDirectory(target),0o700);
     return target;
   };
-  const archiveSnapshot=(source)=>{
+  const archiveSnapshot=(source,companion)=>{
     assert.equal(started,false);
     const ownedSource=checkedDirectory(source);
+    const ownedCompanion=companion ? checkedDirectory(companion) : undefined;
     const archive=path.join(owned,'teaching-recovery.tar.gz');
-    const target=path.join(owned,'transported-candidate');
-    assert(!existsSync(archive) && !existsSync(target));
-    mkdirSync(target,{mode:0o700});
+    const data=path.join(owned,'transported-candidate');
+    const extraction=ownedCompanion ? path.join(owned,'transported-package') : data;
+    assert(!existsSync(archive) && !existsSync(data) && !existsSync(extraction));
+    mkdirSync(extraction,{mode:0o700});
     const tar=process.platform==='win32' ? 'tar.exe' : 'tar';
-    run(tar,['-czf',archive,'-C',ownedSource,'.']);
-    run(tar,['-xzf',archive,'-C',checkedDirectory(target)]);
-    return target;
+    const entries=ownedCompanion ? [owned,path.basename(ownedSource),path.basename(ownedCompanion)] : [ownedSource,'.'];
+    run(tar,['-czf',archive,'-C',...entries]);
+    run(tar,['-xzf',archive,'-C',checkedDirectory(extraction)]);
+    if (ownedCompanion) renameSync(path.join(extraction,path.basename(ownedSource)),data);
+    return {archive,data,companion:ownedCompanion ? path.join(extraction,path.basename(ownedCompanion)) : undefined};
   };
   const sql=(input,allowFailure=false,database='phoenix_canonical_dev')=>
     run(process.execPath,[script,String(port),database,driver],{input,allowFailure});
@@ -120,6 +125,7 @@ export async function openNativeFixture({bin, root, version, password}) {
     }
     start();
     assert.equal(sql('SHOW listen_addresses;',false,'postgres').stdout.trim(),'127.0.0.1');
+    assert.equal(sql('SHOW unix_socket_directories;',false,'postgres').stdout.trim(),'');
     sql('CREATE DATABASE phoenix_canonical_dev;',false,'postgres');
     return {port, owned, actualVersion, sql, installFormal, start, stop, snapshot, archiveSnapshot};
   } catch(error) {

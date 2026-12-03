@@ -5,6 +5,7 @@ import { env } from "cloudflare:workers";
 import { SiteFooter, SiteHeader } from "@/components/v5-site";
 import { AcademyOnlineWorkspace, type AcademyWorkspace } from "@/components/academy-online-workspace";
 import { AcademyAssignmentWorkspace } from "@/components/academy-assignment-workspace";
+import { AcademyReportsWorkspace } from "@/components/academy-reports-workspace";
 import { familyP1Auth, familyP1Enabled, readCustomerSession } from "@/lib/family-p1-session";
 
 type Props = { params: Promise<{ locale: string; workspace: string }> };
@@ -64,6 +65,7 @@ export default async function AcademyWorkspacePage({ params }: Props) {
       <main>
         <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
         <AcademyAssignmentWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
+        {workspace === "teacher" && <AcademyReportsWorkspace locale={locale} />}
       </main>
       <SiteFooter locale={locale} appearance="v3" consultationPath="/education#consultation" />
     </div>

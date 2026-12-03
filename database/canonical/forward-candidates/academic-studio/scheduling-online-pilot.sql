@@ -420,7 +420,8 @@ CREATE FUNCTION learning.read_online_pilot_student_calendar(
   slot_id uuid,
   starts_at timestamptz,
   ends_at timestamptz,
-  timezone_name text
+  timezone_name text,
+  course_title text
 )
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=pg_catalog,auth,core,learning,audit
@@ -468,7 +469,7 @@ BEGIN
   END IF;
 
   FOR v_row IN
-    SELECT s.slot_id,s.starts_at,s.ends_at,s.timezone_name
+    SELECT s.slot_id,s.starts_at,s.ends_at,s.timezone_name,c.title AS course_title
     FROM learning.schedule_slot s
     JOIN learning.schedule_slot_participant sp
       ON sp.slot_id=s.slot_id AND sp.status='ASSIGNED'
@@ -479,6 +480,8 @@ BEGIN
      AND ec.status='ACTIVE'
     JOIN learning.enrollment e
       ON e.enrollment_id=ec.enrollment_id AND e.status='ACTIVE'
+    JOIN learning.course_version cv ON cv.course_version_id=ec.course_version_id
+    JOIN learning.course c ON c.course_id=cv.course_id
     JOIN core.student_profiles st ON st.person_id=sp.student_person_id
     JOIN learning.teacher t ON t.teacher_person_id=s.teacher_person_id
     JOIN learning.teacher_assignment a
@@ -532,6 +535,7 @@ BEGIN
     starts_at := v_row.starts_at;
     ends_at := v_row.ends_at;
     timezone_name := v_row.timezone_name;
+    course_title := v_row.course_title;
     RETURN NEXT;
   END LOOP;
 

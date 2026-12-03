@@ -143,6 +143,15 @@ CREATE TABLE academy.askwise_official_review (
   reviewer_person_id uuid NOT NULL REFERENCES core.people,
   decision text NOT NULL CHECK (decision IN ('CORRECT','NEEDS_REVISION','INCORRECT')),
   official_summary text NOT NULL CHECK (length(btrim(official_summary)) BETWEEN 1 AND 4000),
+  mistake_reason text CHECK (mistake_reason IS NULL OR (
+    decision IN ('NEEDS_REVISION','INCORRECT')
+    AND length(mistake_reason)<=500 AND mistake_reason ~ '[^[:space:]]'
+  )),
+  points integer,
+  max_points integer,
+  CHECK ((points IS NULL AND max_points IS NULL)
+    OR (points IS NOT NULL AND max_points IS NOT NULL
+      AND max_points BETWEEN 1 AND 1000 AND points BETWEEN 0 AND max_points)),
   reviewed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   FOREIGN KEY (attempt_id, assignment_id, exercise_version_id)
     REFERENCES academy.askwise_attempt(attempt_id, assignment_id, exercise_version_id),
@@ -198,6 +207,8 @@ CREATE INDEX askwise_attempt_assignment_idx
   ON academy.askwise_attempt(assignment_id, submitted_at DESC);
 CREATE INDEX askwise_review_student_idx
   ON academy.askwise_official_review(student_person_id, reviewed_at DESC);
+CREATE INDEX askwise_review_publication_assignment_idx
+  ON academy.askwise_review_publication(assignment_id, exercise_version_id, attempt_id, published_at DESC, publication_id DESC);
 CREATE INDEX askwise_suggestion_attempt_idx
   ON academy.askwise_suggestion(attempt_id, created_at DESC);
 
@@ -270,6 +281,58 @@ RETURN coalesce(
 -- Student projection is an allow-list, not a subtraction of known secret keys.
 -- This keeps an unexpected `expected_answer`, `solution`, rubric or nested
 -- engine field out of the student API by construction.
+CREATE FUNCTION academy.project_classroom_plan(p_plan jsonb,p_question text)
+RETURNS jsonb
+LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog
+AS $fn$
+DECLARE
+  entry jsonb;
+  body text;
+  remainder text := p_question;
+  offset_in_prompt integer;
+  minutes integer;
+  total_minutes integer := 0;
+  goals jsonb := '[]'::jsonb;
+  sections jsonb := '[]'::jsonb;
+BEGIN
+  IF p_question IS NULL OR length(p_question)>5000
+    OR jsonb_typeof(p_plan) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(p_plan->'goals') IS DISTINCT FROM 'array'
+    OR jsonb_typeof(p_plan->'sections') IS DISTINCT FROM 'array' THEN
+    RETURN NULL;
+  END IF;
+  IF jsonb_array_length(p_plan->'goals') NOT BETWEEN 1 AND 8
+    OR jsonb_array_length(p_plan->'sections') NOT BETWEEN 1 AND 12 THEN
+    RETURN NULL;
+  END IF;
+  FOR entry IN SELECT value FROM jsonb_array_elements(p_plan->'goals') LOOP
+    IF jsonb_typeof(entry)<>'string' OR length(btrim(entry#>>'{}'))=0 OR length(entry#>>'{}')>300 THEN
+      RETURN NULL;
+    END IF;
+    goals := goals || jsonb_build_array(entry);
+  END LOOP;
+  FOR entry IN SELECT value FROM jsonb_array_elements(p_plan->'sections') LOOP
+    IF jsonb_typeof(entry)<>'object'
+      OR jsonb_typeof(entry->'title') IS DISTINCT FROM 'string'
+      OR length(btrim(entry->>'title'))=0 OR length(entry->>'title')>160
+      OR jsonb_typeof(entry->'body') IS DISTINCT FROM 'string'
+      OR length(btrim(entry->>'body'))=0 OR length(entry->>'body')>5000
+      OR jsonb_typeof(entry->'minutes') IS DISTINCT FROM 'number'
+      OR (entry->>'minutes') !~ '^[1-9][0-9]?$' THEN
+      RETURN NULL;
+    END IF;
+    minutes := (entry->>'minutes')::integer;
+    total_minutes := total_minutes+minutes;
+    body := entry->>'body';
+    offset_in_prompt := strpos(remainder,body);
+    IF minutes>90 OR total_minutes>180 OR offset_in_prompt=0 THEN RETURN NULL; END IF;
+    remainder := substr(remainder,offset_in_prompt+length(body));
+    sections := sections || jsonb_build_array(jsonb_build_object('title',entry->>'title','minutes',minutes,'body',body));
+  END LOOP;
+  RETURN jsonb_build_object('goals',goals,'sections',sections);
+END
+$fn$;
+
 CREATE FUNCTION academy.project_student_prompt(p_prompt_payload jsonb)
 RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER
@@ -279,6 +342,8 @@ RETURN CASE
     jsonb_strip_nulls(jsonb_build_object(
       'question', CASE WHEN jsonb_typeof(p_prompt_payload->'question')='string'
         THEN p_prompt_payload->'question' END,
+      'lessonPlan', CASE WHEN jsonb_typeof(p_prompt_payload->'question')='string' THEN
+        academy.project_classroom_plan(p_prompt_payload->'lessonPlan',p_prompt_payload->>'question') END,
       'instructions', CASE WHEN jsonb_typeof(p_prompt_payload->'instructions')='string'
         THEN p_prompt_payload->'instructions' END,
       'choices', CASE
@@ -427,6 +492,46 @@ BEGIN
 END
 $fn$;
 
+CREATE FUNCTION academy.askwise_rubric_max_points(p_rubric jsonb)
+RETURNS integer
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog
+RETURN CASE
+  WHEN jsonb_typeof(p_rubric->'maxPoints')='number'
+    AND (p_rubric->>'maxPoints') ~ '^[0-9]{1,4}$'
+  THEN (p_rubric->>'maxPoints')::integer
+END;
+
+CREATE FUNCTION academy.list_askwise_teacher_exercises(p_course_version_id uuid)
+RETURNS TABLE(
+  exercise_id uuid, exercise_version_id uuid, version_no integer,
+  exercise_key text, title text, question text, rubric jsonb, lesson_plan jsonb
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
+AS $fn$
+DECLARE
+  v_allowed boolean := academy.teacher_can_manage_course_version(p_course_version_id);
+BEGIN
+  PERFORM audit.record_access_event('READ','ASKWISE_TEACHER_EXERCISES',p_course_version_id,
+    CASE WHEN v_allowed THEN 'ALLOW' ELSE 'DENY' END,
+    CASE WHEN v_allowed THEN 'TEACHER_OWN_EXERCISES' ELSE 'TEACHER_COURSE_SCOPE_DENIED' END);
+  IF NOT v_allowed THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+  SELECT e.exercise_id,v.exercise_version_id,v.version_no,e.exercise_key,v.title,
+    v.student_prompt_payload->>'question',v.prompt_payload->'rubric',v.student_prompt_payload->'lessonPlan'
+  FROM academy.askwise_exercise e
+  CROSS JOIN LATERAL (
+    SELECT ver.* FROM academy.askwise_exercise_version ver
+    WHERE ver.exercise_id=e.exercise_id ORDER BY ver.version_no DESC LIMIT 1
+  ) v
+  WHERE e.course_version_id=p_course_version_id
+    AND e.created_by_principal_id=auth.current_principal_id()
+  ORDER BY v.created_at DESC,e.exercise_id
+  LIMIT 100;
+END
+$fn$;
+
 CREATE FUNCTION academy.create_askwise_exercise_version(
   p_exercise_id uuid,
   p_exercise_version_id uuid,
@@ -449,6 +554,8 @@ AS $fn$
 DECLARE
   v_allowed boolean;
   v_reason text;
+  v_exercise academy.askwise_exercise%ROWTYPE;
+  v_latest integer;
 BEGIN
   v_allowed := coalesce(
     core.is_uuid_v7(p_exercise_id)
@@ -459,6 +566,11 @@ BEGIN
     AND length(btrim(p_title)) BETWEEN 1 AND 300
     AND p_prompt_payload IS NOT NULL
     AND jsonb_typeof(p_prompt_payload) IN ('object','array')
+    AND (NOT (p_prompt_payload ? 'lessonPlan')
+      OR (jsonb_typeof(p_prompt_payload->'question')='string'
+        AND academy.project_classroom_plan(p_prompt_payload->'lessonPlan',p_prompt_payload->>'question') IS NOT NULL))
+    AND (NOT coalesce((p_prompt_payload->'rubric') ? 'maxPoints',false)
+      OR academy.askwise_rubric_max_points(p_prompt_payload->'rubric') BETWEEN 1 AND 1000)
     AND length(btrim(p_content_digest)) BETWEEN 1 AND 128
     AND academy.teacher_can_manage_course_version(p_course_version_id), false);
   IF NOT v_allowed THEN
@@ -484,17 +596,36 @@ BEGIN
     RETURN;
   END IF;
 
-  IF EXISTS (SELECT 1 FROM academy.askwise_exercise e WHERE e.exercise_id=p_exercise_id)
-     OR EXISTS (SELECT 1 FROM academy.askwise_exercise_version v WHERE v.exercise_version_id=p_exercise_version_id) THEN
-    v_reason := 'EXERCISE_ID_ALREADY_EXISTS';
-    PERFORM audit.record_write_decision('CREATE','ASKWISE_EXERCISE_VERSION',p_exercise_version_id,false,v_reason);
-    RETURN QUERY SELECT 'CONFLICT',p_exercise_id,p_exercise_version_id,p_version_no,v_reason;
-    RETURN;
+  SELECT e.* INTO v_exercise FROM academy.askwise_exercise e WHERE e.exercise_id=p_exercise_id;
+  IF FOUND THEN
+    IF v_exercise.course_version_id<>p_course_version_id OR v_exercise.exercise_key<>p_exercise_key
+       OR v_exercise.created_by_principal_id<>auth.current_principal_id() THEN
+      PERFORM audit.record_write_decision('CREATE','ASKWISE_EXERCISE_VERSION',p_exercise_version_id,false,
+        'EXERCISE_OWNER_OR_KEY_DENIED');
+      RETURN QUERY SELECT 'DENIED',NULL::uuid,NULL::uuid,NULL::integer,'DENIED';
+      RETURN;
+    END IF;
+    SELECT max(v.version_no) INTO v_latest FROM academy.askwise_exercise_version v WHERE v.exercise_id=p_exercise_id;
+    IF p_version_no::bigint<>v_latest::bigint+1 THEN
+      PERFORM audit.record_write_decision('CREATE','ASKWISE_EXERCISE_VERSION',p_exercise_version_id,false,
+        'EXERCISE_REVISION_MUST_FOLLOW_LATEST');
+      RETURN QUERY SELECT 'VERSION_CONFLICT',p_exercise_id,p_exercise_version_id,p_version_no,
+        'EXERCISE_REVISION_MUST_FOLLOW_LATEST';
+      RETURN;
+    END IF;
+  ELSE
+    IF p_version_no<>1 THEN
+      PERFORM audit.record_write_decision('CREATE','ASKWISE_EXERCISE_VERSION',p_exercise_version_id,false,
+        'EXERCISE_FIRST_VERSION_REQUIRED');
+      RETURN QUERY SELECT 'VERSION_CONFLICT',p_exercise_id,p_exercise_version_id,p_version_no,
+        'EXERCISE_FIRST_VERSION_REQUIRED';
+      RETURN;
+    END IF;
+    INSERT INTO academy.askwise_exercise(
+      exercise_id,course_version_id,exercise_key,created_by_principal_id)
+    VALUES(p_exercise_id,p_course_version_id,p_exercise_key,auth.current_principal_id());
   END IF;
 
-  INSERT INTO academy.askwise_exercise(
-    exercise_id,course_version_id,exercise_key,created_by_principal_id)
-  VALUES(p_exercise_id,p_course_version_id,p_exercise_key,auth.current_principal_id());
   INSERT INTO academy.askwise_exercise_version(
     exercise_version_id,exercise_id,course_version_id,version_no,title,
     prompt_payload,student_prompt_payload,content_digest,created_by_principal_id)
@@ -952,7 +1083,9 @@ CREATE FUNCTION academy.review_askwise_attempt(
   p_request_id uuid,
   p_exercise_version_id uuid,
   p_decision text,
-  p_official_summary text
+  p_official_summary text,
+  p_points integer DEFAULT NULL,
+  p_mistake_reason text DEFAULT NULL
 ) RETURNS TABLE(
   outcome text,
   review_id uuid,
@@ -970,6 +1103,7 @@ DECLARE
   v_attempt academy.askwise_attempt%ROWTYPE;
   v_assignment academy.askwise_assignment%ROWTYPE;
   v_existing academy.askwise_official_review%ROWTYPE;
+  v_max_points integer;
   v_allowed boolean;
   v_at timestamptz;
   v_reason text;
@@ -987,6 +1121,8 @@ BEGIN
     AND v_assignment.exercise_version_id=p_exercise_version_id
     AND p_decision IN ('CORRECT','NEEDS_REVISION','INCORRECT')
     AND length(btrim(p_official_summary)) BETWEEN 1 AND 4000
+    AND (p_mistake_reason IS NULL OR (p_decision IN ('NEEDS_REVISION','INCORRECT')
+      AND length(p_mistake_reason)<=500 AND p_mistake_reason ~ '[^[:space:]]'))
     AND auth.write_context_is_live()
     AND auth.current_channel()='STAFF'
     AND learning.teacher_has_class_access(v_assignment.class_id,v_assignment.student_person_id), false);
@@ -1001,13 +1137,30 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Resolve from the immutable submitted version, never from the most
+  -- recent revision of the exercise or a client-supplied maximum.
+  SELECT academy.askwise_rubric_max_points(v.prompt_payload->'rubric')
+    INTO v_max_points
+    FROM academy.askwise_exercise_version v
+    WHERE v.exercise_version_id=v_attempt.exercise_version_id;
+  IF (v_max_points IS NULL AND p_points IS NOT NULL)
+    OR (v_max_points IS NOT NULL AND (p_points IS NULL OR p_points NOT BETWEEN 0 AND v_max_points)) THEN
+    PERFORM audit.record_write_decision('REVIEW','ASKWISE_OFFICIAL_REVIEW',p_review_id,false,
+      'ATTEMPT_POINTS_OUTSIDE_VERSION_RUBRIC');
+    RETURN QUERY SELECT 'SCORE_CONFLICT',NULL::uuid,NULL::uuid,NULL::uuid,
+      NULL::uuid,NULL::text,NULL::timestamptz,'ATTEMPT_POINTS_OUTSIDE_VERSION_RUBRIC';
+    RETURN;
+  END IF;
+
   SELECT * INTO v_existing FROM academy.askwise_official_review
     WHERE academy.askwise_official_review.attempt_id=p_attempt_id
       AND academy.askwise_official_review.request_id=p_request_id;
   IF FOUND THEN
     IF v_existing.exercise_version_id=p_exercise_version_id
        AND v_existing.decision=p_decision
-       AND v_existing.official_summary=p_official_summary THEN
+       AND v_existing.official_summary=p_official_summary
+       AND v_existing.points IS NOT DISTINCT FROM p_points
+       AND v_existing.mistake_reason IS NOT DISTINCT FROM p_mistake_reason THEN
       PERFORM audit.record_write_decision('REVIEW','ASKWISE_OFFICIAL_REVIEW',v_existing.review_id,true,'IDEMPOTENT_REPLAY');
       RETURN QUERY SELECT 'REPLAY',v_existing.review_id,v_existing.attempt_id,v_existing.assignment_id,
         v_existing.exercise_version_id,v_existing.decision,v_existing.reviewed_at,'IDEMPOTENT_REPLAY';
@@ -1028,10 +1181,10 @@ BEGIN
 
   INSERT INTO academy.askwise_official_review(
     review_id,attempt_id,assignment_id,exercise_version_id,family_id,student_person_id,
-    request_id,reviewer_principal_id,reviewer_person_id,decision,official_summary)
+    request_id,reviewer_principal_id,reviewer_person_id,decision,official_summary,points,max_points,mistake_reason)
   VALUES(p_review_id,p_attempt_id,v_assignment.assignment_id,v_assignment.exercise_version_id,
     v_assignment.family_id,v_assignment.student_person_id,p_request_id,auth.current_principal_id(),
-    auth.current_actor_person_id(),p_decision,p_official_summary)
+    auth.current_actor_person_id(),p_decision,p_official_summary,p_points,v_max_points,p_mistake_reason)
   RETURNING academy.askwise_official_review.reviewed_at INTO v_at;
   PERFORM audit.record_write_decision('REVIEW','ASKWISE_OFFICIAL_REVIEW',p_review_id,true,
     'TEACHER_OFFICIAL_REVIEW_RECORDED');
@@ -1132,7 +1285,9 @@ RETURNS TABLE(
   student_person_id uuid,
   decision text,
   official_summary text,
-  published_at timestamptz
+  published_at timestamptz,
+  points integer,
+  max_points integer
 )
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, auth, core, learning, academy, audit
@@ -1152,33 +1307,19 @@ BEGIN
     v_review.review_id IS NOT NULL
     AND v_assignment.assignment_id IS NOT NULL
     AND v_published_at IS NOT NULL
-    AND (
-      (
-        auth.current_channel()='STUDENT'
-        AND auth.write_context_is_live()
-        AND auth.current_family_id() IS NULL
-        AND auth.current_actor_person_id()=v_review.student_person_id
-        AND EXISTS (
-          SELECT 1 FROM auth.principals p
-          JOIN core.student_profiles s ON s.person_id=p.person_id
-          WHERE p.principal_id=auth.current_principal_id()
-            AND p.person_id=v_review.student_person_id
-            AND p.status='ACTIVE'
-        )
-      )
-      OR (
-        auth.current_channel()='FAMILY'
-        AND auth.can_open_parent_view(v_review.family_id)
+    AND CASE auth.current_channel()
+      WHEN 'STUDENT' THEN EXISTS (SELECT FROM academy.read_askwise_assignment(v_assignment.assignment_id))
+      WHEN 'FAMILY' THEN auth.can_open_parent_view(v_review.family_id)
         AND learning.can_read_sensitive(v_review.family_id,v_review.student_person_id,v_assignment.class_id)
-      )
-    ), false);
+      ELSE false
+    END, false);
   PERFORM audit.record_access_event('READ','ASKWISE_PUBLISHED_REVIEW',p_review_id,
     CASE WHEN v_allowed THEN 'ALLOW' ELSE 'DENY' END,
     CASE WHEN v_allowed THEN 'PUBLISHED_REVIEW_STUDENT_OR_GUARDIAN_ALLOW' ELSE 'PUBLISHED_REVIEW_SCOPE_OR_CONTEXT_DENIED' END);
   IF v_allowed THEN
     RETURN QUERY SELECT v_review.review_id,v_review.attempt_id,v_review.assignment_id,
       v_review.exercise_version_id,v_review.student_person_id,v_review.decision,
-      v_review.official_summary,v_published_at;
+      v_review.official_summary,v_published_at,v_review.points,v_review.max_points;
   END IF;
 END
 $fn$;
@@ -1552,7 +1693,8 @@ GRANT EXECUTE ON FUNCTION academy.create_askwise_exercise_version(uuid,uuid,uuid
   academy.read_askwise_assignment(uuid),
   academy.submit_askwise_attempt(uuid,uuid,uuid,uuid,jsonb,uuid),
   academy.read_askwise_attempt_for_teacher(uuid),
-  academy.review_askwise_attempt(uuid,uuid,uuid,uuid,text,text),
+  academy.review_askwise_attempt(uuid,uuid,uuid,uuid,text,text,integer,text),
+  academy.list_askwise_teacher_exercises(uuid),
   academy.publish_askwise_review(uuid,uuid,uuid),
   academy.read_askwise_published_review(uuid),
   academy.list_askwise_published_for_family(),
@@ -1567,7 +1709,9 @@ TO phoenix_canonical_reader;
 
 REVOKE EXECUTE ON FUNCTION academy.reject_append_only_change(),
   academy.teacher_can_manage_course_version(uuid),
-  academy.project_student_prompt(jsonb)
+  academy.project_student_prompt(jsonb),
+  academy.project_classroom_plan(jsonb,text),
+  academy.askwise_rubric_max_points(jsonb)
 FROM PUBLIC,phoenix_canonical_app,phoenix_canonical_reader,phoenix_canonical_context_binder;
 
 COMMIT;

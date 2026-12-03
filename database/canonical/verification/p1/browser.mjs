@@ -120,11 +120,15 @@ export async function loadChromium(modulePath){
 async function main(){
  assert.ok(process.env.PLAYWRIGHT_MODULE,'PLAYWRIGHT_MODULE must point to the pinned Playwright package')
  fixture=await startP1Fixture({root,version})
+ record.postgresBackend=fixture.db.backend
  const bundle=await bundleComponents()
  const uiOrigin=await startUiServer(bundle)
  const modulePath=path.resolve(process.env.PLAYWRIGHT_MODULE)
  const chromium=await loadChromium(modulePath)
- browser=await chromium.launch({headless:true})
+ const executablePath=process.env.P1_CHROMIUM
+ if(executablePath!==undefined)assert(path.isAbsolute(executablePath),'P1_CHROMIUM must be an absolute executable path')
+ browser=await chromium.launch({headless:true,...(executablePath ? {executablePath} : {})})
+ record.browserVersion=browser.version()
  const contexts=[]
  const contextFor=async(alias)=>{
   const context=await browser.newContext({viewport:{width:1440,height:1100},timezoneId:'Asia/Shanghai'})
@@ -133,13 +137,23 @@ async function main(){
   await context.addCookies([{name:cookie[0],value:cookie.slice(1).join('='),url:uiOrigin,httpOnly:true,sameSite:'Lax'}])
   return context
  }
+ const openCenter=async(page,locale)=>{
+  const [summary]=await Promise.all([
+   page.waitForResponse(response=>{
+    const url=new URL(response.url())
+    return url.origin===uiOrigin&&url.pathname==='/api/family-services/summary'&&response.request().method()==='GET'
+   }),
+   page.goto(uiOrigin+'/'+locale+'/family-center',{waitUntil:'domcontentloaded'})
+  ])
+  assert.equal(summary.status(),200,'Family Service must return an authorized summary before the UI assertions')
+ }
  const pageFor=async(alias,locale='en',width=1440)=>{
   const context=await contextFor(alias)
   const page=await context.newPage()
   lastPage=page
   await page.setViewportSize({width,height:1100})
   page.setDefaultTimeout(30000)
-  await page.goto(uiOrigin+'/'+locale+'/family-center',{waitUntil:'networkidle'})
+  await openCenter(page,locale)
   return{context,page}
  }
  const noOverflow=async(page,label)=>{
@@ -194,13 +208,13 @@ async function main(){
  await navigation.getByRole('link',{name:'My Services',exact:true}).click()
  await view.page.locator('.sw-projects').getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).waitFor()
  assert.equal(await view.page.locator('.sw-projects').getByText('Synthetic Identity Hong Kong 319',{exact:true}).count(),0)
- await view.page.goto(uiOrigin+'/en/family-center',{waitUntil:'networkidle'})
+ await openCenter(view.page,'en')
 
  const card310=view.page.locator('.fso-card').filter({hasText:'Synthetic HK Masters 310'})
  await card310.getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).click()
  await view.page.locator('[data-service-workbench]').waitFor()
  await view.page.getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).waitFor()
- await view.page.goto(uiOrigin+'/en/family-center',{waitUntil:'networkidle'})
+ await openCenter(view.page,'en')
  await view.page.locator('.fso-next-list a[href$="/'+fixture.project(310)+'#tasks"]').click()
  await view.page.getByRole('heading',{name:'Project tasks',exact:true}).waitFor()
  const taskRow=view.page.locator('article').filter({hasText:'Synthetic client: upload transcript'})
@@ -211,7 +225,7 @@ async function main(){
  await view.page.getByText('Saved. Showing the latest database records.',{exact:true}).waitFor()
  await taskRow.getByText(/^Completed ·/).waitFor()
  check('client A card enters the real P0 project and completes the authorized task', {project:fixture.project(310)})
- await view.page.goto(uiOrigin+'/en/family-center',{waitUntil:'networkidle'})
+ await openCenter(view.page,'en')
  const clientCard=view.page.locator('.fso-card').filter({hasText:'Synthetic HK Masters 310'})
  await clientCard.getByText('No pending tasks',{exact:true}).waitFor()
  await clientCard.getByText('A task was completed',{exact:true}).waitFor()
@@ -273,14 +287,13 @@ async function main(){
  check('terminated service moves to history after a real manager command')
  await view.context.close()
 
- fixture.env.SERVICE_WORKBENCH_API_ORIGIN=fixture.emptyApi.origin
+ // The browser fixture's gateway accepts the empty customer and the other
+ // scoped customers through the same trusted upstream.
  view=await pageFor('client-empty','en',1440)
  await view.page.getByText('There are no service projects to show yet',{exact:true}).waitFor()
  await noOverflow(view.page,'empty-en-1440');await shot(view.page,'empty-en-1440')
  check('unsubscribed synthetic customer receives the real empty state and exploration path')
  await view.context.close()
- fixture.env.SERVICE_WORKBENCH_API_ORIGIN=fixture.rt.origin
-
  view=await pageFor('client-a','en',1440)
  await view.page.getByText('On hold',{exact:true}).waitFor()
  await shot(view.page,'paused-en-1440')
@@ -304,9 +317,9 @@ async function main(){
 
  await fixture.revoke(310,1)
  view=await pageFor('client-a','en',1440)
- assert.equal(await view.page.getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).count(),0)
  await view.page.getByRole('heading',{name:'Service history',exact:true}).waitFor()
  await view.page.getByRole('heading',{name:'Synthetic HK Masters 311',exact:true}).waitFor()
+ assert.equal(await view.page.getByRole('heading',{name:'Synthetic HK Masters 310',exact:true}).count(),0)
  const revokedDetail=await fixture.call('client-a','projects/'+fixture.project(310))
  assert.equal(revokedDetail.status,403)
  const revokedNav=view.page.getByRole('navigation',{name:'Family OS navigation'})

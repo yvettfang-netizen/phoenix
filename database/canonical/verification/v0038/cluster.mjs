@@ -29,6 +29,7 @@ export async function createCluster(version,{initialize=true}={}){
   call(['cp',path.join(root,'database/canonical/verification/migrate.sh'),container+':/opt/verification/migrate.sh']);
   if(initialize){const initialized=migrate();assert(initialized.includes('APPLIED 0038'));assert(initialized.includes('PASS ledger=38'));console.log(initialized);
   assert(migrate().includes('SKIP 0038'));console.log('PASS migration repeat; ledger38');}
-  return{container,port,nonce,work,call,sql,migrate,cleanup,version,candidateSha:createHash('sha256').update(readFileSync(candidate)).digest('hex')};
+  return{container,port,nonce,work,call,sql,migrate,cleanup,version,
+   stop:()=>call(['stop',container]),backend:'DOCKER_POSTGRESQL',candidateSha:createHash('sha256').update(readFileSync(candidate)).digest('hex')};
  }catch(error){cleanup();throw error;}
 }

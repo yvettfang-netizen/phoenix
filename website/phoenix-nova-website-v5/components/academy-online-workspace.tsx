@@ -30,6 +30,7 @@ type Lesson = {
   endsAt: string;
   timezone?: string;
   classId?: string;
+  courseTitle?: string;
 };
 
 type CalendarPayload = { lessons?: Lesson[] };
@@ -94,6 +95,10 @@ const text = {
     loadStudentCalendar: "读取我的课堂",
     loadingStudentCalendar: "正在读取我的课堂…",
     noStudentLessons: "该范围没有返回当前身份可见的课堂。",
+    todaysLessons: "今日课程",
+    loadingTodaysLessons: "正在读取今日课程…",
+    noTodaysLessons: "今天没有已授权的课程。",
+    unavailableTodaysLessons: "暂时无法读取今日课程，请重新读取我的课堂。",
     selectLesson: "选择课堂",
     lessonReference: "课堂编号",
     lessonReferenceHint: "输入服务端提供的 lesson reference；不会猜测或生成课堂。",
@@ -177,6 +182,10 @@ const text = {
     loadStudentCalendar: "Read my lessons",
     loadingStudentCalendar: "Reading my lessons…",
     noStudentLessons: "No lessons visible to this identity were returned for this range.",
+    todaysLessons: "Today's lessons",
+    loadingTodaysLessons: "Loading today's lessons…",
+    noTodaysLessons: "No authorised lessons are scheduled for today.",
+    unavailableTodaysLessons: "Today's lessons could not be read; reload my lessons to try again.",
     selectLesson: "Select lesson",
     lessonReference: "Lesson reference",
     lessonReferenceHint: "Enter a lesson reference supplied by the server; none is guessed or generated here.",
@@ -277,6 +286,40 @@ function formatDay(value: string, locale: Locale, timezone?: string): string {
   } catch {
     return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-GB", { weekday: "long", month: "short", day: "numeric" }).format(date);
   }
+}
+
+function dateKeyInTimezone(value: string | Date, timezone?: string): string | null {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      ...(timezone ? { timeZone: timezone } : {}),
+    }).formatToParts(date);
+    const year = parts.find(part => part.type === "year")?.value;
+    const month = parts.find(part => part.type === "month")?.value;
+    const day = parts.find(part => part.type === "day")?.value;
+    return year && month && day ? `${year}-${month}-${day}` : null;
+  } catch {
+    return localDateValue(date);
+  }
+}
+
+function lessonIsToday(lesson: Lesson, now = new Date()): boolean {
+  const today = dateKeyInTimezone(now, lesson.timezone);
+  if (!today) return false;
+  return dateKeyInTimezone(lesson.startsAt, lesson.timezone) === today || dateKeyInTimezone(lesson.endsAt, lesson.timezone) === today;
+}
+
+function lessonsForToday(lessons: Lesson[], now = new Date()): Lesson[] {
+  return lessons.filter(lesson => lessonIsToday(lesson, now)).sort(lessonSort);
+}
+
+function lessonTitle(lesson: Lesson, locale: Locale): string {
+  const title = lesson.courseTitle?.trim();
+  return title || formatDateTime(lesson.startsAt, locale, lesson.timezone);
 }
 
 function apiError(locale: Locale, status: number, code?: string): string {
@@ -649,11 +692,28 @@ function LessonCard({ locale, lesson, action, attendance, onAttendance, onSaveAt
   );
 }
 
+function StudentLessonCard({ locale, lesson, selected, joinState, selectedError, selectedResult, onJoin }: { locale: Locale; lesson: Lesson; selected: boolean; joinState: "idle" | "loading" | "ready" | "error"; selectedError: string | null; selectedResult: JoinPayload | null; onJoin: () => void }) {
+  const courseTitle = lesson.courseTitle?.trim();
+  return (
+    <article className={`${styles.lesson} ${selected ? styles.studentLessonSelected : ""}`}>
+      <div className={styles.lessonTime}><Clock3 size={16} aria-hidden="true" /><strong>{lessonTitle(lesson, locale)}</strong><span>{courseTitle ? `${formatDateTime(lesson.startsAt, locale, lesson.timezone)} – ${formatDateTime(lesson.endsAt, locale, lesson.timezone)}` : formatDateTime(lesson.endsAt, locale, lesson.timezone)}</span></div>
+      <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>
+      <button className={styles.studentLessonButton} type="button" onClick={onJoin} disabled={joinState === "loading"} aria-pressed={selected}>{joinState === "loading" && selected ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "joining")}</> : selectedResult ? <><Check size={16} aria-hidden="true" />{t(locale, "joinReady")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "selectLesson")}</>}</button>
+      {selectedError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{selectedError}</p>}
+      {selectedResult?.lesson && <p className={styles.lessonSummary} role="status"><Clock3 size={16} aria-hidden="true" />{formatDateTime(selectedResult.lesson.startsAt, locale, selectedResult.lesson.timezone)} · {t(locale, "joinLinkReady")}</p>}
+      {selectedResult?.joinUrl && <a className={styles.primaryButton} href={selectedResult.joinUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />{t(locale, "joinReady")}</a>}
+    </article>
+  );
+}
+
 function StudentWorkspace({ locale }: { locale: Locale }) {
   const [range, setRange] = useState({ from: "", until: "" });
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [calendarState, setCalendarState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [todayLessons, setTodayLessons] = useState<Lesson[]>([]);
+  const [todayState, setTodayState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [todayError, setTodayError] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [lessonReference, setLessonReference] = useState("");
   const [joinSource, setJoinSource] = useState<"calendar" | "reference" | null>(null);
@@ -682,13 +742,36 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
     }
   }, [locale, range]);
 
+  const loadTodaysLessons = useCallback(async () => {
+    setTodayState("loading");
+    setTodayError(null);
+    setTodayLessons([]);
+    try {
+      const now = Date.now();
+      const windowMs = 2 * 86_400_000;
+      const query = new URLSearchParams({
+        from: new Date(now - windowMs).toISOString(),
+        until: new Date(now + windowMs).toISOString(),
+      });
+      const payload = await requestJson<CalendarPayload>(locale, `/api/academy/lessons/student-calendar?${query.toString()}`);
+      const nextLessons = Array.isArray(payload.lessons) ? payload.lessons.filter(validLesson).sort(lessonSort) : [];
+      setTodayLessons(lessonsForToday(nextLessons));
+      setTodayState("ready");
+    } catch (error) {
+      setTodayLessons([]);
+      setTodayState("error");
+      setTodayError(friendlyActionError(locale, error));
+    }
+  }, [locale]);
+
   useEffect(() => {
     if (initialLoad.current) return;
     initialLoad.current = true;
     const nextRange = initialRange();
     setRange(nextRange);
     void loadStudentCalendar(nextRange);
-  }, [loadStudentCalendar]);
+    void loadTodaysLessons();
+  }, [loadStudentCalendar, loadTodaysLessons]);
 
   const submitStudentRange = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -698,6 +781,7 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
       return;
     }
     void loadStudentCalendar(range);
+    void loadTodaysLessons();
   };
 
   const joinLesson = (id: string, source: "calendar" | "reference") => {
@@ -732,15 +816,28 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
   };
 
   return (
-    <div className={styles.content} aria-busy={joinState === "loading"}>
+    <div className={styles.content} aria-busy={calendarState === "loading" || todayState === "loading" || joinState === "loading"}>
       <div className={styles.studentGrid}>
         <section className={styles.panel} aria-labelledby="student-calendar-title">
           <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "student")}</p><h2 id="student-calendar-title">{t(locale, "studentCalendar")}</h2></div><CalendarDays size={26} aria-hidden="true" /></div>
           <p className={styles.panelIntro}>{t(locale, "studentCalendarHint")}</p>
+          <section aria-labelledby="student-todays-lessons-title">
+            <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "student")}</p><h2 id="student-todays-lessons-title">{t(locale, "todaysLessons")}</h2></div><Clock3 size={26} aria-hidden="true" /></div>
+            {todayState === "loading" && <p className={styles.busy} role="status"><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "loadingTodaysLessons")}</p>}
+            {todayState === "error" && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{todayError || t(locale, "unavailableTodaysLessons")}</p>}
+            {todayState === "idle" && <p className={styles.empty}>{t(locale, "noCalendarYet")}</p>}
+            {todayState === "ready" && todayLessons.length === 0 && <p className={styles.empty}>{t(locale, "noTodaysLessons")}</p>}
+            {todayLessons.length > 0 && <div className={styles.calendarList} aria-live="polite">{todayLessons.map(lesson => {
+              const selected = selectedLessonId === lesson.id;
+              const selectedError = selected && joinSource === "calendar" ? joinError : null;
+              const selectedResult = selected && joinSource === "calendar" && joinState === "ready" ? joinResult : null;
+              return <StudentLessonCard key={lesson.id} locale={locale} lesson={lesson} selected={selected} joinState={joinState} selectedError={selectedError} selectedResult={selectedResult} onJoin={() => joinLesson(lesson.id, "calendar")} />;
+            })}</div>}
+          </section>
           <form className={styles.rangeForm} onSubmit={submitStudentRange}>
             <label className={styles.field}><span>{t(locale, "from")}</span><input type="date" value={range.from} onChange={event => setRange(current => ({ ...current, from: event.target.value }))} required aria-label={t(locale, "from")} /></label>
             <label className={styles.field}><span>{t(locale, "until")}</span><input type="date" value={range.until} onChange={event => setRange(current => ({ ...current, until: event.target.value }))} required aria-label={t(locale, "until")} /></label>
-            <button className={styles.primaryButton} type="submit" disabled={calendarState === "loading" || joinState === "loading"} aria-busy={calendarState === "loading"}><RefreshCw size={16} aria-hidden="true" />{calendarState === "loading" ? t(locale, "loadingStudentCalendar") : t(locale, "loadStudentCalendar")}</button>
+            <button className={styles.primaryButton} type="submit" disabled={calendarState === "loading" || todayState === "loading" || joinState === "loading"} aria-busy={calendarState === "loading" || todayState === "loading"}><RefreshCw size={16} aria-hidden="true" />{calendarState === "loading" || todayState === "loading" ? t(locale, "loadingStudentCalendar") : t(locale, "loadStudentCalendar")}</button>
           </form>
           {calendarState === "loading" && <p className={styles.busy} role="status"><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "loadingStudentCalendar")}</p>}
           {calendarError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{calendarError}</p>}
@@ -750,14 +847,7 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
             const selected = selectedLessonId === lesson.id;
             const selectedError = selected && joinSource === "calendar" ? joinError : null;
             const selectedResult = selected && joinSource === "calendar" && joinState === "ready" ? joinResult : null;
-            return <article key={lesson.id} className={`${styles.lesson} ${selected ? styles.studentLessonSelected : ""}`}>
-              <div className={styles.lessonTime}><Clock3 size={16} aria-hidden="true" /><strong>{formatDateTime(lesson.startsAt, locale, lesson.timezone)}</strong><span>{formatDateTime(lesson.endsAt, locale, lesson.timezone)}</span></div>
-              <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>
-              <button className={styles.studentLessonButton} type="button" onClick={() => joinLesson(lesson.id, "calendar")} disabled={joinState === "loading"} aria-pressed={selected}>{joinState === "loading" && selected ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "joining")}</> : selectedResult ? <><Check size={16} aria-hidden="true" />{t(locale, "joinReady")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "selectLesson")}</>}</button>
-              {selectedError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{selectedError}</p>}
-              {selectedResult?.lesson && <p className={styles.lessonSummary} role="status"><Clock3 size={16} aria-hidden="true" />{formatDateTime(selectedResult.lesson.startsAt, locale, selectedResult.lesson.timezone)} · {t(locale, "joinLinkReady")}</p>}
-              {selectedResult?.joinUrl && <a className={styles.primaryButton} href={selectedResult.joinUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />{t(locale, "joinReady")}</a>}
-            </article>;
+            return <StudentLessonCard key={lesson.id} locale={locale} lesson={lesson} selected={selected} joinState={joinState} selectedError={selectedError} selectedResult={selectedResult} onJoin={() => joinLesson(lesson.id, "calendar")} />;
           })}</div>}
         </section>
 

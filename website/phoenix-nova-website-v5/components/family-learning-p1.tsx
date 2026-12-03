@@ -3,9 +3,42 @@
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {BookOpen, ClipboardCheck} from 'lucide-react';
-import type {FamilyLearning} from '@/lib/family-learning';
+import type {FamilyLearning, LearningAcademyCourse} from '@/lib/family-learning';
 
 type View = {state: 'loading' | 'unavailable' | 'denied' | 'sign-in'} | {state: 'ready'; data: FamilyLearning};
+
+function GuardianCourses({courses,locale}:{courses:LearningAcademyCourse[];locale:'zh'|'en'}) {
+  const t = (zh:string,en:string) => locale === 'en' ? en : zh;
+  const slotDate = new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'});
+  const slotTime = new Intl.DateTimeFormat(locale,{timeStyle:'short'});
+  const states = {SCHEDULED:t('已排课','Scheduled'),COMPLETED:t('已完成','Completed'),CANCELLED:t('已取消','Cancelled')};
+  const attendance = {PRESENT:t('出席','Present'),ABSENT:t('缺席','Absent'),LATE:t('迟到','Late'),LEAVE:t('请假','Excused absence')};
+  return <div className="fc-learning-grid">
+    {courses.map((course,index) => <section key={index} aria-labelledby={`guardian-course-${index}`}>
+      <h3 id={`guardian-course-${index}`}>{course.title}</h3>
+      <h4>{t('课程与出勤','Lessons and attendance')}</h4>
+      {course.lessons.length ? <ul>{course.lessons.map((lesson,lessonIndex) =>
+        <li key={lessonIndex} className="fc-learning-arrangement">
+          <time dateTime={lesson.startsAt}>{slotDate.format(new Date(lesson.startsAt))}</time>
+          {' – '}<time dateTime={lesson.endsAt}>{slotTime.format(new Date(lesson.endsAt))}</time>
+          <p>{states[lesson.status]}</p>
+          {lesson.attendance && <p>{attendance[lesson.attendance]}</p>}
+          {lesson.summary && <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{lesson.summary}</p>}
+        </li>
+      )}</ul> : <p>{t('暂无课程记录。','No lesson records yet.')}</p>}
+      <h4>{t('学习进度','Learning progress')}</h4>
+      <ul>
+        <li>{t('已分派','Assigned')} {course.progress.assigned}</li>
+        <li>{t('已提交','Submitted')} {course.progress.submitted}</li>
+        <li>{t('已反馈','Reviewed')} {course.progress.reviewed}</li>
+      </ul>
+      {course.reports?.map((report,reportIndex) => <div className="fc-learning-arrangement" key={reportIndex}>
+        <strong>{report.period}</strong>
+        <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{report.summary}</p>
+      </div>)}
+    </section>)}
+  </div>;
+}
 
 export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | 'en'; reviewOnly?: boolean}) {
   const en = locale === 'en';
@@ -76,7 +109,9 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
         <ClipboardCheck size={20} aria-hidden="true"/>ASKWISE {t('练习', 'practice')}
       </button>
     </nav>
-    {section === 'academy' ? <div className="fc-learning-grid">
+    {section === 'academy' ? (selected?.academyCourses?.length
+      ? <GuardianCourses courses={selected.academyCourses} locale={locale}/>
+      : <div className="fc-learning-grid">
       <section aria-labelledby="fc-course-plan">
         <h3 id="fc-course-plan">{t('课程规划', 'Course plan')}</h3>
         {selected?.plan && <>
@@ -99,7 +134,7 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
           </div>;
         })}
       </section>
-    </div> : <div className="fc-learning-grid">
+    </div>) : <div className="fc-learning-grid">
       <section><h3>{t('练习进度', 'Practice progress')}</h3>
         {selected?.courses.map((course, index) => course.practiceTitle &&
           <div key={index}>
@@ -121,7 +156,8 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
         : t('学习资料暂不可用。', 'Learning records are temporarily unavailable.'))}
       {view.state === 'denied' && t('当前账号没有学习资料访问权限。', 'This account has no access to learning records.')}
       {view.state === 'sign-in' && <Link href={`/${locale}/account`}>{t('登录后查看学习资料', 'Sign in to see learning records')}</Link>}
-      {view.state === 'ready' && !selected?.courses.length && t('暂无已分派课程。', 'No courses have been assigned.')}
+      {view.state === 'ready' && !selected?.courses.length && !selected?.academyCourses?.length &&
+        t('暂无已分派课程。', 'No courses have been assigned.')}
     </div>
     {view.state === 'unavailable' && !reviewOnly && <button type="button" className="fc-gold" onClick={() => setRefresh(value => value + 1)}>{t('重新读取', 'Retry')}</button>}
   </section>;
