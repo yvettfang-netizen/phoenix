@@ -35,7 +35,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
     }
   }
   assert(projectEvidence?.project && projectEvidence?.student, 'project discovery fixture must be returned by the real PG case')
-  let gateway, worker
+  let gateway, worker, assets
   const server = createHttpsServer({ key, cert }, async (incoming, outgoing) => {
     try {
       const method = incoming.method
@@ -45,7 +45,11 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
         options.duplex = 'half'
       }
       const url = new URL(incoming.url, config.origin)
-      const result = worker ? await worker.dispatchFetch(url.href, options) : await gateway.fetch(new Request(url, options))
+      // Match the hosting platform: built static assets are served before
+      // invoking the application Worker.
+      const result = worker && url.pathname.startsWith('/_next/static/')
+        ? await assets(new Request(url))
+        : worker ? await worker.dispatchFetch(url.href, options) : await gateway.fetch(new Request(url, options))
       outgoing.writeHead(result.status, Object.fromEntries(result.headers))
       outgoing.end(Buffer.from(await result.arrayBuffer()))
     } catch { outgoing.writeHead(500).end() }
@@ -146,7 +150,7 @@ export async function exerciseFamilyWeb({ version, uri, parent, external, studen
       const { createV5Worker } = await import('../../../../website/phoenix-nova-website-v5/tests/worker-fixture.mjs')
       const { exerciseBuiltFamilyWeb } = await import('./family-web-browser-cases.mjs')
       const assetRoot = resolve(fileURLToPath(new URL('../../../../website/phoenix-nova-website-v5/dist/client/', import.meta.url)))
-      const assets = async request => {
+      assets = async request => {
         const target = resolve(assetRoot, '.' + decodeURIComponent(new URL(request.url).pathname))
         if (!target.startsWith(assetRoot + sep)) return new Response(null, { status: 404 })
         try {
