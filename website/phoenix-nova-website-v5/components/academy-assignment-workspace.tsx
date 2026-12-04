@@ -119,12 +119,12 @@ function StudentPublishedFeedback({locale,assignmentId}: {locale:Locale; assignm
   const labels = en
     ? {CORRECT:"Correct",NEEDS_REVISION:"Needs revision",INCORRECT:"Incorrect"}
     : {CORRECT:"正确",NEEDS_REVISION:"需要订正",INCORRECT:"不正确"};
-  return <section aria-label={en ? "Published teacher feedback" : "教师正式反馈"}>
+  return <section className={styles.assignmentSection} aria-label={en ? "Published teacher feedback" : "教师正式反馈"}>
     <h3>{en ? "Published teacher feedback" : "教师正式反馈"}</h3>
     {error && <p role="alert">{(localizedErrors[error] ?? localizedErrors.ACADEMY_UNAVAILABLE)[en ? 1 : 0]}</p>}
     {!feedback && !error && <p role="status">{en ? "Loading feedback…" : "正在读取反馈…"}</p>}
     {feedback?.length===0 && <p>{en ? "No published feedback yet." : "暂无已发布反馈。"}</p>}
-    {!!feedback?.length && <ol>
+    {!!feedback?.length && <ol className={styles.reviewList}>
       {feedback.map((entry,index) => <li key={`${entry.attemptId}:${entry.publishedAt}:${index}`}>
         <strong>{labels[entry.decision]}</strong>
         {!!entry.score && <p>{en ? "Score" : "得分"} {entry.score.points}/{entry.score.maxPoints}</p>}
@@ -164,13 +164,13 @@ function StudentMistakeReview({locale,refreshKey,disabled,onReview}: {
   const labels = en
     ? {NEEDS_REVISION:"Needs revision",INCORRECT:"Incorrect"}
     : {NEEDS_REVISION:"需要订正",INCORRECT:"不正确"};
-  return <section aria-label={en ? "Mistake review" : "错题复盘"}>
+  return <section className={styles.assignmentSection} aria-label={en ? "Mistake review" : "错题复盘"}>
     <h3>{en ? "Mistake review" : "错题复盘"}</h3>
     {loading && <p role="status">{en ? "Loading mistake review…" : "正在读取错题复盘…"}</p>}
     {error && <p role="alert">{(localizedErrors[error] ?? localizedErrors.ACADEMY_UNAVAILABLE)[en ? 1 : 0]}</p>}
     {!loading && !error && items.length===0 &&
       <p>{en ? "No questions need review." : "暂无需要复盘的题目。"}</p>}
-    {!!items.length && <ol>
+    {!!items.length && <ol className={styles.reviewList}>
       {items.map(item => <li key={`${item.assignmentId}:${item.attemptId}`}>
         <strong>{item.title}</strong>
         <p>{labels[item.decision]} · {en ? `Version ${item.version}` : `第 ${item.version} 版`}</p>
@@ -181,7 +181,6 @@ function StudentMistakeReview({locale,refreshKey,disabled,onReview}: {
           <strong>{en ? "Mistake reason" : "错因说明"}</strong><br/><span>{item.mistakeReason}</span>
         </p>}
         <time dateTime={item.publishedAt}>{new Date(item.publishedAt).toLocaleString(locale)}</time>
-        <br/>
         <button type="button" disabled={disabled} onClick={() => onReview(item)}>
           {en ? "Review this question" : "复习这道题"}
         </button>
@@ -368,17 +367,9 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
     },0);
   };
 
-  return <section className={styles.assignments} aria-label={wording("ASKWISE 作业", "ASKWISE assignments")}>
-    <h2>{wording("ASKWISE 作业", "ASKWISE assignments")}</h2>
+  return <section className={styles.assignments} aria-labelledby="academy-assignments-title">
+    <h2 id="academy-assignments-title" tabIndex={-1}>{wording("ASKWISE 作业", "ASKWISE assignments")}</h2>
     {workspace === "student" ? <>
-      <button type="button" disabled={saving || recording} onClick={() => {
-        cancelStudentRequest();
-        if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
-        setAssignments([]);setStudentMistakeReviewEnabled(false);setRefreshVersion(value => value+1);
-        setRetryFrom(undefined);setHint(undefined);setAttachment(null);setResult("");
-      }}>{wording("刷新作业", "Refresh assignments")}</button>
-      {studentMistakeReviewEnabled && <StudentMistakeReview key={`mistake-review:${refreshVersion}`} locale={locale}
-        refreshKey={refreshVersion} disabled={saving || recording} onReview={item => selectStudentAssignment(item.assignmentId,true)}/>}
       <label>
         {wording("已发布作业", "Published work")}
         <select value={selected} disabled={saving || recording} onChange={event => {
@@ -391,6 +382,12 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
           </option>)}
         </select>
       </label>
+      <button type="button" disabled={saving || recording} onClick={() => {
+        cancelStudentRequest();
+        if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
+        setAssignments([]);setStudentMistakeReviewEnabled(false);setRefreshVersion(value => value+1);
+        setRetryFrom(undefined);setHint(undefined);setAttachment(null);setResult("");
+      }}>{wording("刷新作业", "Refresh assignments")}</button>
       {task && <form key={`response:${task.id}:${task.versionId}:${studentAttempt ?? "new"}:${retryFrom ?? "saved"}`}
         onSubmit={event => void handle(event,async (form,request,signal) => {
         if (recording || (studentAttempt !== null && retryFrom !== studentAttempt)) return;
@@ -473,6 +470,8 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         <StudentPublishedFeedback key={`feedback:${task.id}:${task.versionId}`} locale={locale} assignmentId={task.id}/>}
       {task && mediaSubmissionEnabled &&
         <StudentMediaHistory key={`media:${task.id}:${mediaRevision}`} locale={locale} assignmentId={task.id}/>}
+      {studentMistakeReviewEnabled && <StudentMistakeReview key={`mistake-review:${refreshVersion}`} locale={locale}
+        refreshKey={refreshVersion} disabled={saving || recording} onReview={item => selectStudentAssignment(item.assignmentId,true)}/>}
     </> : <>
       <button type="button" onClick={() => {
         setTeacher(undefined);setAttempt(undefined);setReview("");setSuggestion(undefined);setError("");
@@ -593,7 +592,7 @@ export function AcademyAssignmentWorkspace({locale, workspace}: {locale: Locale;
         const id = field(form,"attemptId");
         setAttempt(await academy(`/attempts/detail?attemptId=${encodeURIComponent(id)}`));
       })}>
-        <h3>{wording("读取学生作答", "Read the student's response")}</h3>
+        <h3 id="academy-assignment-review" tabIndex={-1}>{wording("读取学生作答", "Read the student's response")}</h3>
         <label>{wording("待反馈作答", "Attempts awaiting feedback")}
           <select name="attemptId" required defaultValue="" disabled={saving || !teacher?.work.length}>
             <option value="">{wording("选择作答", "Choose a response")}</option>

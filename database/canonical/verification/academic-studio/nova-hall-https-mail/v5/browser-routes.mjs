@@ -19,17 +19,44 @@ const security = {
   'X-Robots-Tag':'noindex, nofollow',
 };
 const copy = {
-  en:{lang:'en',switchTo:'zh',switchLabel:'简体中文',signOut:'Sign out',nav:'Account actions',
+  en:{lang:'en',switchTo:'zh',switchLabel:'简体中文',signOut:'Sign out',nav:'Account actions',shortcuts:'Quick access',
     roles:{teacher:'Teacher Workspace',student:'Student Learning Space',guardian:'Guardian Growth Centre'}},
-  zh:{lang:'zh-Hans',switchTo:'en',switchLabel:'English',signOut:'退出登录',nav:'账号操作',
+  zh:{lang:'zh-Hans',switchTo:'en',switchLabel:'English',signOut:'退出登录',nav:'账号操作',shortcuts:'快捷入口',
     roles:{teacher:'教师工作台',student:'学生学习空间',guardian:'家长成长中心'}},
 };
 const style = `<style>
-  .nova-pilot-toolbar { background:#fbf8f0; color:#173d3d; padding:.75rem clamp(.75rem,4vw,3rem); border-bottom:1px solid #deded3; }
-  .nova-pilot-toolbar, .nova-pilot-toolbar nav { display:flex; align-items:center; gap:.75rem 1.25rem; flex-wrap:wrap; }
-  .nova-pilot-toolbar nav { margin-inline-start:auto; }
-  .nova-pilot-toolbar nav a, .nova-pilot-toolbar nav button { color:inherit; font:inherit; }
-  .nova-pilot-toolbar img { object-fit:contain; }
+  .nova-pilot-toolbar {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.65rem 1rem;
+    background:#fbf8f0; color:#173d3d; padding:.65rem clamp(.75rem,4vw,3rem); border-bottom:1px solid #deded3;
+  }
+  .nova-pilot-identity,.nova-pilot-toolbar nav { display:flex; align-items:center; min-width:0; gap:.4rem; flex-wrap:wrap; }
+  .nova-pilot-identity img { object-fit:contain; max-width:100%; height:auto; width:112px; }
+  .nova-pilot-identity strong { font-size:1rem; line-height:1.25; }
+  .nova-pilot-shortcuts:empty { display:none; }
+  .nova-pilot-account { grid-column:3; }
+  .nova-pilot-toolbar form { margin:0; }
+  .nova-pilot-toolbar nav a,.nova-pilot-toolbar nav button {
+    box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+    color:inherit; font:inherit; font-size:.875rem; padding:.35rem .65rem; background:#fff;
+    border:1px solid #d5e0d6; border-radius:.5rem; text-decoration:none; text-align:center; cursor:pointer;
+  }
+  .nova-pilot-toolbar nav a:focus-visible,.nova-pilot-toolbar nav button:focus-visible {
+    outline:2px solid #286758; outline-offset:2px;
+  }
+  #nova-courses,#nova-assignments,#nova-reports,#teacher-create-title,#student-todays-lessons-title {
+    scroll-margin-block-start:1rem;
+  }
+  @media(max-width:680px) {
+    .nova-pilot-toolbar { grid-template-columns:minmax(0,1fr) auto; }
+    .nova-pilot-identity { grid-column:1; grid-row:1; }
+    .nova-pilot-identity img { width:96px; }
+    .nova-pilot-identity strong { flex-basis:100%; }
+    .nova-pilot-account { grid-column:2; grid-row:1; justify-content:flex-end; }
+    .nova-pilot-shortcuts { grid-column:1/-1; }
+    .nova-pilot-shortcuts a { flex:0 1 auto; }
+    [data-nova-hall-session-preview] input:not([type="checkbox"]):not([type="radio"]),
+    [data-nova-hall-session-preview] select,[data-nova-hall-session-preview] textarea { font-size:16px; }
+  }
 </style>`;
 
 const response = (status,body = null,headers = {}) => new Response(body,{status,headers:{...security,...headers}});
@@ -48,9 +75,9 @@ function decorate(workspace,{locale,role}) {
   const labels = copy[locale];
   const title = labels.roles[role];
   const toolbar = `<header class="nova-pilot-toolbar" data-nova-private-chrome>
-    <img src="${brand}" alt="Phoenix Nova" width="132" height="44">
-    <strong>${title}</strong>
-    <nav aria-label="${labels.nav}">
+    <div class="nova-pilot-identity"><img src="${brand}" alt="Phoenix Nova" width="132" height="44"><strong>${title}</strong></div>
+    <nav class="nova-pilot-shortcuts" aria-label="${labels.shortcuts}"></nav>
+    <nav class="nova-pilot-account" aria-label="${labels.nav}">
       <a href="/__pilot/${labels.switchTo}/${role}" hreflang="${labels.switchTo}" data-nova-workspace-language>${labels.switchLabel}</a>
       <form method="post" action="/__pilot/logout" data-nova-signout><button type="submit">${labels.signOut}</button></form>
     </nav>

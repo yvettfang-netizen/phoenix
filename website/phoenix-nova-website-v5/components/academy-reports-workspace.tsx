@@ -333,7 +333,7 @@ export function AcademyReportsWorkspace({locale}: {locale: Locale}) {
           </label>}
 
           {selected.length > 0 && <>
-              <section aria-label={wording("课后卡", "After-class card")}>
+              <section className={styles.assignmentSection} aria-label={wording("课后卡", "After-class card")}>
                 <h3>{wording("课后卡", "After-class card")}</h3>
                 {!selected[0].completedLessons.length ? (
                   <p className={styles.empty}>{wording("暂无已完成课节可记录。", "There are no completed lessons available for a card yet.")}</p>
@@ -379,7 +379,7 @@ export function AcademyReportsWorkspace({locale}: {locale: Locale}) {
                 })}
               </section>
 
-              <section aria-label={wording("阶段报告", "Stage report")}>
+              <section className={styles.assignmentSection} aria-label={wording("阶段报告", "Stage report")}>
                 <h3>{wording("阶段报告", "Stage report")}</h3>
                 {selected.map(item => {
                   const key = `STAGE:${item.enrollmentId}`;
@@ -428,7 +428,7 @@ export function AcademyReportsWorkspace({locale}: {locale: Locale}) {
               </section>
             </>}
 
-          <section aria-label={wording("已保存报告", "Saved reports")}>
+          <section className={styles.assignmentSection} aria-label={wording("已保存报告", "Saved reports")}>
             <h3>{wording("已保存报告", "Saved reports")}</h3>
             {records.length === 0 && <p className={styles.empty}>{wording("暂无已保存报告。", "No saved reports yet.")}</p>}
             {records.map(record => {

@@ -50,6 +50,7 @@ type Props = {
   locale: Locale;
   workspace: AcademyWorkspace;
   approvedAoyuArt?: boolean;
+  embeddedPilot?: boolean;
 };
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -390,41 +391,57 @@ function ActionState({ locale, busy, error, notice }: { locale: Locale; busy: bo
   );
 }
 
-export function AcademyOnlineWorkspace({ locale, workspace, approvedAoyuArt = false }: Props) {
+export function AcademyOnlineWorkspace({ locale, workspace, approvedAoyuArt = false, embeddedPilot = false }: Props) {
   const isTeacher = workspace === "teacher";
   const heading = isTeacher ? t(locale, "teacherTitle") : t(locale, "studentTitle");
+  const roleLead = isTeacher ? t(locale, "teacherLead") : t(locale, "studentLead");
+  const workspaceClass = embeddedPilot ? `${styles.workspace} ${styles.embeddedWorkspace}` : styles.workspace;
 
   return (
-    <section className={styles.workspace} aria-labelledby="academy-workspace-title">
+    <section className={workspaceClass} aria-labelledby="academy-workspace-title">
       <div className={styles.shell}>
-        <div className={styles.topbar}>
+        {!embeddedPilot && <div className={styles.topbar}>
           <Link href={`/${locale}/education`} className={styles.workspaceMark} aria-label={locale === "zh" ? "返回凤启教育" : "Back to Phoenix Education"}>
             <span>PHOENIX NOVA™</span>
             <small>{locale === "zh" ? "启明堂 · 在线课堂" : "Nova Hall · Online learning"}</small>
           </Link>
           <div className={styles.topbarActions}>
-            <Link href={`/${locale}/education`} className={styles.textLink}><ArrowLeft size={15} aria-hidden="true" />{t(locale, "back")}</Link>
+            <Link href={`/${locale}/education`} className={styles.textLink} aria-label={t(locale, "back")}><ArrowLeft size={16} aria-hidden="true" /><span>{t(locale, "back")}</span></Link>
             <Link href={`/${locale === "zh" ? "en" : "zh"}/academy/${workspace}`} className={styles.localeLink}>{locale === "zh" ? "EN" : "中文"}</Link>
           </div>
-        </div>
+        </div>}
 
         <header className={styles.hero}>
           <div>
-            <p className={styles.eyebrow}>{t(locale, "candidate")}</p>
-            <p className={styles.kicker}>PHOENIX NOVA™ · {locale === "zh" ? "启明堂" : "NOVA HALL"}</p>
-            <h1 id="academy-workspace-title">{t(locale, "title")}</h1>
-            <p className={styles.lead}>{t(locale, "lead")}</p>
+            {!embeddedPilot && <>
+              <p className={styles.eyebrow}>{t(locale, "candidate")}</p>
+              <p className={styles.kicker}>PHOENIX NOVA™ · {locale === "zh" ? "启明堂" : "NOVA HALL"}</p>
+            </>}
+            <h1 id="academy-workspace-title">{embeddedPilot ? heading : t(locale, "title")}</h1>
+            <p className={styles.lead}>{embeddedPilot ? roleLead : t(locale, "lead")}</p>
           </div>
-          <div className={styles.heroCard} aria-label={heading}>
+          {!embeddedPilot && <div className={styles.heroCard} aria-label={heading}>
             <GraduationCap size={30} aria-hidden="true" />
             <strong>{heading}</strong>
-            <span>{isTeacher ? t(locale, "teacherLead") : t(locale, "studentLead")}</span>
-          </div>
+            <span>{roleLead}</span>
+          </div>}
         </header>
 
-        <nav className={styles.workspaceNav} aria-label={locale === "zh" ? "工作区切换" : "Workspace switcher"}>
+        {!embeddedPilot && <nav className={styles.workspaceNav} aria-label={locale === "zh" ? "工作区切换" : "Workspace switcher"}>
           <Link href={`/${locale}/academy/teacher`} className={isTeacher ? styles.activeNav : undefined} aria-current={isTeacher ? "page" : undefined}>{t(locale, "switchToTeacher")}</Link>
           <Link href={`/${locale}/academy/student`} className={!isTeacher ? styles.activeNav : undefined} aria-current={!isTeacher ? "page" : undefined}>{t(locale, "switchToStudent")}</Link>
+        </nav>}
+
+        <nav className={styles.taskNav} aria-label={locale === "zh" ? "常用操作" : "Workspace actions"}>
+          {isTeacher ? <>
+            <a href="#teacher-create-title">{t(locale, "create")}</a>
+            <a href="#academy-assignments-title">{locale === "zh" ? "布置作业" : "Assign work"}</a>
+            <a href="#academy-assignment-review">{locale === "zh" ? "评阅作答" : "Review responses"}</a>
+            {embeddedPilot && <a href="#nova-reports">{locale === "zh" ? "教学报告" : "Teaching reports"}</a>}
+          </> : <>
+            <a href="#student-todays-lessons-title">{t(locale, "todaysLessons")}</a>
+            <a href="#academy-assignments-title">{locale === "zh" ? "已发布作业" : "Published work"}</a>
+          </>}
         </nav>
 
         {!isTeacher && approvedAoyuArt ? <aside className={styles.aoyuCompanion} data-testid="askwise-aoyu-companion">
@@ -434,10 +451,10 @@ export function AcademyOnlineWorkspace({ locale, workspace, approvedAoyuArt = fa
 
         {isTeacher ? <TeacherWorkspace locale={locale} /> : <StudentWorkspace locale={locale} />}
 
-        <aside className={styles.privateNote} role="note">
+        {!embeddedPilot && <aside className={styles.privateNote} role="note">
           <LockKeyhole size={17} aria-hidden="true" />
           <span>{t(locale, "privateNote")}</span>
-        </aside>
+        </aside>}
       </div>
     </section>
   );
@@ -654,7 +671,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
         </section>
 
         <section className={styles.panel} aria-labelledby="teacher-create-title">
-          <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "teacher")}</p><h2 id="teacher-create-title">{t(locale, "create")}</h2></div><Video size={26} aria-hidden="true" /></div>
+          <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "teacher")}</p><h2 id="teacher-create-title" tabIndex={-1}>{t(locale, "create")}</h2></div><Video size={26} aria-hidden="true" /></div>
           <p className={styles.panelIntro}>{t(locale, "fixedDuration")}</p>
           <form className={styles.form} onSubmit={submitCreate}>
             <label className={styles.field}>
@@ -704,11 +721,11 @@ function StudentLessonCard({ locale, lesson, selected, joinState, selectedError,
   return (
     <article className={`${styles.lesson} ${selected ? styles.studentLessonSelected : ""}`}>
       <div className={styles.lessonTime}><Clock3 size={16} aria-hidden="true" /><strong>{lessonTitle(lesson, locale)}</strong><span>{courseTitle ? `${formatDateTime(lesson.startsAt, locale, lesson.timezone)} – ${formatDateTime(lesson.endsAt, locale, lesson.timezone)}` : formatDateTime(lesson.endsAt, locale, lesson.timezone)}</span></div>
-      <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>
       <button className={styles.studentLessonButton} type="button" onClick={onJoin} disabled={joinState === "loading"} aria-pressed={selected}>{joinState === "loading" && selected ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "joining")}</> : selectedResult ? <><Check size={16} aria-hidden="true" />{t(locale, "joinReady")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "selectLesson")}</>}</button>
       {selectedError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{selectedError}</p>}
       {selectedResult?.lesson && <p className={styles.lessonSummary} role="status"><Clock3 size={16} aria-hidden="true" />{formatDateTime(selectedResult.lesson.startsAt, locale, selectedResult.lesson.timezone)} · {t(locale, "joinLinkReady")}</p>}
       {selectedResult?.joinUrl && <a className={styles.primaryButton} href={selectedResult.joinUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />{t(locale, "joinReady")}</a>}
+      <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>
     </article>
   );
 }
@@ -827,9 +844,8 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
       <div className={styles.studentGrid}>
         <section className={styles.panel} aria-labelledby="student-calendar-title">
           <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "student")}</p><h2 id="student-calendar-title">{t(locale, "studentCalendar")}</h2></div><CalendarDays size={26} aria-hidden="true" /></div>
-          <p className={styles.panelIntro}>{t(locale, "studentCalendarHint")}</p>
-          <section aria-labelledby="student-todays-lessons-title">
-            <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "student")}</p><h2 id="student-todays-lessons-title">{t(locale, "todaysLessons")}</h2></div><Clock3 size={26} aria-hidden="true" /></div>
+          <section className={styles.todayLessons} aria-labelledby="student-todays-lessons-title">
+            <div className={styles.panelHeading}><h3 id="student-todays-lessons-title" tabIndex={-1}>{t(locale, "todaysLessons")}</h3><Clock3 size={22} aria-hidden="true" /></div>
             {todayState === "loading" && <p className={styles.busy} role="status"><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "loadingTodaysLessons")}</p>}
             {todayState === "error" && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{todayError || t(locale, "unavailableTodaysLessons")}</p>}
             {todayState === "idle" && <p className={styles.empty}>{t(locale, "noCalendarYet")}</p>}
@@ -841,6 +857,7 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
               return <StudentLessonCard key={lesson.id} locale={locale} lesson={lesson} selected={selected} joinState={joinState} selectedError={selectedError} selectedResult={selectedResult} onJoin={() => joinLesson(lesson.id, "calendar")} />;
             })}</div>}
           </section>
+          <p className={styles.panelIntro}>{t(locale, "studentCalendarHint")}</p>
           <form className={styles.rangeForm} onSubmit={submitStudentRange}>
             <label className={styles.field}><span>{t(locale, "from")}</span><input type="date" value={range.from} onChange={event => setRange(current => ({ ...current, from: event.target.value }))} required aria-label={t(locale, "from")} /></label>
             <label className={styles.field}><span>{t(locale, "until")}</span><input type="date" value={range.until} onChange={event => setRange(current => ({ ...current, until: event.target.value }))} required aria-label={t(locale, "until")} /></label>

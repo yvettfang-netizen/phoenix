@@ -41,15 +41,20 @@ const copy = {
 };
 const style = '<style>' +
   ':root{font-family:system-ui,"Segoe UI Symbol",sans-serif;color:#1a3332;background:#f3f6f4}' +
-  'body{margin:0}main{max-width:46rem;margin:0 auto;padding:2rem 1rem 4rem}' +
+  'body{margin:0}main{box-sizing:border-box;max-width:46rem;margin:0 auto;padding:2rem 1rem 4rem}' +
   'h1{margin:.6rem 0 1.4rem;font-size:clamp(1.65rem,4vw,2.35rem)}h2{font-size:1.18rem}p{line-height:1.5}' +
   'a{color:#155749;font-weight:650}section,fieldset{background:#fff;border:1px solid #c5d6ce;border-radius:.65rem;padding:1rem;margin:1rem 0}' +
   'fieldset{min-width:0}legend{font-weight:650;max-width:100%;padding:0 .25rem}' +
-  'label{display:flex;align-items:baseline;gap:.55rem;padding:.5rem .15rem;overflow-wrap:anywhere}' +
-  'button{font:inherit;font-weight:650;background:#155749;color:white;border:0;border-radius:.35rem;padding:.6rem 1rem;cursor:pointer}' +
+  'label{display:flex;align-items:center;gap:.65rem;box-sizing:border-box;min-height:44px;margin:.35rem 0;padding:.4rem .55rem;' +
+  'border:1px solid #d9e4de;border-radius:.35rem;cursor:pointer;overflow-wrap:anywhere}' +
+  'label:has(input:checked){background:#edf7f2;border-color:#347568}' +
+  'input[type="radio"]{margin:0;flex:0 0 auto;accent-color:#155749}' +
+  'button{font:inherit;font-weight:650;background:#155749;color:white;border:0;border-radius:.35rem;min-height:44px;padding:.6rem 1rem;cursor:pointer}' +
+  '.back{display:inline-flex;align-items:center;min-height:44px}summary{box-sizing:border-box;min-height:44px;padding:.6rem 0;cursor:pointer}' +
   '.prompt,.option{white-space:pre-wrap;overflow-wrap:anywhere}.type{display:block;color:#3e5d55;font-weight:500;margin-bottom:.4rem}' +
   '.result{border-left:.25rem solid #28675a;padding-left:.65rem}.miss{border-color:#a24c35}' +
   '.meta{color:#3e5d55}ul{line-height:1.6;padding-left:1.4rem}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #a45c28;outline-offset:2px}' +
+  '@media(max-width:480px){main{padding:1rem .85rem max(2.5rem,env(safe-area-inset-bottom))}section,fieldset{padding:.75rem}button{width:100%}}' +
   '</style>';
 
 function escape(value) {
@@ -64,7 +69,7 @@ function page(labels,locale,workspace,body,status=200) {
   const back = workspace === 'teacher' ? labels.backTeacher : labels.back;
   return new Response('<!doctype html><html lang="'+labels.lang+'"><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1"><title>'+labels.title+'</title>'+style +
-    '<main><a href="/__pilot/'+locale+'/'+workspace+'">'+back+'</a><h1>'+labels.title+'</h1>'+body+'</main></html>',
+    '<main><a class="back" href="/__pilot/'+locale+'/'+workspace+'">'+back+'</a><h1>'+labels.title+'</h1>'+body+'</main></html>',
   {status,headers});
 }
 

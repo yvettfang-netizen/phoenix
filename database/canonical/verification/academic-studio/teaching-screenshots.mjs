@@ -5,16 +5,11 @@ import {mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export async function prepareTeachingScreenshots({privateGuide=false,studentName}) {
-  if (!process.env.ACADEMY_PLAYWRIGHT_MODULE) return null;
+export async function buildTeachingWorkspaceAssets({embeddedPilot = false} = {}) {
   const root = fileURLToPath(new URL('../../../../', import.meta.url));
   const website = path.join(root,'website/phoenix-nova-website-v5');
   const require = createRequire(path.join(website,'package.json'));
   const {build} = require('esbuild');
-  const {chromium} = require(process.env.ACADEMY_PLAYWRIGHT_MODULE);
-  const directory = path.join(root,'out/academy-consolidation/teaching-screenshots',
-    privateGuide ? `private-${process.argv[2]}` : process.argv[2]);
-  await mkdir(directory,{recursive:true});
   const bundle = await build({
     stdin:{loader:'tsx', resolveDir:website, contents:`
       import {createRoot} from 'react-dom/client';
@@ -28,11 +23,13 @@ export async function prepareTeachingScreenshots({privateGuide=false,studentName
       createRoot(document.getElementById('root')).render(workspace === 'guardian' ?
         <FamilyLearningP1 locale={locale}/> :
         workspace === 'reviewer' ? <AcademyReportsWorkspace locale={locale}/> :
-        <><AcademyOnlineWorkspace locale={locale} workspace={workspace}/><AcademyAssignmentWorkspace locale={locale} workspace={workspace}/>
-          {workspace === 'teacher' && <AcademyReportsWorkspace locale={locale}/>}</>);
+        <><div id="nova-courses"><AcademyOnlineWorkspace locale={locale} workspace={workspace} embeddedPilot={${embeddedPilot}}/></div>
+          <div id="nova-assignments"><AcademyAssignmentWorkspace locale={locale} workspace={workspace}/></div>
+          {workspace === 'teacher' && <div id="nova-reports"><AcademyReportsWorkspace locale={locale}/></div>}</>);
     `},
     bundle:true, format:'iife', jsx:'automatic', outdir:'dist', write:false,nodePaths:[path.join(website,'node_modules')],
     entryNames:'preview',
+    ...(embeddedPilot ? {define:{'process.env.NODE_ENV':'"production"'}} : {}),
     alias:{'next/image':fileURLToPath(new URL('./nova-hall-https-mail/release/workbench-image.tsx',import.meta.url))},
     plugins:[{name:'synthetic-workspace-navigation',setup(plugin){
       plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'test'}));
@@ -50,6 +47,19 @@ export async function prepareTeachingScreenshots({privateGuide=false,studentName
   const familyCss = readFileSync(path.join(website,'components/family-center-v2.css'),'utf8');
   const css = familyCss + '\n' + workspaceCss + '\n.brand-asset{height:auto;width:100%;max-width:230px}';
   const page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Academy synthetic verification</title><link rel="stylesheet" href="/__pilot/preview.css"><body style="font:16px system-ui;margin:0"><main id="root"></main><script src="/__pilot/preview.js"></script></body></html>';
+  return {js,css,logo,pcmRecorder,page};
+}
+
+export async function prepareTeachingScreenshots({privateGuide=false,studentName}) {
+  if (!process.env.ACADEMY_PLAYWRIGHT_MODULE) return null;
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+  const website = path.join(root,'website/phoenix-nova-website-v5');
+  const require = createRequire(path.join(website,'package.json'));
+  const {chromium} = require(process.env.ACADEMY_PLAYWRIGHT_MODULE);
+  const directory = path.join(root,'out/academy-consolidation/teaching-screenshots',
+    privateGuide ? 'private-'+process.argv[2] : process.argv[2]);
+  await mkdir(directory,{recursive:true});
+  const {js,css,logo,pcmRecorder,page} = await buildTeachingWorkspaceAssets();
   return {
     serve(req,res) {
       const file = req.url === '/__pilot/preview.js' ? [js,'text/javascript'] :
