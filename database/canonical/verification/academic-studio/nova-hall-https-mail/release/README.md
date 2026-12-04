@@ -17,6 +17,8 @@ npm --prefix "source/$COMPONENT/mail" ci --omit=dev --ignore-scripts
 npm --prefix "source/$COMPONENT/release" ci --omit=dev --ignore-scripts
 ```
 
+只有受控视觉复核获准时，才在上述构建命令前将 `NOVA_HALL_AOYU_ART_FILE` 设为官方 WebP 的本地绝对路径。构建器会核对固定 SHA-256，并把图像放入受控制品而不写入源码归档或公开仓库；未设置时维持原占位。
+
 验收时记录 `release.json` 中的完整 Git SHA、源码归档 SHA-256、教学迁移和工作台摘要。使用随包提供的 `canonical-composition.mjs`，把模块 SHA-256 写入 `v5.json`，再按 `canonical.example.json` 配置本机 PostgreSQL Unix socket。V5 按单实例运行，重启会清除该进程的会话。
 
 ## Canonical 教学迁移和账号绑定

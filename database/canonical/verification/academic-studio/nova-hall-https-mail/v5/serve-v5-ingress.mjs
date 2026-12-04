@@ -19,7 +19,7 @@ const workbenchHeaders = {...privateHeaders,'Referrer-Policy':'strict-origin',
   'Content-Security-Policy':"default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:"};
 const forbidden = ['authorization','x-customer-id','x-family-id','x-principal-id','x-role'];
 const publicBrand = '/brand/official/v3/phoenix-nova-bilingual-b@2x.png';
-const authorizedAssets = new Set(['/__pilot/assets/workbench.css','/__pilot/assets/workbench.js','/academy/pcm-recorder.js']);
+const authorizedAssets = new Set(['/__pilot/assets/workbench.css','/__pilot/assets/workbench.js','/__pilot/assets/askwise-world.webp','/academy/pcm-recorder.js']);
 
 const denied = (status,headers={}) => new Response(null,{status,headers:{...privateHeaders,...headers}});
 
@@ -87,6 +87,7 @@ export function createV5IngressHandler({origin, core, teaching, workbench}) {
     }
     if (!workspaceTypes.includes(workspace)) return view ? denied(303,{Location:`/__pilot/${view.locale}/login`}) : denied(401);
     if (view && view.workspace !== workspace) return denied(403);
+    if (target.pathname === '/__pilot/assets/askwise-world.webp' && workspace !== 'student') return denied(403);
     const result = view ? await workbench.render(view) : await workbench.asset(target.pathname);
     return protectWorkbench(result,request.method === 'HEAD');
   };

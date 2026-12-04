@@ -4,7 +4,7 @@ import {lstatSync,readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {coreCallbackPath,resolveCoreNetwork} from './core/network.mjs';
-import {ISSUER_PATH,startBroker,validateLoginLogo} from './core/server.mjs';
+import {ISSUER_PATH,startBroker,validateLoginAoyuArt,validateLoginLogo} from './core/server.mjs';
 import {approveRecipients,openBrokerStore} from './core/store.mjs';
 import {normalizeMailAddress} from './mail/mail-address.mjs';
 import {createMailOutbox} from './mail/outbox.mjs';
@@ -42,7 +42,7 @@ function readSmtp(smtp,sender) {
 export function readStagingOptions(file) {
   const config = privateJson(file);
   const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp,
-    trustLoopbackClientAddress = false,registrationEnabled = false,novaHallLoginLogoFile} = config;
+    trustLoopbackClientAddress = false,registrationEnabled = false,novaHallLoginLogoFile,novaHallAoyuArtFile} = config;
   const {originUrl,redirectUrl,bind,deployment} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   assert.equal(redirectUrl.pathname,coreCallbackPath);
   assert(typeof trustLoopbackClientAddress==='boolean' &&
@@ -59,6 +59,8 @@ export function readStagingOptions(file) {
   const approved = approveRecipients(approvedRecipients,mode);
   const novaHallLoginLogo = novaHallLoginLogoFile === undefined ? undefined :
     validateLoginLogo(readConfigFile(novaHallLoginLogoFile,{maxBytes:256*1024}));
+  const novaHallAoyuArt = novaHallAoyuArtFile === undefined ? undefined :
+    validateLoginAoyuArt(readConfigFile(novaHallAoyuArtFile,{maxBytes:4*1024*1024}));
   assert(!approved.students.size || novaHallLoginLogo,'Student ID invitations require the Nova Hall sign-in form');
   const clientSecret = privateText(config.clientSecretFile);
   assert.match(clientSecret,/^[a-zA-Z0-9_-]{32,256}$/);
@@ -78,7 +80,7 @@ export function readStagingOptions(file) {
     approvedRecipients,allowRegisteredRecipient,assignedStudentId,encryptionKey,transport,
     loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
-    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled,novaHallLoginLogo};
+    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled,novaHallLoginLogo,novaHallAoyuArt};
   return {broker,approved,transport};
 }
 

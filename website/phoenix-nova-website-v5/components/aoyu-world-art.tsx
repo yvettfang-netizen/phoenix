@@ -6,15 +6,16 @@ type Props = {
   enabled: boolean;
   locale: "zh" | "en";
   variant?: "hero" | "companion";
+  src?: string;
 };
 
-export function AoyuWorldArt({ enabled, locale, variant = "hero" }: Props) {
+export function AoyuWorldArt({ enabled, locale, variant = "hero", src = AOYU_WORLD_ART }: Props) {
   const label = locale === "zh" ? "鳌鱼 · 问思洲 ASKWISE" : "Aoyu · ASKWISE";
   return (
     <figure className={`${styles.artwork} ${styles[variant]}`} aria-hidden={variant === "companion" ? true : undefined} data-testid={`aoyu-art-${variant}`} data-art-enabled={enabled ? "true" : "false"}>
       {enabled ? (
         <Image
-          src={AOYU_WORLD_ART}
+          src={src}
           alt={variant === "hero" ? label : ""}
           fill
           priority={variant === "hero"}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -16,8 +17,9 @@ const releaseRuntimeFiles = new Set(['run-v5.mjs','workbench.mjs','canonical-com
 const teachingMigration = 'database/canonical/migrations/0046_nova_hall_teaching.sql';
 const migrationManifest = 'database/canonical/migration-manifests/0046-nova-hall-teaching.json';
 const migrationRunner = 'database/canonical/migration-manifests/apply-0046-nova-hall-teaching.mjs';
+const aoyuArtDigest = '86c06e599fe33d934ad777fee92f52f9b92a5d3723661fb71a33f995ba5ae9ad';
 
-export async function buildWorkbench(output) {
+export async function buildWorkbench(output, {aoyuArtFile = process.env.NOVA_HALL_AOYU_ART_FILE} = {}) {
   const website = join(checkout,websitePath);
   const require = createRequire(join(website,'package.json'));
   const lock = JSON.parse(await readFile(join(website,'package-lock.json'),'utf8'));
@@ -45,7 +47,13 @@ export async function buildWorkbench(output) {
     copyText(join(website,'public','academy','pcm-recorder.js'),join(output,'pcm-recorder.js')),
     copyFile(join(website,'public','brand','official','v3','phoenix-nova-bilingual-b@2x.png'),join(output,'logo.png')),
   ]);
-  const hashes = Object.fromEntries(await Promise.all(workbenchAssetFiles.map(async name =>
+  if (aoyuArtFile) {
+    const art = await readFile(aoyuArtFile);
+    assert.equal(createHash('sha256').update(art).digest('hex'),aoyuArtDigest,'Aoyu artwork must match the approved Four Realms derivative');
+    await writeFile(join(output,'aoyu-art.webp'),art,{flag:'wx'});
+  }
+  const assetFiles = [...workbenchAssetFiles, ...(aoyuArtFile ? ['aoyu-art.webp'] : [])];
+  const hashes = Object.fromEntries(await Promise.all(assetFiles.map(async name =>
     [name,sha256(await readFile(join(output,name)))])));
   return {builder:version,hashes};
 }
@@ -95,7 +103,7 @@ async function buildRelease(expectedCommit,output) {
     teachingMigration:{file:teachingMigration,sha256:teaching.migration.sha256},
     workbench:{directory:'workbench',hashes}};
   await writeFile(join(output,'release.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
-  const checks = [archive,'release.json',...includedReleaseFiles,...workbenchAssetFiles.map(name=>`workbench/${name}`)];
+  const checks = [archive,'release.json',...includedReleaseFiles,...Object.keys(hashes).map(name=>`workbench/${name}`)];
   await writeFile(join(output,'SHA256SUMS'),(await Promise.all(checks.map(async name =>
     `${sha256(await readFile(join(output,name)))}  ${name}\n`))).join(''),{flag:'wx'});
   console.log(JSON.stringify({sourceCommit:expectedCommit,archiveSha,files:checks.length}));

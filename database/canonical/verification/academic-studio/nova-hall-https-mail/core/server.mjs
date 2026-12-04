@@ -17,7 +17,9 @@ const discoveryPath = ISSUER_PATH + '/.well-known/openid-configuration';
 const registerPath = ISSUER_PATH + '/register';
 const forgotPath = ISSUER_PATH + '/forgot';
 const loginLogoPath = ISSUER_PATH + '/assets/phoenix-nova.png';
+const loginAoyuPath = ISSUER_PATH + '/assets/askwise-world.webp';
 const loginLogoDigest = 'c566aa2813a1d08d02c71230c7e2360ba2c681a056f1a7fdb900c2a40396b4da';
+const loginAoyuDigest = '86c06e599fe33d934ad777fee92f52f9b92a5d3723661fb71a33f995ba5ae9ad';
 const loginRoles = new Set(['student','guardian','teacher']);
 const loginLocales = new Set(['zh','en']);
 const signupOrigin = 'https://uat.phoenixnova.com.cn';
@@ -200,10 +202,17 @@ export function validateLoginLogo(bytes) {
   return Buffer.from(bytes);
 }
 
+export function validateLoginAoyuArt(bytes) {
+  if (!Buffer.isBuffer(bytes) || createHash('sha256').update(bytes).digest('hex') !== loginAoyuDigest) {
+    throw new Error('Nova Hall Aoyu artwork must match the approved Four Realms derivative');
+  }
+  return Buffer.from(bytes);
+}
+
 export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
   mailFactory, signingKey: managedSigningKey, bindAddress, publicDeployment, mode = 'local-test', clock = Date.now,
   mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false, registrationEnabled = false,
-  novaHallLoginLogo}) {
+  novaHallLoginLogo,novaHallAoyuArt}) {
   const {originUrl,redirectUrl,hostname,bind,port,deployment} =
     resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   if (typeof trustLoopbackClientAddress !== 'boolean' ||
@@ -223,6 +232,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
   }
   validateTlsForOrigin(tls, hostname);
   const loginLogo = novaHallLoginLogo === undefined ? undefined : validateLoginLogo(novaHallLoginLogo);
+  const loginAoyuArt = novaHallAoyuArt === undefined ? undefined : validateLoginAoyuArt(novaHallAoyuArt);
   const authorizationCookie = deployment?.sharedOrigin ? scopedAuthorizationCookie : hostAuthorizationCookie;
   const recoveryEnabled = deployment?.exposeRecovery ?? true;
   const signInHref = htmlEscape(new URL('/__pilot/zh/login',redirectUrl.origin).href);
@@ -243,6 +253,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
         recoveryEnabled,registrationEnabled});
     }
     const {body,csp} = novaHallSignIn({locale,role,authorizePath,requestToken,message,retryAfter,brandImage:loginLogoPath,
+      aoyuImage:loginAoyuArt ? loginAoyuPath : undefined,
       formRedirectOrigin:redirectUrl.origin,registrationHref:registrationEnabled ? registerPath : undefined,
       recoveryHref:recoveryEnabled ? forgotPath : undefined});
     return send(response,status,'text/html; charset=utf-8',body,{...headers,'Content-Security-Policy':csp});
@@ -473,6 +484,13 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
         return json(response,405,{error:'method_not_allowed'},{Allow:'GET'});
       }
       return send(response,200,'image/png',loginLogo,{'Cache-Control':'public, max-age=3600'});
+    }
+    if (pathname === loginAoyuPath && loginLogo && loginAoyuArt && !url.search) {
+      if (request.method !== 'GET') {
+        request.resume();
+        return json(response,405,{error:'method_not_allowed'},{Allow:'GET'});
+      }
+      return send(response,200,'image/webp',loginAoyuArt,{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
     }
     if ((!recoveryEnabled && (forgot || reset)) || (!registrationEnabled && register)) {
       request.resume();

@@ -12,7 +12,7 @@ const locale = mount?.dataset.locale;
 
 if (mount && (locale === 'zh' || locale === 'en')) {
   const workbench = role === 'guardian' ? <FamilyLearningP1 locale={locale}/> :
-    role === 'student' && mount.dataset.cat4Enabled === 'true' ? <AcademyStudentHome locale={locale}/> :
+    role === 'student' && mount.dataset.cat4Enabled === 'true' ? <AcademyStudentHome locale={locale} approvedAoyuArt={mount.dataset.aoyuArtEnabled === 'true'}/> :
     role === 'teacher' || role === 'student' ? <>
       <AcademyOnlineWorkspace locale={locale} workspace={role}/>
       <AcademyAssignmentWorkspace locale={locale} workspace={role}/>

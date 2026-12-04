@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import {novaHallSignIn} from './nova-hall-login.mjs';
+import {validateLoginAoyuArt} from './server.mjs';
 
 const defaults = {authorizePath:'/canonical-identity/authorize',requestToken:'synthetic-request'};
 
@@ -43,6 +44,16 @@ test('a localized Student ID view preserves role and renders only available acti
   assert.match(body,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(body,/约 19 秒后重试/);
   assert.doesNotMatch(body,/<img src=x|\/canonical-identity\/register|微信登录/);
+});
+
+test('the approved Aoyu derivative is optional and uses the Core same-origin asset route', () => {
+  const {body} = novaHallSignIn({...defaults,aoyuImage:'/canonical-identity/assets/askwise-world.webp'});
+  assert.match(body,/<img class="companion-image" data-official-art src="\/canonical-identity\/assets\/askwise-world\.webp" alt="">/);
+  assert.doesNotMatch(body,/data-aoyu-placeholder/);
+});
+
+test('Core rejects an unverified Aoyu image instead of serving an approximate replacement', () => {
+  assert.throws(() => validateLoginAoyuArt(Buffer.from('unverified art')),/approved Four Realms derivative/);
 });
 
 test('configuration rejects foreign and ambiguous resource destinations', () => {

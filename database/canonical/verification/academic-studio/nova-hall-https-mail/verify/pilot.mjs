@@ -132,7 +132,8 @@ function simulateElapsedClass(query, slotId) {
 
 export async function runHttpsVerification({root,query,actors,refs,appPool,binderPool,mediaStore,native}) {
   const {NOVA_HTTPS_SCRATCH:scratch,NOVA_HTTPS_EVIDENCE:output,
-    NOVA_HTTPS_ASSETS:assetDirectory,NOVA_IPAD_BANK:ipadBank,NOVA_LOGIN_V11:loginV11} = process.env;
+    NOVA_HTTPS_ASSETS:assetDirectory,NOVA_IPAD_BANK:ipadBank,NOVA_LOGIN_V11:loginV11,
+    NOVA_HALL_AOYU_ART_FILE:aoyuArtFile} = process.env;
   const brandedLogin = loginV11 === '1';
   if (brandedLogin) assert(ipadBank,'Branded login verification requires the approved CAT4 fixture');
   const playwrightModule = process.env.ACADEMY_PLAYWRIGHT_MODULE ?? 'playwright';
@@ -189,7 +190,9 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
       'website/phoenix-nova-website-v5/public/brand/official/v3/phoenix-nova-header@2x.png')) : undefined;
     broker = await startBroker({origin:core,clientId,clientSecret,redirectUri:`${origin}/__pilot/oidc/callback`,
       stateDir:join(native.owned,'core-https'),mode:'local-test',tls:coreTls,approvedRecipients,
-      novaHallLoginLogo,registrationEnabled:brandedLogin,
+      novaHallLoginLogo,
+      novaHallAoyuArt:aoyuArtFile ? await readFile(aoyuArtFile) : undefined,
+      registrationEnabled:brandedLogin,
       mailFactory:({db,issuer,clock,allowRegisteredRecipient,assignedStudentId}) =>
         createMailOutbox({db,issuer,clock,from:sender,approvedRecipients,encryptionKey,transport,allowRegisteredRecipient,assignedStudentId})});
     const endpoints = [issuer + '/.well-known/openid-configuration', origin + '/__pilot/login'];

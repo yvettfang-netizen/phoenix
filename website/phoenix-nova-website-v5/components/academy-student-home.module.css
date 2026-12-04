@@ -53,12 +53,18 @@
 .hero p { margin-top: .7rem; color: var(--student-muted); }
 
 .companion {
+  display: flex;
   width: fit-content;
+  min-height: 72px;
+  gap: .75rem;
+  align-items: center;
   padding: .3rem .65rem;
   border-inline-start: 2px solid #6d9282;
   color: var(--student-muted);
   font-size: .875rem;
 }
+
+.companion figure { flex: 0 0 56px; width: 56px; }
 
 .grid {
   display: grid;

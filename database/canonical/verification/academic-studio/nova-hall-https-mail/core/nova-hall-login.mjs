@@ -70,6 +70,7 @@ const style = `
     justify-content:flex-end; max-inline-size:100%; }
   .companion-image { display:block; max-inline-size:100%; inline-size:min(15rem,80vw); max-block-size:12rem;
     object-fit:contain; object-position:left bottom; }
+  .companion-image[data-official-art] { inline-size:min(24rem,100%); max-block-size:15rem; }
   .companion figcaption { padding:.44rem 0 .44rem .8rem; border-inline-start:2px solid #957541; }
   .companion-title { display:block; font-size:1.05rem; font-weight:700; }
   .companion-caption { display:block; color:var(--muted); font-size:.82rem; }
@@ -121,6 +122,7 @@ const style = `
     .brand { min-block-size:0; gap:1rem; padding:clamp(1.2rem,4vw,2.1rem); }
     .companion { min-block-size:0; flex-direction:row; align-items:end; justify-content:flex-start; }
     .companion-image { inline-size:6rem; max-block-size:5rem; }
+    .companion-image[data-official-art] { inline-size:clamp(5rem,24vw,10rem); max-block-size:7rem; }
     .product { max-inline-size:none; }
     .product-en { display:inline; }
     .realm { margin:.9rem 0 .3rem; }
@@ -140,6 +142,7 @@ const style = `
     .companion-title { font-size:.8rem; }
     .companion-caption { display:none; }
     .companion-image { inline-size:2.25rem; max-block-size:2rem; }
+    .companion-image[data-official-art] { inline-size:3.25rem; max-block-size:3rem; }
     .auth { padding:1.15rem; }
     .welcome { margin-bottom:1rem; }
   }
@@ -304,7 +307,7 @@ export function novaHallSignIn({locale = 'zh',role = 'guardian',authorizePath,re
         <p class="realm">${escape(copy.realm)}</p><p class="product">启明堂 <span class="product-en">Nova Hall</span></p>
         <p class="journey">${escape(copy.journey)}</p></div>
       <figure class="companion"${aoyu ? '' : ' data-aoyu-placeholder'}>
-        ${aoyu ? `<img class="companion-image" src="${escape(aoyu)}" alt="">` : ''}
+        ${aoyu ? `<img class="companion-image" data-official-art src="${escape(aoyu)}" alt="">` : ''}
         <figcaption><strong class="companion-title">${escape(copy.companion)}</strong>
           <span class="companion-caption">${escape(copy.companionRole)}</span></figcaption></figure>
       </section><section class="auth" aria-labelledby="login-title"><div class="auth-content">

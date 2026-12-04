@@ -60,7 +60,7 @@ test('ingress denies foreign or forged authority and gates workspaces and exact 
     render({workspace,locale}) {
       return new Response(`<h1>${locale}/${workspace}</h1>`,{headers:{'Content-Type':'text/html','Set-Cookie':'should-not-escape=1'}});
     },
-    asset(path) { return new Response(path); },
+    asset(path) { return new Response(path,{headers:{'Content-Type':path.endsWith('.webp')?'image/webp':'text/plain'}}); },
   }});
   const request = (path,options={}) => handle(new Request(origin+path,options));
   assert.equal((await handle(new Request('https://other.example.org/__pilot/zh/teacher'))).status,403);
@@ -73,6 +73,12 @@ test('ingress denies foreign or forged authority and gates workspaces and exact 
   assert.equal(workspace.headers.has('set-cookie'),false);
   assert.equal((await request('/__pilot/assets/workbench.js')).status,401);
   assert.equal((await request('/__pilot/assets/workbench.js',{headers:{Cookie:'session=teacher'}})).status,200);
+  assert.equal((await request('/__pilot/assets/askwise-world.webp')).status,401);
+  const studentArt = await request('/__pilot/assets/askwise-world.webp',{headers:{Cookie:'session=student'}});
+  assert.equal(studentArt.status,200);
+  assert.equal(studentArt.headers.get('content-type'),'image/webp');
+  assert.equal(studentArt.headers.get('cache-control'),'private, no-store');
+  assert.equal((await request('/__pilot/assets/askwise-world.webp',{headers:{Cookie:'session=teacher'}})).status,403);
   assert.equal((await request('/__pilot/assets/other.js',{headers:{Cookie:'session=teacher'}})).status,404);
   assert.equal((await request('/brand/official/v3/phoenix-nova-bilingual-b@2x.png')).status,200);
   assert.equal((await request('/__pilot/oidc/callback')).status,400);

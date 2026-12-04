@@ -4,6 +4,7 @@ import {useEffect, useState} from "react";
 import {ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, Shapes} from "lucide-react";
 import {AcademyAssignmentWorkspace} from "./academy-assignment-workspace";
 import {AcademyStudentToday} from "./academy-online-workspace";
+import {AoyuWorldArt} from "./aoyu-world-art";
 import styles from "./academy-student-home.module.css";
 
 type Locale = "zh" | "en";
@@ -53,7 +54,7 @@ const domains = ["verbal", "nonverbal", "quantitative", "spatial"] as const;
 const accuracy = (score: Score) => (score.score / score.total) * 100;
 const attemptHref = (path: string, id: string) => `${path}?attempt=${encodeURIComponent(id)}`;
 
-export function AcademyStudentHome({locale}: {locale: Locale}) {
+export function AcademyStudentHome({locale, approvedAoyuArt = false}: {locale: Locale; approvedAoyuArt?: boolean}) {
   const wording = copy[locale];
   const path = `/__pilot/${locale}/cat4`;
   const [refreshCount, setRefreshCount] = useState(0);
@@ -101,7 +102,10 @@ export function AcademyStudentHome({locale}: {locale: Locale}) {
         <h1>{wording.heading}</h1>
         <p>{wording.subheading}</p>
       </div>
-      <aside className={styles.companion} data-aoyu-placeholder>{wording.companion}</aside>
+      <aside className={styles.companion} data-testid="askwise-student-home-aoyu" data-art-enabled={approvedAoyuArt ? "true" : "false"}>
+        <AoyuWorldArt enabled={approvedAoyuArt} locale={locale} variant="companion" src="/__pilot/assets/askwise-world.webp" />
+        <span>{wording.companion}</span>
+      </aside>
     </header>
     <div className={styles.grid}>
       <section className={`${styles.card} ${styles.practice}`} aria-labelledby="student-home-practice">

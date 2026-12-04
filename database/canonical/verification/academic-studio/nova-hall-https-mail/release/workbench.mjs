@@ -9,6 +9,7 @@ const routes = new Map([
   ['/brand/official/v3/phoenix-nova-bilingual-b@2x.png', ['logo.png', 'image/png']],
   ['/academy/pcm-recorder.js', ['pcm-recorder.js', 'text/javascript; charset=utf-8']],
 ]);
+const aoyuRoute = ['/__pilot/assets/askwise-world.webp', ['aoyu-art.webp', 'image/webp']];
 const labels = {
   zh:{teacher:'教师工作台',student:'学生学习空间',guardian:'家长成长中心',signOut:'退出登录'},
   en:{teacher:'Teacher Workspace',student:'Student Learning Space',guardian:'Guardian Growth Centre',signOut:'Sign out'},
@@ -18,9 +19,13 @@ export const workbenchAssetFiles = [...routes.values()].map(([name]) => name);
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export async function loadReleaseWorkbench({directory, hashes}) {
-  assert.deepEqual(Object.keys(hashes ?? {}).sort(), [...workbenchAssetFiles].sort(), 'workbench manifest has unexpected assets');
+  const hasAoyuArt = Object.hasOwn(hashes ?? {}, 'aoyu-art.webp');
+  const expectedFiles = [...workbenchAssetFiles, ...(hasAoyuArt ? ['aoyu-art.webp'] : [])];
+  assert.deepEqual(Object.keys(hashes ?? {}).sort(), expectedFiles.sort(), 'workbench manifest has unexpected assets');
+  const configuredRoutes = new Map(routes);
+  if (hasAoyuArt) configuredRoutes.set(...aoyuRoute);
   const assets = new Map();
-  for (const [path,[name,type]] of routes) {
+  for (const [path,[name,type]] of configuredRoutes) {
     const file = join(directory,name);
     const stat = await lstat(file);
     assert(stat.isFile() && stat.size > 0 && stat.size <= 12*1024*1024, 'invalid workbench asset');
@@ -39,7 +44,7 @@ export async function loadReleaseWorkbench({directory, hashes}) {
         <header style="display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem">
         <strong>${copy[workspace]}</strong><nav><a href="/__pilot/${locale==='zh'?'en':'zh'}/${workspace}">${locale==='zh'?'English':'简体中文'}</a>
         <form method="post" action="/__pilot/logout"><button type="submit">${copy.signOut}</button></form></nav></header>
-        <main id="nova-hall-workspace" data-locale="${locale}" data-workspace="${workspace}"${workspace==='student' && cat4Enabled ? ' data-cat4-enabled="true"' : ''}></main>
+        <main id="nova-hall-workspace" data-locale="${locale}" data-workspace="${workspace}"${workspace==='student' && cat4Enabled ? ' data-cat4-enabled="true"' : ''}${workspace==='student' && cat4Enabled && hasAoyuArt ? ' data-aoyu-art-enabled="true"' : ''}></main>
         <script defer src="/__pilot/assets/workbench.js"></script></body></html>`,
       {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
     },
