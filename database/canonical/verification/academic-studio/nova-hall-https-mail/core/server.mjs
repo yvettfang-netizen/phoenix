@@ -4,6 +4,7 @@ import {createServer} from 'node:https';
 import {isIP} from 'node:net';
 import {isAbsolute, join} from 'node:path';
 import {resolveCoreNetwork} from './network.mjs';
+import {novaHallSignIn} from './nova-hall-login.mjs';
 import {
   approveRecipients, ensurePrivateDirectory, newPasswordMaxLength, newPasswordMinLength,
   normalizeEmail, opaqueFormat, openBrokerStore, registrationAddress, signInEmailBudgetKey, validNewPassword,
@@ -14,6 +15,11 @@ const JWKS_PATH = '/.well-known/phoenix-canonical-jwks.json';
 const authorizePath = ISSUER_PATH + '/authorize';
 const discoveryPath = ISSUER_PATH + '/.well-known/openid-configuration';
 const registerPath = ISSUER_PATH + '/register';
+const forgotPath = ISSUER_PATH + '/forgot';
+const loginLogoPath = ISSUER_PATH + '/assets/phoenix-nova.png';
+const loginLogoDigest = 'c566aa2813a1d08d02c71230c7e2360ba2c681a056f1a7fdb900c2a40396b4da';
+const loginRoles = new Set(['student','guardian','teacher']);
+const loginLocales = new Set(['zh','en']);
 const signupOrigin = 'https://uat.phoenixnova.com.cn';
 const hostAuthorizationCookie = {name:'__Host-core-authorize',path:'/'};
 const scopedAuthorizationCookie = {name:'__Secure-phx-core-authorize',path:authorizePath};
@@ -48,9 +54,9 @@ function json(response, status, value, headers) {
   send(response, status, 'application/json; charset=utf-8', JSON.stringify(value), headers);
 }
 
-function page(response, status, title, markup, headers) {
+function page(response, status, title, markup, headers, locale = 'en') {
   send(response, status, 'text/html; charset=utf-8', [
-    '<!doctype html><html lang="en"><meta charset="utf-8">',
+    '<!doctype html><html lang="',locale === 'zh' ? 'zh-Hans' : 'en','"><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<title>', htmlEscape(title), ' | Phoenix Core</title>',
     '<style>',
@@ -187,9 +193,17 @@ function authCookie(value, lifetime, {name,path}) {
   return `${name}=${value}; Max-Age=${lifetime}; Path=${path}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+export function validateLoginLogo(bytes) {
+  if (!Buffer.isBuffer(bytes) || createHash('sha256').update(bytes).digest('hex') !== loginLogoDigest) {
+    throw new Error('Nova Hall sign-in logo must match the approved Phoenix Nova horizontal asset');
+  }
+  return Buffer.from(bytes);
+}
+
 export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
   mailFactory, signingKey: managedSigningKey, bindAddress, publicDeployment, mode = 'local-test', clock = Date.now,
-  mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false, registrationEnabled = false}) {
+  mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false, registrationEnabled = false,
+  novaHallLoginLogo}) {
   const {originUrl,redirectUrl,hostname,bind,port,deployment} =
     resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   if (typeof trustLoopbackClientAddress !== 'boolean' ||
@@ -208,6 +222,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     throw new Error('invalid Core HTTPS, client, state or mail configuration');
   }
   validateTlsForOrigin(tls, hostname);
+  const loginLogo = novaHallLoginLogo === undefined ? undefined : validateLoginLogo(novaHallLoginLogo);
   const authorizationCookie = deployment?.sharedOrigin ? scopedAuthorizationCookie : hostAuthorizationCookie;
   const recoveryEnabled = deployment?.exposeRecovery ?? true;
   const signInHref = htmlEscape(new URL('/__pilot/zh/login',redirectUrl.origin).href);
@@ -217,9 +232,21 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     `<p>${signInLink}</p>` :
     '<p>Return to the teaching site to sign in with your password.</p>';
   const approved = approveRecipients(approvedRecipients, mode);
+  if (approved.byStudentId.size && !loginLogo) throw new Error('Student ID invitations require the Nova Hall sign-in form');
   const secret = secretDigest(clientSecret);
   const issuer = origin + ISSUER_PATH;
   const loginPolicy = {'Content-Security-Policy':securityPolicy(' ' + redirectUrl.origin)};
+  function renderAuthorization(response, requestToken, {role='guardian',locale='zh',status=200,headers={},
+    message,retryAfter} = {}) {
+    if (!loginLogo) {
+      return showSignIn(response,requestToken,{status,message,headers:{...loginPolicy,...headers},
+        recoveryEnabled,registrationEnabled});
+    }
+    const {body,csp} = novaHallSignIn({locale,role,authorizePath,requestToken,message,retryAfter,brandImage:loginLogoPath,
+      formRedirectOrigin:redirectUrl.origin,registrationHref:registrationEnabled ? registerPath : undefined,
+      recoveryHref:recoveryEnabled ? forgotPath : undefined});
+    return send(response,status,'text/html; charset=utf-8',body,{...headers,'Content-Security-Policy':csp});
+  }
   const signingKey = !managedSigningKey ? loadSigningKey(stateDir)
     : managedSigningKey.type === 'private' ? managedSigningKey : createPrivateKey(managedSigningKey);
   if (signingKey.asymmetricKeyType !== 'ec' || signingKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
@@ -321,27 +348,43 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const auth = store.beginAuthorization({
       state:params.state,nonce:params.nonce,challenge:params.code_challenge,redirect:redirectUri,client:clientId,
     });
-    return showSignIn(response,auth.request,{recoveryEnabled,registrationEnabled,
-      headers:{...loginPolicy,'Set-Cookie':authCookie(auth.binding,300,authorizationCookie)}});
+    const locale = params.ui_locales === 'en' ? 'en' : 'zh';
+    return renderAuthorization(response,auth.request,{locale,
+      headers:{'Set-Cookie':authCookie(auth.binding,300,authorizationCookie)}});
   }
 
   async function acceptPassword(request, response, form) {
-    const address = normalizeEmail(form.email);
+    const selected = Boolean(loginLogo && (form.role !== undefined || form.identifier !== undefined ||
+      form.ui_locale !== undefined));
+    if (selected && (Object.keys(form).length !== 5 || !loginRoles.has(form.role) ||
+        !loginLocales.has(form.ui_locale) || typeof form.identifier !== 'string' ||
+        typeof form.password !== 'string' || !opaqueFormat.test(form.request ?? ''))) {
+      return json(response,400,{error:'invalid_request'});
+    }
+    const locale = selected ? form.ui_locale : loginLogo ? 'zh' : 'en';
+    const role = selected ? form.role : 'guardian';
+    const student = selected && role === 'student';
+    const address = student ? null : normalizeEmail(selected ? form.identifier : form.email);
+    const identity = student ? {studentId:form.identifier} : {email:address};
+    const budgetKey = student ? store.studentSignInBudgetKey(form.identifier) : signInEmailBudgetKey(address);
     const retryAfter = store.budgetRetrySeconds(clientBudgetKey(request,'sign-in'),30,minute) ||
-      store.budgetRetrySeconds(signInEmailBudgetKey(address),8,5*minute);
+      store.budgetRetrySeconds(budgetKey,8,5*minute);
     if (retryAfter) {
       const unit = retryAfter === 1 ? 'second' : 'seconds';
-      return showSignIn(response,form.request ?? '',{status:429,
-        message:`Too many sign-in attempts. Try again in ${retryAfter} ${unit}.`,
-        headers:{...loginPolicy,'Retry-After':String(retryAfter)},recoveryEnabled,registrationEnabled});
+      const message = locale === 'zh' ? `登录尝试过多，请在 ${retryAfter} 秒后再试。` :
+        `Too many sign-in attempts. Try again in ${retryAfter} ${unit}.`;
+      return renderAuthorization(response,form.request ?? '',{role,locale,status:429,message:loginLogo ? undefined : message,
+        retryAfter,
+        headers:{'Retry-After':String(retryAfter)}});
     }
 
     const signedIn = await store.signIn({
-      request:form.request,binding:authorizationBinding(request,authorizationCookie),email:address,password:form.password,
+      request:form.request,binding:authorizationBinding(request,authorizationCookie),...identity,password:form.password,
     });
     if (!signedIn) {
-      return showSignIn(response,form.request ?? '',{status:401,
-        message:'Sign-in failed. Check your details or restart sign-in.',headers:loginPolicy,recoveryEnabled,registrationEnabled});
+      const message = locale === 'zh' ? '登录失败。请检查账号与密码，或返回登录入口重试。' :
+        'Sign-in failed. Check your details or restart sign-in.';
+      return renderAuthorization(response,form.request ?? '',{role,locale,status:401,message});
     }
     const next = new URL(signedIn.redirect);
     next.searchParams.set('code',signedIn.code);
@@ -350,6 +393,46 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       Location:next.href,
       'Set-Cookie':authCookie('',0,authorizationCookie),
     });
+  }
+
+  function showRecovery(response,url) {
+    const params = loginLogo ? strictParams(url.searchParams) : {};
+    if (!params || Object.keys(params).some(key=>!['role','locale'].includes(key)) ||
+        (params.role !== undefined && !loginRoles.has(params.role)) ||
+        (params.locale !== undefined && !loginLocales.has(params.locale))) {
+      return json(response,400,{error:'invalid_request'});
+    }
+    const locale = params.locale ?? (loginLogo ? 'zh' : 'en');
+    const zh = locale === 'zh';
+    const field = params.role === 'student' ?
+      '<label for="studentId">'+(zh ? 'Student ID（学生编号）' : 'Student ID')+'</label>'+
+      '<input id="studentId" name="studentId" type="text" autocapitalize="characters" spellcheck="false" autocomplete="username" required maxlength="32">' :
+      zh ? '<label for="email">电子邮箱</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254">' :
+        emailField;
+    return page(response,200,zh ? '重设密码' : 'Reset your password','<form method="post" action="'+forgotPath+'">'+
+      (loginLogo ? hidden('ui_locale',locale) : '')+field+
+      '<button type="submit">'+(zh ? '发送重设链接' : 'Send reset link')+'</button></form>',undefined,locale);
+  }
+
+  function acceptRecovery(request,response,form) {
+    const student = Boolean(loginLogo && Object.hasOwn(form,'studentId'));
+    const locale = loginLogo && loginLocales.has(form.ui_locale) ? form.ui_locale : 'en';
+    if (student && (Object.keys(form).length !== 2 || !loginLocales.has(form.ui_locale))) {
+      return json(response,400,{error:'invalid_request'});
+    }
+    const address = student ? null : normalizeEmail(form.email);
+    if (permit(request,'reset-request',15)) {
+      if (student && store.recordBudget(store.studentResetBudgetKey(form.studentId),3,15*minute)) {
+        store.requestStudentReset(form.studentId);
+      } else if (address && store.recordBudget('reset-email:' + address,3,15*minute)) {
+        store.requestReset(address);
+      }
+    }
+    return locale === 'zh' ? page(response,200,'请查收邮件',
+      '<p>如账号可以重设密码，系统会向登记邮箱发送链接。学生账号的邮件发往获授权的监护邮箱。</p>',undefined,locale) :
+      page(response,200,'Check your email',student ?
+        '<p>If this account is eligible, a reset link is sent to the authorized guardian mailbox.</p>' :
+        '<p>If this address has an activated account, a reset link has been sent.</p>');
   }
 
   function machineEndpoint(request, response, form, pathname) {
@@ -382,8 +465,15 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const action = pathname.slice(ISSUER_PATH.length + 1);
     const reset = pathname === ISSUER_PATH + '/reset';
     const mailPage = pathname === ISSUER_PATH + '/activate' || reset;
-    const forgot = pathname === ISSUER_PATH + '/forgot';
+    const forgot = pathname === forgotPath;
     const register = pathname === registerPath;
+    if (pathname === loginLogoPath && loginLogo && !url.search) {
+      if (request.method !== 'GET') {
+        request.resume();
+        return json(response,405,{error:'method_not_allowed'},{Allow:'GET'});
+      }
+      return send(response,200,'image/png',loginLogo,{'Cache-Control':'public, max-age=3600'});
+    }
     if ((!recoveryEnabled && (forgot || reset)) || (!registrationEnabled && register)) {
       request.resume();
       return json(response,404,{error:'not_found'});
@@ -401,10 +491,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       if (pathname === discoveryPath) return json(response,200,metadata);
       if (pathname === authorizePath) return openAuthorization(request,response,url);
       if (register) return registrationForm(response);
-      if (forgot) {
-        return page(response,200,'Reset your password','<form method="post" action="' + pathname +
-          '">' + emailField + '<button type="submit">Send reset link</button></form>');
-      }
+      if (forgot) return showRecovery(response,url);
       if (mailPage) {
         const token = strictParams(url.searchParams)?.token;
         if (!store.linkIsActive(action,token)) return expiredLink(response,action);
@@ -426,14 +513,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       if (machine) return machineEndpoint(request,response,form,pathname);
       if (pathname === authorizePath) return acceptPassword(request,response,form);
       if (register) return acceptRegistration(request,response,form);
-      if (forgot) {
-        const address = normalizeEmail(form.email);
-        if (permit(request,'reset-request',15) && address &&
-            store.recordBudget('reset-email:' + address,3,15*minute)) {
-          store.requestReset(address);
-        }
-        return page(response,200,'Check your email','<p>If this address has an activated account, a reset link has been sent.</p>');
-      }
+      if (forgot) return acceptRecovery(request,response,form);
       if (!permit(request,'set-password',20)) {
         return page(response,429,'Please try again later','<p>Open the link again to set your password.</p>');
       }

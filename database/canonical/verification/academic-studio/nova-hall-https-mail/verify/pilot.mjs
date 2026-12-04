@@ -80,7 +80,7 @@ async function holdVerifiedFixture(issuer,origin) {
   });
 }
 
-function setUpActors(actors,issuer,query,binderPool,ipad) {
+function setUpActors(actors,issuer,query,binderPool,ipad,brandedLogin) {
   const entries = roles.map(workspace => ({...actors[workspace],workspace,
     sub:`https-mail-${workspace}`,email:`nova-hall.${workspace}@example.invalid`,password:accountPassword()}));
   if (ipad) {
@@ -89,11 +89,17 @@ function setUpActors(actors,issuer,query,binderPool,ipad) {
     student.deliveryEmail = entries.find(entry => entry.workspace === 'guardian').email;
     entries.push({...actors.otherStudent,workspace:'student',sub:'https-mail-other-student',
       email:'student-b@signin.example.invalid',deliveryEmail:'other-guardian@example.invalid',password:accountPassword()});
+    if (brandedLogin) {
+      student.studentId = 'NH-2345-6789';
+      entries.at(-1).studentId = 'NH-ABCD-EFGH';
+      entries.push({workspace:'student',sub:'https-mail-unactivated-student',email:'inactive@signin.example.invalid',
+        studentId:'NH-JKLM-NPQR',deliveryEmail:'inactive-guardian@example.invalid',password:accountPassword(),unactivated:true});
+    }
   }
-  const bySubject = new Map(entries.map(entry => [entry.sub,entry]));
+  const bySubject = new Map(entries.filter(entry=>!entry.unactivated).map(entry => [entry.sub,entry]));
   // Seed only the isolated Canonical fixture. Native staff and family mappings
   // use their own trusted channels and the same Academy authorization checks.
-  const values = entries.filter(entry => entry.workspace !== 'teacher').map((entry,index) => {
+  const values = [...bySubject.values()].filter(entry => entry.workspace !== 'teacher').map((entry,index) => {
     assert.match(entry.principalId,/^[0-9a-f-]{36}$/i);
     return `('01930000-0000-7000-8000-00000000019${index}','${issuer}','${entry.sub}','${entry.principalId}','ACTIVE')`;
   });
@@ -105,7 +111,7 @@ function setUpActors(actors,issuer,query,binderPool,ipad) {
     const {workspace,principalId,personId,channel,familyId} = entry;
     if (workspace !== 'teacher') {
       const {rows:[record]} = await binderPool.query('SELECT auth.resolve_external_identity($1,$2) AS id',[issuer,subject]);
-      if (record?.id !== principalId) return null;
+      if (record?.id !== principalId) return brandedLogin ? undefined : null;
     }
     return {workspace,principalId,personId,channel,familyId};
   }};
@@ -126,7 +132,9 @@ function simulateElapsedClass(query, slotId) {
 
 export async function runHttpsVerification({root,query,actors,refs,appPool,binderPool,mediaStore,native}) {
   const {NOVA_HTTPS_SCRATCH:scratch,NOVA_HTTPS_EVIDENCE:output,
-    NOVA_HTTPS_ASSETS:assetDirectory,NOVA_IPAD_BANK:ipadBank} = process.env;
+    NOVA_HTTPS_ASSETS:assetDirectory,NOVA_IPAD_BANK:ipadBank,NOVA_LOGIN_V11:loginV11} = process.env;
+  const brandedLogin = loginV11 === '1';
+  if (brandedLogin) assert(ipadBank,'Branded login verification requires the approved CAT4 fixture');
   const playwrightModule = process.env.ACADEMY_PLAYWRIGHT_MODULE ?? 'playwright';
   const startedAt = new Date().toISOString();
   const ca = await readFile(join(scratch,'ca.pem'));
@@ -137,8 +145,8 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
   const issuer = `${core}/canonical-identity`;
   const clientId = 'nova-hall-https-mail-verification';
   const clientSecret = randomBytes(48).toString('base64url');
-  const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool,Boolean(ipadBank));
-  const approvedRecipients = entries.map(({email,sub,deliveryEmail}) => ({email,sub,deliveryEmail}));
+  const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool,Boolean(ipadBank),brandedLogin);
+  const approvedRecipients = entries.map(({email,sub,deliveryEmail,studentId}) => ({email,sub,deliveryEmail,studentId}));
   const sender = 'nova-hall@example.invalid';
   const user = 'test-account';
   const mailPassword = randomBytes(24).toString('base64url');
@@ -163,21 +171,27 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
         student:entries.filter(entry=>entry.workspace==='student').map(entry=>entry.sub)}};
     }
     v5 = await startV5HttpsPilot({checkout:root,issuer,clientId,clientSecret,resolveActor,
-      appPool,binderPool,mediaStore,assetDirectory,tls:v5Tls,cat4,
+      appPool,binderPool,mediaStore,assetDirectory,tls:v5Tls,cat4,brandedLogin,
       handleSimulatedRoom(request,{origin,core}) {
         classroom ??= createSimulatedClassroom(origin,core,{authorizedSubjects});
         return classroom.handle(request);
       }});
     const {origin} = v5;
     assert.match(origin,/^https:\/\/localhost:\d+$/);
-    sink = await startSmtpCapture({tls:mailTls,user,password:mailPassword,from:sender,
-      recipients:entries.map(entry => entry.deliveryEmail ?? entry.email)});
+    const registrationEmail = 'signup-guardian@example.invalid';
+    const recipients = entries.map(entry => entry.deliveryEmail ?? entry.email);
+    if (brandedLogin) recipients.push(registrationEmail);
+    sink = await startSmtpCapture({tls:mailTls,user,password:mailPassword,from:sender,recipients});
     const transport = createSmtpTransport({mode:'tls',host:'127.0.0.1',port:sink.port,
       servername:'localhost',ca,user,password:mailPassword});
     const encryptionKey = randomBytes(32);
+    const novaHallLoginLogo = brandedLogin ? await readFile(join(root,
+      'website/phoenix-nova-website-v5/public/brand/official/v3/phoenix-nova-header@2x.png')) : undefined;
     broker = await startBroker({origin:core,clientId,clientSecret,redirectUri:`${origin}/__pilot/oidc/callback`,
       stateDir:join(native.owned,'core-https'),mode:'local-test',tls:coreTls,approvedRecipients,
-      mailFactory:({db,issuer,clock}) => createMailOutbox({db,issuer,clock,from:sender,approvedRecipients,encryptionKey,transport})});
+      novaHallLoginLogo,registrationEnabled:brandedLogin,
+      mailFactory:({db,issuer,clock,allowRegisteredRecipient}) =>
+        createMailOutbox({db,issuer,clock,from:sender,approvedRecipients,encryptionKey,transport,allowRegisteredRecipient})});
     const endpoints = [issuer + '/.well-known/openid-configuration', origin + '/__pilot/login'];
     const secured = await Promise.all(endpoints.map(address => probe(address,ca)));
     assert.deepEqual(secured.map(item => item.status),[200,303]);
@@ -192,8 +206,12 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
     assert.equal(sink.count,entries.length);
     if (ipadBank) {
       const {verifyIpadStudent} = await import('./ipad-student-browser.mjs');
+      const experience = brandedLogin ? await import('./login-v11-browser.mjs') : null;
       await verifyIpadStudent({playwright:require(playwrightModule),entries,sink,issuer,origin,core,output,refs,
-        signIn,enterPassword,practice,correctById,cohortId:cat4.cohortId,revokeStudent(sub) {
+        signIn,enterPassword,practice,correctById,cohortId:cat4.cohortId,
+        loginExperience:experience && {signIn:experience.signInBranded,
+          verify:options=>experience.verifyLoginV11({...options,registrationEmail,broker,sink,enterPassword})},
+        revokeStudent(sub) {
           assert.equal(sub,'https-mail-student');
           const count = query(`WITH revoked AS (UPDATE auth.external_identities
             SET status='DISABLED', disabled_at=clock_timestamp()

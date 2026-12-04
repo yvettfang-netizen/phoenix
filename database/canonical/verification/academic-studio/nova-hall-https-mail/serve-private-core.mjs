@@ -4,7 +4,7 @@ import {lstatSync,readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {coreCallbackPath,resolveCoreNetwork} from './core/network.mjs';
-import {ISSUER_PATH,startBroker} from './core/server.mjs';
+import {ISSUER_PATH,startBroker,validateLoginLogo} from './core/server.mjs';
 import {approveRecipients,openBrokerStore} from './core/store.mjs';
 import {normalizeMailAddress} from './mail/mail-address.mjs';
 import {createMailOutbox} from './mail/outbox.mjs';
@@ -12,10 +12,10 @@ import {createGmailSmtpTransport,createSmtpTransport} from './mail/smtp.mjs';
 
 const mode = 'private-staging';
 
-function readConfigFile(path,{privateFile = false} = {}) {
+function readConfigFile(path,{privateFile = false,maxBytes = 131_072} = {}) {
   assert(typeof path==='string' && isAbsolute(path),'absolute config path required');
   const metadata = lstatSync(path);
-  assert(metadata.isFile() && !metadata.isSymbolicLink() && metadata.size <= 131_072,'invalid config file');
+  assert(metadata.isFile() && !metadata.isSymbolicLink() && metadata.size <= maxBytes,'invalid config file');
   if (privateFile && process.platform !== 'win32') {
     assert.equal(metadata.mode & 0o077,0,'private config file permissions required');
   }
@@ -42,7 +42,7 @@ function readSmtp(smtp,sender) {
 export function readStagingOptions(file) {
   const config = privateJson(file);
   const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp,
-    trustLoopbackClientAddress = false,registrationEnabled = false} = config;
+    trustLoopbackClientAddress = false,registrationEnabled = false,novaHallLoginLogoFile} = config;
   const {originUrl,redirectUrl,bind,deployment} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   assert.equal(redirectUrl.pathname,coreCallbackPath);
   assert(typeof trustLoopbackClientAddress==='boolean' &&
@@ -57,6 +57,9 @@ export function readStagingOptions(file) {
 
   const approvedRecipients = privateJson(approvedRecipientsFile);
   const approved = approveRecipients(approvedRecipients,mode);
+  const novaHallLoginLogo = novaHallLoginLogoFile === undefined ? undefined :
+    validateLoginLogo(readConfigFile(novaHallLoginLogoFile,{maxBytes:256*1024}));
+  assert(!approved.byStudentId.size || novaHallLoginLogo,'Student ID invitations require the Nova Hall sign-in form');
   const clientSecret = privateText(config.clientSecretFile);
   assert.match(clientSecret,/^[a-zA-Z0-9_-]{32,256}$/);
   const keyText = privateText(config.outboxKeyFile);
@@ -75,7 +78,7 @@ export function readStagingOptions(file) {
     approvedRecipients,allowRegisteredRecipient,encryptionKey,transport,
     loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
-    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled};
+    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled,novaHallLoginLogo};
   return {broker,approved,transport};
 }
 

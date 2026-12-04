@@ -20,10 +20,10 @@ type StudentPracticeSummary = {
 
 const copy = {
   zh: {
-    heading: "今天，继续你的思考之旅",
+    heading: "今天，继续你的思考之旅。",
     subheading: "每天一点探索，让思考慢慢成长。",
     companion: "学习伙伴 · 鳌鱼",
-    practice: "CAT4 推理训练", classroom: "今日课堂", assignments: "课后作业", growth: "我的成长",
+    practice: "CAT4 推理训练", classroom: "今日课堂", assignments: "我的作业", growth: "我的成长",
     loading: "正在读取练习记录…", unavailable: "暂时读不到练习记录。", retry: "重新读取",
     notPublished: "老师发布练习后，就可以开始。", start: "开始随机练习", resume: "继续未完成练习",
     result: "查看最近一次结果", assignmentAction: "查看作业与教师反馈",

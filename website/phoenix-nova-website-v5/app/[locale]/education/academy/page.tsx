@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { NovaHallEntry } from "@/components/nova-hall-entry";
 import { educationAlternates } from "@/lib/education-publication";
 import { approvedAoyuArtEnabled } from "@/lib/nova-hall-art";
+import { novaHallLoginHref } from "@/lib/nova-hall-login";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -27,5 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function NovaHallPage({ params }: Props) {
   const { locale } = await params;
   if (locale !== "zh" && locale !== "en") notFound();
-  return <NovaHallEntry locale={locale} approvedArt={approvedAoyuArtEnabled(env as unknown as Record<string, unknown>)} />;
+  const settings = env as unknown as Record<string, unknown>;
+  const loginHref = novaHallLoginHref(locale, settings.NOVA_HALL_LOGIN_ORIGIN, (await headers()).get("x-phoenix-request-origin"));
+  return <NovaHallEntry locale={locale} approvedArt={await approvedAoyuArtEnabled(settings)} loginHref={loginHref} />;
 }

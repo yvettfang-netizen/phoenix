@@ -7,7 +7,7 @@ import {loadWebsiteHandlers} from './website-handlers.mjs';
 import {createCat4Handler} from './cat4/browser.mjs';
 
 export async function startV5HttpsPilot({checkout, issuer, clientId, clientSecret, resolveActor, appPool,
-  binderPool, mediaStore, assetDirectory, showcaseDirectory, handleSimulatedRoom, cat4, tls, port = 0}) {
+  binderPool, mediaStore, assetDirectory, showcaseDirectory, handleSimulatedRoom, cat4, brandedLogin = false,tls,port = 0}) {
   const coreIssuer = new URL(issuer);
   if (coreIssuer.protocol !== 'https:' || coreIssuer.hostname !== '127.0.0.1') {
     throw new Error('V5 pilot requires an isolated Core HTTPS origin on 127.0.0.1');
@@ -23,7 +23,8 @@ export async function startV5HttpsPilot({checkout, issuer, clientId, clientSecre
 
   try {
     const {origin} = transport;
-    const core = createV5OidcSession({origin,issuer,clientId,clientSecret,resolveActor});
+    const core = createV5OidcSession({origin,issuer,clientId,clientSecret,resolveActor,forwardLoginLocale:brandedLogin,
+      allowPendingAccess:brandedLogin});
     const settings = await createPrivateAcademyTeachingBindings({mode:'development',origin,
       auth:core.auth,resolveBoundSession:core.resolveBoundSession,appPool,binderPool,mediaStore,
       suggestFeedback,resolveLesson09TeacherGuide:async () => undefined});

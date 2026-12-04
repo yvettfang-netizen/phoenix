@@ -204,6 +204,42 @@ test('a student sign-in alias delivers only to the recorded guardian mailbox', a
   }
 });
 
+test('Student ID is sent only to the configured guardian and cannot change while an invite is queued', async () => {
+  const db = new DatabaseSync(':memory:');
+  const messages = [];
+  const guardian = {email:'guardian@example.invalid',sub:'guardian-pilot'};
+  const studentId = 'NH-2345-6789';
+  const options = {db,issuer,from,encryptionKey:randomBytes(32),
+    loginUrl:'https://academy.example.invalid/__pilot/zh/login',
+    transport:{async send(message) { messages.push(message); }}};
+  const open = id => createMailOutbox({...options,approvedRecipients:[
+    guardian,{...student,deliveryEmail:guardian.email,studentId:id},
+  ]});
+  const invite = {...student,kind:'activate',link:link('activate',token()),expiresAt:Date.now()+60_000};
+  let worker = open(studentId);
+  try {
+    worker.enqueue({...invite,studentId:'NH-ABCD-2345'});
+    worker.enqueue({...guardian,kind:'activate',link:link('activate',token()),expiresAt:invite.expiresAt});
+    assert.deepEqual(await worker.dispatchDue(),{sent:2,retried:0,discarded:0});
+    const studentInvite = messages.find(message=>message.text.includes(invite.link));
+    assert.equal(studentInvite.to,guardian.email);
+    assert.match(studentInvite.text,/Student ID \/ 学生编号: NH-2345-6789/);
+    assert.match(studentInvite.text,/use your Student ID and password/);
+    assert(!studentInvite.text.includes('NH-ABCD-2345'));
+    const guardianInvite = messages.find(message=>message!==studentInvite);
+    assert.doesNotMatch(guardianInvite.text,/Student ID/);
+
+    worker.enqueue({...invite,link:link('activate',token())});
+    await worker.stop();
+    worker = open('NH-ABCD-2345');
+    assert.deepEqual(await worker.dispatchDue(),{sent:0,retried:0,discarded:1});
+    assert.equal(messages.length,2);
+  } finally {
+    await worker.stop();
+    db.close();
+  }
+});
+
 test('SMTP requires TLS before credentials or mail on a non-STARTTLS server', async () => {
   let authentication = 0;
   let submissions = 0;

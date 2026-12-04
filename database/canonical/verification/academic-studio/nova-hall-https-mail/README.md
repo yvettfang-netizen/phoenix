@@ -50,6 +50,18 @@ SMTP 配置字段可参阅 [Nodemailer SMTP 官方文档](https://nodemailer.com
 
 需要由监护人收信时，在管理员批准的 Core 名册为学生保留唯一 `sub`，以 `email` 填写分配给学生的邮箱格式登录名，以 `deliveryEmail` 指定经核验的监护人邮箱。学生和家长分别设置密码，沿用原 Core 登录。后台确认报名、班级和监护授权后才能开通真实学生。
 
+## 启明堂统一登录 V1.1
+
+V5 的 `/__pilot/zh/login` 和 `/__pilot/en/login` 继续启动原 Core OIDC 授权请求，保留已登记的回调、`state`、`nonce`、S256 PKCE 和绑定 Cookie。设置 V5 的 `forwardLoginLocale: true` 只会附带界面语言。Core 配置的 `novaHallLoginLogoFile` 启用品牌登录并核验获批的 Phoenix Nova 横版标识，Core 网关将 `/canonical-identity/assets/phoenix-nova.png` 转发到同一 Core。候选未切换现有公网或 UAT 网关。
+
+学生、家长和老师标签只决定显示哪个字段。已批准的学生在私有 Core 名册增加唯一 `studentId`（`NH-XXXX-XXXX`，由管理员分配），沿用已有的账号主体和独立密码。学生编号、旧邮箱登录名共用该账号的限流。学生邀请与重设投递到 `deliveryEmail`，不得由表单填写或修改。V5 取得已验证的 Core 主体后，再以原 Canonical 规则确定工作台、入班和监护权限。家长只在已启用自助注册的环境看到注册入口，新账号验证后按原流程等待角色开通。
+
+问思洲官方插图留存源为四境 V2.1 `public/images/four-realms-v21/askwise-world.webp`，预期 SHA-256 `86c06e599fe33d934ad777fee92f52f9b92a5d3723661fb71a33f995ba5ae9ad`。本候选的启明堂及 ASKWISE 学生界面都使用鳌鱼文字占位。经批准取得源文件后，从同一经摘要验证的源发布到四境、启明堂和 ASKWISE，继续沿用现有成长设定。
+
+微信服务号菜单未来可使用现有 HTTPS 登录入口。小程序环境及 AppID、开放平台绑定获批后，家长在现有 Core 会话中确认绑定，微信 OpenID 或 UnionID 通过已核准的外部身份映射落到 Core 主体。学习记录继续使用同一 Canonical 学生主键与授权范围，Web、iPad 和小程序复用保存与恢复契约。当前登录不展示微信登录动作。
+
+设置 `NOVA_LOGIN_V11=1` 并沿用 iPad 验收配置，可在同一隔离 Core、Canonical 和本机 SMTP 上补验三端登录、Student ID、失效会话、角色权限、错误反馈和 iPad 截图。实体 iPad Safari 的输入法、键盘遮挡和旋转需要单独验收。
+
 ## iPad 学生练习数据与恢复
 
 - CAT4 的 SQLite 仅用于获准的隔离验收和合成学生。草稿保存事务覆盖答案、当前题、修订号和保存时间。练习始终引用抽题时的不可变题库版本，提交后按同一版本判分，重复提交相同答案返回对应结果。历史和四领域汇总始终按班级与学生范围读取。

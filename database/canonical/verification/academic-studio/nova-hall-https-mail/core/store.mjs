@@ -26,6 +26,7 @@ const passwordBlocklist = new Set([
   '123456789012345', 'qwerty123', 'letmeinletmein1',
 ]);
 const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/;
+const studentIdPattern = /^NH-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/i;
 const opaque = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest('base64url');
 const dummySalt = randomBytes(16);
@@ -54,6 +55,12 @@ export function normalizeEmail(email) {
   return typeof email === 'string' ? normalizeMailAddress(email.trim()) : null;
 }
 
+export function normalizeStudentId(value) {
+  if (typeof value !== 'string' || value.length > 32) return null;
+  const candidate = value.trim();
+  return studentIdPattern.test(candidate) ? candidate.toUpperCase() : null;
+}
+
 export function registrationAddress(email, mode) {
   const normalized = normalizeEmail(email);
   if (!normalized) return null;
@@ -68,20 +75,26 @@ export function approveRecipients(recipients, mode) {
   if (!Array.isArray(recipients) || recipients.length === 0) throw new Error('an approved mail roster is required');
   const byEmail = new Map();
   const bySubject = new Map();
+  const byStudentId = new Map();
   for (const entry of recipients) {
     const email = normalizeEmail(entry?.email);
     const sub = entry?.sub;
     const deliveryEmail = entry?.deliveryEmail;
+    const studentId = entry?.studentId;
     const validDelivery = deliveryEmail === undefined || (typeof deliveryEmail === 'string' &&
       normalizeEmail(deliveryEmail) === deliveryEmail && (mode === 'local-test') === fixtureDomain.test(deliveryEmail));
+    const validStudent = studentId === undefined || (studentId === normalizeStudentId(studentId) &&
+      typeof studentId === 'string' && deliveryEmail !== undefined && deliveryEmail !== email && !byStudentId.has(studentId));
     if (entry?.email !== email || !email || typeof sub !== 'string' || !subjectPattern.test(sub) ||
-        byEmail.has(email) || bySubject.has(sub) || (mode === 'local-test') !== fixtureDomain.test(email) || !validDelivery) {
+        byEmail.has(email) || bySubject.has(sub) || (mode === 'local-test') !== fixtureDomain.test(email) ||
+        !validDelivery || !validStudent) {
       throw new Error('invalid or duplicate approved mail identity');
     }
     byEmail.set(email, sub);
     bySubject.set(sub, email);
+    if (studentId !== undefined) byStudentId.set(studentId, sub);
   }
-  return {byEmail, bySubject};
+  return {byEmail, bySubject, byStudentId};
 }
 
 export function validNewPassword(password) {
@@ -130,6 +143,13 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
 
   function eligibleAccount(account) {
     return Boolean(account && (approved.bySubject.get(account.sub) === account.email || isRegistered(account)));
+  }
+
+  function approvedStudent(studentId) {
+    const id = normalizeStudentId(studentId);
+    const sub = approved.byStudentId.get(id);
+    const email = approved.bySubject.get(sub);
+    return email ? {sub,email} : null;
   }
 
   function allowRegisteredRecipient(recipient) {
@@ -215,6 +235,16 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
     mail.enqueue({sub:account.sub, email:account.email, kind, link:url.href, expiresAt:expires});
     note(kind + '_link_issued', account.sub);
   }
+
+  function requestResetFor(email, expectedSubject) {
+    if (!email) return;
+    atomic(() => {
+      const account = get('SELECT sub,email FROM accounts WHERE email=? AND status=\'ACTIVE\'',email);
+      if (eligibleAccount(account) && (expectedSubject === undefined || account.sub === expectedSubject)) {
+        issueLink(account, 'reset');
+      }
+    });
+  }
   function findLink(kind, token) {
     if (!opaqueFormat.test(token ?? '') || !['activate','reset'].includes(kind)) return null;
     const status = kind === 'activate' ? 'INVITED' : 'ACTIVE';
@@ -274,12 +304,19 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
       });
     },
     requestReset(email) {
-      const normalized = normalizeEmail(email);
-      if (!normalized) return;
-      atomic(() => {
-        const account = get('SELECT sub,email FROM accounts WHERE email=? AND status=\'ACTIVE\'',normalized);
-        if (eligibleAccount(account)) issueLink(account, 'reset');
-      });
+      requestResetFor(normalizeEmail(email));
+    },
+    requestStudentReset(studentId) {
+      const student = approvedStudent(studentId);
+      if (student) requestResetFor(student.email,student.sub);
+    },
+    studentSignInBudgetKey(studentId) {
+      const student = approvedStudent(studentId);
+      return student ? signInEmailBudgetKey(student.email) : 'sign-in-student:' + (normalizeStudentId(studentId) ?? '');
+    },
+    studentResetBudgetKey(studentId) {
+      const student = approvedStudent(studentId);
+      return student ? 'reset-email:' + student.email : 'reset-student:' + (normalizeStudentId(studentId) ?? '');
     },
     linkIsActive(kind, token) {
       return Boolean(findLink(kind, token));
@@ -311,14 +348,17 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
         input.challenge, input.redirect, input.client);
       return {request,binding};
     },
-    async signIn({request,binding,email,password}) {
+    async signIn({request,binding,email,studentId,password}) {
       if (!opaqueFormat.test(request ?? '') || !opaqueFormat.test(binding ?? '') ||
           typeof password !== 'string' || password.length > 256) return null;
       const auth = get('SELECT * FROM requests WHERE hash=? AND binding=? AND expires>?',
         digest(request), digest(binding), clock());
       if (!auth) return null;
-      const matching = get('SELECT * FROM accounts WHERE email=? AND status=\'ACTIVE\'', normalizeEmail(email));
-      const account = eligibleAccount(matching) ? matching : null;
+      const student = studentId !== undefined && email === undefined ? approvedStudent(studentId) : null;
+      const address = studentId === undefined ? normalizeEmail(email) : student?.email ?? null;
+      const matching = get('SELECT * FROM accounts WHERE email=? AND status=\'ACTIVE\'',address);
+      const approvedSubject = studentId === undefined || matching?.sub === student?.sub;
+      const account = approvedSubject && eligibleAccount(matching) ? matching : null;
       const salt = account ? Buffer.from(account.salt,'base64url') : dummySalt;
       const expected = account ? Buffer.from(account.hash,'base64url') : dummyPasswordHash;
       const hash = await hashBounded(password,salt);

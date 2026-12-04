@@ -200,6 +200,9 @@
 }
 
 .loginButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-height: 46px;
   margin-top: auto;
@@ -209,6 +212,7 @@
   font: inherit;
   font-size: 13px;
   letter-spacing: .04em;
+  text-decoration: none;
 }
 
 .loginButton:disabled {

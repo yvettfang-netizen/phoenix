@@ -140,7 +140,7 @@ function verifyIdToken(token, jwks, {issuer, clientId, nonce}) {
 }
 
 export function createV5OidcSession({origin, issuer, clientId, clientSecret, resolveActor,
-  callbackUri = origin + callbackPath, fetchFromCore = fetch, allowPendingAccess = false}) {
+  callbackUri = origin + callbackPath, fetchFromCore = fetch, allowPendingAccess = false, forwardLoginLocale = false}) {
   const v5 = new URL(origin);
   const core = new URL(issuer);
   if (!allowedTransport(v5) || v5.origin !== origin || !allowedTransport(core) ||
@@ -225,6 +225,7 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
       authorization.search = new URLSearchParams({client_id:clientId, redirect_uri:redirectUri, response_type:'code',
         scope:'openid', state:transaction.state, nonce:transaction.nonce, code_challenge_method:'S256',
         code_challenge:createHash('sha256').update(transaction.verifier).digest('base64url')});
+      if (forwardLoginLocale === true) authorization.searchParams.set('ui_locales',locale === '/zh' ? 'zh' : 'en');
       return redirect(authorization.href, cookie(transactionCookie, id, transactionLifetime));
     } catch {
       return status(503);

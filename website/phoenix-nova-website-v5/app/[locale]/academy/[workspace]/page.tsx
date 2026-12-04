@@ -64,7 +64,7 @@ export default async function AcademyWorkspacePage({ params }: Props) {
     <div>
       <SiteHeader locale={locale} page="education" appearance="v3" />
       <main>
-        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} approvedAoyuArt={approvedAoyuArtEnabled(settings)} />
+        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} approvedAoyuArt={await approvedAoyuArtEnabled(settings)} />
         <AcademyAssignmentWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
         {workspace === "teacher" && <AcademyReportsWorkspace locale={locale} />}
       </main>

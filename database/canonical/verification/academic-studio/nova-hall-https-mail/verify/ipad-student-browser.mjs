@@ -6,7 +6,7 @@ import {publishAssignment,reviewAndPublish,submitAssignment} from './teaching-br
 
 const home = '/__pilot/zh/student';
 const cat4 = '/__pilot/zh/cat4';
-const headings = ['CAT4 推理训练','今日课堂','课后作业','我的成长'];
+const headings = ['CAT4 推理训练','今日课堂','我的作业','我的成长'];
 const attemptForm = 'form[data-attempt]';
 const meetingUrl = 'https://meeting.tencent.com/dm/NovaHallSyntheticIpad';
 
@@ -106,7 +106,7 @@ async function finish(page,origin,attempt) {
 }
 
 export async function verifyIpadStudent({playwright,entries,sink,issuer,origin,core,output,refs,signIn,enterPassword,
-  practice,correctById,cohortId,revokeStudent}) {
+  practice,correctById,cohortId,revokeStudent,loginExperience}) {
   const startedAt = new Date().toISOString();
   const {chromium,webkit,devices} = playwright;
   const student = entries.find(entry=>entry.sub==='https-mail-student');
@@ -125,7 +125,9 @@ export async function verifyIpadStudent({playwright,entries,sink,issuer,origin,c
   };
   const authenticate = async (context,entry,touch=false) => {
     const page = await context.newPage();
-    if (touch) {
+    if (loginExperience) {
+      await loginExperience.signIn({page,origin,issuer,entry,touch,locale:touch ? 'zh' : 'en'});
+    } else if (touch) {
       await page.goto(origin+'/__pilot/zh/login');
       await page.waitForURL(url=>url.href.startsWith(issuer+'/authorize?'));
       await page.getByLabel('Email',{exact:true}).fill(entry.email);
@@ -140,10 +142,14 @@ export async function verifyIpadStudent({playwright,entries,sink,issuer,origin,c
   try {
     const setup = await contextFor(browser);
     const activated = await setup.newPage();
-    for (const entry of entries) {
+    for (const entry of entries.filter(account=>!account.unactivated)) {
       await enterPassword(activated,sink.linkFor({...entry,issuer,kind:'activate'}),entry.password);
     }
     await setup.close();
+    if (loginExperience) {
+      safari = await webkit.launch();
+      await loginExperience.verify({browser,safari,devices,contextFor,origin,issuer,output,entries});
+    }
     const teacherContext = await contextFor(browser);
     const teacherPage = await authenticate(teacherContext,teacher);
     const lesson = await publishLesson(teacherPage,refs);
@@ -163,11 +169,12 @@ export async function verifyIpadStudent({playwright,entries,sink,issuer,origin,c
     assert.equal(guestPractice.headers().location,'/__pilot/zh/login');
     await guest.close();
 
-    safari = await webkit.launch();
+    safari ??= await webkit.launch();
     const portrait = await contextFor(safari,devices['iPad Pro 11']);
     let page = await authenticate(portrait,student,true);
     await page.goto(origin+home);
     for (const heading of headings) await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+    await page.getByRole('heading',{name:'今天，继续你的思考之旅。',exact:true}).waitFor();
     await page.getByText('每天一点探索，让思考慢慢成长。',{exact:true}).waitFor();
     const from = new Date(Date.now()-86_400_000).toISOString();
     const until = new Date(Date.now()+86_400_000).toISOString();
@@ -308,6 +315,10 @@ export async function verifyIpadStudent({playwright,entries,sink,issuer,origin,c
     assert.equal((await phone.request.get(origin+cat4,{maxRedirects:0})).status(),303);
     revokeStudent(student.sub);
     assert.equal((await desktop.request.get(origin+cat4+'?attempt='+first,{maxRedirects:0})).status(),303);
+    if (loginExperience) {
+      await loginExperience.signIn({page:desktopPage,origin,issuer,entry:student,locale:'en',expectedPath:'/__pilot/oidc/callback'});
+      assert.equal((await desktop.request.get(origin+cat4,{maxRedirects:0})).status(),303);
+    }
     const hash = createHash('sha256');
     for (const filename of ['workspace.html','preview.js','preview.css','logo.png','pcm-recorder.js']) {
       hash.update(filename).update(await readFile(join(process.env.NOVA_HTTPS_ASSETS,filename)));

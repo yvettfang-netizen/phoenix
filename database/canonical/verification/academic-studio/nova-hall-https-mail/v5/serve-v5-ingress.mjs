@@ -99,11 +99,11 @@ export function createV5IngressHandler({origin, core, teaching, workbench}) {
  */
 export async function startV5Ingress({checkout,origin,issuer,callbackUri,clientId,clientSecret,coreBackchannel,tls,
   proxyClientCa,port = 0,resolveActor,appPool,binderPool,mediaStore,resolveLesson09TeacherGuide,workbench,
-  singleProcessSessions}) {
+  singleProcessSessions,forwardLoginLocale = false}) {
   checkedDeploymentOrigins({origin,issuer,callbackUri});
   if (singleProcessSessions !== true) throw new Error('V5 ingress session storage is process-local');
   const fetchFromCore = createV5CoreBackchannel({...coreBackchannel,issuer});
-  const core = createV5OidcSession({origin,issuer,clientId,clientSecret,resolveActor,callbackUri,fetchFromCore});
+  const core = createV5OidcSession({origin,issuer,clientId,clientSecret,resolveActor,callbackUri,fetchFromCore,forwardLoginLocale});
   const bindings = pathToFileURL(resolve(checkout,
     'database/canonical/forward-candidates/academic-studio/runtime/academy-teaching-bindings.mjs'));
   const [{createPrivateAcademyTeachingBindings},{handleAcademyPilot,handleFamilyLearningPilot,suggestFeedback}] =

@@ -1,4 +1,5 @@
 import {createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID, timingSafeEqual} from 'node:crypto';
+import {normalizeStudentId} from '../core/store.mjs';
 import {normalizeMailAddress} from './mail-address.mjs';
 
 const kindNames = {
@@ -54,25 +55,31 @@ function approvedMap(rows) {
   if (!Array.isArray(rows) || !rows.length) throw new Error('An approved mail roster is required');
   const bySubject = new Map();
   const emails = new Set();
-  for (const {email, sub, deliveryEmail = email} of rows) {
+  const studentIds = new Set();
+  for (const {email, sub, deliveryEmail = email, studentId} of rows) {
+    const validStudent = studentId === undefined || (typeof studentId === 'string' &&
+      studentId === normalizeStudentId(studentId) && deliveryEmail !== email && !studentIds.has(studentId));
     if (typeof email !== 'string' || normalizeMailAddress(email) !== email ||
       typeof sub !== 'string' || !subjectPattern.test(sub) ||
       typeof deliveryEmail !== 'string' || normalizeMailAddress(deliveryEmail) !== deliveryEmail ||
-      bySubject.has(sub) || emails.has(email)) throw new Error('Invalid or duplicate approved mail roster entry');
-    bySubject.set(sub, {email,deliveryEmail});
+      bySubject.has(sub) || emails.has(email) || !validStudent) throw new Error('Invalid or duplicate approved mail roster entry');
+    bySubject.set(sub, {email,deliveryEmail,studentId});
     emails.add(email);
+    if (studentId !== undefined) studentIds.add(studentId);
   }
   return bySubject;
 }
 
-function messageFor({from, email, deliveryEmail, link, id, kind, loginUrl, registration}) {
+function messageFor({from, email, deliveryEmail, studentId, link, id, kind, loginUrl, registration}) {
   const subject = registration && kind === 'activate' ? 'Verify your email for Nova Hall' : kindNames[kind];
   const instruction = kind === 'reset' ? 'Open this single-use password reset link' :
     registration ? 'Open this single-use link to verify your email and' : 'Open this single-use invitation to';
-  const login = loginUrl ? `\n\nFor future sign-ins, use your email and password at this fixed address.\n${loginUrl}` : '';
+  const identifier = studentId ? 'Student ID' : 'email';
+  const login = loginUrl ? `\n\nFor future sign-ins, use your ${identifier} and password at this fixed address.\n${loginUrl}` : '';
+  const student = studentId ? `\n\nStudent ID / 学生编号: ${studentId}` : '';
   const account = deliveryEmail === email ? '' : `\n\nNova Hall sign-in ID / 启明堂登录名: ${email}`;
   return {from, to:deliveryEmail, subject, messageId:`<${id}@${from.split('@')[1]}>`,
-    text:`${instruction} ${kind === 'reset' ? 'to change' : 'set'} your Phoenix password.\n\n${link}${account}${login}\n\nIf you did not expect this email, you can ignore it.`};
+    text:`${instruction} ${kind === 'reset' ? 'to change' : 'set'} your Phoenix password.\n\n${link}${student}${account}${login}\n\nIf you did not expect this email, you can ignore it.`};
 }
 
 export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl,
@@ -121,7 +128,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
     if (typeof sub !== 'string' || !subjectPattern.test(sub) || typeof email !== 'string' ||
         normalizeMailAddress(email) !== email || !validKind(kind)) return null;
     const invitation = approved.get(sub);
-    if (invitation?.email === email) return {deliveryEmail:invitation.deliveryEmail,registration:false};
+    if (invitation?.email === email) return {deliveryEmail:invitation.deliveryEmail,studentId:invitation.studentId,registration:false};
     return allowRegisteredRecipient({sub,email,kind}) === true ? {deliveryEmail:email,registration:true} : null;
   }
 
@@ -136,8 +143,8 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     cipher.setAAD(context({id, subject:sub, kind, expires_at:expiresAt}));
-    const body = Buffer.concat([cipher.update(JSON.stringify({email,link,deliveryEmail:recipient.deliveryEmail}),
-      'utf8'), cipher.final()]);
+    const body = Buffer.concat([cipher.update(JSON.stringify({email,link,deliveryEmail:recipient.deliveryEmail,
+      studentId:recipient.studentId}), 'utf8'), cipher.final()]);
     insert.run(id, sub, kind, Buffer.concat([iv, cipher.getAuthTag(), body]), expiresAt, now);
   }
 
@@ -168,7 +175,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
       try {
         mail = decode(row);
         source = recipientSource({sub:row.subject,email:mail.email,kind:row.kind});
-        if (!source || source.deliveryEmail !== (mail.deliveryEmail ?? mail.email) ||
+        if (!source || source.deliveryEmail !== (mail.deliveryEmail ?? mail.email) || source.studentId !== mail.studentId ||
           !checkLink(issuer, row.kind, mail.link) || row.expires_at <= clock()) throw new Error('Invalid outbox record');
       } catch {
         finish.run(row.id, owner);

@@ -21,6 +21,7 @@ async function run(configPath,{checkOnly}) {
   assert.match(config.compositionSha256,/^[a-f0-9]{64}$/);
   assert(Number.isInteger(config.port) && config.port>=1024 && config.port<=65535);
   assert.equal(config.singleProcessSessions,true,'only one V5 process is supported by this session profile');
+  assert(config.forwardLoginLocale === undefined || typeof config.forwardLoginLocale === 'boolean');
   const artifact = await realpath(config.artifactDirectory);
   const manifest = JSON.parse((await readAbsolute(join(artifact,'release.json'))).toString('utf8'));
   assert(manifest.format===1 && manifest.sourceCommit===config.sourceCommit && manifest.workbench.directory==='workbench',
@@ -43,7 +44,7 @@ async function run(configPath,{checkOnly}) {
     const server = await startV5Ingress({checkout,origin:config.origin,issuer:config.issuer,
       callbackUri:config.callbackUri,clientId:config.clientId,clientSecret,coreBackchannel:{port:config.corePort,ca:coreCa},
       tls:{key,cert},proxyClientCa,port:checkOnly ? 0 : config.port,resolveActor,appPool,binderPool,mediaStore,resolveLesson09TeacherGuide,
-      workbench,singleProcessSessions:config.singleProcessSessions});
+      workbench,singleProcessSessions:config.singleProcessSessions,forwardLoginLocale:config.forwardLoginLocale});
     try {
       console.log(JSON.stringify({ready:true,service:'novahall-v5',sourceCommit:config.sourceCommit}));
       if (checkOnly) return;

@@ -1,6 +1,7 @@
 import {lstatSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {loadCorePasswordShowcase,showSignedInWorkspace} from './core-password-showcase.mjs';
+import {cat4WorkspaceLink} from './cat4/browser.mjs';
 
 const roles = ['teacher','student','guardian'];
 const workspaces = new Map(roles.map(role => [role, `/__pilot/${role}`]));
@@ -74,9 +75,10 @@ function asset(directory,filename,type) {
 function decorate(workspace,{locale,role,cat4Student}) {
   const labels = copy[locale];
   const title = labels.roles[role];
+  const teacherCat4 = cat4Student && role === 'teacher' ? cat4WorkspaceLink(`/__pilot/${locale}/teacher`,role) : '';
   const toolbar = `<header class="nova-pilot-toolbar" data-nova-private-chrome>
     <div class="nova-pilot-identity"><img src="${brand}" alt="Phoenix Nova" width="132" height="44"><strong>${title}</strong></div>
-    <nav class="nova-pilot-shortcuts" aria-label="${labels.shortcuts}"></nav>
+    <nav class="nova-pilot-shortcuts" aria-label="${labels.shortcuts}">${teacherCat4}</nav>
     <nav class="nova-pilot-account" aria-label="${labels.nav}">
       <a href="/__pilot/${labels.switchTo}/${role}" hreflang="${labels.switchTo}" data-nova-workspace-language>${labels.switchLabel}</a>
       <form method="post" action="/__pilot/logout" data-nova-signout><button type="submit">${labels.signOut}</button></form>
