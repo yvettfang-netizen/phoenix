@@ -1,9 +1,32 @@
 name: Website consultation candidate
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - "database/canonical/forward-candidates/website-consultation/**"
+      - "database/canonical/forward-candidates/education-assessment-report/**"
+      - "database/canonical/verification/education-assessment-report/**"
+      - "database/canonical/verification/education-isolated-e2e.mjs"
+      - "docs/database/education-assessment-report-20261118/**"
       - "database/canonical/migrations/**"
       - "website/phoenix-nova-website-v5/lib/website-consultation-intake.ts"
       - "website/phoenix-nova-website-v5/lib/website-privacy-policy.mjs"
@@ -12,12 +35,19 @@ on:
       - "website/phoenix-nova-website-v5/components/public-privacy-page.tsx"
       - "website/phoenix-nova-website-v5/components/public-legal-layout.tsx"
       - "website/phoenix-nova-website-v5/components/website-consultation-page.tsx"
-      - "Phoenix Compass/education compass/server/package-lock.json"
+      - "Phoenix Compass/education compass/server/**"
       - ".github/workflows/website-consultation-candidate.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ inputs.ci_v2_fallback_consumer || github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
 
 jobs:
   synthetic-postgres:
@@ -44,6 +74,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

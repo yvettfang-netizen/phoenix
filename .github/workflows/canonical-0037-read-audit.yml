@@ -1,7 +1,26 @@
 name: Canonical 0037 public ID and read audit
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'Phoenix Compass/education compass/server/**'
       - 'website/phoenix-nova-website-v5/**'
       - 'database/canonical/**'
@@ -13,21 +32,34 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: canonical-0037-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'canonical-0037' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+  CI_V2_SHARED_BACKEND: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
+  CI_V2_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+  CI_V2_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  CI_V2_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  CI_V2_MERGE_SHA: ${{ github.sha }}
 jobs:
-  scoped-read-audit:
-    strategy:
-      fail-fast: false
-      matrix:
-        pg: ['16', '17']
+  backend-build:
+    if: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND != 'disabled' && (github.head_ref == 'codex/ci-v2-build-efficiency' || vars.PHOENIX_CI_V2_SHARED_BACKEND == 'enabled') }}
+    name: "${{ inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once' }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.backend.outputs.artifact-id }}
+      artifact-digest: ${{ steps.backend.outputs.artifact-digest }}
+      archive-sha256: ${{ steps.backend.outputs.archive-sha256 }}
+      manifest-sha256: ${{ steps.backend.outputs.manifest-sha256 }}
+      build-input-hash: ${{ steps.backend.outputs.build-input-hash }}
+      producer-attempt: ${{ steps.backend.outputs.producer-attempt }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.13.0'
@@ -47,13 +79,74 @@ jobs:
           done
       - name: Scan synthetic drill record summarizer
         run: docker run --rm --network none --mount "type=bind,source=$PWD/database/canonical/verification/v0037/summarize-failure-drills.mjs,target=/scan,readonly" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /scan --redact=100 --no-banner --exit-code=1
-      - name: Existing backend validation
+      - id: backend
+        uses: ./Phoenix Compass/education compass/server/.ci/prepare
+  scoped-read-audit:
+    needs: backend-build
+    # A failed prerequisite must fail the existing check, not turn it into a skipped success.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['16', '17']
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Require the explicitly selected preparation path
+        env:
+          PREPARATION_RESULT: ${{ needs.backend-build.result }}
+        shell: bash
+        run: |
+          printf '## Backend preparation mode\n- Shared experiment: %s\n- Producer result: %s\n' "$CI_V2_SHARED_BACKEND" "$PREPARATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          case "$CI_V2_SHARED_BACKEND:$PREPARATION_RESULT" in
+            true:success|false:skipped) ;;
+            *) echo 'FAIL: preparation mode and producer evidence disagree'; exit 1 ;;
+          esac
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/ci-v2-provenance
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Immutable SQL bytes and exact candidate inventory
+        if: env.CI_V2_SHARED_BACKEND == 'false'
+        run: node database/canonical/verification/v0037/verify-source.mjs
+      - name: Scoped public candidate scan
+        if: env.CI_V2_SHARED_BACKEND == 'false'
+        run: |
+          image='ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f'
+          for path in 'docs/database/canonical-0037' 'docs/database/broker-session-bridge-20261105' 'docs/database/closeout-gates-20261105' 'Phoenix Compass/education compass/server/src/services/canonical-family-projection.ts' 'Phoenix Compass/education compass/server/src/auth/broker-identity.ts' 'Phoenix Compass/education compass/server/src/auth/session-family-bridge.ts' 'Phoenix Compass/education compass/server/tests/broker-session-bridge.test.ts' 'database/canonical/verification/v0037/broker-session-regression.mjs' 'Phoenix Compass/education compass/server/src/http/app.ts' 'website/phoenix-nova-website-v5/lib/canonical-family-projection.ts' 'website/phoenix-nova-website-v5/tests/canonical-family-projection.test.mjs' '.github/workflows/canonical-0037-read-audit.yml'; do
+            docker run --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+          done
+          for path in 'docs/database/combined-0036-0037-20261105' 'database/canonical/verification/v0037/ui-state-review-regression.mjs' 'Phoenix Compass/education compass/server/src/index.ts' 'website/phoenix-nova-website-v5/components/canonical-family-preview.tsx' 'website/phoenix-nova-website-v5/app/api/canonical/session-projections/[...path]/route.ts' 'website/phoenix-nova-website-v5/app/[locale]/canonical-session-preview/page.tsx' 'website/phoenix-nova-website-v5/tests/canonical-session-projection.test.mjs'; do
+            docker run --rm --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+          done
+          for path in 'docs/database/family-center-v2-20261105' 'database/canonical/verification/v0037/family-center-v2-regression.mjs' 'database/canonical/verification/v0037/browser-failure-drills.mjs' 'database/canonical/verification/v0037/database-failure-drills.mjs' 'database/canonical/verification/v0037/failure-drill-recorder.mjs' 'website/phoenix-nova-website-v5/components/family-center-v2.tsx' 'website/phoenix-nova-website-v5/components/family-center-v2.css' 'website/phoenix-nova-website-v5/lib/family-center-v2.ts' 'website/phoenix-nova-website-v5/lib/family-center-v2-fixtures.ts' 'website/phoenix-nova-website-v5/tests/family-center-v2.test.mjs' 'website/phoenix-nova-website-v5/app/[locale]/family-center/page.tsx'; do
+            docker run --rm --network none --mount "type=bind,source=$PWD/$path,target=/scan,readonly" "$image" dir /scan --redact=100 --no-banner --exit-code=1
+          done
+      - name: Scan synthetic drill record summarizer
+        if: env.CI_V2_SHARED_BACKEND == 'false'
+        run: docker run --rm --network none --mount "type=bind,source=$PWD/database/canonical/verification/v0037/summarize-failure-drills.mjs,target=/scan,readonly" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /scan --redact=100 --no-banner --exit-code=1
+      - name: Cache existing website and browser downloads
+        uses: ./Phoenix Compass/education compass/server/.ci/download-cache
+      - name: Existing backend validation (established path)
+        if: env.CI_V2_SHARED_BACKEND == 'false'
         working-directory: Phoenix Compass/education compass/server
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run typecheck
           npm run build
           npm test
+      - name: Restore the verified backend build and dependencies
+        if: env.CI_V2_SHARED_BACKEND == 'true'
+        uses: ./Phoenix Compass/education compass/server/.ci/restore
+        with:
+          artifact-id: ${{ needs.backend-build.outputs.artifact-id }}
+          archive-sha256: ${{ needs.backend-build.outputs.archive-sha256 }}
+          manifest-sha256: ${{ needs.backend-build.outputs.manifest-sha256 }}
+          producer-attempt: ${{ needs.backend-build.outputs.producer-attempt }}
       - name: Existing website dependencies and contracts
         working-directory: website/phoenix-nova-website-v5
         run: |

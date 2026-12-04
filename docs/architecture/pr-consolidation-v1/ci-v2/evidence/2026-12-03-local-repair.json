@@ -1,0 +1,42 @@
+{
+  "verified_at_utc": "2026-12-02T18:53:10Z",
+  "pr": 131,
+  "repository": "yvettfang-netizen/phoenix",
+  "head": "0ea1a80f004fc85c5f4db885f6d202674fb150b8",
+  "base": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "state": "OPEN_DRAFT",
+  "latest_head_pr_runs": [],
+  "local_contracts": {
+    "passed": 89,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 45567.080795,
+    "command": "node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs .github/scripts/ci-v2-aggregate-gate.test.mjs 'Phoenix Compass/education compass/server/.ci/artifact.test.mjs'",
+    "node_version": "v24.22.3",
+    "hosted_pinned_node": "22.13.0"
+  },
+  "hosted": {
+    "status": "NOT_REVALIDATED",
+    "blocking": "normal Git push lacks GitHub credentials"
+  },
+  "historical_failure": {
+    "head": "4e81fdcff6c0bd1cdda586204dbdc48ff0092f60",
+    "run_id": 46930924647,
+    "total_jobs": 44,
+    "success": 34,
+    "failure": 10,
+    "gate_job": 143644943409,
+    "artifact_consumer_failure_job": 143640564947
+  },
+  "stages": {
+    "CODE_MERGED": false,
+    "TECHNICAL_PASS": "LOCAL_CONTRACTS_ONLY_HOSTED_BLOCKED",
+    "PRODUCT_ACCEPTED": "NOT_EVALUATED",
+    "RELEASE_READY": false,
+    "PRODUCTION_VERIFIED": "NOT_EVALUATED"
+  },
+  "G03": "HOSTED_VALIDATION_HOLD",
+  "G06": "HOSTED_DOCS_ONLY_NA_OUTSTANDING",
+  "net_savings": "UNPROVEN",
+  "additional_trigger_repair": "Localized Academy/Learning pages, Academy/Family Learning UI, lesson templates and learning regressions are direct Academy triggers; no test was removed."
+}

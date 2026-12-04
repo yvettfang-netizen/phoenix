@@ -1,7 +1,26 @@
 name: Academic Studio C0 six-scale assessment isolated verification
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/assessments-c0.sql'
       - 'database/canonical/verification/academic-studio-c0/**'
       - '.github/workflows/academic-studio-c0.yml'
@@ -9,8 +28,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: academic-c0-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'academic-c0' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   candidate-isolated-pg:
     runs-on: ubuntu-latest
@@ -24,6 +46,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.19.0'
