@@ -1,0 +1,7 @@
+workflow_path,baseline_runs,old_runs_with_positive_overlap,unique_assigned_jobs_with_positive_overlap,theoretical_instant_cancel_upper_seconds,theoretical_instant_cancel_upper_minutes,upper_minutes_old_run_success,upper_minutes_old_run_failure,upper_minutes_old_run_cancelled,upper_minutes_job_success,upper_minutes_job_failure,upper_minutes_job_cancelled
+.github/workflows/canonical-only-legacy-boundary.yml,380,101,167,5567,92.783333,90.516667,2.266667,0.0,92.6,0.183333,0.0
+.github/workflows/website-pr-checks.yml,405,97,237,15472,257.866667,229.65,28.216667,0.0,240.0,17.866667,0.0
+.github/workflows/website-consultation-candidate.yml,86,24,44,3322,55.366667,13.866667,21.133333,20.366667,13.866667,21.133333,20.366667
+.github/workflows/education-page-validation.yml,404,160,160,30765,512.75,491.7,19.133333,1.916667,491.7,19.133333,1.916667
+.github/workflows/identity-page-validation.yml,404,97,97,11200,186.666667,182.916667,1.45,2.3,182.916667,1.45,2.3
+.github/workflows/health-compass-validation.yml,404,181,181,59500,991.666667,894.916667,64.366667,32.383333,894.916667,64.366667,32.383333

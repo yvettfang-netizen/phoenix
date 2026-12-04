@@ -1,0 +1,18 @@
+name: CI V2 checked source provenance
+description: Emit the exact checked-out commit as a read-only Actions annotation for the aggregate Gate.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        tested_sha="$(git rev-parse --verify HEAD)"
+        [[ "$tested_sha" =~ ^[a-f0-9]{40}$ ]]
+        echo "::notice title=CI V2 tested source::$tested_sha"
+        if [[ -n "${CI_V2_FALLBACK_CONSUMER:-}" ]]; then
+          [[ "$CI_V2_FALLBACK_CONSUMER" =~ ^\.github/workflows/[a-z0-9-]+\.yml$ ]]
+          echo "::notice title=CI V2 fallback consumer::$CI_V2_FALLBACK_CONSUMER"
+        fi
+        # The annotation is written from this job's original event payload,
+        # not from the pull request's mutable REST metadata at Gate time.
+        node "$GITHUB_WORKSPACE/.github/scripts/ci-v2-execution-event.mjs"

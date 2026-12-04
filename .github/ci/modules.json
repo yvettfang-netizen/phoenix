@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "mode": "shadow",
+  "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+  "description": "Candidate dependency policy only. Existing workflow triggers and required checks remain authoritative until T2/T3 hosted acceptance is complete and the Founder approves any formal cutover. The accepted owner snapshot and Pro live cross-check are the current gate evidence; Jimson Admin access is not an engineering prerequisite.",
+  "modules": {
+    "website_v5": [],
+    "phoenix_east": [],
+    "digital_world": [],
+    "education_compass": ["website_v5"],
+    "education_backend": ["education_compass", "family_os", "corporate_crm", "service_project", "nova_hall"],
+    "identity": ["website_v5", "family_os", "service_project"],
+    "health": ["website_v5"],
+    "wealth": ["website_v5"],
+    "family_os": ["website_v5", "nova_hall", "service_project"],
+    "corporate_crm": ["website_v5", "service_project", "family_os"],
+    "service_project": ["website_v5", "family_os"],
+    "nova_hall": ["website_v5", "family_os", "education_compass"],
+    "askwise": ["nova_hall"],
+    "canonical": ["education_backend", "identity", "health", "wealth", "corporate_crm", "family_os", "service_project", "nova_hall"],
+    "operations": ["education_backend", "canonical"],
+    "feishu": ["education_backend", "corporate_crm"]
+  },
+  "sites": {
+    "website_v5": "website/phoenix-nova-website-v5",
+    "phoenix_east": "website/phoenix-east",
+    "digital_world": "website/phoenix-digital-world"
+  },
+  "website_shared_consumers": ["website_v5", "education_compass", "identity", "health", "wealth", "family_os", "corporate_crm", "service_project", "nova_hall"],
+  "safe_documentation_prefixes": ["docs/archives/chat-handoffs/", "docs/handoff/"],
+  "safe_documentation_files": ["README.md", "CONTRIBUTING.md"],
+  "required_legacy_contexts": ["public-candidate-scan", "isolated-postgres (16, fresh)", "isolated-postgres (16, upgrade)", "isolated-postgres (17, fresh)", "isolated-postgres (17, upgrade)"],
+  "dependency_evidence": {
+    "education_backend": ["database/canonical/verification/family-projection-e2e.mjs", "database/canonical/verification/catalog-e2e.mjs", "database/canonical/verification/v0037/projection-e2e.mjs", "database/canonical/verification/v0038/runtime.mjs"],
+    "corporate_crm": ["database/canonical/forward-candidates/website-consultation/verify-local.mjs", "database/canonical/forward-candidates/website-consultation/verify-linked-operating-inputs.mjs"],
+    "nova_hall": ["database/canonical/verification/academic-studio/package-a-authorization.mjs", "database/canonical/verification/academic-studio/verify-online-teaching.mjs"],
+    "shared_website": ["website/phoenix-nova-website-v5/package.json", "website/phoenix-nova-website-v5/worker/index.ts", "website/phoenix-nova-website-v5/scripts/health-preview-server.mjs"],
+    "health_owns_wealth_browser_until_split": [".github/workflows/health-compass-validation.yml"],
+    "monitoring": [".github/workflows/canonical-only-legacy-boundary.yml"],
+    "cross_repository_contracts": "No trusted machine-readable interface ownership map yet: unknown external interface changes conservatively select every module."
+  }
+}

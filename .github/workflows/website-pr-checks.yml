@@ -1,31 +1,96 @@
 name: Website PR checks
 
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
+  # This unfiltered PR entry guarantees the Router and stable Website gate
+  # exist for docs-only and unrelated changes; the internal matrix selects
+  # zero or more sites and the aggregate Gate records legal N/A explicitly.
   pull_request:
-    paths:
-      - "website/**"
-      - ".github/workflows/website-pr-checks.yml"
   workflow_dispatch:
+    inputs:
+      experiment_site:
+        description: Hosted CI site-only experiment; pull_request routing is unchanged.
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - v5
+          - east
+          - digital-world
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ inputs.ci_v2_fallback_consumer || github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
+  route:
+    name: Route Website checks
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.experiment.outputs.matrix || steps.plan.outputs.matrix }}
+      has_sites: ${{ steps.experiment.outputs.has_sites || steps.plan.outputs.has_sites }}
+      website_matrix_mode: ${{ steps.experiment.outputs.website_matrix_mode || steps.plan.outputs.website_matrix_mode }}
+      requires_workflow_fallback: ${{ steps.plan.outputs.requires_workflow_fallback }}
+      website_fallback: ${{ steps.plan.outputs.website_fallback }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - name: Select one Website site for hosted experiment
+        id: experiment
+        if: github.event_name == 'workflow_dispatch' && inputs.experiment_site != 'all'
+        env:
+          EXPERIMENT_SITE: ${{ inputs.experiment_site }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$EXPERIMENT_SITE" in
+            v5) site='website/phoenix-nova-website-v5' ;;
+            east) site='website/phoenix-east' ;;
+            digital-world) site='website/phoenix-digital-world' ;;
+            *) echo "Unsupported hosted experiment site: $EXPERIMENT_SITE" >&2; exit 1 ;;
+          esac
+          printf 'matrix={"site":["%s"]}\n' "$site" >> "$GITHUB_OUTPUT"
+          printf 'has_sites=true\n' >> "$GITHUB_OUTPUT"
+          printf 'website_matrix_mode=active\n' >> "$GITHUB_OUTPUT"
+      - name: Derive conservative site matrix
+        id: plan
+        if: github.event_name != 'workflow_dispatch' || inputs.experiment_site == 'all'
+        run: node .github/scripts/ci-v2-router.mjs --output "$RUNNER_TEMP/ci-v2-route.json"
+
   validate:
     name: ${{ matrix.site }}
+    needs: route
+    if: needs.route.result == 'success' && needs.route.outputs.has_sites == 'true' && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.website_fallback != 'true')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        site:
-          - website/phoenix-nova-website-v5
-          - website/phoenix-digital-world
-          - website/phoenix-east
+      matrix: ${{ fromJSON(needs.route.outputs.matrix || '{"site":["website/phoenix-nova-website-v5","website/phoenix-digital-world","website/phoenix-east"]}') }}
     defaults:
       run:
         working-directory: ${{ matrix.site }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
@@ -46,3 +111,48 @@ jobs:
           path: website/phoenix-nova-website-v5/dependency-audit.json
           if-no-files-found: warn
           retention-days: 14
+
+  website-gate:
+    name: Website routed checks
+    needs: [route, validate]
+    if: always() && (github.event_name == 'workflow_dispatch' || inputs.ci_v2_fallback_consumer != '' || needs.route.outputs.website_fallback != 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
+      - name: Require successful route and every selected site
+        env:
+          ROUTE_RESULT: ${{ needs.route.result }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          WEBSITE_MATRIX: ${{ needs.route.outputs.matrix }}
+          WEBSITE_MATRIX_MODE: ${{ needs.route.outputs.website_matrix_mode }}
+        run: |
+          node <<'NODE'
+          const allowed = new Set([
+            'website/phoenix-nova-website-v5',
+            'website/phoenix-east',
+            'website/phoenix-digital-world'
+          ]);
+          if (process.env.ROUTE_RESULT !== 'success') {
+            throw new Error(`Website route job ended as ${process.env.ROUTE_RESULT}`);
+          }
+          if (process.env.WEBSITE_MATRIX_MODE !== 'active') {
+            throw new Error('Website dynamic matrix activation is missing');
+          }
+          let matrix;
+          try { matrix = JSON.parse(process.env.WEBSITE_MATRIX ?? ''); }
+          catch { throw new Error('Website route did not provide valid matrix JSON'); }
+          if (!Array.isArray(matrix.site) || matrix.site.some(site => !allowed.has(site))) {
+            throw new Error('Website route matrix is malformed or contains an unknown site');
+          }
+          const selected = matrix.site.length > 0;
+          if (selected && process.env.VALIDATE_RESULT !== 'success') {
+            throw new Error(`Selected Website checks ended as ${process.env.VALIDATE_RESULT}`);
+          }
+          if (!selected && process.env.VALIDATE_RESULT !== 'skipped') {
+            throw new Error(`Empty Website matrix must skip validation, got ${process.env.VALIDATE_RESULT}`);
+          }
+          console.log(`Website routed checks passed for ${matrix.site.length} selected site(s).`);
+          NODE
