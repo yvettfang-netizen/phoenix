@@ -26,8 +26,8 @@ test('complete current evidence can pass CI while product, human and production 
   const plan = doc();
   const result = evaluateGate(plan, evidenceFor(plan), context);
   assert.equal(result.status, 'CI_PASS');
-  assert.equal(result.counts.PASSED, 6);
-  assert.equal(result.counts.NOT_APPLICABLE, checks.length - 6);
+  assert.equal(result.counts.PASSED, 9);
+  assert.equal(result.counts.NOT_APPLICABLE, checks.length - 9);
   assert.equal(result.product_acceptance, 'NOT_EVALUATED');
   assert.equal(result.human_gate, 'HUMAN_GATE_PENDING');
   assert.equal(result.release_ready, false);
@@ -270,4 +270,42 @@ test('collector API problems fail closed and remain visible in the evaluator res
   assert.equal(result.candidate_evaluation_passed, false);
   assert.deepEqual(result.problems, ['collector:workflow-results-timeout']);
   assert.equal(evaluateGate(plan, evidenceFor(plan), { ...context, collector_problems: 'invalid' }).status, 'CI_BLOCKED');
+});
+
+test('enforcement docs-only requires authentic skipped regression records and rejects mode drift', () => {
+  const plan = routeChanges([{status:'M', paths:['docs/handoff/probe.md']}], {...context, base_sha:'c'.repeat(40), expected_sha:mergeSha, source_head_sha:headSha, source_mode:'merge', mode:'enforcement'});
+  const ctx = structuredClone(context);
+  Object.assign(ctx, {mode:'enforcement', control_mode:'enforcement', control_digest:plan.routing_digest, control_attempt:'2'});
+  Object.assign(ctx.workflow_expectations['canonical-0035-premerge.yml'], {run_id:ctx.run_id, check_attempts:{'CI V2 routing and artifact contracts':'2'}});
+  const skipped = Object.keys(plan.canonical_regressions).map(id => ({...successFor(`canonical-0035-premerge.yml::${id}`,ctx), status:'skipped', tested_sha:null}));
+  const evidence = [...evidenceFor(plan,ctx), ...skipped];
+  assert.equal(evaluateGate(plan,evidence,ctx).status,'CI_PASS');
+  assert.equal(evaluateGate(plan,evidence.slice(0,-1),ctx).status,'CI_BLOCKED');
+  assert.equal(evaluateGate(plan,evidence,{...ctx,control_mode:'shadow'}).status,'CI_BLOCKED');
+  plan.canonical_regressions['website-regression']=true;
+  plan.routing_digest=planDigest(plan);
+  assert.equal(evaluateGate(plan,evidence,ctx).status,'CI_BLOCKED');
+});
+
+test('shadow requires all three canonical regressions even for docs-only', () => {
+  const plan = doc();
+  const evidence = evidenceFor(plan);
+  for (const id of Object.keys(plan.canonical_regressions)) {
+    const check = `canonical-0035-premerge.yml::${id}`;
+    assert.ok(evidence.some(item => item.check === check));
+    assert.equal(evaluateGate(plan,evidence.filter(item => item.check !== check),context).status,'CI_BLOCKED');
+  }
+});
+
+test('control digest binds exact plan and independently observed attempt across reruns', () => {
+  const plan = doc();
+  const ctx = structuredClone(context);
+  Object.assign(ctx,{require_control_binding:true,control_mode:'shadow',control_attempt:'1',control_digest:planDigest({...plan,run_attempt:'1'})});
+  Object.assign(ctx.workflow_expectations['canonical-0035-premerge.yml'],{run_id:ctx.run_id,check_attempts:{'CI V2 routing and artifact contracts':'1'}});
+  const evidence = evidenceFor(plan,ctx);
+  evidence.find(item=>item.check.endsWith('::CI V2 routing and artifact contracts')).run_attempt='1';
+  assert.equal(evaluateGate(plan,evidence,ctx).status,'CI_PASS');
+  for (const change of [{control_digest:'bad'},{control_attempt:'2'},{control_mode:'enforcement'},{control_digest:undefined}]) {
+    assert.equal(evaluateGate(plan,evidence,{...ctx,...change}).status,'CI_BLOCKED');
+  }
 });

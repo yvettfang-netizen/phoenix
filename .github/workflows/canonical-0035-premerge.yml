@@ -13,6 +13,12 @@ jobs:
     outputs:
       requires_workflow_fallback: ${{ steps.route.outputs.requires_workflow_fallback }}
       fallback_workflows: ${{ steps.route.outputs.fallback_workflows }}
+      mode: ${{ steps.route.outputs.mode }}
+      routing_digest: ${{ steps.route.outputs.routing_digest }}
+      control_attempt: ${{ steps.route.outputs.control_attempt }}
+      website-regression: ${{ steps.route.outputs.website-regression }}
+      education-client-regression: ${{ steps.route.outputs.education-client-regression }}
+      wealth-compass-regression: ${{ steps.route.outputs.wealth-compass-regression }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -31,6 +37,8 @@ jobs:
             | tee "$RUNNER_TEMP/ci-v2-contracts.tap"
       - name: Record affected modules and fallback scheduling plan
         id: route
+        env:
+          CI_V2_MODE: ${{ vars.PHOENIX_CI_V2_MODE }}
         run: node .github/scripts/ci-v2-router.mjs --output "$RUNNER_TEMP/ci-v2-route.json"
       - name: Preserve routing and contract evidence
         if: always()
@@ -206,6 +214,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CI_V2_GATE_SUMMARY: ${{ runner.temp }}/ci-v2-gate-summary.json
+          CI_V2_MODE: ${{ vars.PHOENIX_CI_V2_MODE }}
+          CI_V2_CONTROL_MODE: ${{ needs.ci-v2-control.outputs.mode }}
+          CI_V2_CONTROL_DIGEST: ${{ needs.ci-v2-control.outputs.routing_digest }}
+          CI_V2_CONTROL_ATTEMPT: ${{ needs.ci-v2-control.outputs.control_attempt }}
           CI_V2_SHARED_BACKEND_OVERRIDE: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND }}
         run: node .github/scripts/ci-v2-aggregate-gate.mjs
       - name: Preserve candidate Gate summary
@@ -373,6 +385,8 @@ jobs:
         run: |
           & (Join-Path $env:CANONICAL_ROOT 'verification/smoke.ps1') -Version $env:PG_MAJOR -Mode $env:TEST_MODE
   website-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.website-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -393,6 +407,8 @@ jobs:
       - run: npm run lint
       - run: npm test
   education-client-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.education-client-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -409,6 +425,8 @@ jobs:
       - run: node tests/run-tests.js
       - run: node tests/validate-ui-contract.js
   wealth-compass-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.wealth-compass-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:

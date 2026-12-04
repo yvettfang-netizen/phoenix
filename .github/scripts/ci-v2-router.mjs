@@ -208,6 +208,19 @@ function classifyPath(file) {
   return { full: true, reason: 'unclassified-path' };
 }
 
+export const canonicalRegressionIds = Object.freeze([
+  'website-regression', 'education-client-regression', 'wealth-compass-regression'
+]);
+export const normalizeMode = value => value === 'enforcement' ? 'enforcement' : 'shadow';
+export function canonicalRegressionSchedule(plan) {
+  const selected = new Set(plan.modules);
+  return Object.fromEntries(canonicalRegressionIds.map(id => {
+    const check = checks.find(item => item.id === `canonical-0035-premerge.yml::${id}`);
+    return [id, plan.mode !== 'enforcement' || !plan.classification.reliable ||
+      !check || check.always || check.modules.some(module => selected.has(module))];
+  }));
+}
+
 export function routeChanges(changes, context = {}) {
   const reasons = [];
   const selected = new Set();
@@ -230,10 +243,10 @@ export function routeChanges(changes, context = {}) {
   const modules = full ? moduleNames : dependencyClosure([...selected]);
   const plan = {
     schema_version: 1,
-    mode: 'shadow',
+    mode: normalizeMode(context.mode),
     website_matrix_mode: 'active',
     activation: policy.activation,
-    may_skip_existing_checks: false,
+    may_skip_existing_checks: normalizeMode(context.mode) === 'enforcement' && !full,
     base_sha: context.base_sha ?? null,
     source_head_sha: context.source_head_sha ?? null,
     merge_base_sha: context.merge_base_sha ?? null,
@@ -269,6 +282,7 @@ export function routeChanges(changes, context = {}) {
   plan.fallback_workflows = coverage.fallback_workflows;
   plan.website_fallback = coverage.website_fallback;
   plan.requires_workflow_fallback = requiresWorkflowFallback(plan);
+  plan.canonical_regressions = canonicalRegressionSchedule(plan);
   plan.routing_digest = planDigest(plan);
   return plan;
 }
@@ -287,6 +301,7 @@ export function inspectRepository({ root = process.cwd(), base, head, expected, 
     expected_sha: expected ?? env.GITHUB_SHA ?? null,
     run_id: env.GITHUB_RUN_ID ?? null,
     run_attempt: env.GITHUB_RUN_ATTEMPT ?? null,
+    mode: normalizeMode(env.CI_V2_MODE),
     errors: []
   };
   const changes = [];
@@ -331,7 +346,7 @@ function main(args) {
   if (options.output) writeFileSync(options.output, output);
   else process.stdout.write(output);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=shadow\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nwebsite_fallback=${plan.website_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(plan.website_matrix)}\nhas_sites=${plan.website_matrix.site.length > 0}\nmode=${plan.mode}\n${canonicalRegressionIds.map(id => `${id}=${plan.canonical_regressions[id]}`).join('\n')}\nwebsite_matrix_mode=active\nrequires_workflow_fallback=${plan.requires_workflow_fallback}\nwebsite_fallback=${plan.website_fallback}\nfallback_workflows=${JSON.stringify(plan.fallback_workflows)}\nrouting_digest=${plan.routing_digest}\ncontrol_attempt=${plan.run_attempt}\n`);
   }
 }
 

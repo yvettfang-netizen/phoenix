@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { moduleNames, planDigest, policy, routeChanges, requiresWorkflowFallback } from './ci-v2-router.mjs';
+import { moduleNames, planDigest, policy, routeChanges, requiresWorkflowFallback, normalizeMode, canonicalRegressionIds, canonicalRegressionSchedule } from './ci-v2-router.mjs';
 import { buildChecks, fullFallbackWorkflows, sharedBackendWorkflows, workflowSourceModes } from './ci-v2-check-catalog.mjs';
 export { fullFallbackWorkflows, sharedBackendWorkflows, workflowSourceModes } from './ci-v2-check-catalog.mjs';
 
@@ -10,12 +10,26 @@ export const checks = buildChecks(policy);
 
 export function applicableChecks(plan) {
   const modules = new Set(plan.modules);
-  return checks.filter(item => item.always || item.modules.some(module => modules.has(module)));
+  return checks.filter(item => item.always || item.modules.some(module => modules.has(module)) ||
+    (item.id.startsWith('canonical-0035-premerge.yml::') &&
+      canonicalRegressionIds.includes(item.id.split('::')[1]) &&
+      plan.canonical_regressions?.[item.id.split('::')[1]] === true));
 }
 
 function planProblems(plan, context) {
   const problems = [];
-  if (!plan || plan.schema_version !== 1 || plan.mode !== 'shadow' || plan.may_skip_existing_checks !== false) return ['invalid-router-schema-or-mode'];
+  if (!plan || plan.schema_version !== 1 || plan.mode !== normalizeMode(context.mode) || plan.may_skip_existing_checks !== (plan.mode === 'enforcement' && plan.classification?.reliable === true)) return ['invalid-router-schema-or-mode'];
+  if (context.control_mode !== undefined && context.control_mode !== plan.mode) problems.push('control-mode-mismatch');
+  if (context.require_control_binding === true || plan.mode === 'enforcement') {
+    const control = context.workflow_expectations?.['canonical-0035-premerge.yml'];
+    const attempt = control?.check_attempts?.['CI V2 routing and artifact contracts'];
+    if (context.control_mode !== plan.mode || !/^[1-9]\d*$/.test(String(attempt ?? '')) ||
+        String(attempt) !== String(context.control_attempt) || Number(attempt) > Number(context.run_attempt) ||
+        String(control?.run_id) !== String(context.run_id) ||
+        context.control_digest !== planDigest({ ...plan, run_attempt: String(attempt) })) {
+      problems.push('control-routing-binding-mismatch');
+    }
+  }
   if (plan.website_matrix_mode !== 'active') problems.push('website-matrix-not-active');
   if (!Array.isArray(plan.fallback_workflows) || plan.fallback_workflows.some(workflow => !fullFallbackWorkflows.includes(workflow))) {
     problems.push('invalid-fallback-workflow-selection');
@@ -39,6 +53,8 @@ function planProblems(plan, context) {
     // Re-derive scheduling authorization from the actual path records. The
     // caller-supplied boolean is evidence only when it agrees with the policy.
     const pathDerived = routeChanges(plan.changed_files);
+    const expectedSchedule = canonicalRegressionSchedule({ ...derived, mode: plan.mode });
+    if (JSON.stringify(plan.canonical_regressions) !== JSON.stringify(expectedSchedule)) problems.push('canonical-regression-schedule-mismatch');
     if (Boolean(plan.requires_workflow_fallback) !== requiresWorkflowFallback(pathDerived)) {
       problems.push('fallback-schedule-does-not-match-paths');
     }
@@ -141,6 +157,14 @@ export function evaluateGate(plan, evidence, context) {
           status = record.status === 'cancelled' ? 'CANCELLED' : 'FAILED';
           reason = 'producer-result-inconsistent-with-disabled-mode';
         }
+      } else if (workflow === 'canonical-0035-premerge.yml' && canonicalRegressionIds.includes(jobName)
+        && plan.mode === 'enforcement' && plan.canonical_regressions[jobName] === false) {
+        if (record?.status === 'skipped' && record.tested_sha === null && expectation.expected) {
+          status = 'NOT_APPLICABLE'; reason = 'verified-enforcement-regression-skip';
+        } else {
+          status = record?.status === 'cancelled' ? 'CANCELLED' : record?.status === 'failure' ? 'FAILED' : 'MISSING_EVIDENCE';
+          reason = 'missing-or-inconsistent-enforcement-skip';
+        }
       } else if (record && record.tested_sha !== expectation.expected.tested_sha) {
         status = 'MISSING_EVIDENCE'; reason = 'stale-sha-run-or-attempt';
       } else if (!applicable) {
@@ -175,7 +199,7 @@ export function evaluateGate(plan, evidence, context) {
   const passed = !problems.length && !counts.FAILED && !counts.CANCELLED && !counts.MISSING_EVIDENCE;
   return {
     schema_version: 1,
-    mode: 'shadow',
+    mode: plan?.mode ?? 'shadow',
     evaluation_scope: 'candidate_policy_with_independent_per_workflow_expectations',
     routing_digest: plan?.routing_digest ?? null,
     tested_sha: context?.tested_sha ?? null,
