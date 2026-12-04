@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "migration": {
+    "file": "0046_nova_hall_teaching.sql",
+    "sha256": "4ce3373e4e9f67be0ed2f4ff09f2c23d29da5d2db6af132ed9d13cba427cc279"
+  },
+  "baseline": {
+    "last": "0037_scoped_public_id_projection_read_audit.sql",
+    "count": 37,
+    "sha256": "dff3155e4b30ba31809b157c9349e51e6cea0ae76f3bd9296c7aa41391240dc8"
+  },
+  "sources": [
+    {
+      "file": "forward-candidates/academic-studio/001_identity_context.sql",
+      "sha256": "1be96dffb522b6d239f0fecbda87280584a0126a55448030c6da070430ea05ca"
+    },
+    {
+      "file": "forward-candidates/academic-studio/scheduling-b0.sql",
+      "sha256": "d3be0219102255853fa53742f555ab0f96d5bb668070dc9ebb68fc398b7bb4ec"
+    },
+    {
+      "file": "forward-candidates/academic-studio/scheduling-online-pilot.sql",
+      "sha256": "dc7923994470e55f568727ffa106a15fc362590f39068b5dce7c8aee761634c4"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-assignments.sql",
+      "sha256": "d63c3165f7548b4042e057c579be9c2c27cd74ee4af03e9789f2a544add5e37c"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-hints.sql",
+      "sha256": "0331fd93a05d74c14a8e6aec61437f5fd464dcd77ac1d6d50d4d7b59dceb88d7"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-teacher-workspace.sql",
+      "sha256": "064c91b3de3c112c8150c3d3a1038f2fc0c611df21863b573a5c1cbcd96b8aea"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-attempt-media.sql",
+      "sha256": "5f6846d0f877ef8db01ddf4415807a2594c69398435a9a9c5776aaba5069aeaa"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-guardian-operations.sql",
+      "sha256": "b4ce59eaef3d26932a62fb86d6e3f57ff17d505b99324524c3383699b15af69f"
+    },
+    {
+      "file": "forward-candidates/academic-studio/learning-report-workspace.sql",
+      "sha256": "0c8d9c4f7153b1f1fe3d8a11f6f679d8673557ad2510c71f9039c3958f244345"
+    },
+    {
+      "file": "forward-candidates/academic-studio/askwise-student-feedback.sql",
+      "sha256": "9b45cd8b9842ed2253096638538f55fe99a799801c595cb071b05fc26b228c0d"
+    },
+    {
+      "file": "verification/academic-studio/nova-hall-https-mail/v5/nova-hall-actor.sql",
+      "sha256": "f84c6f51bd3d6838c30dfd11d489f733b0fdf8ebf99ea295ba3ceade3821fc30"
+    }
+  ]
+}

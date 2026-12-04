@@ -23,6 +23,7 @@ on:
       - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/**'
       - 'database/canonical/migrations/**'
+      - 'database/canonical/migration-manifests/*0046*nova-hall-teaching*'
       - 'database/canonical/verification/academic-studio*/**'
       - 'Phoenix Compass/education compass/server/**'
       - 'askwise/**'
@@ -108,6 +109,10 @@ jobs:
           echo "ACADEMY_PLAYWRIGHT_MODULE=$RUNNER_TEMP/academy-browser/node_modules/playwright" >> "$GITHUB_ENV"
       - name: Synthetic Academy HTTP and cold recovery
         run: node database/canonical/verification/academic-studio/verify-online-teaching.mjs '${{ matrix.pg }}'
+      - name: Formal Nova Hall migration and target safeguards
+        run: |
+          node database/canonical/migration-manifests/build-0046-nova-hall-teaching.mjs --check
+          node database/canonical/verification/academic-studio/verify-0046-nova-hall-migration.mjs '${{ matrix.pg }}'
       - name: Online scheduling and assignment authorization regressions
         run: |
           node database/canonical/verification/academic-studio-online/acceptance.mjs '${{ matrix.pg }}'

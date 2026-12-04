@@ -1,0 +1,17 @@
+{
+  "database": {
+    "name": "phoenix_novahall",
+    "socketDirectory": "/run/postgresql",
+    "port": 5432
+  },
+  "app": {
+    "user": "novahall_app",
+    "passwordFile": "/run/credentials/novahall-v5.service/canonical-app-password"
+  },
+  "binder": {
+    "user": "novahall_binder",
+    "passwordFile": "/run/credentials/novahall-v5.service/canonical-binder-password"
+  },
+  "mediaDirectory": "/var/lib/novahall-v5/media",
+  "guideDirectory": "/var/lib/novahall-v5/guides"
+}

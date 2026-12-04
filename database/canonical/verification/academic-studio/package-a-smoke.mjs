@@ -43,6 +43,7 @@ try{
   assert(ready,'PG_READY_TIMEOUT');
   docker(['exec',id,'mkdir','-p','/opt/canonical-migrations','/opt/verification','/opt/academic']);
   docker(['cp',path.join(root,'database/canonical/migrations')+'/.',id+':/opt/canonical-migrations']);
+  docker(['exec',id,'rm','-f','/opt/canonical-migrations/0046_nova_hall_teaching.sql']);
   docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),id+':/opt/verification/migrate.sh']);
   docker(['cp',path.join(root,candidate),id+':/opt/academic/001_identity_context.sql']);
   check(docker(['exec','-e','CANONICAL_EXPECTED_MIGRATIONS=37',id,'bash','/opt/verification/migrate.sh']).includes('PASS ledger=37 files=37 expected=37'),'formal 0001-0037 install on PG'+version);

@@ -69,7 +69,7 @@ const journey = [
   },
   {
     no: "06",
-    kicker: "ASKWISE｜问思",
+    kicker: "问思洲 · ASKWISE 问思",
     title: "让每一次提问都留下成长证据",
     lead: "提问 → 协作 → 错因 → 方法 → 再验证。",
     copy: "ASKWISE 是学习支持层。它不替学生完成答案，而是让思考过程被看见、被反馈、被修正，并重新回到学习雷达。",
@@ -79,10 +79,10 @@ const journey = [
   },
   {
     no: "07",
-    kicker: "PHOENIX ACADEMIC STUDIO",
-    title: "凤启学苑：把诊断交给真实的人",
+    kicker: "PHOENIX NOVA · NOVA HALL",
+    title: "启明堂：从课堂到课后反馈",
     lead: "专业导师承接判断，以一对一支持陪伴关键阶段。",
-    copy: "当家庭需要更深入的教育支持，凤启学苑将诊断结果转化为教学重点、阶段目标、作业反馈与复盘节奏，让服务围绕孩子而不是围绕课程表展开。",
+    copy: "启明堂是问思洲的学习空间，把学习诊断转化为教学重点、阶段目标、作业反馈与复盘节奏。",
     icon: GraduationCap,
     tone: "warm",
     detail: ["一对一学科支持", "阶段目标与复盘", "家校沟通与顾问协同"],
@@ -144,6 +144,11 @@ export default function GuestChildPage() {
                   <div className="child-loop">
                     {chapter.loop.map((item, index) => <span key={item}><b>{index + 1}</b>{item}</span>)}
                   </div>
+                )}
+                {chapter.no === "06" && (
+                  <a className="child-scroll-start" href="https://phoenixnova.com.cn/zh/education/academy#nova-hall-access" referrerPolicy="no-referrer">
+                    前往启明堂<ArrowRight aria-hidden="true" />
+                  </a>
                 )}
               </div>
             </article>

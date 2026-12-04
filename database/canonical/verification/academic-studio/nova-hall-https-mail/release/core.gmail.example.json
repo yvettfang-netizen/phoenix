@@ -1,0 +1,25 @@
+{
+  "origin": "https://identity.example.org",
+  "redirectUri": "https://classroom.example.org/__pilot/oidc/callback",
+  "clientId": "nova-hall",
+  "bindAddress": "127.0.0.1",
+  "publicDeployment": {
+    "issuerOrigin": "https://identity.example.org",
+    "callbackUrl": "https://classroom.example.org/__pilot/oidc/callback",
+    "loopbackPort": 47442,
+    "exposeRecovery": true
+  },
+  "stateDir": "/var/lib/novahall-core",
+  "approvedRecipientsFile": "/etc/novahall/approved-recipients.json",
+  "clientSecretFile": "/run/credentials/novahall-core.service/oidc-client-secret",
+  "outboxKeyFile": "/run/credentials/novahall-core.service/core-outbox-key",
+  "signingKeyFile": "/run/credentials/novahall-core.service/core-signing-key",
+  "tlsKeyFile": "/run/credentials/novahall-core.service/core-tls-key",
+  "tlsCertFile": "/etc/novahall/core-upstream.pem",
+  "sender": "novahall-sender@gmail.com",
+  "smtp": {
+    "provider": "gmail",
+    "port": 465,
+    "passwordFile": "/run/credentials/novahall-core.service/gmail-app-password"
+  }
+}
