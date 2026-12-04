@@ -31,8 +31,9 @@ export async function prepareTeachingScreenshots({privateGuide=false,studentName
         <><AcademyOnlineWorkspace locale={locale} workspace={workspace}/><AcademyAssignmentWorkspace locale={locale} workspace={workspace}/>
           {workspace === 'teacher' && <AcademyReportsWorkspace locale={locale}/>}</>);
     `},
-    bundle:true, format:'iife', jsx:'automatic', outdir:'dist', write:false,
+    bundle:true, format:'iife', jsx:'automatic', outdir:'dist', write:false,nodePaths:[path.join(website,'node_modules')],
     entryNames:'preview',
+    alias:{'next/image':fileURLToPath(new URL('./nova-hall-https-mail/release/workbench-image.tsx',import.meta.url))},
     plugins:[{name:'synthetic-workspace-navigation',setup(plugin){
       plugin.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'test'}));
       plugin.onLoad({filter:/^link$/,namespace:'test'},()=>({

@@ -29,7 +29,10 @@ export async function buildWorkbench(output) {
     stdin:{contents:await readFile(join(directory,'workbench-entry.tsx'),'utf8'),resolveDir:website,
       sourcefile:'nova-hall-workbench.tsx',loader:'tsx'},
     absWorkingDir:website,nodePaths:[join(website,'node_modules')],
-    alias:{'next/link':join(directory,'workbench-link.tsx')},
+    alias:{
+      'next/link':join(directory,'workbench-link.tsx'),
+      'next/image':join(directory,'workbench-image.tsx'),
+    },
     plugins:[{name:'workbench-public-image',setup(plugin) {
       plugin.onResolve({filter:/^\/images\/fengqi-digital-immortals\.png$/},()=>
         ({path:join(website,'public','images','fengqi-digital-immortals.png')}));
