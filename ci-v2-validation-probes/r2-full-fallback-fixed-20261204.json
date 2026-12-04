@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "purpose": "Temporary real FULL_FALLBACK acceptance for PR 135 after exact caller-prefix repair; never merge.",
+  "candidate_pr": 135,
+  "candidate_head_sha": "91fdee0e61829837875cd31324c952e92dca0b79",
+  "candidate_github_tree": "db4cf320525792224bcdc9d05b676225e230934e",
+  "expected_routing": "FULL_FALLBACK",
+  "expected_fallback_workflow_count": 17,
+  "prior_failed_probe_pr": 137,
+  "runtime_changes": false,
+  "merge_authorized": false,
+  "deploy_authorized": false
+}
