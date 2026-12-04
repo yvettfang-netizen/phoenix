@@ -40,6 +40,23 @@ test('staging CLI checks hostname, private files and exact roster without sendin
     assert.match(invited.stdout,/invitation queued/);
     write('config.json',JSON.stringify({...config,origin:'https://wrong.campus.example:8443'}));
     assert.equal(run('check').status,1);
+
+    const gmail = {provider:'gmail',host:'smtp.googlemail.com',port:465,
+      passwordFile:write('app-password',randomBytes(8).toString('hex'))};
+    const writeGmailConfig = smtp => write('config.json',JSON.stringify({...config,sender:'smtp.fixture@gmail.com',smtp}));
+    writeGmailConfig(gmail);
+    const alternate = run('check');
+    assert.equal(alternate.status,0);
+    assert.match(alternate.stdout,/No network connection made/);
+    for (const override of [
+      {host:'mail.example.invalid'},
+      {loopbackForwardPort:2465},
+      {servername:'smtp.googlemail.com'},
+      {caFile:join(scratch,'core.pem')},
+    ]) {
+      writeGmailConfig({...gmail,...override});
+      assert.equal(run('check').status,1);
+    }
   } finally {
     const owned = realpathSync(scratch);
     assert.equal(dirname(owned),directory);

@@ -5,6 +5,7 @@ import {normalizeMailAddress} from './mail-address.mjs';
 const hostname = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const singleLine = value => typeof value === 'string' && value.length > 0 && value.length <= 1024 && !/[\r\n\u0000]/.test(value);
 const gmailHost = 'smtp.gmail.com';
+const gmailAlternateHost = 'smtp.googlemail.com';
 const gmailMailbox = /^[a-z0-9]+(?:\.[a-z0-9]+)*@gmail\.com$/;
 
 function deliveryError(error) {
@@ -73,12 +74,14 @@ export function createSmtpTransport({host, port, mode, servername, ca, user, pas
   };
 }
 
-export function createGmailSmtpTransport({sender,password,port = 465,loopbackForwardPort}) {
+export function createGmailSmtpTransport({sender,password,host = gmailHost,port = 465,loopbackForwardPort}) {
   if (normalizeMailAddress(sender) !== sender || !gmailMailbox.test(sender)) {
     throw new Error('An exact Gmail sender mailbox is required');
   }
+  if (host !== gmailHost && host !== gmailAlternateHost) throw new Error('Invalid Gmail SMTP host');
   if (port !== 465 && port !== 587) throw new Error('Gmail SMTP requires port 465 or 587');
   const forwarded = loopbackForwardPort !== undefined;
+  if (forwarded && host !== gmailHost) throw new Error('The alternate Gmail SMTP host requires a direct connection');
   if (forwarded && (!Number.isInteger(loopbackForwardPort) || loopbackForwardPort < 1024 || loopbackForwardPort > 65535)) {
     throw new Error('Invalid Gmail loopback forwarding port');
   }
@@ -88,7 +91,7 @@ export function createGmailSmtpTransport({sender,password,port = 465,loopbackFor
 
   const mode = port === 465 ? 'tls' : 'starttls';
   const route = forwarded ? 'loopback-forward' : 'direct';
-  const transport = createSmtpTransport({host:forwarded ? '127.0.0.1' : gmailHost,
+  const transport = createSmtpTransport({host:forwarded ? '127.0.0.1' : host,
     port:forwarded ? loopbackForwardPort : port,mode,servername:gmailHost,user:sender,password:appPassword});
   return {
     async preflight() {

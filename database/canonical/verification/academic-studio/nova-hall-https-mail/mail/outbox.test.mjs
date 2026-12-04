@@ -138,11 +138,14 @@ test('Gmail direct and loopback routes authenticate using the exact Gmail TLS ho
   });
   const password = appPassword();
   const direct = createGmailSmtpTransport({sender:gmailSender,password:password.match(/.{4}/g).join(' ')});
+  const alternate = createGmailSmtpTransport({sender:gmailSender,password,host:'smtp.googlemail.com'});
   const forwarded = createGmailSmtpTransport({sender:gmailSender,password,port:587,loopbackForwardPort:1587});
   assert.deepEqual(await direct.preflight(), {status:'AUTHENTICATED',route:'direct',mode:'tls'});
+  assert.deepEqual(await alternate.preflight(), {status:'AUTHENTICATED',route:'direct',mode:'tls'});
   assert.deepEqual(await forwarded.preflight(), {status:'AUTHENTICATED',route:'loopback-forward',mode:'starttls'});
   assert.deepEqual(options.map(({host,port,secure,requireTLS,ignoreTLS}) => ({host,port,secure,requireTLS,ignoreTLS})),[
     {host:'smtp.gmail.com',port:465,secure:true,requireTLS:false,ignoreTLS:false},
+    {host:'smtp.googlemail.com',port:465,secure:true,requireTLS:false,ignoreTLS:false},
     {host:'127.0.0.1',port:1587,secure:false,requireTLS:true,ignoreTLS:false},
   ]);
   for (const config of options) {
@@ -152,6 +155,15 @@ test('Gmail direct and loopback routes authenticate using the exact Gmail TLS ho
     assert.equal(config.logger,false);
     assert.equal(config.debug,false);
   }
+});
+
+test('Gmail allows only its configured hosts and keeps the alternate host direct', () => {
+  const config = {sender:gmailSender,password:appPassword()};
+  assert.throws(() => createGmailSmtpTransport({...config,host:'mail.example.invalid'}),/Invalid Gmail SMTP host/);
+  assert.throws(() => createGmailSmtpTransport({...config,host:'127.0.0.1'}),/Invalid Gmail SMTP host/);
+  assert.throws(() => createGmailSmtpTransport({
+    ...config,host:'smtp.googlemail.com',loopbackForwardPort:2465,
+  }),/requires a direct connection/);
 });
 
 test('Gmail rejects a different sender and returns only a redacted auth failure', async t => {

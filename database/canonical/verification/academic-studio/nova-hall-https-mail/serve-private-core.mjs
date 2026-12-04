@@ -29,11 +29,10 @@ function readSmtp(smtp,sender) {
   const {provider = 'smtp',host,port,mode,servername,userFile,passwordFile,caFile,loopbackForwardPort} = smtp;
   if (provider === 'gmail') {
     const expectedMode = port === 587 ? 'starttls' : 'tls';
-    assert((host === undefined || host === 'smtp.gmail.com') &&
-      (servername === undefined || servername === 'smtp.gmail.com') &&
+    assert((servername === undefined || servername === 'smtp.gmail.com') &&
       (mode === undefined || mode === expectedMode) && caFile === undefined);
     if (userFile !== undefined) assert.equal(privateText(userFile),sender,'Gmail SMTP user must equal the sender');
-    return createGmailSmtpTransport({sender,password:privateText(passwordFile),port,loopbackForwardPort});
+    return createGmailSmtpTransport({sender,password:privateText(passwordFile),host,port,loopbackForwardPort});
   }
   assert(provider === 'smtp' && loopbackForwardPort === undefined,'unsupported SMTP transport configuration');
   return createSmtpTransport({host,port,mode,servername,user:privateText(userFile),password:privateText(passwordFile),

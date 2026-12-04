@@ -37,6 +37,19 @@ Core、V5 的 `serve` 由各自常驻服务管理。预检只连接并认证 Gma
 
 `smtp.provider` 设为 `gmail`，`sender` 填已获准的 Gmail 完整邮箱，应用专用密码通过密钥文件注入。`port: 465` 使用隐式 TLS，`port: 587` 要求 STARTTLS。`smtp-preflight` 返回脱敏认证结果，成功后 Core 仍需通过自己的队列实际投递并确认收件。
 
+直连默认使用 `smtp.gmail.com`。本次腾讯云服务器已通过 `smtp.googlemail.com:465` 完成 SMTP 认证，可在该部署的 Core 配置中使用以下 `smtp` 设置。TLS 仍验证证书上的 `smtp.gmail.com`。
+
+```json
+{
+  "smtp": {
+    "provider": "gmail",
+    "host": "smtp.googlemail.com",
+    "port": 465,
+    "passwordFile": "/etc/novahall/credentials/gmail-app-password"
+  }
+}
+```
+
 目标主机到 Gmail 的直连不稳定时，可把 `loopbackForwardPort` 指向已获准、由服务管理的回环 TCP 转发。转发应仅连接 `smtp.gmail.com` 的配置端口，Core 仍端到端验证 Gmail 证书及 SMTP 登录。转发成为服务依赖后，应先通过重启后的认证和投递验收。`port` 的值仍表示 Gmail 的远端端口，回环监听端口单独填写。
 
 包内提供在常驻出站主机运行的 `novahall-gmail-forward.service` 和 SSH 配置样例。受端 SSH 服务只允许该专用账户做远程端口转发，`PermitListen` 固定为 `127.0.0.1:25465`，设置 `GatewayPorts no`、`MaxSessions 0`、`PermitTTY no`。在出站主机登记经核验的受端主机公钥，通过 `LoadCredential` 注入专用 SSH 私钥，并在 Core Gmail 配置中添加 `"loopbackForwardPort": 25465`。Gmail 应用密码仍由 Core 读取。
