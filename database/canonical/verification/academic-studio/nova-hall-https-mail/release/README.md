@@ -51,6 +51,8 @@ node "source/$COMPONENT/release/run-v5.mjs" /etc/novahall/v5.json
 
 ## Gmail 发信
 
+邀请和密码重置邮件都列出两个用途独立的入口。一次性链接用于设置或重置密码，固定登录地址由已配置的 V5 回调域名派生，路径为 `/__pilot/zh/login`。账号启用后可从该地址继续使用自己的邮箱和密码。试点重新开放、服务重启或版本切换时，继续使用原 Core SQLite 状态和 Canonical 角色绑定。已有账号沿用原密码，无需重发邀请。
+
 `smtp.provider` 设为 `gmail`，`sender` 填已获准的 Gmail 完整邮箱，应用专用密码通过密钥文件注入。`port: 465` 使用隐式 TLS，`port: 587` 要求 STARTTLS。`smtp-preflight` 返回脱敏认证结果，成功后 Core 仍需通过自己的队列实际投递并确认收件。
 
 直连默认使用 `smtp.gmail.com`。本次腾讯云服务器已通过 `smtp.googlemail.com:465` 完成 SMTP 认证，可在该部署的 Core 配置中使用以下 `smtp` 设置。TLS 仍验证证书上的 `smtp.gmail.com`。

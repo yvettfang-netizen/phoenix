@@ -65,7 +65,7 @@ export function readStagingOptions(file) {
   assert(signingKey.asymmetricKeyType==='ec' && signingKey.asymmetricKeyDetails.namedCurve==='prime256v1');
   const transport = readSmtp(smtp,sender);
   const mailFactory = ({db,issuer,clock}) => createMailOutbox({db,issuer,clock,from:sender,
-    approvedRecipients,encryptionKey,transport});
+    approvedRecipients,encryptionKey,transport,loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
     mode,tls,signingKey,mailFactory};
   return {broker,approved,transport};

@@ -66,6 +66,7 @@ test('outbox records roll back atomically, survive a reopen and retry without ra
     assert.equal(received.length,2);
     assert.equal(received[0].messageId,received[1].messageId);
     assert(received[1].text.includes(invite.link));
+    assert.equal(received[1].text.split('\n').filter(line => line.startsWith('https://')).length,1);
     assert.equal(received[1].to,teacher.email);
   } finally {
     await worker?.stop();
@@ -101,6 +102,36 @@ test('no delivery for expired, superseded, cancelled and tampered messages', asy
     assert.equal(delivered.length,1);
   } finally {
     await worker.stop();
+    db.close();
+  }
+});
+
+test('activation and reset emails share the fixed sign-in page without putting the token in it', async () => {
+  const db = new DatabaseSync(':memory:');
+  const delivered = [];
+  const loginUrl = 'https://academy.example.invalid/__pilot/zh/login';
+  const options = {db, issuer, from, approvedRecipients:[teacher], encryptionKey:randomBytes(32),
+    transport:{async send(mail) { delivered.push(mail); }}};
+  let worker;
+  try {
+    for (const url of [loginUrl+'?token=example',loginUrl+'#hint',loginUrl.replace('https:','http:'),
+      loginUrl.replace('academy.example.invalid','name@academy.example.invalid'),issuer+'/activate']) {
+      assert.throws(() => createMailOutbox({...options,loginUrl:url}), /Invalid Core email outbox configuration/);
+    }
+    worker = createMailOutbox({...options,loginUrl});
+    const invite = link('activate',token());
+    const reset = link('reset',token());
+    const expiresAt = Date.now()+60_000;
+    worker.enqueue({...teacher,kind:'activate',link:invite,expiresAt});
+    worker.enqueue({...teacher,kind:'reset',link:reset,expiresAt});
+    assert.deepEqual(await worker.dispatchDue(),{sent:2,retried:0,discarded:0});
+    for (const [subject, url] of [['Set your Phoenix password',invite],['Reset your Phoenix password',reset]]) {
+      const mail = delivered.find(message => message.subject === subject);
+      assert(mail?.text.includes('single-use'));
+      assert.deepEqual(mail.text.split('\n').filter(line => line.startsWith('https://')),[url,loginUrl]);
+    }
+  } finally {
+    await worker?.stop();
     db.close();
   }
 });

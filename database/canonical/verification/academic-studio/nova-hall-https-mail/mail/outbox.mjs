@@ -43,6 +43,13 @@ function checkLink(issuer, kind, link) {
     entries[0][0] === 'token' && tokenPattern.test(entries[0][1]);
 }
 
+function checkLoginUrl(url) {
+  if (typeof url !== 'string') return false;
+  const target = URL.parse(url);
+  return target?.protocol === 'https:' && target.origin + target.pathname === url &&
+    /^\/__pilot\/(?:zh|en)\/login$/.test(target.pathname);
+}
+
 function approvedMap(rows) {
   if (!Array.isArray(rows) || !rows.length) throw new Error('An approved mail roster is required');
   const bySubject = new Map();
@@ -57,19 +64,21 @@ function approvedMap(rows) {
   return bySubject;
 }
 
-function messageFor({from, email, link, id, kind}) {
+function messageFor({from, email, link, id, kind, loginUrl}) {
   const subject = kindNames[kind];
   const instruction = kind === 'activate' ? 'Open this single-use invitation' : 'Open this single-use password reset link';
+  const login = loginUrl ? `\n\nFor future sign-ins, use your email and password at this fixed address.\n${loginUrl}` : '';
   return {from, to:email, subject, messageId:`<${id}@${from.split('@')[1]}>`,
-    text:`${instruction} to ${kind === 'activate' ? 'set' : 'change'} your Phoenix password.\n\n${link}\n\nIf you did not expect this email, you can ignore it.`};
+    text:`${instruction} to ${kind === 'activate' ? 'set' : 'change'} your Phoenix password.\n\n${link}${login}\n\nIf you did not expect this email, you can ignore it.`};
 }
 
-export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, clock = Date.now}) {
+export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl, clock = Date.now}) {
   const trustedIssuer = new URL(issuer);
   if (trustedIssuer.protocol !== 'https:' || trustedIssuer.href !== issuer || trustedIssuer.username ||
     trustedIssuer.password || trustedIssuer.search || trustedIssuer.hash || trustedIssuer.pathname !== '/canonical-identity' ||
     typeof from !== 'string' || normalizeMailAddress(from) !== from ||
-    !Buffer.isBuffer(encryptionKey) || encryptionKey.length !== 32 || typeof transport?.send !== 'function') {
+    !Buffer.isBuffer(encryptionKey) || encryptionKey.length !== 32 || typeof transport?.send !== 'function' ||
+    (loginUrl !== undefined && !checkLoginUrl(loginUrl))) {
     throw new Error('Invalid Core email outbox configuration');
   }
   const approved = approvedMap(approvedRecipients);
@@ -151,7 +160,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
         continue;
       }
       try {
-        await transport.send(messageFor({from, ...mail, id:row.id, kind:row.kind}));
+        await transport.send(messageFor({from, ...mail, id:row.id, kind:row.kind, loginUrl}));
       } catch (error) {
         const next = clock() + Math.min(60_000, 5_000 * 2 ** (row.attempts - 1));
         if (error?.permanent || row.attempts >= maxAttempts || next >= row.expires_at) {
