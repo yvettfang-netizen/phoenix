@@ -1,11 +1,14 @@
 "use client";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type {CatalogueItem,ServiceProjectListItem,WorkbenchSnapshot} from "@/lib/service-workbench-contract";
 import "./service-workbench.css";
 type Props={locale:"zh"|"en";projectId?:string;synthetic?:boolean;familyP1?:boolean};
 type Payload=Record<string,unknown>;
+const subscribeHydration=()=>()=>{};
+const clientHydrationSnapshot=()=>true;
+const serverHydrationSnapshot=()=>false;
 const statuses:Record<string,[string,string]>={DRAFT:["草拟","Draft"],PLANNED:["待开通","Planned"],ACTIVE:["服务中","Active"],ON_HOLD:["已暂停","On hold"],COMPLETED:["已结案","Closed"],CANCELLED:["已终止","Terminated"],PENDING:["待处理","Pending"],IN_PROGRESS:["进行中","In progress"],BLOCKED:["待协调","Blocked"],READY:["可递交","Ready"],SUBMITTED:["已递交","Submitted"],DECIDED:["已有决定","Decided"],WITHDRAWN:["已撤回","Withdrawn"],OFFER:["录取","Offer"],REJECTED:["拒录","Rejected"],WAITLISTED:["候补","Waitlisted"],APPROVED:["审核通过","Approved"],CHANGES_REQUESTED:["需补件","Changes requested"],UNDER_REVIEW:["审核中","Under review"],REVIEW_APPROVED:["交付审核通过","Review approved"],ACCEPTED:["交付已验收","Accepted"],ACHIEVED:["已达成","Achieved"],DISCOVERY:["服务启动","Discovery"],SCHOOL_SELECTION:["选校与专业","School selection"],MATERIALS:["材料准备","Materials"],SUBMISSION:["申请递交","Submission"],INTERVIEW:["面试与补件","Interview"],DECISION:["申请结果","Decisions"],DEPOSIT:["留位与后续","Deposit & next steps"],CLOSED:["结案","Closed"],CONTRACT_SIGNED:["合同已签署","Contract signed"],PAYMENT_CONFIRMED:["付款已确认","Payment confirmed"],PAYMENT_WAIVED:["依规则豁免付款","Payment waived"],OPENING_APPROVED:["已批准开通","Opening approved"],OPENING_REVOKED:["开通已撤销","Opening revoked"],PAYMENT_REVERSED:["付款已冲回","Payment reversed"],CONTRACT_CANCELLED:["合同已取消","Contract cancelled"]};
 function localTime(value:string|null){if(!value)return "";const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
 function newId(){const h=Date.now().toString(16).padStart(12,"0")+crypto.randomUUID().replaceAll("-","").slice(12);return h.slice(0,8)+"-"+h.slice(8,12)+"-7"+h.slice(13,16)+"-"+h.slice(16,20)+"-"+h.slice(20);}
@@ -19,8 +22,7 @@ export function ServiceWorkbench({locale,projectId,synthetic=false,familyP1=fals
  const en=locale==="en",t=(zh:string,english:string)=>en?english:zh,st=(s:string)=>(statuses[s]??[s,s])[en?1:0];
  const [projects,setProjects]=useState<ServiceProjectListItem[]>([]),[data,setData]=useState<WorkbenchSnapshot|null>(null),[catalogue,setCatalogue]=useState<CatalogueItem[]>([]);
  const [error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[tab,setTab]=useState("overview"),[refresh,setRefresh]=useState(0),[filter,setFilter]=useState("ALL");
- const [pending,setPending]=useState<{path:string;body:unknown;key:string}|null>(null),[observedAt,setObservedAt]=useState(0);const [hydrated,setHydrated]=useState(false),[switching,setSwitching]=useState(false);const switchingRef=useRef(false);const generation=useRef(0);const invalidate=useCallback(()=>{generation.current++},[]);
- useEffect(()=>{setHydrated(true)},[]);
+ const [pending,setPending]=useState<{path:string;body:unknown;key:string}|null>(null),[observedAt,setObservedAt]=useState(0);const hydrated=useSyncExternalStore(subscribeHydration,clientHydrationSnapshot,serverHydrationSnapshot);const [switching,setSwitching]=useState(false);const switchingRef=useRef(false);const generation=useRef(0);const invalidate=useCallback(()=>{generation.current++},[]);
  useEffect(()=>{const select=()=>{const section=window.location.hash.slice(1);if((familyP1?["overview","tasks"]:["overview","tasks","events"]).includes(section))setTab(section);};select();window.addEventListener("hashchange",select);return()=>window.removeEventListener("hashchange",select);},[projectId,familyP1]);
  const describe=(e:unknown)=>{const code=(e as {status?:number}).status;return code===401?t("请先登录授权账户。","Please sign in."):code===403?t("未获得此项目或操作的授权。","Access to this project or action is not authorized."):code===409?t("记录已更新或请求冲突，请刷新核对。","The record changed or this request conflicts. Refresh before continuing."):code===422?t("请核对必填内容、状态及审核前置条件。","Check required fields, status and review prerequisites."):t("服务暂不可用；不展示未核验的旧资料。","Service unavailable. Unverified old data is not displayed.");};
  const load=useCallback(async()=>{const requestGeneration=generation.current;if(projectId){const [snapshot,cat]=await Promise.all([api<WorkbenchSnapshot>("projects/"+projectId),api<{items:CatalogueItem[]}>("catalogue")]);if(snapshot.schemaVersion!=="service-workbench.v1")throw Error();if(requestGeneration!==generation.current)return;setData(snapshot);setCatalogue(cat.items);}else{const r=await api<{items:ServiceProjectListItem[]}>("projects");if(requestGeneration!==generation.current)return;setProjects(r.items);}setObservedAt(Date.now());setError(null);},[projectId]);
