@@ -50,6 +50,8 @@ export function normalizeEmail(email) {
   return typeof email === 'string' ? normalizeMailAddress(email.trim()) : null;
 }
 
+export const signInEmailBudgetKey = email => 'sign-in-email:' + (normalizeEmail(email) ?? '');
+
 export function approveRecipients(recipients, mode) {
   if (!Array.isArray(recipients) || recipients.length === 0) throw new Error('an approved mail roster is required');
   const byEmail = new Map();
@@ -143,18 +145,21 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
     run('DELETE FROM sessions WHERE expires <= ?', now);
   }
   function recordBudget(key, limit, interval) {
+    return budgetRetrySeconds(key, limit, interval) === 0;
+  }
+  function budgetRetrySeconds(key, limit, interval) {
     return atomic(() => {
       const now = clock();
       const keyHash = digest(key);
       const row = get('SELECT used, until_at FROM limits WHERE key=?', keyHash);
       if (row && row.until_at > now) {
-        if (row.used >= limit) return false;
+        if (row.used >= limit) return Math.ceil((row.until_at - now) / 1000);
         run('UPDATE limits SET used=used+1 WHERE key=?', keyHash);
       } else {
         run('INSERT INTO limits(key,used,until_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET used=1,until_at=excluded.until_at',
           keyHash, now + interval);
       }
-      return true;
+      return 0;
     });
   }
   async function hashBounded(password, salt) {
@@ -273,6 +278,7 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
         const code = opaque();
         run('INSERT INTO codes(hash,sub,revision,expires,nonce,challenge,redirect,client) VALUES(?,?,?,?,?,?,?,?)',
           digest(code),account.sub,account.revision,clock()+codeLifetime,auth.nonce,auth.challenge,auth.redirect,auth.client);
+        run('DELETE FROM limits WHERE key=?', digest(signInEmailBudgetKey(account.email)));
         note('sign_in',account.sub);
         return {code,state:auth.state,redirect:auth.redirect};
       });
@@ -311,6 +317,7 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
       });
     },
     recordBudget,
+    budgetRetrySeconds,
     async close() {
       try { await mail.stop(); }
       finally { db.close(); }

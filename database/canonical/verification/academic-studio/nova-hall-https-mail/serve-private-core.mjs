@@ -41,9 +41,13 @@ function readSmtp(smtp,sender) {
 
 export function readStagingOptions(file) {
   const config = privateJson(file);
-  const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp} = config;
-  const {originUrl,redirectUrl} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
+  const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp,
+    trustLoopbackClientAddress = false} = config;
+  const {originUrl,redirectUrl,bind} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   assert.equal(redirectUrl.pathname,coreCallbackPath);
+  assert(typeof trustLoopbackClientAddress==='boolean' &&
+    (!trustLoopbackClientAddress || ['127.0.0.1','::1'].includes(bind)),
+  'trusted loopback client addresses require a private staging loopback listener');
   assert(typeof stateDir==='string' && isAbsolute(stateDir));
   assert(typeof clientId==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,79}$/.test(clientId));
   assert(typeof sender==='string' && normalizeMailAddress(sender)===sender);
@@ -67,7 +71,7 @@ export function readStagingOptions(file) {
   const mailFactory = ({db,issuer,clock}) => createMailOutbox({db,issuer,clock,from:sender,
     approvedRecipients,encryptionKey,transport,loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
-    mode,tls,signingKey,mailFactory};
+    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress};
   return {broker,approved,transport};
 }
 

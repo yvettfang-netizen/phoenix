@@ -7,13 +7,24 @@ const transactionLifetime = 300;
 const sessionLifetime = 8 * 60 * 60;
 const requestTimeout = 5000;
 const statePattern = /^[A-Za-z0-9_-]{43}$/;
+const invalidCodeCharacter = /[^\x21-\x7e]/;
 const hashPattern = /^[0-9a-f]{64}$/;
+const recoveryQuery = '?recover=1';
 const loginPaths = new Map([
   ['/__pilot/login', ''], ['/__pilot/zh/login', '/zh'], ['/__pilot/en/login', '/en'],
 ]);
 const channels = new Map([['teacher', 'STAFF'], ['student', 'STUDENT'], ['guardian', 'FAMILY']]);
 const privateHeaders = {'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer',
   'X-Content-Type-Options':'nosniff', 'X-Robots-Tag':'noindex, nofollow'};
+const recoveryStyles = `
+body { margin: 0; background: #f5f7f6; color: #172b24; font: 1rem/1.5 system-ui, sans-serif; }
+main { max-width: 27rem; margin: clamp(2rem, 12vmin, 6rem) auto 0; padding: 0 1.25rem; }
+h1 { font-size: 1.5rem; }
+a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+    background: #14513d; color: #fff; border-radius: .35rem; font-weight: 600; }
+a:focus-visible { outline: 3px solid #14513d; outline-offset: 3px; }
+`;
+const recoveryStyleHash = createHash('sha256').update(recoveryStyles).digest('base64');
 
 const random = () => randomBytes(32).toString('base64url');
 const digest = (input) => createHash('sha256').update(input).digest('hex');
@@ -46,6 +57,20 @@ function status(code, ...cookies) {
 
 function json(value) {
   return Response.json(value, {headers:privateHeaders});
+}
+
+function loginRecovery(locale) {
+  const english = locale === '/en';
+  const title = english ? 'Restart sign-in' : '重新登录';
+  const message = english ? 'You can finish signing in in your other tab, or start again here.' :
+    '你可以回到之前的标签页完成登录，也可以在这里重新登录。';
+  return new Response(`<!doctype html><html lang="${english ? 'en' : 'zh-CN'}"><head><meta charset="utf-8">` +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    `<title>${title}</title><style>${recoveryStyles}</style></head><body><main><h1>${title}</h1><p>${message}</p>` +
+    `<a href="/__pilot${english ? '/en' : '/zh'}/login">${title}</a></main></body></html>`, {headers:{
+    ...privateHeaders, 'Content-Type':'text/html; charset=utf-8',
+    'Content-Security-Policy':`default-src 'none'; style-src 'sha256-${recoveryStyleHash}'; frame-ancestors 'none'; base-uri 'none'`,
+  }});
 }
 
 function constantEqual(actual, expected) {
@@ -192,19 +217,31 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
   }
 
   async function complete(request) {
+    const browserOrigin = request.headers.get('origin');
+    if (browserOrigin !== null && browserOrigin !== origin) return status(403);
     const parameters = new URL(request.url).searchParams;
+    const state = parameters.get('state');
+    const code = parameters.get('code');
+    if (parameters.getAll('state').length !== 1 || state?.length !== 43 || !statePattern.test(state) ||
+        parameters.getAll('code').length !== 1 || !code || code.length > 512 || invalidCodeCharacter.test(code) || parameters.has('error') ||
+        parameters.getAll('iss').length > 1 || (parameters.has('iss') && parameters.get('iss') !== issuer)) {
+      return status(400);
+    }
     const id = readCookie(request, transactionCookie);
     const transaction = transactions.get(id);
+    const activeTransaction = transaction?.expiry > now();
     const clear = cookie(transactionCookie, '', 0);
-    const state = parameters.get('state');
-    if (!transaction || transaction.expiry <= now()) return status(400, clear);
-    if (parameters.getAll('state').length !== 1 || !constantEqual(state, transaction.state)) return status(400);
-    transactions.delete(id);
-    const code = parameters.get('code');
-    if (!code || code.length > 512 || parameters.getAll('code').length !== 1 || parameters.has('error') ||
-        parameters.getAll('iss').length > 1 || (parameters.has('iss') && parameters.get('iss') !== issuer)) {
-      return status(400, clear);
+    if (!activeTransaction || !constantEqual(state, transaction.state)) {
+      // Unknown response fields can be ignored for a bound callback, but cannot restart sign-in.
+      if ([...parameters.keys()].some(name => !['code', 'state', 'iss'].includes(name))) return status(400);
+      if (activeTransaction) {
+        // Following the recovery link must not replace another tab's pending transaction.
+        return redirect(`/__pilot${transaction.locale || '/zh'}/login${recoveryQuery}`);
+      }
+      transactions.delete(id);
+      return redirect(`/__pilot${transaction?.locale || '/zh'}/login`, clear);
     }
+    transactions.delete(id);
     let token;
     let stored = false;
     try {
@@ -260,7 +297,9 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
     const target = new URL(request.url);
     if (target.origin !== origin) return status(403);
     if (loginPaths.has(target.pathname)) {
-      return request.method === 'GET' ? begin(request, loginPaths.get(target.pathname)) : status(405);
+      if (request.method !== 'GET') return status(405);
+      const locale = loginPaths.get(target.pathname);
+      return target.search === recoveryQuery ? loginRecovery(locale) : begin(request, locale);
     }
     if (target.pathname === callbackPath) return request.method === 'GET' ? complete(request) : status(405);
     if (target.pathname === '/__pilot/logout') return request.method === 'POST' ? signOut(request) : status(405);

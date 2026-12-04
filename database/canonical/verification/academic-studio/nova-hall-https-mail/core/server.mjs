@@ -6,7 +6,7 @@ import {isAbsolute, join} from 'node:path';
 import {resolveCoreNetwork} from './network.mjs';
 import {
   approveRecipients, ensurePrivateDirectory, newPasswordMaxLength, newPasswordMinLength,
-  normalizeEmail, opaqueFormat, openBrokerStore, validNewPassword,
+  normalizeEmail, opaqueFormat, openBrokerStore, signInEmailBudgetKey, validNewPassword,
 } from './store.mjs';
 
 export const ISSUER_PATH = '/canonical-identity';
@@ -19,6 +19,7 @@ const bodyLimit = 8 * 1024;
 const minute = 60_000;
 const correlation = /^[A-Za-z0-9._~-]{16,256}$/;
 const clientName = /^[A-Za-z0-9._-]{3,80}$/;
+const loopbackBinds = new Set(['127.0.0.1', '::1']);
 
 const htmlEscape = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -181,9 +182,13 @@ function authCookie(value, lifetime, {name,path}) {
 
 export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
   mailFactory, signingKey: managedSigningKey, bindAddress, publicDeployment, mode = 'local-test', clock = Date.now,
-  mailIntervalMs = mode === 'private-staging' ? 1000 : null}) {
+  mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false}) {
   const {originUrl,redirectUrl,hostname,bind,port,deployment} =
     resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
+  if (typeof trustLoopbackClientAddress !== 'boolean' ||
+      (trustLoopbackClientAddress && (mode !== 'private-staging' || !loopbackBinds.has(bind)))) {
+    throw new Error('trusted loopback client addresses require a private staging loopback listener');
+  }
   if (!clientName.test(clientId ?? '') || typeof clientSecret !== 'string' ||
       !/^[a-zA-Z0-9_-]{32,256}$/.test(clientSecret) || typeof stateDir !== 'string' || !isAbsolute(stateDir) ||
       typeof mailFactory !== 'function' ||
@@ -239,8 +244,17 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     return data + '.' + signed.toString('base64url');
   }
 
+  function clientBudgetKey(request, action) {
+    const peer = request.socket.remoteAddress;
+    const forwarded = request.headers['x-phoenix-client-ip'];
+    const fromLoopback = loopbackBinds.has(peer) || peer === '::ffff:127.0.0.1';
+    const address = trustLoopbackClientAddress && fromLoopback && typeof forwarded === 'string' && isIP(forwarded)
+      ? forwarded : peer;
+    return action + ':' + address;
+  }
+
   function permit(request, action, limit, duration = minute) {
-    return store.recordBudget(action + ':' + request.socket.remoteAddress, limit, duration);
+    return store.recordBudget(clientBudgetKey(request, action), limit, duration);
   }
 
   function openAuthorization(request, response, url) {
@@ -261,16 +275,21 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
 
   async function acceptPassword(request, response, form) {
     const address = normalizeEmail(form.email);
-    const clientWithinBudget = permit(request,'sign-in',30);
-    const emailWithinBudget = clientWithinBudget && store.recordBudget('sign-in-email:' + (address ?? ''),8,5*minute);
-    const signedIn = emailWithinBudget && await store.signIn({
+    const retryAfter = store.budgetRetrySeconds(clientBudgetKey(request,'sign-in'),30,minute) ||
+      store.budgetRetrySeconds(signInEmailBudgetKey(address),8,5*minute);
+    if (retryAfter) {
+      const unit = retryAfter === 1 ? 'second' : 'seconds';
+      return showSignIn(response,form.request ?? '',{status:429,
+        message:`Too many sign-in attempts. Try again in ${retryAfter} ${unit}.`,
+        headers:{...loginPolicy,'Retry-After':String(retryAfter)},recoveryEnabled});
+    }
+
+    const signedIn = await store.signIn({
       request:form.request,binding:authorizationBinding(request,authorizationCookie),email:address,password:form.password,
     });
     if (!signedIn) {
-      const message = clientWithinBudget && emailWithinBudget ?
-        'Sign-in failed. Check your details or restart sign-in.' : 'Sign-in temporarily unavailable. Try again later.';
-      const status = clientWithinBudget && emailWithinBudget ? 401 : 429;
-      return showSignIn(response,form.request ?? '',{status,message,headers:loginPolicy,recoveryEnabled});
+      return showSignIn(response,form.request ?? '',{status:401,
+        message:'Sign-in failed. Check your details or restart sign-in.',headers:loginPolicy,recoveryEnabled});
     }
     const next = new URL(signedIn.redirect);
     next.searchParams.set('code',signedIn.code);

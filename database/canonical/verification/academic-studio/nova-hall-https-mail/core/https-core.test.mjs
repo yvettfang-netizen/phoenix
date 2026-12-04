@@ -12,6 +12,7 @@ import {checkServerIdentity} from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import {coreCallbackPath,resolveCoreNetwork} from './network.mjs';
 import {startBroker} from './server.mjs';
+import {signInEmailBudgetKey} from './store.mjs';
 
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const loopback = '127.0.0.1';
@@ -128,6 +129,7 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
     await assert.rejects(startBroker({...settings,origin:origin.replace('https:','http:')}),/HTTPS/);
     await assert.rejects(startBroker({...settings,origin:origin.replace(loopback,'localhost')}),/certificate/);
     await assert.rejects(startBroker({...settings,approvedRecipients:[{...owner,email:'recipient@example.com'}]}),/approved mail/);
+    await assert.rejects(startBroker({...settings,trustLoopbackClientAddress:true}),/private staging loopback/);
     broker = await startBroker(settings);
     const issuer = broker.issuer;
     await assert.rejects(direct(`${issuer}/.well-known/openid-configuration`),/self-signed|certificate/);
@@ -230,6 +232,8 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
       approvedRecipients:[staged],mailIntervalMs:null};
     await assert.rejects(startBroker(stageConfig),/configuration/);
     const {privateKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    await assert.rejects(startBroker({...stageConfig,signingKey:privateKey,bindAddress:'10.1.2.3',
+      trustLoopbackClientAddress:true}),/private staging loopback/);
     broker = await startBroker({...stageConfig,signingKey:privateKey});
     const discovery = await direct(`${broker.issuer}/.well-known/openid-configuration`,{
       ca:stageTls.cert,
@@ -303,6 +307,62 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
     const resetForm = await fromProxy(reset.pathname+reset.search);
     assert.equal(resetForm.status,200);
     assert.match(resetForm.body,/Use 8 to 16 characters/);
+    await broker.close();
+
+    let now = Date.now();
+    const rateSettings = {...publicSettings,stateDir:join(directory,'proxy-rate'),clock:() => now};
+    const postSignIn = (headers, request = '', email = 'unlisted@example.test', password = 'test-only-invalid') =>
+      fromProxy('/canonical-identity/authorize',{method:'POST',headers:{Origin:publicOrigin,...headers}},
+        {request,email,password});
+    const fillBudget = (key, used, limit, interval) => {
+      for (let index = 0; index < used; index++) assert.equal(broker.store.recordBudget(key,limit,interval),true);
+    };
+    const trustedIp = '203.0.113.10';
+    const otherIp = '2001:db8::16';
+    broker = await startBroker(rateSettings);
+    fillBudget('sign-in:' + loopback,30,30,60_000);
+    now += 18_000;
+    const untrusted = await postSignIn({'X-Phoenix-Client-IP':trustedIp});
+    assert.equal(untrusted.status,429);
+    assert.equal(untrusted.headers['retry-after'],'42');
+    assert.match(untrusted.body,/Too many sign-in attempts\. Try again in 42 seconds\./);
+    await broker.close();
+
+    broker = await startBroker({...rateSettings,trustLoopbackClientAddress:true});
+    fillBudget('sign-in:' + trustedIp,30,30,60_000);
+    assert.equal((await postSignIn({'X-Forwarded-For':otherIp})).headers['retry-after'],'42');
+    assert.equal((await postSignIn({'X-Phoenix-Client-IP':`${trustedIp}, ${otherIp}`})).status,429);
+    assert.equal((await postSignIn({'X-Phoenix-Client-IP':'not-an-address'})).status,429);
+    assert.equal((await postSignIn({'X-Phoenix-Client-IP':trustedIp})).headers['retry-after'],'60');
+    assert.equal((await postSignIn({'X-Phoenix-Client-IP':otherIp})).status,401);
+
+    broker.store.invite(staged);
+    const rateActivation = new URL(message('activate',staged.sub).link);
+    assert.equal((await fromProxy(rateActivation.pathname,{method:'POST',headers:{Origin:publicOrigin}},
+      {token:rateActivation.searchParams.get('token'),password:firstPassword,confirmation:firstPassword})).status,200);
+    const beginRateSignIn = async ip => {
+      const forwarded = {'X-Phoenix-Client-IP':ip};
+      const form = await fromProxy('/canonical-identity/authorize?' + authorize,{headers:forwarded});
+      assert.equal(form.status,200);
+      return {request:extractHidden(form.body,'request'),headers:{...forwarded,Cookie:form.headers['set-cookie'][0].split(';')[0]}};
+    };
+    const beforeRetry = await beginRateSignIn(otherIp);
+    fillBudget(signInEmailBudgetKey(staged.email),7,8,300_000);
+    const wrong = await postSignIn(beforeRetry.headers,beforeRetry.request,staged.email.toUpperCase());
+    assert.equal(wrong.status,401);
+    assert.equal(wrong.headers['retry-after'],undefined);
+    const lockedEmail = await postSignIn(beforeRetry.headers,beforeRetry.request,staged.email,firstPassword);
+    assert.equal(lockedEmail.status,429);
+    assert.equal(lockedEmail.headers['retry-after'],'300');
+
+    now += 300_001;
+    const afterRetry = await beginRateSignIn(otherIp);
+    fillBudget(signInEmailBudgetKey(staged.email),7,8,300_000);
+    fillBudget('sign-in:' + otherIp,29,30,60_000);
+    assert.equal((await postSignIn(afterRetry.headers,afterRetry.request,staged.email.toUpperCase(),firstPassword)).status,303);
+    assert.equal((await postSignIn(afterRetry.headers,afterRetry.request,staged.email)).headers['retry-after'],'60');
+    const newPeer = await beginRateSignIn('203.0.113.11');
+    assert.equal((await postSignIn(newPeer.headers,newPeer.request,staged.email)).status,401);
   } finally {
     await broker?.close();
     const owned = await realpath(directory);
