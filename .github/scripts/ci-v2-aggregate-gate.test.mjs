@@ -11,6 +11,11 @@ const baseSha = 'b'.repeat(40);
 const mergeSha = 'c'.repeat(40);
 const policyTree = 'd'.repeat(40);
 const repository = 'test/phoenix';
+const sharedBackendWorkflowNames = new Set([
+  'canonical-0037-read-audit.yml', 'education-assessment-candidate.yml',
+  'family-service-p1.yml', 'family-student-projection.yml',
+  'p0-learning-catalog.yml', 'service-project-workbench.yml'
+]);
 
 function jobAnnotations(workflow, runId, checkoutSha, { called = false, jobName } = {}) {
   const path = `.github/workflows/${workflow}`;
@@ -195,13 +200,15 @@ function reusableFixture() {
     source_mode: 'merge', run_id: String(run.id), run_attempt: '1'
   });
   const annotations = new Map();
+  const dynamicBackendName = "inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once'";
   const jobs = checks.map((check, index) => {
     const [workflow, name] = check.id.split('::');
     const called = workflow !== 'canonical-0035-premerge.yml';
-    const job = { id: 1000 + index, name: called ? `CI V2 fallback call: ${workflow} / ${name}` : name,
+    const dynamicBackend = called && sharedBackendWorkflowNames.has(workflow) && name === 'Prepare backend once';
+    const job = { id: 1000 + index, name: dynamicBackend ? dynamicBackendName : (called ? `CI V2 fallback call: ${workflow} / ${name}` : name),
       run_id: run.id, run_attempt: 1, status: 'completed', conclusion: 'success' };
     annotations.set(job.id, jobAnnotations(workflow, run.id,
-      workflowSourceModes[workflow] === 'head' ? headSha : mergeSha, { called, jobName: name }));
+      workflowSourceModes[workflow] === 'head' ? headSha : mergeSha, { called, jobName: dynamicBackend ? 'Prepare backend once' : name }));
     return job;
   });
   const readers = {
@@ -256,6 +263,60 @@ test('called workflow annotation cannot relabel another workflow with the same j
   const result = await f.collect();
   assert.ok(result.integrityProblems.some(problem => problem.startsWith('fallback-workflow-identity-mismatch:')));
   assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
+});
+
+test('maps the exact GitHub dynamic shared-backend job name only for registered consumers', () => {
+  const dynamic = "inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once'";
+  const consumers = [
+    'canonical-0037-read-audit.yml', 'education-assessment-candidate.yml',
+    'family-service-p1.yml', 'family-student-projection.yml',
+    'p0-learning-catalog.yml', 'service-project-workbench.yml'
+  ];
+  for (const workflow of consumers) {
+    assert.equal(fallbackCheckId(workflow, dynamic), `${workflow}::Prepare backend once`);
+  }
+  assert.equal(fallbackCheckId('website-pr-checks.yml', dynamic), null);
+  assert.equal(fallbackCheckId('family-service-p1.yml', 'Prepare backend once (spoof)'), null);
+});
+
+test('collectEvidence accepts a registered dynamic backend job only as its own skipped record', async () => {
+  const f = reusableFixture();
+  const job = f.jobs.find(item => item.name.startsWith("inputs.ci_v2_fallback_consumer && format(") && item.name.includes('Prepare backend once'));
+  assert.ok(job);
+  job.status = 'completed';
+  job.conclusion = 'skipped';
+  const result = await f.collect();
+  assert.equal(result.integrityProblems.some(problem => problem.includes('unmapped-job')), false);
+  assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
+});
+
+test('direct pull_request dynamic backend jobs are scoped to their own registered workflow', async () => {
+  const dynamic = "inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once'";
+  const run = { id: 47270153969, run_attempt: 1, head_sha: headSha, workflow_id: 77 };
+  const plan = routeChanges([{ status: 'M', paths: ['docs/allowed.md'] }], {
+    source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
+    source_mode: 'merge', run_id: String(run.id), run_attempt: '1'
+  });
+  const workflow = 'family-service-p1.yml';
+  const jobs = [{ id: 9001, name: dynamic, run_id: run.id, run_attempt: 1, status: 'completed', conclusion: 'skipped' }];
+  const readers = {
+    listJobs: async () => jobs,
+    listAnnotations: async () => [],
+    policyDigestAtCheckout: () => policyTree,
+    getCheckRun: async ({ job }) => ({ id: job.id, name: job.name, app: { id: 15368 }, head_sha: headSha,
+      status: job.status, conclusion: job.conclusion })
+  };
+  const result = await collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only', repositoryId: 1346413559,
+    prNumber: 135, runsByWorkflow: new Map([[workflow, run]]), plan, sharedBackendEnabled: true,
+    currentRunId: 999, readers });
+  assert.equal(result.integrityProblems.some(problem => problem.includes('unmapped-job')), false);
+  assert.equal(result.integrityProblems.includes('fallback-jobs-without-current-canonical-pull-request-run'), false);
+
+  const spoofed = { ...jobs[0], name: `CI V2 fallback call: ${workflow} / Prepare backend once` };
+  const blocked = await collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only', repositoryId: 1346413559,
+    prNumber: 135, runsByWorkflow: new Map([[workflow, run]]), plan, sharedBackendEnabled: true,
+    currentRunId: 999, readers: { ...readers, listJobs: async () => [spoofed] } });
+  assert.ok(blocked.integrityProblems.some(problem => problem.includes('unmapped-job')));
 });
 
 test('full fallback keeps direct Website validation dormant', () => {

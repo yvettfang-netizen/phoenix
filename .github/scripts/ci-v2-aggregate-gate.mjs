@@ -9,6 +9,7 @@ const SHA = /^[a-f0-9]{40}$/;
 const PROVENANCE_TITLE = 'CI V2 tested source';
 const FALLBACK_CONSUMER_TITLE = 'CI V2 fallback consumer';
 const GATE_JOB_NAME = 'CI V2 aggregate gate';
+const DYNAMIC_SHARED_BACKEND_JOB_NAME = "inputs.ci_v2_fallback_consumer && format('{0} :: Prepare backend once', inputs.ci_v2_fallback_consumer) || 'Prepare backend once'";
 const ACTIONS_APP_ID = 15368;
 const POLL_MS = 15_000;
 const TIMEOUT_MS = 45 * 60_000;
@@ -50,6 +51,9 @@ export function fallbackConsumerFromAnnotations(annotations) {
 
 export function fallbackCheckId(workflow, jobName) {
   if (!fullFallbackWorkflows.includes(workflow) || typeof jobName !== 'string') return null;
+  if (sharedBackendWorkflows.has(workflow) && jobName === DYNAMIC_SHARED_BACKEND_JOB_NAME) {
+    return `${workflow}::Prepare backend once`;
+  }
   const candidates = checks.filter(item => item.id.startsWith(`${workflow}::`))
     .filter(item => {
       const expectedName = item.id.slice(workflow.length + 2);
@@ -297,8 +301,10 @@ export function unresolvedWorkflows(requiredWorkflows, runsByWorkflow, currentRu
   return unresolved;
 }
 
-function fallbackWorkflowFromJobName(name) {
+function fallbackWorkflowFromJobName(name, workflowContext = null) {
   if (typeof name !== 'string') return null;
+  if (name === DYNAMIC_SHARED_BACKEND_JOB_NAME
+    && sharedBackendWorkflows.has(workflowContext)) return { workflow: workflowContext, wrapper: false };
   for (const workflow of fullFallbackWorkflows) {
     const callerName = `CI V2 fallback call: ${workflow}`;
     if (name === callerName) return { workflow, wrapper: true };
@@ -348,8 +354,37 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
         continue;
       }
       if (knownChecks.has(checkId)) { mapped.push(job); continue; }
+      const dynamicDirectJob = sharedBackendWorkflows.has(workflow)
+        && job.name === DYNAMIC_SHARED_BACKEND_JOB_NAME;
+      if (dynamicDirectJob) {
+        const annotations = await readers.listAnnotations({ owner, repo, job, token });
+        const checkRun = await readers.getCheckRun({ owner, repo, job, token });
+        const identityProblem = checkRunIdentityProblem(job, checkRun, run);
+        if (identityProblem) integrityProblems.push(`${identityProblem}:${workflow}::${job.name}`);
+        const childCheck = fallbackCheckId(workflow, job.name);
+        if (!childCheck) {
+          integrityProblems.push(`unmapped-direct-job:${workflow}::${job.name}`);
+          continue;
+        }
+        const normalized = { ...job, name: childCheck.slice(workflow.length + 2) };
+        const sha = job.status === 'completed' && job.conclusion === 'skipped'
+          ? null : testedShaFromAnnotations(annotations);
+        if (job.status !== 'completed' || job.conclusion !== 'skipped') {
+          if (!sha) integrityProblems.push(`direct-job-missing-source-annotation:${workflow}::${job.name}`);
+          else if (sha !== (workflowSourceModes[workflow] === 'head' ? plan.source_head_sha : plan.expected_sha)) {
+            integrityProblems.push(`direct-job-source-sha-mismatch:${workflow}::${job.name}`);
+          }
+        }
+        const verified = job.status === 'completed' && job.conclusion === 'skipped' ? { receipt: null, problems: [] }
+          : verifyJobExecutionEvent({ annotations, workflow, consumer: null, run, job: normalized, plan,
+            repositoryId, repository: `${owner}/${repo}`, prNumber, readers });
+        integrityProblems.push(...verified.problems.map(problem => `${problem}:${workflow}::${job.name}`));
+        mapped.push({ ...normalized, originalJob: job, directEvidence: true, sha, receipt: verified.receipt });
+        continue;
+      }
+      const namedConsumer = workflow === 'canonical-0035-premerge.yml'
+        ? fallbackWorkflowFromJobName(job.name, workflow) : null;
       if (workflow === 'canonical-0035-premerge.yml') {
-        const namedConsumer = fallbackWorkflowFromJobName(job.name);
         if (namedConsumer?.wrapper === true) continue;
         const annotations = await readers.listAnnotations({ owner, repo, job, token });
         const annotatedConsumer = fallbackConsumerFromAnnotations(annotations);
@@ -391,8 +426,9 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
     const testedShas = {};
     const receipts = [];
     await Promise.all(mapped.map(async job => {
-      const checkRun = await readers.getCheckRun({ owner, repo, job, token });
-      const identityProblem = checkRunIdentityProblem(job, checkRun, run);
+      const identityJob = job.originalJob ?? job;
+      const checkRun = await readers.getCheckRun({ owner, repo, job: identityJob, token });
+      const identityProblem = checkRunIdentityProblem(identityJob, checkRun, run);
       if (identityProblem) integrityProblems.push(`${identityProblem}:${workflow}::${job.name}`);
       if (job.status === 'completed' && job.conclusion === 'skipped') return;
       const annotations = await readers.listAnnotations({ owner, repo, job, token });
@@ -403,7 +439,7 @@ export async function collectEvidence({ owner, repo, token, runsByWorkflow, plan
       integrityProblems.push(...verified.problems.map(problem => `${problem}:${workflow}::${job.name}`));
       if (verified.receipt) receipts.push(verified.receipt);
     }));
-    if (receipts.length) workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, jobs, receipts[0], sharedBackendEnabled);
+    if (receipts.length) workflowExpectations[workflow] = makeWorkflowExpectation(workflow, run, mapped, receipts[0], sharedBackendEnabled);
     else integrityProblems.push(`workflow-without-event-provenance:${workflow}`);
     const mappedEvidence = adaptWorkflowJobs(workflow, mapped, completeDerivedTestedShas(workflow, mapped, testedShas));
     if (plan.website_fallback && workflow === 'website-pr-checks.yml') {
