@@ -136,6 +136,48 @@ test('activation and reset emails share the fixed sign-in page without putting t
   }
 });
 
+test('registration verification mail requires the exact recipient at enqueue and rechecks it before delivery', async () => {
+  const db = new DatabaseSync(':memory:');
+  const registered = {sub:'registration-fixture',email:'new-learner@example.invalid'};
+  const pending = new Map([[registered.sub,registered.email]]);
+  const checks = [];
+  const delivered = [];
+  const loginUrl = 'https://academy.example.invalid/__pilot/zh/login';
+  const worker = createMailOutbox({db,issuer,from,approvedRecipients:[teacher],encryptionKey:randomBytes(32),loginUrl,
+    allowRegisteredRecipient(recipient) {
+      checks.push(recipient);
+      return recipient.kind === 'activate' && pending.get(recipient.sub) === recipient.email;
+    },
+    transport:{async send(mail) { delivered.push(mail); }}});
+  const verification = {...registered,kind:'activate',link:link('activate',token()),expiresAt:Date.now()+60_000};
+  try {
+    for (const spoof of [{sub:'registration-other'}, {email:teacher.email}, {sub:teacher.sub},
+      {email:registered.email.toUpperCase()}, {kind:'reset',link:link('reset',token())}]) {
+      assert.throws(() => worker.enqueue({...verification,...spoof}), /outside/);
+    }
+    assert.equal(worker.pendingCount(),0);
+
+    worker.enqueue(verification);
+    assert.deepEqual(await worker.dispatchDue(),{sent:1,retried:0,discarded:0});
+    const expectedRecipient = {...registered,kind:'activate'};
+    assert.deepEqual(checks.slice(-2),[expectedRecipient,expectedRecipient]);
+    assert.equal(delivered[0].to,registered.email);
+    assert.equal(delivered[0].subject,'Verify your email for Nova Hall');
+    assert.match(delivered[0].text,/^Open this single-use link to verify your email and set your Phoenix password\./);
+    assert.deepEqual(delivered[0].text.split('\n').filter(line => line.startsWith('https://')),[verification.link,loginUrl]);
+
+    worker.enqueue({...verification,link:link('activate',token())});
+    pending.delete(registered.sub);
+    assert.deepEqual(await worker.dispatchDue(),{sent:0,retried:0,discarded:1});
+    assert.deepEqual(checks.slice(-2),[expectedRecipient,expectedRecipient]);
+    assert.equal(worker.pendingCount(),0);
+    assert.equal(delivered.length,1);
+  } finally {
+    await worker.stop();
+    db.close();
+  }
+});
+
 test('SMTP requires TLS before credentials or mail on a non-STARTTLS server', async () => {
   let authentication = 0;
   let submissions = 0;

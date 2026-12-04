@@ -13,6 +13,9 @@ const recoveryQuery = '?recover=1';
 const loginPaths = new Map([
   ['/__pilot/login', ''], ['/__pilot/zh/login', '/zh'], ['/__pilot/en/login', '/en'],
 ]);
+const pendingPaths = new Map([
+  ['/__pilot/zh/pending-access', '/zh'], ['/__pilot/en/pending-access', '/en'],
+]);
 const channels = new Map([['teacher', 'STAFF'], ['student', 'STUDENT'], ['guardian', 'FAMILY']]);
 const privateHeaders = {'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer',
   'X-Content-Type-Options':'nosniff', 'X-Robots-Tag':'noindex, nofollow'};
@@ -59,18 +62,28 @@ function json(value) {
   return Response.json(value, {headers:privateHeaders});
 }
 
-function loginRecovery(locale) {
-  const english = locale === '/en';
-  const title = english ? 'Restart sign-in' : '重新登录';
-  const message = english ? 'You can finish signing in in your other tab, or start again here.' :
-    '你可以回到之前的标签页完成登录，也可以在这里重新登录。';
+function signInNotice(english, title, message, action) {
   return new Response(`<!doctype html><html lang="${english ? 'en' : 'zh-CN'}"><head><meta charset="utf-8">` +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     `<title>${title}</title><style>${recoveryStyles}</style></head><body><main><h1>${title}</h1><p>${message}</p>` +
-    `<a href="/__pilot${english ? '/en' : '/zh'}/login">${title}</a></main></body></html>`, {headers:{
+    `<a href="/__pilot${english ? '/en' : '/zh'}/login">${action}</a></main></body></html>`, {headers:{
     ...privateHeaders, 'Content-Type':'text/html; charset=utf-8',
     'Content-Security-Policy':`default-src 'none'; style-src 'sha256-${recoveryStyleHash}'; frame-ancestors 'none'; base-uri 'none'`,
   }});
+}
+
+function loginRecovery(locale) {
+  const english = locale === '/en';
+  const title = english ? 'Restart sign-in' : '重新登录';
+  return signInNotice(english, title, english ? 'You can finish signing in in your other tab, or start again here.' :
+    '你可以回到之前的标签页完成登录，也可以在这里重新登录。', title);
+}
+
+function pendingAccess(locale) {
+  const english = locale === '/en';
+  return signInNotice(english, english ? 'Access pending' : '启明堂权限待开通', english ?
+    'Your account is ready. A Nova Hall administrator will grant workspace access.' :
+    '账号设置已完成。启明堂管理员将为你开通工作台权限。', english ? 'Return to sign-in' : '返回登录');
 }
 
 function constantEqual(actual, expected) {
@@ -127,7 +140,7 @@ function verifyIdToken(token, jwks, {issuer, clientId, nonce}) {
 }
 
 export function createV5OidcSession({origin, issuer, clientId, clientSecret, resolveActor,
-  callbackUri = origin + callbackPath, fetchFromCore = fetch}) {
+  callbackUri = origin + callbackPath, fetchFromCore = fetch, allowPendingAccess = false}) {
   const v5 = new URL(origin);
   const core = new URL(issuer);
   if (!allowedTransport(v5) || v5.origin !== origin || !allowedTransport(core) ||
@@ -167,9 +180,11 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
 
   async function actorFor(subject) {
     const actor = await resolveActor({issuer, subject});
+    // Only an explicit null from the resolver means that access is still pending.
+    if (actor === null) return null;
     if (actor && channels.get(actor.workspace) === actor.channel && actor.principalId && actor.personId &&
         (actor.channel === 'FAMILY' ? actor.familyId : actor.familyId == null)) return actor;
-    return null;
+    return undefined;
   }
 
   async function activeToken(session) {
@@ -255,13 +270,19 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
         {issuer, clientId, nonce:transaction.nonce});
       const session = {token, subject:claims.sub, sid:claims.sid, created:now()};
       const tokenExpiry = await activeToken(session);
-      const actor = tokenExpiry && await actorFor(claims.sub);
-      if (!actor) return status(403, clear);
+      if (!tokenExpiry) return status(403, clear);
+      const actor = await actorFor(claims.sub);
+      const pending = actor === null && allowPendingAccess === true;
+      if (!actor && !pending) return status(403, clear);
       removeExpired(sessions);
       const previousHash = readCookie(request, sessionCookie);
       const previous = sessions.get(previousHash);
       if (previous && previous.sid !== session.sid) await revokeToken(previous.token);
       sessions.delete(previousHash);
+      if (pending) {
+        const locale = transaction.locale === '/en' ? '/en' : '/zh';
+        return redirect(`/__pilot${locale}/pending-access`, clear, cookie(sessionCookie, '', 0));
+      }
       if (sessions.size >= 1024) return status(503, clear);
       const local = random();
       // The ID token proves this callback. The live Core token governs the session afterward.
@@ -300,6 +321,10 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
       if (request.method !== 'GET') return status(405);
       const locale = loginPaths.get(target.pathname);
       return target.search === recoveryQuery ? loginRecovery(locale) : begin(request, locale);
+    }
+    if (allowPendingAccess === true && pendingPaths.has(target.pathname)) {
+      if (request.method !== 'GET') return status(405);
+      return target.search ? status(400) : pendingAccess(pendingPaths.get(target.pathname));
     }
     if (target.pathname === callbackPath) return request.method === 'GET' ? complete(request) : status(405);
     if (target.pathname === '/__pilot/logout') return request.method === 'POST' ? signOut(request) : status(405);

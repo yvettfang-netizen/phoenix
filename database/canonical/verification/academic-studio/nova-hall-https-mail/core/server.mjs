@@ -6,13 +6,15 @@ import {isAbsolute, join} from 'node:path';
 import {resolveCoreNetwork} from './network.mjs';
 import {
   approveRecipients, ensurePrivateDirectory, newPasswordMaxLength, newPasswordMinLength,
-  normalizeEmail, opaqueFormat, openBrokerStore, signInEmailBudgetKey, validNewPassword,
+  normalizeEmail, opaqueFormat, openBrokerStore, registrationAddress, signInEmailBudgetKey, validNewPassword,
 } from './store.mjs';
 
 export const ISSUER_PATH = '/canonical-identity';
 const JWKS_PATH = '/.well-known/phoenix-canonical-jwks.json';
 const authorizePath = ISSUER_PATH + '/authorize';
 const discoveryPath = ISSUER_PATH + '/.well-known/openid-configuration';
+const registerPath = ISSUER_PATH + '/register';
+const signupOrigin = 'https://uat.phoenixnova.com.cn';
 const hostAuthorizationCookie = {name:'__Host-core-authorize',path:'/'};
 const scopedAuthorizationCookie = {name:'__Secure-phx-core-authorize',path:authorizePath};
 const bodyLimit = 8 * 1024;
@@ -53,9 +55,11 @@ function page(response, status, title, markup, headers) {
     '<title>', htmlEscape(title), ' | Phoenix Core</title>',
     '<style>',
     'body{font:1rem/1.45 system-ui,sans-serif;color:#172420;background:#f4f7f5;margin:0}',
-    'main{box-sizing:border-box;max-width:30rem;margin:clamp(1rem,12vh,6rem) auto;padding:2rem;background:white;border:1px solid #c7d7cf;border-radius:.75rem}',
-    'h1{line-height:1.2;margin-top:0}label{display:block;margin:.9rem 0 .3rem}input{box-sizing:border-box;width:100%;padding:.65rem;font:inherit;border:1px solid #6a7e74;border-radius:.25rem}',
-    'button{margin:1.25rem 0;padding:.65rem 1rem;background:#19553f;border:0;border-radius:.25rem;color:white;font:inherit;cursor:pointer}a{color:#19553f}[role=alert]{color:#8a1d1d}',
+    'main{box-sizing:border-box;width:calc(100% - 1.5rem);max-width:30rem;margin:clamp(1rem,12vh,6rem) auto;padding:clamp(1rem,4vw,2rem);background:white;border:1px solid #c7d7cf;border-radius:.75rem;overflow-wrap:anywhere}',
+    'h1{line-height:1.2;margin-top:0}label{display:block;margin:.9rem 0 .3rem}input{box-sizing:border-box;width:100%;min-height:44px;padding:.65rem;font:inherit;border:1px solid #6a7e74;border-radius:.25rem}',
+    'button{min-height:44px;margin:1.25rem 0;padding:.65rem 1rem;background:#19553f;border:0;border-radius:.25rem;color:white;font:inherit;cursor:pointer}a{color:#19553f}[role=alert]{color:#8a1d1d}',
+    '.account-links{display:flex;flex-wrap:wrap;gap:4px 18px}.account-links a{display:inline-flex;align-items:center;min-height:44px}',
+    'a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #19553f;outline-offset:2px}',
     '</style><main><h1>', htmlEscape(title), '</h1>', markup, '</main></html>',
   ].join(''), headers);
 }
@@ -70,13 +74,16 @@ function hidden(name, value) {
   return '<input type="hidden" name="' + name + '" value="' + htmlEscape(value) + '">';
 }
 
-function showSignIn(response, request, {status = 200, message, headers, recoveryEnabled} = {}) {
+function showSignIn(response, request, {status = 200, message, headers, recoveryEnabled, registrationEnabled} = {}) {
   page(response, status, 'Sign in', [
     message ? '<p role="alert">' + htmlEscape(message) + '</p>' : '',
     '<form method="post" action="', authorizePath, '">', hidden('request', request),
     emailField, '<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">',
     '<button type="submit">Sign in</button></form>',
+    recoveryEnabled || registrationEnabled ? '<div class="account-links">' : '',
     recoveryEnabled ? `<a href="${ISSUER_PATH}/forgot">Forgot your password?</a>` : '',
+    registrationEnabled ? `<a href="${registerPath}">Create an account / 注册账号</a>` : '',
+    recoveryEnabled || registrationEnabled ? '</div>' : '',
   ].join(''), headers);
 }
 
@@ -182,12 +189,16 @@ function authCookie(value, lifetime, {name,path}) {
 
 export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
   mailFactory, signingKey: managedSigningKey, bindAddress, publicDeployment, mode = 'local-test', clock = Date.now,
-  mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false}) {
+  mailIntervalMs = mode === 'private-staging' ? 1000 : null, trustLoopbackClientAddress = false, registrationEnabled = false}) {
   const {originUrl,redirectUrl,hostname,bind,port,deployment} =
     resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   if (typeof trustLoopbackClientAddress !== 'boolean' ||
       (trustLoopbackClientAddress && (mode !== 'private-staging' || !loopbackBinds.has(bind)))) {
     throw new Error('trusted loopback client addresses require a private staging loopback listener');
+  }
+  if (typeof registrationEnabled !== 'boolean' || (registrationEnabled && mode !== 'local-test' &&
+      (origin !== signupOrigin || bind !== '127.0.0.1' || !deployment?.sharedOrigin))) {
+    throw new Error('registration requires the configured Nova Hall UAT deployment or a local test fixture');
   }
   if (!clientName.test(clientId ?? '') || typeof clientSecret !== 'string' ||
       !/^[a-zA-Z0-9_-]{32,256}$/.test(clientSecret) || typeof stateDir !== 'string' || !isAbsolute(stateDir) ||
@@ -199,8 +210,11 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
   validateTlsForOrigin(tls, hostname);
   const authorizationCookie = deployment?.sharedOrigin ? scopedAuthorizationCookie : hostAuthorizationCookie;
   const recoveryEnabled = deployment?.exposeRecovery ?? true;
+  const signInHref = htmlEscape(new URL('/__pilot/zh/login',redirectUrl.origin).href);
+  const signInLink = `<a href="${signInHref}">Sign in to Nova Hall / 登录启明堂</a>`;
+  const registerLinks = `<div class="account-links"><a href="${registerPath}">Request a new verification email / 重发验证邮件</a>${signInLink}</div>`;
   const completion = deployment ?
-    `<p><a href="${htmlEscape(new URL('/__pilot/zh/login',redirectUrl.origin).href)}">Sign in to Nova Hall / 登录启明堂</a></p>` :
+    `<p>${signInLink}</p>` :
     '<p>Return to the teaching site to sign in with your password.</p>';
   const approved = approveRecipients(approvedRecipients, mode);
   const secret = secretDigest(clientSecret);
@@ -257,6 +271,44 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     return store.recordBudget(clientBudgetKey(request, action), limit, duration);
   }
 
+  function registrationForm(response, status = 200) {
+    return page(response,status,'Create a Nova Hall account / 注册启明堂账号',[
+      status === 400 ? '<p role="alert">Enter a valid email address. / 请输入有效的邮箱地址。</p>' : '',
+      '<p>Use an email address you can open. / 请输入可收信的邮箱。</p>',
+      `<form method="post" action="${registerPath}"><label for="email">Email / 邮箱</label>`,
+      '<input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" required maxlength="254">',
+      '<button type="submit">Send verification email / 发送验证邮件</button></form>',
+      '<p>The Nova Hall team grants access to classes and workspaces separately.</p>',
+      '<p lang="zh-CN">启明堂团队会另行开通班级和工作台权限。</p>',
+      `<div class="account-links">${signInLink}</div>`,
+    ].join(''));
+  }
+
+  function acceptRegistration(request, response, form) {
+    if (Object.keys(form).length !== 1 || !normalizeEmail(form.email)) return registrationForm(response,400);
+    const address = registrationAddress(form.email, mode);
+    if (address && permit(request,'registration-request',5,15*minute) &&
+        store.recordBudget('registration-address:' + address,2,15*minute) &&
+        store.recordBudget('registration-global-hour',20,60*minute) &&
+        store.recordBudget('registration-global-day',60,24*60*minute)) {
+      try { store.requestRegistration(address); }
+      catch { process.emitWarning('Core could not queue a registration email.', {code:'CORE_REGISTRATION_QUEUE'}); }
+    }
+    return page(response,200,'Check your email / 请查收邮件',[
+      '<p>If the address is eligible, you’ll receive a single-use verification link valid for 30 minutes.</p>',
+      '<p lang="zh-CN">如果该邮箱可注册，你会收到一次性验证链接，有效期为 30 分钟。</p>',
+      '<p>Check spam or wait a few minutes before requesting another link.</p>',
+      '<p lang="zh-CN">若未收到，可检查垃圾邮件，或几分钟后再请求新链接。</p>',
+      registerLinks,
+    ].join(''));
+  }
+
+  function expiredLink(response, action) {
+    return page(response,410,'Link unavailable',invalidMailLink +
+      (registrationEnabled && action === 'activate' ?
+        '<p lang="zh-CN">此验证链接已过期或已使用。</p>' + registerLinks : ''));
+  }
+
   function openAuthorization(request, response, url) {
     const params = strictParams(url.searchParams);
     if (!permit(request,'auth-start',60)) return json(response,429,{error:'rate_limited'});
@@ -269,7 +321,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const auth = store.beginAuthorization({
       state:params.state,nonce:params.nonce,challenge:params.code_challenge,redirect:redirectUri,client:clientId,
     });
-    return showSignIn(response,auth.request,{recoveryEnabled,
+    return showSignIn(response,auth.request,{recoveryEnabled,registrationEnabled,
       headers:{...loginPolicy,'Set-Cookie':authCookie(auth.binding,300,authorizationCookie)}});
   }
 
@@ -281,7 +333,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       const unit = retryAfter === 1 ? 'second' : 'seconds';
       return showSignIn(response,form.request ?? '',{status:429,
         message:`Too many sign-in attempts. Try again in ${retryAfter} ${unit}.`,
-        headers:{...loginPolicy,'Retry-After':String(retryAfter)},recoveryEnabled});
+        headers:{...loginPolicy,'Retry-After':String(retryAfter)},recoveryEnabled,registrationEnabled});
     }
 
     const signedIn = await store.signIn({
@@ -289,7 +341,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     });
     if (!signedIn) {
       return showSignIn(response,form.request ?? '',{status:401,
-        message:'Sign-in failed. Check your details or restart sign-in.',headers:loginPolicy,recoveryEnabled});
+        message:'Sign-in failed. Check your details or restart sign-in.',headers:loginPolicy,recoveryEnabled,registrationEnabled});
     }
     const next = new URL(signedIn.redirect);
     next.searchParams.set('code',signedIn.code);
@@ -331,27 +383,37 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const reset = pathname === ISSUER_PATH + '/reset';
     const mailPage = pathname === ISSUER_PATH + '/activate' || reset;
     const forgot = pathname === ISSUER_PATH + '/forgot';
-    if (!recoveryEnabled && (forgot || reset)) {
+    const register = pathname === registerPath;
+    if ((!recoveryEnabled && (forgot || reset)) || (!registrationEnabled && register)) {
       request.resume();
       return json(response,404,{error:'not_found'});
+    }
+    if (register && request.headers.origin !== undefined && request.headers.origin !== origin) {
+      request.resume();
+      return json(response,403,{error:'invalid_origin'});
+    }
+    if (register && url.search) {
+      request.resume();
+      return json(response,400,{error:'invalid_request'});
     }
     if (request.method === 'GET') {
       if (pathname === JWKS_PATH) return json(response,200,jwks);
       if (pathname === discoveryPath) return json(response,200,metadata);
       if (pathname === authorizePath) return openAuthorization(request,response,url);
+      if (register) return registrationForm(response);
       if (forgot) {
         return page(response,200,'Reset your password','<form method="post" action="' + pathname +
           '">' + emailField + '<button type="submit">Send reset link</button></form>');
       }
       if (mailPage) {
         const token = strictParams(url.searchParams)?.token;
-        if (!store.linkIsActive(action,token)) return page(response,410,'Link unavailable',invalidMailLink);
+        if (!store.linkIsActive(action,token)) return expiredLink(response,action);
         return showPassword(response,action,token);
       }
     }
     if (request.method === 'POST') {
       const machine = ['token','session','revoke'].some(item => pathname === ISSUER_PATH + '/' + item);
-      if (!machine && !mailPage && !forgot && pathname !== authorizePath) {
+      if (!machine && !mailPage && !forgot && !register && pathname !== authorizePath) {
         request.resume();
         return json(response,404,{error:'not_found'});
       }
@@ -363,6 +425,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       if (!form) return json(response,400,{error:'invalid_request'});
       if (machine) return machineEndpoint(request,response,form,pathname);
       if (pathname === authorizePath) return acceptPassword(request,response,form);
+      if (register) return acceptRegistration(request,response,form);
       if (forgot) {
         const address = normalizeEmail(form.email);
         if (permit(request,'reset-request',15) && address &&
@@ -374,14 +437,14 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       if (!permit(request,'set-password',20)) {
         return page(response,429,'Please try again later','<p>Open the link again to set your password.</p>');
       }
-      if (!store.linkIsActive(action,form.token)) return page(response,410,'Link unavailable',invalidMailLink);
+      if (!store.linkIsActive(action,form.token)) return expiredLink(response,action);
       if (form.password !== form.confirmation || !validNewPassword(form.password)) {
         return showPassword(response,action,form.token,{
           status:400,message:`Enter matching passwords of ${passwordLength} and avoid commonly used passwords.`,
         });
       }
       if (!await store.setPassword(action,form.token,form.password)) {
-        if (!store.linkIsActive(action,form.token)) return page(response,410,'Link unavailable',invalidMailLink);
+        if (!store.linkIsActive(action,form.token)) return expiredLink(response,action);
         return showPassword(response,action,form.token,{status:429,message:'Please try again later.'});
       }
       const title = action === 'activate' ? 'Password set' : 'Password reset';
@@ -397,7 +460,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       else response.end();
     });
   });
-  const store = openBrokerStore({directory:stateDir, issuer, clock, approved, mailFactory});
+  const store = openBrokerStore({directory:stateDir, issuer, clock, approved, mailFactory, mode});
   try {
     await new Promise((resolveListen,rejectListen) => {
       server.once('error',rejectListen);

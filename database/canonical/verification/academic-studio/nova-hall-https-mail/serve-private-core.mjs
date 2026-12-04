@@ -42,12 +42,15 @@ function readSmtp(smtp,sender) {
 export function readStagingOptions(file) {
   const config = privateJson(file);
   const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp,
-    trustLoopbackClientAddress = false} = config;
-  const {originUrl,redirectUrl,bind} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
+    trustLoopbackClientAddress = false,registrationEnabled = false} = config;
+  const {originUrl,redirectUrl,bind,deployment} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
   assert.equal(redirectUrl.pathname,coreCallbackPath);
   assert(typeof trustLoopbackClientAddress==='boolean' &&
     (!trustLoopbackClientAddress || ['127.0.0.1','::1'].includes(bind)),
   'trusted loopback client addresses require a private staging loopback listener');
+  assert(typeof registrationEnabled==='boolean' && (!registrationEnabled ||
+    (origin==='https://uat.phoenixnova.com.cn' && deployment?.sharedOrigin && trustLoopbackClientAddress)),
+  'registration requires the authorized same-origin UAT ingress');
   assert(typeof stateDir==='string' && isAbsolute(stateDir));
   assert(typeof clientId==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,79}$/.test(clientId));
   assert(typeof sender==='string' && normalizeMailAddress(sender)===sender);
@@ -68,10 +71,11 @@ export function readStagingOptions(file) {
   const signingKey = createPrivateKey(readConfigFile(config.signingKeyFile,{privateFile:true}));
   assert(signingKey.asymmetricKeyType==='ec' && signingKey.asymmetricKeyDetails.namedCurve==='prime256v1');
   const transport = readSmtp(smtp,sender);
-  const mailFactory = ({db,issuer,clock}) => createMailOutbox({db,issuer,clock,from:sender,
-    approvedRecipients,encryptionKey,transport,loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
+  const mailFactory = ({db,issuer,clock,allowRegisteredRecipient}) => createMailOutbox({db,issuer,clock,from:sender,
+    approvedRecipients,allowRegisteredRecipient,encryptionKey,transport,
+    loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
-    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress};
+    mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled};
   return {broker,approved,transport};
 }
 

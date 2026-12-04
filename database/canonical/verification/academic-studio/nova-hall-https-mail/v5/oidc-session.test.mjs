@@ -11,25 +11,39 @@ const transactionName = '__Host-nova-oidc-login';
 const sessionName = '__Host-nova-oidc-session';
 const missingState = 'A'.repeat(43);
 const mockCode = 'synthetic-authentication-code';
+const pendingCode = 'synthetic-pending-account-code';
 
-function fixture() {
+function fixture({allowPendingAccess, active = true, corruptSignature = false,
+  resolveActor = async ({subject}) => subject === 'synthetic-student' ?
+    {workspace:'student', channel:'STUDENT', principalId:'principal', personId:'person'} : null} = {}) {
   const {publicKey, privateKey} = generateKeyPairSync('ec', {namedCurve:'P-256'});
   const exchangedCodes = [];
+  const revokedTokens = [];
+  const identities = new Map();
   const authorizations = new Map();
   const metadata = {issuer, authorization_endpoint:issuer+'/authorize', token_endpoint:issuer+'/token',
     jwks_uri:issuer+'/jwks', introspection_endpoint:issuer+'/session', revocation_endpoint:issuer+'/revoke',
     response_types_supported:['code'], code_challenge_methods_supported:['S256'], id_token_signing_alg_values_supported:['ES256']};
-  const adapter = createV5OidcSession({origin, issuer, clientId, clientSecret:'synthetic-secret',
-    resolveActor:async ({subject}) => subject === 'synthetic-student' ?
-      {workspace:'student', channel:'STUDENT', principalId:'principal', personId:'person'} : null,
+  const adapter = createV5OidcSession({origin, issuer, clientId, clientSecret:'synthetic-secret', allowPendingAccess, resolveActor,
     async fetchFromCore(endpoint, request) {
       if (endpoint === issuer+'/.well-known/openid-configuration') return Response.json(metadata);
       if (endpoint === metadata.jwks_uri) return Response.json({keys:[{...publicKey.export({format:'jwk'}), kid:'synthetic'}]});
+      if (endpoint === metadata.revocation_endpoint) {
+        const token = request.body.get('token');
+        assert(identities.has(token));
+        revokedTokens.push(token);
+        return Response.json({ok:true});
+      }
+      if (endpoint === metadata.introspection_endpoint) {
+        const token = request.body.get('token');
+        return Response.json({active:active && !revokedTokens.includes(token), ...identities.get(token)});
+      }
       const iat = Math.floor(Date.now() / 1000);
-      const identity = {sub:'synthetic-student', sid:'synthetic-session', exp:iat + 300};
-      if (endpoint === metadata.introspection_endpoint) return Response.json({active:true, ...identity});
       assert.equal(endpoint, metadata.token_endpoint);
       const code = request.body.get('code');
+      const token = `token-${code}`;
+      const identity = {sub:code === pendingCode ? 'pending-student' : 'synthetic-student', sid:`sid-${code}`, exp:iat + 300};
+      identities.set(token, identity);
       exchangedCodes.push(code);
       const authorization = authorizations.get(code);
       assert.equal(request.body.get('redirect_uri'), callbackUri);
@@ -39,7 +53,8 @@ function fixture() {
       const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
       const jwt = `${encode({alg:'ES256', kid:'synthetic'})}.${encode(claims)}`;
       const signature = sign('sha256', Buffer.from(jwt), {key:privateKey, dsaEncoding:'ieee-p1363'});
-      return Response.json({access_token:'synthetic-token', token_type:'Bearer', expires_in:300,
+      if (corruptSignature) signature[0] ^= 1;
+      return Response.json({access_token:token, token_type:'Bearer', expires_in:300,
         id_token:`${jwt}.${signature.toString('base64url')}`});
     }});
 
@@ -54,7 +69,13 @@ function fixture() {
     return adapter.handle(new Request(`${base}?${new URLSearchParams(parameters)}`, {headers}));
   }
 
-  return {adapter, begin, callback, authorizations, exchangedCodes};
+  function exchange(login, code = pendingCode, previousSession) {
+    authorizations.set(code, login.authorization);
+    const cookie = [login.cookie, previousSession].filter(Boolean).join('; ');
+    return callback({code, state:login.state}, {cookie});
+  }
+
+  return {adapter, begin, callback, exchange, authorizations, exchangedCodes, revokedTokens};
 }
 
 test('a cross-browser callback restarts at fixed login without exchanging a code or clearing a session', async () => {
@@ -134,4 +155,64 @@ test('malformed callbacks and foreign origins do not redirect or exchange a code
   assert.equal((await callback(good, {}, 'https://other.example.test/__pilot/oidc/callback')).status, 403);
   assert.equal((await adapter.handle(new Request(origin+'/__pilot/zh/login?recover=2'))).status, 400);
   assert.deepEqual(exchangedCodes, []);
+});
+
+test('an active signed account awaiting a role sees localized pending access without a teaching session', async () => {
+  for (const locale of ['zh', 'en']) {
+    const {adapter, begin, exchange, revokedTokens} = fixture({allowPendingAccess:true});
+    const response = await exchange(await begin(`/__pilot/${locale}/login`));
+    const path = `/__pilot/${locale}/pending-access`;
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('location'), path);
+    assert.deepEqual(response.headers.getSetCookie(), [transactionName, sessionName].map(name =>
+      `${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`));
+    assert.equal(revokedTokens.at(-1), `token-${pendingCode}`);
+    const notice = await adapter.handle(new Request(origin+path));
+    assert.equal(notice.status, 200);
+    assert.equal(notice.headers.get('cache-control'), 'private, no-store');
+    assert.equal(notice.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(notice.headers.get('content-security-policy'), /default-src 'none'/);
+    assert.deepEqual(notice.headers.getSetCookie(), []);
+    const markup = await notice.text();
+    assert.match(markup, /width=device-width, initial-scale=1/);
+    assert.match(markup, /min-height: 44px/);
+    assert(markup.includes(`href="/__pilot/${locale}/login"`));
+    assert(markup.includes(locale === 'zh' ? '启明堂权限待开通' : 'Access pending'));
+    assert.doesNotMatch(markup, /pending-student|synthetic-pending-account-code|canonical-identity/);
+    assert.equal(await adapter.auth.verifySession(new Request(`${origin}/__pilot/${locale}/student`)), null);
+    assert.equal((await adapter.handle(new Request(origin+path+'?next=https://third-party.test'))).status, 400);
+    assert.equal((await adapter.handle(new Request(origin+path, {method:'POST'}))).status, 405);
+    assert.equal(revokedTokens.length, 1);
+  }
+});
+
+test('pending access does not leave a previous account session active in the same browser', async () => {
+  const {adapter, begin, exchange, revokedTokens} = fixture({allowPendingAccess:true});
+  const signedIn = await exchange(await begin(), mockCode);
+  assert.equal(signedIn.headers.get('location'), '/__pilot/zh/student');
+  const previous = signedIn.headers.getSetCookie().find(cookie=>cookie.startsWith(`${sessionName}=`)).split(';')[0];
+  const pending = await exchange(await begin('/__pilot/login'), pendingCode, previous);
+  assert.equal(pending.headers.get('location'), '/__pilot/zh/pending-access');
+  assert.deepEqual(revokedTokens, [`token-${mockCode}`, `token-${pendingCode}`]);
+  assert.equal(await adapter.auth.verifySession(new Request(origin+'/__pilot/zh/student',{headers:{cookie:previous}})), null);
+});
+
+test('pending access stays off by default and fails closed for inactive, malformed or unverified accounts', async () => {
+  for (const [configuration, expected] of [
+    [{},403], [{allowPendingAccess:true,active:false,resolveActor:async()=>assert.fail('inactive token resolved an actor')},403],
+    [{allowPendingAccess:true,resolveActor:async()=>undefined},403],
+    [{allowPendingAccess:true,resolveActor:async()=>({workspace:'teacher',channel:'STUDENT',principalId:'p',personId:'u'})},403],
+    [{allowPendingAccess:true,resolveActor:async()=>{throw new Error('resolver not available');}},401],
+    [{allowPendingAccess:true,corruptSignature:true},401],
+  ]) {
+    const {adapter,begin,exchange,revokedTokens} = fixture(configuration);
+    const denied = await exchange(await begin());
+    assert.equal(denied.status, expected);
+    assert.equal(denied.headers.get('location'), null);
+    assert.equal(denied.headers.getSetCookie().some(cookie=>cookie.startsWith(`${sessionName}=`)), false);
+    assert.deepEqual(revokedTokens, [`token-${pendingCode}`]);
+    if (!configuration.allowPendingAccess) {
+      assert.equal(await adapter.handle(new Request(origin+'/__pilot/zh/pending-access')), null);
+    }
+  }
 });

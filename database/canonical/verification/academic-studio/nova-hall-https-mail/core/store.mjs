@@ -10,12 +10,14 @@ import {normalizeMailAddress} from '../mail/mail-address.mjs';
 const derive = promisify(scrypt);
 const minute = 60_000;
 const invitationLifetime = 30 * minute;
+const registrationResendDelay = minute;
 const resetLifetime = 15 * minute;
 const requestLifetime = 5 * minute;
 const codeLifetime = 60_000;
 const sessionLifetime = 60 * minute;
 const scryptProfile = {N: 2 ** 17, r: 8, p: 1, maxmem: 160 * 1024 * 1024};
 const fixtureDomain = /\.(?:invalid|test)$/;
+const reservedRegistrationDomain = /(?:^|\.)(?:invalid|test|example|localhost|local|internal)$|(?:^|\.)example\.(?:com|net|org)$/;
 export const opaqueFormat = /^[A-Za-z0-9_-]{43}$/;
 export const newPasswordMinLength = 8;
 export const newPasswordMaxLength = 16;
@@ -32,6 +34,8 @@ const dummyPasswordHash = randomBytes(32);
 const schema = [
   'CREATE TABLE IF NOT EXISTS accounts (sub TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL,',
   ' status TEXT NOT NULL CHECK(status IN (\'INVITED\',\'ACTIVE\',\'REVOKED\')), salt TEXT, hash TEXT, revision INTEGER NOT NULL DEFAULT 0) STRICT;',
+  'CREATE TABLE IF NOT EXISTS account_registrations (sub TEXT PRIMARY KEY REFERENCES accounts(sub),',
+  ' email TEXT NOT NULL, registered_at INTEGER NOT NULL) STRICT;',
   'CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, sub TEXT NOT NULL REFERENCES accounts(sub),',
   ' kind TEXT NOT NULL CHECK(kind IN (\'activate\',\'reset\')), expires INTEGER NOT NULL) STRICT;',
   'CREATE TABLE IF NOT EXISTS requests (hash TEXT PRIMARY KEY, binding TEXT NOT NULL, expires INTEGER NOT NULL,',
@@ -48,6 +52,14 @@ const schema = [
 
 export function normalizeEmail(email) {
   return typeof email === 'string' ? normalizeMailAddress(email.trim()) : null;
+}
+
+export function registrationAddress(email, mode) {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return null;
+  if (mode === 'local-test') return fixtureDomain.test(normalized) ? normalized : null;
+  const domain = normalized.slice(normalized.indexOf('@') + 1);
+  return mode === 'private-staging' && !reservedRegistrationDomain.test(domain) ? normalized : null;
 }
 
 export const signInEmailBudgetKey = email => 'sign-in-email:' + (normalizeEmail(email) ?? '');
@@ -94,7 +106,8 @@ export function ensurePrivateDirectory(directory) {
   return realpathSync(directory);
 }
 
-export function openBrokerStore({directory, issuer, clock = Date.now, approved, mailFactory}) {
+export function openBrokerStore({directory, issuer, clock = Date.now, approved, mailFactory, mode = 'private-staging'}) {
+  if (!['local-test','private-staging'].includes(mode)) throw new Error('invalid Core registration mode');
   const storePath = join(ensurePrivateDirectory(directory), 'core-https.sqlite');
   try { closeSync(openSync(storePath, 'wx', 0o600)); }
   catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -104,11 +117,33 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
   const db = new DatabaseSync(storePath, {
     enableForeignKeyConstraints:true,
   });
+  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const get = (sql, ...args) => db.prepare(sql).get(...args);
+
+  function isRegistered(account) {
+    if (!account || registrationAddress(account.email, mode) !== account.email) return false;
+    return Boolean(get('SELECT sub FROM account_registrations WHERE sub=? AND email=?',account.sub,account.email));
+  }
+
+  function eligibleAccount(account) {
+    return Boolean(account && (approved.bySubject.get(account.sub) === account.email || isRegistered(account)));
+  }
+
+  function allowRegisteredRecipient(recipient) {
+    const kind = recipient?.kind;
+    if (!['activate','reset'].includes(kind) || typeof recipient.sub !== 'string' ||
+        typeof recipient.email !== 'string') return false;
+    const status = kind === 'activate' ? 'INVITED' : 'ACTIVE';
+    const account = get('SELECT sub,email FROM accounts WHERE sub=? AND email=? AND status=?',
+      recipient.sub,recipient.email,status);
+    return isRegistered(account);
+  }
+
   let mail;
   try {
     db.exec('PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA trusted_schema=OFF;');
     db.exec(schema);
-    mail = mailFactory({db, issuer, clock});
+    mail = mailFactory({db, issuer, clock, allowRegisteredRecipient});
     if (!['enqueue','invalidate','stop','dispatchDue','start'].every(method => typeof mail?.[method] === 'function')) {
       throw new Error('Core mail outbox interface is required');
     }
@@ -119,8 +154,6 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
   let hashing = 0;
   let mutatedAt = 0;
 
-  const run = (sql, ...args) => db.prepare(sql).run(...args);
-  const get = (sql, ...args) => db.prepare(sql).get(...args);
   const note = (action, subject = null) =>
     run('INSERT INTO audit(occurred, action, subject) VALUES(?,?,?)', clock(), action, subject);
   function atomic(work) {
@@ -184,14 +217,14 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
     const status = kind === 'activate' ? 'INVITED' : 'ACTIVE';
     const account = get('SELECT links.sub, accounts.email FROM links JOIN accounts USING(sub) WHERE links.hash=? AND links.kind=? AND links.expires>? AND accounts.status=?',
       digest(token), kind, clock(), status);
-    return account && approved.bySubject.get(account.sub) === account.email ? account : null;
+    return eligibleAccount(account) ? account : null;
   }
 
   try {
     atomic(() => {
       const now = clock();
       for (const account of db.prepare('SELECT sub,email FROM accounts').all()) {
-        if (approved.bySubject.get(account.sub) === account.email) continue;
+        if (eligibleAccount(account)) continue;
         run('DELETE FROM links WHERE sub=?', account.sub);
         run('DELETE FROM codes WHERE sub=?', account.sub);
         mail.invalidate(account.sub);
@@ -219,12 +252,30 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
         return {sub, email:normalized};
       });
     },
+    requestRegistration(email) {
+      const normalized = registrationAddress(email, mode);
+      if (!normalized || approved.byEmail.has(normalized)) return;
+      atomic(() => {
+        const account = get('SELECT sub,email,status FROM accounts WHERE email=?',normalized);
+        if (account) {
+          if (account.status !== 'INVITED' || !isRegistered(account)) return;
+          const pending = get('SELECT expires FROM links WHERE sub=? AND kind=\'activate\'',account.sub);
+          if (pending && pending.expires > clock() + invitationLifetime - registrationResendDelay) return;
+          issueLink(account, 'activate');
+        } else {
+          const sub = 'registration-' + randomUUID();
+          run('INSERT INTO accounts(sub,email,status) VALUES(?,?,\'INVITED\')',sub,normalized);
+          run('INSERT INTO account_registrations(sub,email,registered_at) VALUES(?,?,?)',sub,normalized,clock());
+          issueLink({sub,email:normalized}, 'activate');
+        }
+      });
+    },
     requestReset(email) {
       const normalized = normalizeEmail(email);
-      if (!approved.byEmail.has(normalized)) return;
+      if (!normalized) return;
       atomic(() => {
         const account = get('SELECT sub,email FROM accounts WHERE email=? AND status=\'ACTIVE\'',normalized);
-        if (account && approved.bySubject.get(account.sub) === account.email) issueLink(account, 'reset');
+        if (eligibleAccount(account)) issueLink(account, 'reset');
       });
     },
     linkIsActive(kind, token) {
@@ -264,14 +315,14 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
         digest(request), digest(binding), clock());
       if (!auth) return null;
       const matching = get('SELECT * FROM accounts WHERE email=? AND status=\'ACTIVE\'', normalizeEmail(email));
-      const account = matching && approved.bySubject.get(matching.sub) === matching.email ? matching : null;
+      const account = eligibleAccount(matching) ? matching : null;
       const salt = account ? Buffer.from(account.salt,'base64url') : dummySalt;
       const expected = account ? Buffer.from(account.hash,'base64url') : dummyPasswordHash;
       const hash = await hashBounded(password,salt);
       if (!hash || !timingSafeEqual(hash, expected) || !account) return null;
       return atomic(() => {
-        const fresh = get('SELECT sub FROM accounts WHERE sub=? AND status=\'ACTIVE\' AND revision=?', account.sub, account.revision);
-        if (!fresh) return null;
+        const fresh = get('SELECT sub,email FROM accounts WHERE sub=? AND status=\'ACTIVE\' AND revision=?', account.sub, account.revision);
+        if (!eligibleAccount(fresh)) return null;
         const erased = run('DELETE FROM requests WHERE hash=? AND binding=? AND expires>?',
           digest(request),digest(binding),clock());
         if (erased.changes !== 1) return null;
@@ -288,7 +339,7 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
       return atomic(() => {
         const auth = get('SELECT codes.*,accounts.email FROM codes JOIN accounts USING(sub) WHERE codes.hash=? AND codes.expires>? AND codes.client=? AND codes.redirect=? AND codes.revision=accounts.revision AND accounts.status=\'ACTIVE\'',
           digest(code), clock(), client, redirect);
-        if (!auth || approved.bySubject.get(auth.sub) !== auth.email || digest(verifier) !== auth.challenge) return null;
+        if (!eligibleAccount(auth) || digest(verifier) !== auth.challenge) return null;
         run('DELETE FROM codes WHERE hash=?', auth.hash);
         const accessToken = opaque();
         const sid = randomUUID();
@@ -304,7 +355,7 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
       if (!opaqueFormat.test(token ?? '')) return {active:false};
       const row = get('SELECT sessions.sid, sessions.sub, sessions.expires, accounts.email FROM sessions JOIN accounts USING(sub) WHERE sessions.hash=? AND sessions.client=? AND sessions.expires>? AND sessions.revoked IS NULL AND sessions.revision=accounts.revision AND accounts.status=\'ACTIVE\'',
         digest(token),client,clock());
-      return row && approved.bySubject.get(row.sub) === row.email
+      return eligibleAccount(row)
         ? {active:true,sub:row.sub,sid:row.sid,exp:Math.floor(row.expires/1000)} : {active:false};
     },
     revoke(client, token) {

@@ -64,21 +64,23 @@ function approvedMap(rows) {
   return bySubject;
 }
 
-function messageFor({from, email, link, id, kind, loginUrl}) {
-  const subject = kindNames[kind];
-  const instruction = kind === 'activate' ? 'Open this single-use invitation' : 'Open this single-use password reset link';
+function messageFor({from, email, link, id, kind, loginUrl, registration}) {
+  const subject = registration && kind === 'activate' ? 'Verify your email for Nova Hall' : kindNames[kind];
+  const instruction = kind === 'reset' ? 'Open this single-use password reset link' :
+    registration ? 'Open this single-use link to verify your email and' : 'Open this single-use invitation to';
   const login = loginUrl ? `\n\nFor future sign-ins, use your email and password at this fixed address.\n${loginUrl}` : '';
   return {from, to:email, subject, messageId:`<${id}@${from.split('@')[1]}>`,
-    text:`${instruction} to ${kind === 'activate' ? 'set' : 'change'} your Phoenix password.\n\n${link}${login}\n\nIf you did not expect this email, you can ignore it.`};
+    text:`${instruction} ${kind === 'reset' ? 'to change' : 'set'} your Phoenix password.\n\n${link}${login}\n\nIf you did not expect this email, you can ignore it.`};
 }
 
-export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl, clock = Date.now}) {
+export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl,
+  allowRegisteredRecipient = () => false, clock = Date.now}) {
   const trustedIssuer = new URL(issuer);
   if (trustedIssuer.protocol !== 'https:' || trustedIssuer.href !== issuer || trustedIssuer.username ||
     trustedIssuer.password || trustedIssuer.search || trustedIssuer.hash || trustedIssuer.pathname !== '/canonical-identity' ||
     typeof from !== 'string' || normalizeMailAddress(from) !== from ||
     !Buffer.isBuffer(encryptionKey) || encryptionKey.length !== 32 || typeof transport?.send !== 'function' ||
-    (loginUrl !== undefined && !checkLoginUrl(loginUrl))) {
+    typeof allowRegisteredRecipient !== 'function' || (loginUrl !== undefined && !checkLoginUrl(loginUrl))) {
     throw new Error('Invalid Core email outbox configuration');
   }
   const approved = approvedMap(approvedRecipients);
@@ -113,9 +115,16 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
 
   const context = row => Buffer.from(JSON.stringify([issuer, row.id, row.subject, row.kind, row.expires_at]));
 
+  function recipientSource({sub,email,kind}) {
+    if (typeof sub !== 'string' || !subjectPattern.test(sub) || typeof email !== 'string' ||
+        normalizeMailAddress(email) !== email || !validKind(kind)) return null;
+    if (approved.get(sub) === email) return 'invited';
+    return allowRegisteredRecipient({sub,email,kind}) === true ? 'registered' : null;
+  }
+
   function enqueue({sub, email, kind, link, expiresAt}) {
     const now = clock();
-    if (stopped || !validKind(kind) || !approved.has(sub) || approved.get(sub) !== email ||
+    if (stopped || !recipientSource({sub,email,kind}) ||
       !Number.isSafeInteger(expiresAt) || expiresAt <= now || !checkLink(issuer, kind, link)) {
       throw new Error('Email is outside the approved Core invitation');
     }
@@ -150,9 +159,11 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
       const row = claim.get(owner, current + leaseLifetime, current, current, maxAttempts, current);
       if (!row) break;
       let mail;
+      let source;
       try {
         mail = decode(row);
-        if (!approved.has(row.subject) || approved.get(row.subject) !== mail.email ||
+        source = recipientSource({sub:row.subject,email:mail.email,kind:row.kind});
+        if (!source ||
           !checkLink(issuer, row.kind, mail.link) || row.expires_at <= clock()) throw new Error('Invalid outbox record');
       } catch {
         finish.run(row.id, owner);
@@ -160,7 +171,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
         continue;
       }
       try {
-        await transport.send(messageFor({from, ...mail, id:row.id, kind:row.kind, loginUrl}));
+        await transport.send(messageFor({from, ...mail, id:row.id, kind:row.kind, loginUrl, registration:source === 'registered'}));
       } catch (error) {
         const next = clock() + Math.min(60_000, 5_000 * 2 ** (row.attempts - 1));
         if (error?.permanent || row.attempts >= maxAttempts || next >= row.expires_at) {
