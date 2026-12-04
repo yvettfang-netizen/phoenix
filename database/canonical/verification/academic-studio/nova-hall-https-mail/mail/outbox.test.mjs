@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import smtpServer from 'smtp-server';
+import {createMailOutbox} from './outbox.mjs';
+import {createSmtpTransport} from './smtp.mjs';
+
+const issuer = 'https://localhost:8443/canonical-identity';
+const from = 'phoenix@example.invalid';
+const teacher = {email:'teacher@example.invalid',sub:'teacher-pilot'};
+const student = {email:'student@example.invalid',sub:'student-pilot'};
+const token = () => randomBytes(32).toString('base64url');
+const link = (kind, value) => `${issuer}/${kind}?token=${value}`;
+
+test('outbox records roll back atomically, survive a reopen and retry without raw link persistence', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'phoenix-mail-test-'));
+  const database = join(directory, 'core.sqlite');
+  let now = Date.now();
+  let failure = true;
+  const received = [];
+  const encryptionKey = randomBytes(32);
+  const transport = {async send(mail) {
+    received.push(mail);
+    if (failure) throw new Error('Transient SMTP service failure');
+  }};
+  let db = new DatabaseSync(database);
+  let worker;
+  const begin = () => createMailOutbox({db, issuer, from, approvedRecipients:[teacher,student],
+    encryptionKey, transport, clock:() => now});
+  const invite = {...teacher, kind:'activate', link:link('activate',token()),expiresAt:now+600_000};
+
+  try {
+    worker = begin();
+    db.exec('BEGIN IMMEDIATE');
+    worker.enqueue(invite);
+    assert.equal(worker.pendingCount(),1);
+    db.exec('ROLLBACK');
+    assert.equal(worker.pendingCount(),0);
+    assert.throws(() => worker.enqueue({...invite,email:student.email}), /outside/);
+    assert.throws(() => worker.enqueue({...invite,link:invite.link.replace('localhost','wrong.invalid')}), /outside/);
+    assert.throws(() => worker.enqueue({...invite,link:'malformed'}), /outside/);
+    worker.enqueue(invite);
+    const persisted = Buffer.from(db.prepare('SELECT ciphertext FROM core_email_outbox').get().ciphertext);
+    assert(!persisted.includes(Buffer.from(invite.link)) && !persisted.includes(Buffer.from(invite.email)));
+    assert.deepEqual(await worker.dispatchDue(),{sent:0,retried:1,discarded:0});
+    assert.equal(worker.pendingCount(),1);
+    await worker.stop();
+    db.close();
+
+    db = new DatabaseSync(database);
+    assert.throws(() => createMailOutbox({db,issuer,from,approvedRecipients:[teacher,student],
+      encryptionKey:randomBytes(32),transport,clock:() => now}), /does not unlock/);
+    worker = begin();
+    failure = false;
+    assert.equal((await worker.dispatchDue()).sent,0);
+    now += 5_000;
+    const dispatch = worker.dispatchDue();
+    assert.equal(worker.dispatchDue(),dispatch);
+    assert.deepEqual(await dispatch,{sent:1,retried:0,discarded:0});
+    assert.equal(worker.pendingCount(),0);
+    assert.equal(received.length,2);
+    assert.equal(received[0].messageId,received[1].messageId);
+    assert(received[1].text.includes(invite.link));
+    assert.equal(received[1].to,teacher.email);
+  } finally {
+    await worker?.stop();
+    db.close();
+    rmSync(directory,{recursive:true});
+  }
+});
+
+test('no delivery for expired, superseded, cancelled and tampered messages', async () => {
+  const db = new DatabaseSync(':memory:');
+  let now = Date.now();
+  const delivered = [];
+  const worker = createMailOutbox({db,issuer,from,approvedRecipients:[teacher,student],
+    encryptionKey:randomBytes(32),transport:{async send(mail) { delivered.push(mail); }},clock:() => now});
+  const reset = (account, lifetime = 60_000) => ({...account,kind:'reset',link:link('reset',token()),expiresAt:now+lifetime});
+  try {
+    const older = reset(teacher);
+    const newer = reset(teacher);
+    worker.enqueue(older);
+    worker.enqueue(newer);
+    worker.enqueue(reset(student,200));
+    now += 300;
+    assert.deepEqual(await worker.dispatchDue(),{sent:1,retried:0,discarded:1});
+    assert.equal(delivered.length,1);
+    assert(delivered[0].text.includes(newer.link));
+    assert(!delivered[0].text.includes(older.link));
+    worker.enqueue(reset(student));
+    worker.invalidate(student.sub);
+    assert.equal(worker.pendingCount(),0);
+    worker.enqueue(reset(teacher));
+    db.prepare('UPDATE core_email_outbox SET ciphertext=?').run(randomBytes(80));
+    assert.deepEqual(await worker.dispatchDue(),{sent:0,retried:0,discarded:1});
+    assert.equal(delivered.length,1);
+  } finally {
+    await worker.stop();
+    db.close();
+  }
+});
+
+test('SMTP requires TLS before credentials or mail on a non-STARTTLS server', async () => {
+  let authentication = 0;
+  let submissions = 0;
+  const {SMTPServer} = smtpServer;
+  const receiver = new SMTPServer({
+    secure:false, disabledCommands:['STARTTLS'], authOptional:false,
+    onAuth(_auth,_session,callback) { authentication++; callback(null,{user:'fixture'}); },
+    onData(stream,_session,callback) { submissions++; stream.resume(); stream.once('end',() => callback()); },
+  });
+  await new Promise(resolve => receiver.listen(0,'127.0.0.1',resolve));
+  try {
+    const transport = createSmtpTransport({host:'127.0.0.1',port:receiver.server.address().port,mode:'starttls',
+      servername:'localhost',user:'fixture',password:token()});
+    await assert.rejects(transport.send({from,to:teacher.email,subject:'Fixture mail',text:'Test fixture',
+      messageId:'<mail-fixture@example.invalid>'}), /^Error: SMTP submission failed$/);
+    assert.equal(authentication,0);
+    assert.equal(submissions,0);
+  } finally {
+    await new Promise(resolve => receiver.close(resolve));
+  }
+});

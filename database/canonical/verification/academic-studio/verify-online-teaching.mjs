@@ -58,7 +58,7 @@ async function installFormal() {
   }
 }
 
-try {
+async function verifyFixture() {
   await installFormal();
   const fingerprint = ledger();
   query(`INSERT INTO core.families(family_id,display_name) VALUES
@@ -205,6 +205,13 @@ try {
   };
   const refs={courseVersionId:id(52),classId:id(53),enrollmentId:id(55),otherClassId:id(57),otherEnrollmentId:id(56),
     studentRef:'stu_'+id(2).replaceAll('-',''),otherStudentRef:'stu_'+id(4).replaceAll('-','')};
+  if (process.env.NOVA_HTTPS_VERIFY === '1') {
+    const {runHttpsVerification} = await import('./nova-hall-https-mail/verify/pilot.mjs');
+    await runHttpsVerification({root,query,actors,refs,appPool,binderPool,mediaStore,native});
+    assert.equal(ledger(),fingerprint);
+    console.log('PASS Canonical 37-migration ledger checksums unchanged');
+    return;
+  }
   const evidence = await verifyOnlineTeachingFlow({appPool,binderPool,mediaStore,privateGuide,failNextMediaPut:()=>{failPut=true;},actors,refs,
     async withRevokedAppExecute(signatures,check) {
       const list=signatures.join(', ');
@@ -453,6 +460,10 @@ try {
     recoveryArchive:path.basename(restored.archive),recoveredGuideSha256:manifest.guide.sha256,
     privateMediaRecovered:allAttachments.length,browserRecordingVerified:evidence.mediaEvidence.length===3,
     year8Practice:evidence.year8Practice.map(({code,browser})=>({code,browser}))}));
+}
+
+try {
+  await verifyFixture();
 } finally {
   await Promise.all([appPool?.end(),binderPool?.end()]);
   native.stop();

@@ -1,0 +1,413 @@
+import {createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, timingSafeEqual, X509Certificate} from 'node:crypto';
+import {lstatSync, readFileSync, writeFileSync} from 'node:fs';
+import {createServer} from 'node:https';
+import {isIP} from 'node:net';
+import {isAbsolute, join} from 'node:path';
+import {approveRecipients, ensurePrivateDirectory, normalizeEmail, opaqueFormat, openBrokerStore, validNewPassword} from './store.mjs';
+
+export const ISSUER_PATH = '/canonical-identity';
+const JWKS_PATH = '/.well-known/phoenix-canonical-jwks.json';
+const authorizePath = ISSUER_PATH + '/authorize';
+const discoveryPath = ISSUER_PATH + '/.well-known/openid-configuration';
+const authorizationCookie = '__Host-core-authorize';
+const bodyLimit = 8 * 1024;
+const minute = 60_000;
+const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const correlation = /^[A-Za-z0-9._~-]{16,256}$/;
+const clientName = /^[A-Za-z0-9._-]{3,80}$/;
+const privateDns = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+const htmlEscape = value => String(value).replace(/[&<>"']/g, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[character]);
+const base64urlJson = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+const secretDigest = value => createHash('sha256').update(value).digest();
+const securityPolicy = (formTarget = '') => "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" +
+  formTarget + "; frame-ancestors 'none'; base-uri 'none'";
+
+function send(response, status, contentType, body, headers = {}) {
+  response.writeHead(status, {
+    'Content-Type': contentType,
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'strict-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'Content-Security-Policy': securityPolicy(),
+    ...headers,
+  });
+  response.end(body);
+}
+
+function json(response, status, value, headers) {
+  send(response, status, 'application/json; charset=utf-8', JSON.stringify(value), headers);
+}
+
+function page(response, status, title, markup, headers) {
+  send(response, status, 'text/html; charset=utf-8', [
+    '<!doctype html><html lang="en"><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>', htmlEscape(title), ' | Phoenix Core</title>',
+    '<style>',
+    'body{font:1rem/1.45 system-ui,sans-serif;color:#172420;background:#f4f7f5;margin:0}',
+    'main{box-sizing:border-box;max-width:30rem;margin:clamp(1rem,12vh,6rem) auto;padding:2rem;background:white;border:1px solid #c7d7cf;border-radius:.75rem}',
+    'h1{line-height:1.2;margin-top:0}label{display:block;margin:.9rem 0 .3rem}input{box-sizing:border-box;width:100%;padding:.65rem;font:inherit;border:1px solid #6a7e74;border-radius:.25rem}',
+    'button{margin:1.25rem 0;padding:.65rem 1rem;background:#19553f;border:0;border-radius:.25rem;color:white;font:inherit;cursor:pointer}a{color:#19553f}[role=alert]{color:#8a1d1d}',
+    '</style><main><h1>', htmlEscape(title), '</h1>', markup, '</main></html>',
+  ].join(''), headers);
+}
+
+const emailField = '<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254">';
+const newPasswordField = '<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128">';
+const repeatPasswordField = '<label for="confirmation">Confirm password</label><input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required maxlength="128">';
+const invalidMailLink = '<p>This link has expired or has already been used.</p>';
+
+function hidden(name, value) {
+  return '<input type="hidden" name="' + name + '" value="' + htmlEscape(value) + '">';
+}
+
+function showSignIn(response, request, {status = 200, message, headers} = {}) {
+  page(response, status, 'Sign in', [
+    message ? '<p role="alert">' + htmlEscape(message) + '</p>' : '',
+    '<form method="post" action="', authorizePath, '">', hidden('request', request),
+    emailField, '<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">',
+    '<button type="submit">Sign in</button></form>',
+    '<a href="', ISSUER_PATH, '/forgot">Forgot your password?</a>',
+  ].join(''), headers);
+}
+
+function showPassword(response, kind, token, {status = 200, message} = {}) {
+  const title = kind === 'activate' ? 'Set your password' : 'Reset your password';
+  page(response, status, title, [
+    message ? '<p role="alert">' + htmlEscape(message) + '</p>' : '',
+    '<p>Use 15 to 64 characters.</p><form method="post" action="', ISSUER_PATH, '/', kind, '">', hidden('token', token),
+    newPasswordField, repeatPasswordField, '<button type="submit">Set password</button></form>',
+  ].join(''));
+}
+
+function readUrl(configValue, label, mode) {
+  let url;
+  try { url = new URL(configValue); }
+  catch { throw new Error(label + ' must be a valid HTTPS URL'); }
+  const validHost = mode === 'local-test' ? loopback.has(url.hostname) && url.port : privateDns.test(url.hostname);
+  if (url.protocol !== 'https:' || !validHost || url.username || url.password || url.hash) {
+    throw new Error(label + ' must use the approved HTTPS origin for this environment');
+  }
+  return url;
+}
+
+function isPrivateBind(address) {
+  if (address === '127.0.0.1' || address === '::1') return true;
+  if (isIP(address) !== 4) return false;
+  const [first,second] = address.split('.').map(Number);
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
+}
+
+function validateTlsForOrigin(tls, hostname) {
+  if (!tls?.key || !tls.cert) throw new Error('Core TLS key and certificate are required');
+  const certificate = new X509Certificate(tls.cert);
+  const now = Date.now();
+  const matches = isIP(hostname) ? certificate.checkIP(hostname)
+    : certificate.checkHost(hostname, {subject:'never',partialWildcards:false,multiLabelWildcards:false});
+  if (!matches || !(Date.parse(certificate.validFrom) <= now && now <= Date.parse(certificate.validTo))) {
+    throw new Error('Core TLS certificate must be current and match the configured origin');
+  }
+}
+
+function loadSigningKey(stateDir) {
+  const filename = join(ensurePrivateDirectory(stateDir), 'local-oidc-signing.pem');
+  const readKey = () => {
+    const file = lstatSync(filename);
+    if (!file.isFile() || file.isSymbolicLink() || (process.platform !== 'win32' && (file.mode & 0o077))) {
+      throw new Error('Core signing key must be private');
+    }
+    return createPrivateKey(readFileSync(filename));
+  };
+  try {
+    return readKey();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const {privateKey} = generateKeyPairSync('ec', {namedCurve:'prime256v1'});
+  try {
+    writeFileSync(filename, privateKey.export({type:'pkcs8',format:'pem'}), {flag:'wx',mode:0o600});
+    return privateKey;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return readKey();
+  }
+}
+
+function strictParams(params) {
+  const form = Object.create(null);
+  for (const [name, value] of params) {
+    if (Object.hasOwn(form, name)) return null;
+    form[name] = value;
+  }
+  return form;
+}
+
+async function readForm(request) {
+  if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') {
+    request.resume();
+    return null;
+  }
+  const body = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size <= bodyLimit) body.push(chunk);
+  }
+  if (size > bodyLimit) return null;
+  return strictParams(new URLSearchParams(Buffer.concat(body, size).toString('utf8')));
+}
+
+function verifiesClient(request, form, clientId, secret) {
+  let submittedId = form.client_id;
+  let submittedSecret = form.client_secret;
+  const authorization = request.headers.authorization;
+  if (authorization) {
+    const encoded = /^Basic ([a-z0-9+/]+={0,2})$/i.exec(authorization)?.[1];
+    if (!encoded || submittedSecret !== undefined) return false;
+    const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    const separator = decoded.indexOf(':');
+    if (separator < 1) return false;
+    try {
+      const basicId = decodeURIComponent(decoded.slice(0, separator).replaceAll('+',' '));
+      if (submittedId !== undefined && submittedId !== basicId) return false;
+      submittedId = basicId;
+      submittedSecret = decodeURIComponent(decoded.slice(separator + 1).replaceAll('+',' '));
+    } catch { return false; }
+  }
+  return submittedId === clientId && typeof submittedSecret === 'string' &&
+    timingSafeEqual(secretDigest(submittedSecret), secret);
+}
+
+function authorizationBinding(request) {
+  const prefix = authorizationCookie + '=';
+  const values = (request.headers.cookie ?? '').split(';').map(part => part.trim())
+    .filter(part => part.startsWith(prefix)).map(part => part.slice(prefix.length));
+  return values.length === 1 ? values[0] : undefined;
+}
+
+function authCookie(value, lifetime) {
+  return authorizationCookie + '=' + value + '; Max-Age=' + lifetime + '; Path=/; HttpOnly; Secure; SameSite=Lax';
+}
+
+export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
+  mailFactory, signingKey: managedSigningKey, bindAddress, mode = 'local-test', clock = Date.now,
+  mailIntervalMs = mode === 'private-staging' ? 1000 : null}) {
+  if (!['local-test','private-staging'].includes(mode)) throw new Error('invalid Core runtime mode');
+  const originUrl = readUrl(origin, 'CORE_ORIGIN', mode);
+  if (origin !== originUrl.origin) throw new Error('CORE_ORIGIN must contain only scheme, host and port');
+  const redirectUrl = readUrl(redirectUri, 'CORE_REDIRECT_URI', mode);
+  const hostname = originUrl.hostname.replace(/^\[|\]$/g,'');
+  const bind = bindAddress ?? (hostname === '::1' ? '::1' : '127.0.0.1');
+  if (redirectUri !== redirectUrl.href || redirectUrl.search || redirectUrl.origin === origin ||
+      !clientName.test(clientId ?? '') || typeof clientSecret !== 'string' ||
+      !/^[a-zA-Z0-9_-]{32,256}$/.test(clientSecret) || typeof stateDir !== 'string' || !isAbsolute(stateDir) ||
+      typeof mailFactory !== 'function' || !isPrivateBind(bind) ||
+      (mode === 'local-test' && bind !== (hostname === '::1' ? '::1' : '127.0.0.1')) ||
+      (mode === 'private-staging' && !managedSigningKey) ||
+      (mailIntervalMs !== null && !(Number.isInteger(mailIntervalMs) && mailIntervalMs >= 100 && mailIntervalMs <= 60_000))) {
+    throw new Error('invalid Core HTTPS, client, state or mail configuration');
+  }
+  validateTlsForOrigin(tls, hostname);
+  const approved = approveRecipients(approvedRecipients, mode);
+  const secret = secretDigest(clientSecret);
+  const issuer = origin + ISSUER_PATH;
+  const loginPolicy = {'Content-Security-Policy':securityPolicy(' ' + redirectUrl.origin)};
+  const signingKey = !managedSigningKey ? loadSigningKey(stateDir)
+    : managedSigningKey.type === 'private' ? managedSigningKey : createPrivateKey(managedSigningKey);
+  if (signingKey.asymmetricKeyType !== 'ec' || signingKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
+    throw new Error('Core ID tokens require a P-256 signing key');
+  }
+  const publicKey = createPublicKey(signingKey);
+  const key = publicKey.export({format:'jwk'});
+  const fingerprint = createHash('sha256').update(publicKey.export({format:'der',type:'spki'})).digest('base64url');
+  const kid = 'nova-hall-' + fingerprint;
+  const jwks = {keys:[{...key,kid,alg:'ES256',use:'sig',key_ops:['verify']}]};
+  const metadata = {
+    issuer,
+    authorization_endpoint: issuer + '/authorize',
+    token_endpoint: issuer + '/token',
+    introspection_endpoint: issuer + '/session',
+    revocation_endpoint: issuer + '/revoke',
+    jwks_uri: origin + JWKS_PATH,
+    response_types_supported: ['code'],
+    response_modes_supported: ['query'],
+    grant_types_supported: ['authorization_code'],
+    subject_types_supported: ['public'],
+    id_token_signing_alg_values_supported: ['ES256'],
+    scopes_supported: ['openid'],
+    claims_supported: ['iss','sub','aud','nonce','iat','exp','sid'],
+    token_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post'],
+    introspection_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post'],
+    revocation_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post'],
+    code_challenge_methods_supported: ['S256'],
+  };
+
+  function idToken(session) {
+    const {sub,sid,nonce,iat,exp} = session;
+    const data = base64urlJson({alg:'ES256',typ:'JWT',kid}) + '.' +
+      base64urlJson({iss:issuer,sub,aud:clientId,nonce,iat,exp:Math.min(exp,iat+300),sid});
+    const signed = sign('sha256', Buffer.from(data), {key:signingKey,dsaEncoding:'ieee-p1363'});
+    return data + '.' + signed.toString('base64url');
+  }
+
+  function permit(request, action, limit, duration = minute) {
+    return store.recordBudget(action + ':' + request.socket.remoteAddress, limit, duration);
+  }
+
+  function openAuthorization(request, response, url) {
+    const params = strictParams(url.searchParams);
+    if (!permit(request,'auth-start',60)) return json(response,429,{error:'rate_limited'});
+    if (!params || params.response_type !== 'code' || params.scope !== 'openid' ||
+        params.client_id !== clientId || params.redirect_uri !== redirectUri || params.code_challenge_method !== 'S256' ||
+        !opaqueFormat.test(params.code_challenge ?? '') || !correlation.test(params.state ?? '') ||
+        !correlation.test(params.nonce ?? '') || (params.response_mode && params.response_mode !== 'query')) {
+      return json(response,400,{error:'invalid_request'});
+    }
+    const auth = store.beginAuthorization({
+      state:params.state,nonce:params.nonce,challenge:params.code_challenge,redirect:redirectUri,client:clientId,
+    });
+    return showSignIn(response,auth.request,{headers:{...loginPolicy,'Set-Cookie':authCookie(auth.binding,300)}});
+  }
+
+  async function acceptPassword(request, response, form) {
+    const address = normalizeEmail(form.email);
+    const clientWithinBudget = permit(request,'sign-in',30);
+    const emailWithinBudget = clientWithinBudget && store.recordBudget('sign-in-email:' + (address ?? ''),8,5*minute);
+    const signedIn = emailWithinBudget && await store.signIn({
+      request:form.request,binding:authorizationBinding(request),email:address,password:form.password,
+    });
+    if (!signedIn) {
+      const message = clientWithinBudget && emailWithinBudget ?
+        'Sign-in failed. Check your details or restart sign-in.' : 'Sign-in temporarily unavailable. Try again later.';
+      const status = clientWithinBudget && emailWithinBudget ? 401 : 429;
+      return showSignIn(response,form.request ?? '',{status,message,headers:loginPolicy});
+    }
+    const next = new URL(signedIn.redirect);
+    next.searchParams.set('code',signedIn.code);
+    next.searchParams.set('state',signedIn.state);
+    return send(response,303,'text/plain; charset=utf-8','', {
+      Location:next.href,
+      'Set-Cookie':authCookie('',0),
+    });
+  }
+
+  function machineEndpoint(request, response, form, pathname) {
+    const action = pathname.slice(ISSUER_PATH.length + 1);
+    if (!verifiesClient(request,form,clientId,secret)) {
+      const status = permit(request,'client-denied:' + action,90) ? 401 : 429;
+      return json(response,status,{error:'invalid_client'},{'WWW-Authenticate':'Basic realm="Phoenix Core"'});
+    }
+    if (action === 'session') return json(response,200,store.session(clientId,form.token));
+    if (action === 'revoke') {
+      store.revoke(clientId,form.token);
+      return json(response,200,{});
+    }
+    if (form.grant_type !== 'authorization_code') return json(response,400,{error:'unsupported_grant_type'});
+    const session = store.redeem({code:form.code,verifier:form.code_verifier,redirect:form.redirect_uri,client:clientId});
+    if (!session) return json(response,400,{error:'invalid_grant'});
+    return json(response,200,{
+      id_token:idToken(session),access_token:session.accessToken,token_type:'Bearer',expires_in:session.exp-session.iat,
+    });
+  }
+
+  async function handle(request,response) {
+    if (request.headers.host !== originUrl.host || !request.url?.startsWith('/') || request.url.startsWith('//')) {
+      request.resume();
+      return json(response,400,{error:'invalid_request'});
+    }
+    const url = new URL(request.url, origin);
+    if (url.origin !== origin) return json(response,400,{error:'invalid_request'});
+    const {pathname} = url;
+    const action = pathname.slice(ISSUER_PATH.length + 1);
+    const mailPage = pathname === ISSUER_PATH + '/activate' || pathname === ISSUER_PATH + '/reset';
+    const forgot = pathname === ISSUER_PATH + '/forgot';
+    if (request.method === 'GET') {
+      if (pathname === JWKS_PATH) return json(response,200,jwks);
+      if (pathname === discoveryPath) return json(response,200,metadata);
+      if (pathname === authorizePath) return openAuthorization(request,response,url);
+      if (forgot) {
+        return page(response,200,'Reset your password','<form method="post" action="' + pathname +
+          '">' + emailField + '<button type="submit">Send reset link</button></form>');
+      }
+      if (mailPage) {
+        const token = strictParams(url.searchParams)?.token;
+        if (!store.linkIsActive(action,token)) return page(response,410,'Link unavailable',invalidMailLink);
+        return showPassword(response,action,token);
+      }
+    }
+    if (request.method === 'POST') {
+      const machine = ['token','session','revoke'].some(item => pathname === ISSUER_PATH + '/' + item);
+      if (!machine && !mailPage && !forgot && pathname !== authorizePath) {
+        request.resume();
+        return json(response,404,{error:'not_found'});
+      }
+      if (!machine && request.headers.origin !== origin) {
+        request.resume();
+        return json(response,403,{error:'invalid_origin'});
+      }
+      const form = await readForm(request);
+      if (!form) return json(response,400,{error:'invalid_request'});
+      if (machine) return machineEndpoint(request,response,form,pathname);
+      if (pathname === authorizePath) return acceptPassword(request,response,form);
+      if (forgot) {
+        const address = normalizeEmail(form.email);
+        if (permit(request,'reset-request',15) && address &&
+            store.recordBudget('reset-email:' + address,3,15*minute)) {
+          store.requestReset(address);
+        }
+        return page(response,200,'Check your email','<p>If this address has an activated account, a reset link has been sent.</p>');
+      }
+      if (!permit(request,'set-password',20)) {
+        return page(response,429,'Please try again later','<p>Open the link again to set your password.</p>');
+      }
+      if (!store.linkIsActive(action,form.token)) return page(response,410,'Link unavailable',invalidMailLink);
+      if (form.password !== form.confirmation || !validNewPassword(form.password)) {
+        return showPassword(response,action,form.token,{
+          status:400,message:'Enter matching passwords of 15 to 64 characters and avoid commonly used passwords.',
+        });
+      }
+      if (!await store.setPassword(action,form.token,form.password)) {
+        if (!store.linkIsActive(action,form.token)) return page(response,410,'Link unavailable',invalidMailLink);
+        return showPassword(response,action,form.token,{status:429,message:'Please try again later.'});
+      }
+      const title = action === 'activate' ? 'Password set' : 'Password reset';
+      return page(response,200,title,'<p>Return to the teaching site to sign in with your password.</p>');
+    }
+    return json(response,404,{error:'not_found'});
+  }
+
+  const server = createServer({key:tls.key, cert:tls.cert, minVersion:'TLSv1.2', handshakeTimeout:5000,
+    headersTimeout:5000, requestTimeout:10_000, keepAliveTimeout:1000, maxHeaderSize:8192},(request,response) => {
+    Promise.resolve(handle(request,response)).catch(() => {
+      if (!response.headersSent) json(response,500,{error:'server_error'});
+      else response.end();
+    });
+  });
+  const store = openBrokerStore({directory:stateDir, issuer, clock, approved, mailFactory});
+  try {
+    await new Promise((resolveListen,rejectListen) => {
+      server.once('error',rejectListen);
+      server.listen(Number(originUrl.port || 443),bind,() => {
+        server.off('error',rejectListen);
+        resolveListen();
+      });
+    });
+    if (mailIntervalMs !== null) store.mail.start({intervalMs:mailIntervalMs});
+  } catch (error) {
+    if (server.listening) await new Promise(resolveClose => server.close(resolveClose));
+    await store.close();
+    throw error;
+  }
+  let closing;
+  return {server,issuer,store,mail:store.mail,close:() => {
+    closing ??= new Promise((resolveClose,rejectClose) => {
+      server.close(error => error ? rejectClose(error) : resolveClose());
+      server.closeIdleConnections();
+    }).finally(() => store.close());
+    return closing;
+  }};
+}

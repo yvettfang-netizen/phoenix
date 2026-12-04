@@ -1,0 +1,8 @@
+{
+  "name": "phoenix-nova-hall-mail",
+  "private": true,
+  "engines": {"node": ">=24"},
+  "scripts": {"test": "node --test outbox.test.mjs"},
+  "dependencies": {"nodemailer": "10.6.3"},
+  "devDependencies": {"smtp-server": "3.21.9"}
+}
