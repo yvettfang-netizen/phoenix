@@ -28,7 +28,7 @@ export async function browserRegression(rt,origin,output,project=310){
  const response=await p.goto(url,{waitUntil:'domcontentloaded'});
  if(!response?.ok())throw Error('Workbench HTTP navigation failed: '+url);
 }
- const login=async(p,alias,lang='en')=>{await navigate(p,origin+'/'+lang+'/my-services');await p.getByLabel(lang==='en'?'Test account':'测试账户',{exact:true}).selectOption(alias);await p.getByRole('button',{name:lang==='en'?'Open test account':'进入测试账户',exact:true}).click();await p.locator('.sw-projects .sw-card').first().waitFor();};
+ const login=async(p,alias,lang='en')=>{await navigate(p,origin+'/'+lang+'/my-services');await p.locator('[data-service-workbench][data-hydrated="true"]').waitFor();await p.getByLabel(lang==='en'?'Test account':'测试账户',{exact:true}).selectOption(alias);const [loginResponse]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/api/service-workbench/dev-session')&&r.request().method()==='POST'),p.getByRole('button',{name:lang==='en'?'Open test account':'进入测试账户',exact:true}).click()]);assert(loginResponse.ok(),'Synthetic login POST failed: '+loginResponse.status());assert((await p.context().cookies()).some(c=>c.name==='phoenix_workbench_session'&&c.httpOnly),'Synthetic login did not establish HttpOnly session');await p.locator('.sw-projects .sw-card').first().waitFor();};
  const detail=async(p,lang='en')=>{await navigate(p,origin+'/'+lang+'/my-services/'+id(project));await p.getByRole('heading',{name:'Synthetic HK Masters '+project,exact:true}).waitFor();};
  const tab=(p,name)=>p.getByRole('button',{name,exact:true}).click();
  const saved=p=>p.getByRole('status').waitFor();
