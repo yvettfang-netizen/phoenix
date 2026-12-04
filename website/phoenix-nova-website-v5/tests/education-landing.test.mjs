@@ -123,10 +123,37 @@ test("Education bilingual landing has independent routes, SEO and complete struc
     const introduction = await request(worker, `/${locale}/education/academy`);
     assert.equal(introduction.status, 200);
     const detail = await introduction.text();
-    const title = locale === "zh" ? "启明堂与学习支持" : "Nova Hall &amp; Learning Support";
+    const title = locale === "zh" ? "启明堂" : "Nova Hall";
     assert.match(detail, new RegExp(`<h1[^>]*>${title}</h1>`));
     assert.match(detail, new RegExp(`<title>[^<]*${title}[^<]*</title>`));
+    assert.match(detail, /data-nova-hall-entry/);
+    assert.match(detail, /<button\b(?=[^>]*\bdata-testid=["']nova-hall-login["'])(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>/i);
+    assert.match(detail, /data-testid="nova-hall-student-access"/);
+    assert.match(detail, /data-testid="nova-hall-teacher-access"/);
   }
+});
+
+test("Nova Hall keeps the existing account boundary and gates official Aoyu art", async t => {
+  const worker = createV5Worker();
+  t.after(() => worker.dispose());
+  for (const locale of ["zh", "en"]) {
+    const response = await request(worker, `/${locale}/education/academy`);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /data-art-enabled="false"/);
+    assert.doesNotMatch(html, /src="\/images\/four-realms-v21\/askwise-world\.webp"/);
+    assert.doesNotMatch(html, noSensitiveField, `${locale}: entry must not add another login form or collect student details`);
+    assertBrandMarkup(html, `/${locale}/education/academy`);
+    assertEducationFooter(html, locale);
+  }
+
+  const approvedWorker = createV5Worker({ FOUR_REALMS_V21_ENABLED: "1", FOUR_REALMS_V21_APPROVED_ART: "1" });
+  t.after(() => approvedWorker.dispose());
+  const approvedResponse = await request(approvedWorker, "/zh/education/academy");
+  assert.equal(approvedResponse.status, 200);
+  const approvedHtml = await approvedResponse.text();
+  assert.match(approvedHtml, /data-art-enabled="true"/);
+  assert.match(approvedHtml, /src="\/images\/four-realms-v21\/askwise-world\.webp"/);
 });
 
 test("Education Compass stays controlled under both Health flag states and consultation remains local", async t => {

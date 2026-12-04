@@ -7,6 +7,7 @@ import { AcademyOnlineWorkspace, type AcademyWorkspace } from "@/components/acad
 import { AcademyAssignmentWorkspace } from "@/components/academy-assignment-workspace";
 import { AcademyReportsWorkspace } from "@/components/academy-reports-workspace";
 import { familyP1Auth, familyP1Enabled, readCustomerSession } from "@/lib/family-p1-session";
+import { approvedAoyuArtEnabled } from "@/lib/nova-hall-art";
 
 type Props = { params: Promise<{ locale: string; workspace: string }> };
 
@@ -63,7 +64,7 @@ export default async function AcademyWorkspacePage({ params }: Props) {
     <div>
       <SiteHeader locale={locale} page="education" appearance="v3" />
       <main>
-        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
+        <AcademyOnlineWorkspace locale={locale} workspace={workspace as AcademyWorkspace} approvedAoyuArt={approvedAoyuArtEnabled(settings)} />
         <AcademyAssignmentWorkspace locale={locale} workspace={workspace as AcademyWorkspace} />
         {workspace === "teacher" && <AcademyReportsWorkspace locale={locale} />}
       </main>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AoyuWorldArt } from "@/components/aoyu-world-art";
 import {
   ArrowLeft,
   ArrowRight,
@@ -48,6 +49,7 @@ type RequestError = Error & { status?: number; code?: string };
 type Props = {
   locale: Locale;
   workspace: AcademyWorkspace;
+  approvedAoyuArt?: boolean;
 };
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -388,7 +390,7 @@ function ActionState({ locale, busy, error, notice }: { locale: Locale; busy: bo
   );
 }
 
-export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
+export function AcademyOnlineWorkspace({ locale, workspace, approvedAoyuArt = false }: Props) {
   const isTeacher = workspace === "teacher";
   const heading = isTeacher ? t(locale, "teacherTitle") : t(locale, "studentTitle");
 
@@ -424,6 +426,11 @@ export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
           <Link href={`/${locale}/academy/teacher`} className={isTeacher ? styles.activeNav : undefined} aria-current={isTeacher ? "page" : undefined}>{t(locale, "switchToTeacher")}</Link>
           <Link href={`/${locale}/academy/student`} className={!isTeacher ? styles.activeNav : undefined} aria-current={!isTeacher ? "page" : undefined}>{t(locale, "switchToStudent")}</Link>
         </nav>
+
+        {!isTeacher && approvedAoyuArt ? <aside className={styles.aoyuCompanion} data-testid="askwise-aoyu-companion">
+          <AoyuWorldArt enabled={approvedAoyuArt} locale={locale} variant="companion" />
+          <div><p>{locale === "zh" ? "ASKWISE · 学习伙伴" : "ASKWISE · LEARNING COMPANION"}</p><strong>{locale === "zh" ? "鳌鱼 · 问思洲" : "Aoyu · ASKWISE"}</strong></div>
+        </aside> : null}
 
         {isTeacher ? <TeacherWorkspace locale={locale} /> : <StudentWorkspace locale={locale} />}
 
