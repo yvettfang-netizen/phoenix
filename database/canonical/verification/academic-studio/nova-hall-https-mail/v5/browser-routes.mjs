@@ -71,7 +71,7 @@ function asset(directory,filename,type) {
   return {body:readFileSync(path),type};
 }
 
-function decorate(workspace,{locale,role}) {
+function decorate(workspace,{locale,role,cat4Student}) {
   const labels = copy[locale];
   const title = labels.roles[role];
   const toolbar = `<header class="nova-pilot-toolbar" data-nova-private-chrome>
@@ -85,11 +85,11 @@ function decorate(workspace,{locale,role}) {
   return workspace.replace(/(<html\b[^>]*?\blang=")[^"]+(")/i,`$1${labels.lang}$2`)
     .replace(/<title>[^<]*<\/title>/i,`<title>${title} · Nova Hall</title>${style}`)
     .replace(/<body(\b[^>]*)>/i,
-      `<body$1 data-nova-hall-session-preview data-nova-workspace-role="${role}">${toolbar}`);
+      `<body$1 data-nova-hall-session-preview data-nova-workspace-role="${role}"${cat4Student && role === 'student' ? ' data-cat4-enabled="true"' : ''}>${toolbar}`);
 }
 
 /** The relying party owns login and logout. Only the presentation routes live here. */
-export function createBrowserRoutes({origin,core,assetDirectory,showcaseDirectory}) {
+export function createBrowserRoutes({origin,core,assetDirectory,showcaseDirectory,cat4Student = false}) {
   const url = new URL(origin);
   if (url.origin !== origin || url.protocol !== 'https:' || url.hostname !== 'localhost' ||
       typeof core?.handleAuth !== 'function') {
@@ -136,6 +136,7 @@ export function createBrowserRoutes({origin,core,assetDirectory,showcaseDirector
     if (session.unavailable) return response(503);
     if (!workspaces.has(session.workspace)) return file ? response(401) : redirect(route.login);
     if (route && route.role !== session.workspace) return response(403);
-    return file ? response(200,file.body,{'Content-Type':file.type}) : response(200,decorate(workspace,route),html);
+    return file ? response(200,file.body,{'Content-Type':file.type}) :
+      response(200,decorate(workspace,{...route,cat4Student}),html);
   };
 }

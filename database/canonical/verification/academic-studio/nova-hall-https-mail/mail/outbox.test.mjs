@@ -178,6 +178,32 @@ test('registration verification mail requires the exact recipient at enqueue and
   }
 });
 
+test('a student sign-in alias delivers only to the recorded guardian mailbox', async () => {
+  const db = new DatabaseSync(':memory:');
+  const delivered = [];
+  const guardian = {email:'guardian@example.invalid',sub:'guardian-pilot'};
+  const options = {db,issuer,from,encryptionKey:randomBytes(32),
+    transport:{async send(mail) { delivered.push(mail); }}};
+  const open = deliveryEmail => createMailOutbox({...options,approvedRecipients:[guardian,{...student,deliveryEmail}]});
+  const invitation = {...student,kind:'activate',link:link('activate',token()),expiresAt:Date.now()+60_000};
+  let worker = open(guardian.email);
+  try {
+    assert.throws(()=>worker.enqueue({...invitation,email:guardian.email}),/outside/);
+    worker.enqueue(invitation);
+    assert.deepEqual(await worker.dispatchDue(),{sent:1,retried:0,discarded:0});
+    assert.equal(delivered[0].to,guardian.email);
+    assert(delivered[0].text.includes('启明堂登录名: '+student.email));
+    worker.enqueue({...invitation,link:link('activate',token())});
+    await worker.stop();
+    worker = open('new-guardian@example.invalid');
+    assert.deepEqual(await worker.dispatchDue(),{sent:0,retried:0,discarded:1});
+    assert.equal(delivered.length,1);
+  } finally {
+    await worker.stop();
+    db.close();
+  }
+});
+
 test('SMTP requires TLS before credentials or mail on a non-STARTTLS server', async () => {
   let authentication = 0;
   let submissions = 0;

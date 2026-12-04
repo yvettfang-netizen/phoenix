@@ -86,7 +86,7 @@ async function scheduleLesson(teacher, student, refs, output, runSimulatedClassr
   return {lessonId:lesson.id, startsAt, ...simulation};
 }
 
-async function publishAssignment(teacher, refs, output) {
+export async function publishAssignment(teacher, refs, output) {
   const tag = randomBytes(5).toString('hex');
   const title = `Nova Hall browser exercise ${tag}`;
   await selectTeacherRoster(teacher, refs);
@@ -115,8 +115,9 @@ async function publishAssignment(teacher, refs, output) {
     publishRequestId:requestReference(published)};
 }
 
-async function submitAssignment(student, assignment, output) {
+export async function submitAssignment(student, assignment, output, openStudentAssignment) {
   await student.reload();
+  await openStudentAssignment?.(student);
   const work = student.getByLabel('Published work');
   const option = work.getByRole('option', {name:assignment.title, exact:true});
   await option.waitFor({state:'attached'});
@@ -149,7 +150,7 @@ async function selectTeacherRoster(page, {classId, enrollmentId}) {
   await roster.selectOption(key);
 }
 
-async function reviewAndPublish({teacher, guardian, origin, assignment, attempt, refs, withAskwise, output}) {
+export async function reviewAndPublish({teacher, guardian, origin, assignment, attempt, refs, withAskwise, output}) {
   await teacher.reload();
   await selectTeacherRoster(teacher, refs);
   const queue = teacher.getByLabel('Attempts awaiting feedback');

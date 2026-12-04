@@ -54,6 +54,24 @@
 .todayLessons .panelHeading { align-items: center; margin-bottom: 0; }
 .todayLessons h3 { margin: 0; font-size: 17px; font-weight: 650; }
 .todayLessons .empty { margin-top: 0; }
+.todayCompact { display: grid; gap: .55rem; min-width: 0; }
+.todayCompact .lesson { gap: .65rem; padding: .75rem; border-left-color: #698b7d; }
+.todayCompact .studentLessonSelected { border-left-color: #175143; }
+.todayCompact .lessonTime strong { font-size: 1rem; }
+.todayCompact .lessonTime span { font-size: .875rem; line-height: 1.4; color: #405b52; }
+.todayCompact :is(.primaryButton, .secondaryButton, .studentLessonButton) {
+  justify-self: start;
+  width: auto;
+  max-width: 100%;
+  border-radius: .55rem;
+  padding: .45rem .8rem;
+  font-size: .9375rem;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: center;
+}
+.todayCompact .primaryButton { color: #fff; background: #175143; }
+.todayCompact :is(.secondaryButton, .studentLessonButton) { color: #175143; border-color: #a7bdaf; }
 .panelHeading [id], .assignments [id] { scroll-margin-top: 100px; }
 
 .rangeForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 12px; align-items: end; margin-bottom: 22px; }

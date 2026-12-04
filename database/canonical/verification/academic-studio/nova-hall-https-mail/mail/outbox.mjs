@@ -54,23 +54,25 @@ function approvedMap(rows) {
   if (!Array.isArray(rows) || !rows.length) throw new Error('An approved mail roster is required');
   const bySubject = new Map();
   const emails = new Set();
-  for (const {email, sub} of rows) {
+  for (const {email, sub, deliveryEmail = email} of rows) {
     if (typeof email !== 'string' || normalizeMailAddress(email) !== email ||
       typeof sub !== 'string' || !subjectPattern.test(sub) ||
+      typeof deliveryEmail !== 'string' || normalizeMailAddress(deliveryEmail) !== deliveryEmail ||
       bySubject.has(sub) || emails.has(email)) throw new Error('Invalid or duplicate approved mail roster entry');
-    bySubject.set(sub, email);
+    bySubject.set(sub, {email,deliveryEmail});
     emails.add(email);
   }
   return bySubject;
 }
 
-function messageFor({from, email, link, id, kind, loginUrl, registration}) {
+function messageFor({from, email, deliveryEmail, link, id, kind, loginUrl, registration}) {
   const subject = registration && kind === 'activate' ? 'Verify your email for Nova Hall' : kindNames[kind];
   const instruction = kind === 'reset' ? 'Open this single-use password reset link' :
     registration ? 'Open this single-use link to verify your email and' : 'Open this single-use invitation to';
   const login = loginUrl ? `\n\nFor future sign-ins, use your email and password at this fixed address.\n${loginUrl}` : '';
-  return {from, to:email, subject, messageId:`<${id}@${from.split('@')[1]}>`,
-    text:`${instruction} ${kind === 'reset' ? 'to change' : 'set'} your Phoenix password.\n\n${link}${login}\n\nIf you did not expect this email, you can ignore it.`};
+  const account = deliveryEmail === email ? '' : `\n\nNova Hall sign-in ID / 启明堂登录名: ${email}`;
+  return {from, to:deliveryEmail, subject, messageId:`<${id}@${from.split('@')[1]}>`,
+    text:`${instruction} ${kind === 'reset' ? 'to change' : 'set'} your Phoenix password.\n\n${link}${account}${login}\n\nIf you did not expect this email, you can ignore it.`};
 }
 
 export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl,
@@ -118,13 +120,15 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
   function recipientSource({sub,email,kind}) {
     if (typeof sub !== 'string' || !subjectPattern.test(sub) || typeof email !== 'string' ||
         normalizeMailAddress(email) !== email || !validKind(kind)) return null;
-    if (approved.get(sub) === email) return 'invited';
-    return allowRegisteredRecipient({sub,email,kind}) === true ? 'registered' : null;
+    const invitation = approved.get(sub);
+    if (invitation?.email === email) return {deliveryEmail:invitation.deliveryEmail,registration:false};
+    return allowRegisteredRecipient({sub,email,kind}) === true ? {deliveryEmail:email,registration:true} : null;
   }
 
   function enqueue({sub, email, kind, link, expiresAt}) {
     const now = clock();
-    if (stopped || !recipientSource({sub,email,kind}) ||
+    const recipient = recipientSource({sub,email,kind});
+    if (stopped || !recipient ||
       !Number.isSafeInteger(expiresAt) || expiresAt <= now || !checkLink(issuer, kind, link)) {
       throw new Error('Email is outside the approved Core invitation');
     }
@@ -132,7 +136,8 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     cipher.setAAD(context({id, subject:sub, kind, expires_at:expiresAt}));
-    const body = Buffer.concat([cipher.update(JSON.stringify({email,link}), 'utf8'), cipher.final()]);
+    const body = Buffer.concat([cipher.update(JSON.stringify({email,link,deliveryEmail:recipient.deliveryEmail}),
+      'utf8'), cipher.final()]);
     insert.run(id, sub, kind, Buffer.concat([iv, cipher.getAuthTag(), body]), expiresAt, now);
   }
 
@@ -163,7 +168,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
       try {
         mail = decode(row);
         source = recipientSource({sub:row.subject,email:mail.email,kind:row.kind});
-        if (!source ||
+        if (!source || source.deliveryEmail !== (mail.deliveryEmail ?? mail.email) ||
           !checkLink(issuer, row.kind, mail.link) || row.expires_at <= clock()) throw new Error('Invalid outbox record');
       } catch {
         finish.run(row.id, owner);
@@ -171,7 +176,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
         continue;
       }
       try {
-        await transport.send(messageFor({from, ...mail, id:row.id, kind:row.kind, loginUrl, registration:source === 'registered'}));
+        await transport.send(messageFor({from,...mail,...source,id:row.id,kind:row.kind,loginUrl}));
       } catch (error) {
         const next = clock() + Math.min(60_000, 5_000 * 2 ** (row.attempts - 1));
         if (error?.permanent || row.attempts >= maxAttempts || next >= row.expires_at) {

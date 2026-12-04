@@ -16,12 +16,15 @@ export async function buildTeachingWorkspaceAssets({embeddedPilot = false} = {})
       import {AcademyOnlineWorkspace} from './components/academy-online-workspace';
       import {AcademyAssignmentWorkspace} from './components/academy-assignment-workspace';
       import {AcademyReportsWorkspace} from './components/academy-reports-workspace';
+      import {AcademyStudentHome} from './components/academy-student-home';
       import {FamilyLearningP1} from './components/family-learning-p1';
       const segments = location.pathname.split('/').filter(Boolean);
       const locale = segments[1] === 'zh' ? 'zh' : 'en';
       const workspace = segments.at(-1);
       createRoot(document.getElementById('root')).render(workspace === 'guardian' ?
         <FamilyLearningP1 locale={locale}/> :
+        workspace === 'student' && ${embeddedPilot} && document.body.dataset.cat4Enabled === 'true' ?
+          <AcademyStudentHome locale={locale}/> :
         workspace === 'reviewer' ? <AcademyReportsWorkspace locale={locale}/> :
         <><div id="nova-courses"><AcademyOnlineWorkspace locale={locale} workspace={workspace} embeddedPilot={${embeddedPilot}}/></div>
           <div id="nova-assignments"><AcademyAssignmentWorkspace locale={locale} workspace={workspace}/></div>
@@ -46,7 +49,7 @@ export async function buildTeachingWorkspaceAssets({embeddedPilot = false} = {})
   const pcmRecorder = readFileSync(path.join(publicFiles,'academy/pcm-recorder.js'),'utf8');
   const familyCss = readFileSync(path.join(website,'components/family-center-v2.css'),'utf8');
   const css = familyCss + '\n' + workspaceCss + '\n.brand-asset{height:auto;width:100%;max-width:230px}';
-  const page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Academy synthetic verification</title><link rel="stylesheet" href="/__pilot/preview.css"><body style="font:16px system-ui;margin:0"><main id="root"></main><script src="/__pilot/preview.js"></script></body></html>';
+  const page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Academy synthetic verification</title><link rel="stylesheet" href="/__pilot/preview.css"><body style="font:16px system-ui;margin:0"><main id="root"></main><script src="/__pilot/preview.js"></script></body></html>';
   return {js,css,logo,pcmRecorder,page};
 }
 

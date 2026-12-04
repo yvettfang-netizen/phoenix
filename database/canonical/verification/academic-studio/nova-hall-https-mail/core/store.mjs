@@ -71,8 +71,11 @@ export function approveRecipients(recipients, mode) {
   for (const entry of recipients) {
     const email = normalizeEmail(entry?.email);
     const sub = entry?.sub;
+    const deliveryEmail = entry?.deliveryEmail;
+    const validDelivery = deliveryEmail === undefined || (typeof deliveryEmail === 'string' &&
+      normalizeEmail(deliveryEmail) === deliveryEmail && (mode === 'local-test') === fixtureDomain.test(deliveryEmail));
     if (entry?.email !== email || !email || typeof sub !== 'string' || !subjectPattern.test(sub) ||
-        byEmail.has(email) || bySubject.has(sub) || (mode === 'local-test') !== fixtureDomain.test(email)) {
+        byEmail.has(email) || bySubject.has(sub) || (mode === 'local-test') !== fixtureDomain.test(email) || !validDelivery) {
       throw new Error('invalid or duplicate approved mail identity');
     }
     byEmail.set(email, sub);

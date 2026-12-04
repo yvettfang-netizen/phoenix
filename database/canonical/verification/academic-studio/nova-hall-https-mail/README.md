@@ -43,3 +43,16 @@ SMTP 配置字段可参阅 [Nodemailer SMTP 官方文档](https://nodemailer.com
 - 只在启明堂 UAT 的同源 Core 部署设置 `registrationEnabled: true`、`trustLoopbackClientAddress: true` 和 `publicDeployment.allowSameOrigin: true`。可信入口仅向 Core 转发注册路由的 GET 和 POST，并用该入口看到的客户端地址覆盖 `X-Phoenix-Client-IP`。V5 配置 `allowPendingAccess: true`。
 - 邮箱验证后可登录基础账号。账号没有教学授权时，V5 显示待开通页。管理员以 Core 验证后的稳定 `sub` 和已核对的 Canonical 主体开通角色，调用 Canonical 的 `auth.register_novahall_actor`。教师需要有效任教安排，学生需要有效报名和班级，家长需要已核验的监护关系及授权。V5 每次解析角色时重新核对有效范围。
 - 暂停新注册时关闭 `registrationEnabled`，并从入口移除注册路由。保留该版 Core、SQLite 和待开通页，以供已激活账号继续登录。
+
+## iPad 学生候选验收
+
+使用同一提交的嵌入式工作台制品和已核定的 100 题题库。先以 `buildTeachingWorkspaceAssets({embeddedPilot:true})` 构建 `workspace.html`、`preview.js`、`preview.css`、`logo.png` 和 `pcm-recorder.js`，再按本机复跑命令设置 `NOVA_IPAD_BANK` 为该题库 JSON 的绝对路径，并设置 `NOVA_IPAD_REVISION` 为源码完整 SHA。Playwright 需要 Chromium 和 WebKit。验收启动一次性 Core、V5 HTTPS、Canonical PostgreSQL 和本机邮件捕获端，在证据目录记录源码、制品摘要、四种视口及截图。
+
+需要由监护人收信时，在管理员批准的 Core 名册为学生保留唯一 `sub`，以 `email` 填写分配给学生的邮箱格式登录名，以 `deliveryEmail` 指定经核验的监护人邮箱。学生和家长分别设置密码，沿用原 Core 登录。后台确认报名、班级和监护授权后才能开通真实学生。
+
+## iPad 学生练习数据与恢复
+
+- CAT4 的 SQLite 仅用于获准的隔离验收和合成学生。草稿保存事务覆盖答案、当前题、修订号和保存时间。练习始终引用抽题时的不可变题库版本，提交后按同一版本判分，重复提交相同答案返回对应结果。历史和四领域汇总始终按班级与学生范围读取。
+- 在线备份使用 Node.js `node:sqlite` 的 `backup(source, destination)` 从活动库写入私有快照，包含已提交到 WAL 的数据。恢复时先打开单独的快照，检查旧版本成绩和未完成练习的答案、当前题、修订号，再暂停隔离服务切换快照。定向复跑可执行 `node --test v5/cat4/practice.test.mjs`。
+- 正式接入应通过评审批准的 Canonical 学习练习接口持久化。用 Core 验证的身份解析 Canonical `person_id`，服务端复核有效报名和班级，并沿用同样的题库版本、草稿修订、提交幂等及撤权语义。切换前在隔离环境验证导入对账、恢复和权限范围。
+- 每组 8 题的原始正确数和四领域正确率用于学生练习回顾。现有评估候选的 CAT4 量表为 SAS、九分制和百分等级，这些练习数据无对应常模和换算依据。正式持久化采用练习记录契约，并通过独立评审发布。

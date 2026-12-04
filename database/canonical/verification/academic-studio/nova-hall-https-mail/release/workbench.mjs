@@ -29,17 +29,17 @@ export async function loadReleaseWorkbench({directory, hashes}) {
     assets.set(path,{body,type});
   }
   return {
-    render({workspace,locale}) {
+    render({workspace,locale,cat4Enabled=false}) {
       assert(['zh','en'].includes(locale) && ['teacher','student','guardian'].includes(workspace), 'unknown workbench role or locale');
       const lang = locale === 'zh' ? 'zh-Hans' : 'en';
       const copy = labels[locale];
       return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1"><title>${copy[workspace]} · Nova Hall</title>
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${copy[workspace]} · Nova Hall</title>
         <link rel="stylesheet" href="/__pilot/assets/workbench.css"></head><body>
         <header style="display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem">
         <strong>${copy[workspace]}</strong><nav><a href="/__pilot/${locale==='zh'?'en':'zh'}/${workspace}">${locale==='zh'?'English':'简体中文'}</a>
         <form method="post" action="/__pilot/logout"><button type="submit">${copy.signOut}</button></form></nav></header>
-        <main id="nova-hall-workspace" data-locale="${locale}" data-workspace="${workspace}"></main>
+        <main id="nova-hall-workspace" data-locale="${locale}" data-workspace="${workspace}"${workspace==='student' && cat4Enabled ? ' data-cat4-enabled="true"' : ''}></main>
         <script defer src="/__pilot/assets/workbench.js"></script></body></html>`,
       {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'}});
     },

@@ -4,9 +4,10 @@ import {createBrowserRoutes} from './browser-routes.mjs';
 import {createV5OidcSession} from './oidc-session.mjs';
 import {openV5HttpsTransport} from './transport-https.mjs';
 import {loadWebsiteHandlers} from './website-handlers.mjs';
+import {createCat4Handler} from './cat4/browser.mjs';
 
 export async function startV5HttpsPilot({checkout, issuer, clientId, clientSecret, resolveActor, appPool,
-  binderPool, mediaStore, assetDirectory, showcaseDirectory, handleSimulatedRoom, tls, port = 0}) {
+  binderPool, mediaStore, assetDirectory, showcaseDirectory, handleSimulatedRoom, cat4, tls, port = 0}) {
   const coreIssuer = new URL(issuer);
   if (coreIssuer.protocol !== 'https:' || coreIssuer.hostname !== '127.0.0.1') {
     throw new Error('V5 pilot requires an isolated Core HTTPS origin on 127.0.0.1');
@@ -26,7 +27,14 @@ export async function startV5HttpsPilot({checkout, issuer, clientId, clientSecre
     const settings = await createPrivateAcademyTeachingBindings({mode:'development',origin,
       auth:core.auth,resolveBoundSession:core.resolveBoundSession,appPool,binderPool,mediaStore,
       suggestFeedback,resolveLesson09TeacherGuide:async () => undefined});
-    const browserRoutes = createBrowserRoutes({origin,core,assetDirectory,showcaseDirectory});
+    const browserRoutes = createBrowserRoutes({origin,core,assetDirectory,showcaseDirectory,cat4Student:Boolean(cat4)});
+    const cat4Routes = cat4 && createCat4Handler({origin,...cat4,async resolveUser(request) {
+      const cookie = request.headers.get('cookie');
+      if (!cookie) return null;
+      const session = await core.handleAuth(new Request(origin+'/core-pilot/session',{headers:{cookie}}));
+      if (!session.ok) throw new Error('Could not verify the CAT4 student or teacher session');
+      return (await session.json()).user;
+    }});
 
     handle = async request => {
       const path = new URL(request.url).pathname;
@@ -35,7 +43,7 @@ export async function startV5HttpsPilot({checkout, issuer, clientId, clientSecre
       if (path === '/__pilot/simulated-room' && handleSimulatedRoom) {
         return handleSimulatedRoom(request, {origin,core});
       }
-      return (await core.handle(request)) ?? browserRoutes(request);
+      return (await core.handle(request)) ?? (await cat4Routes?.(request)) ?? browserRoutes(request);
     };
     return transport;
   } catch (error) {

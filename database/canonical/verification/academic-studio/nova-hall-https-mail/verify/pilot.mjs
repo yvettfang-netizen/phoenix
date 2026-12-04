@@ -14,6 +14,7 @@ import {startSmtpCapture} from './smtp-capture.mjs';
 import {verifyCorePasswordTeachingBrowser} from './teaching-browser.mjs';
 import {createSimulatedClassroom,rehearseClassroom} from './mock-classroom.mjs';
 import {verifyBusinessBrowserAudit} from './audit.mjs';
+import {openCat4Practice} from '../v5/cat4/practice.mjs';
 
 const accountPassword = () => randomBytes(12).toString('base64url');
 const teacherApi = '/api/academy/teacher/workspace';
@@ -79,9 +80,16 @@ async function holdVerifiedFixture(issuer,origin) {
   });
 }
 
-function setUpActors(actors,issuer,query,binderPool) {
+function setUpActors(actors,issuer,query,binderPool,ipad) {
   const entries = roles.map(workspace => ({...actors[workspace],workspace,
     sub:`https-mail-${workspace}`,email:`nova-hall.${workspace}@example.invalid`,password:accountPassword()}));
+  if (ipad) {
+    const student = entries.find(entry => entry.workspace === 'student');
+    student.email = 'student-a@signin.example.invalid';
+    student.deliveryEmail = entries.find(entry => entry.workspace === 'guardian').email;
+    entries.push({...actors.otherStudent,workspace:'student',sub:'https-mail-other-student',
+      email:'student-b@signin.example.invalid',deliveryEmail:'other-guardian@example.invalid',password:accountPassword()});
+  }
   const bySubject = new Map(entries.map(entry => [entry.sub,entry]));
   // Seed only the isolated Canonical fixture. Native staff and family mappings
   // use their own trusted channels and the same Academy authorization checks.
@@ -118,7 +126,7 @@ function simulateElapsedClass(query, slotId) {
 
 export async function runHttpsVerification({root,query,actors,refs,appPool,binderPool,mediaStore,native}) {
   const {NOVA_HTTPS_SCRATCH:scratch,NOVA_HTTPS_EVIDENCE:output,
-    NOVA_HTTPS_ASSETS:assetDirectory} = process.env;
+    NOVA_HTTPS_ASSETS:assetDirectory,NOVA_IPAD_BANK:ipadBank} = process.env;
   const playwrightModule = process.env.ACADEMY_PLAYWRIGHT_MODULE ?? 'playwright';
   const startedAt = new Date().toISOString();
   const ca = await readFile(join(scratch,'ca.pem'));
@@ -129,8 +137,8 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
   const issuer = `${core}/canonical-identity`;
   const clientId = 'nova-hall-https-mail-verification';
   const clientSecret = randomBytes(48).toString('base64url');
-  const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool);
-  const approvedRecipients = entries.map(({email,sub}) => ({email,sub}));
+  const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool,Boolean(ipadBank));
+  const approvedRecipients = entries.map(({email,sub,deliveryEmail}) => ({email,sub,deliveryEmail}));
   const sender = 'nova-hall@example.invalid';
   const user = 'test-account';
   const mailPassword = randomBytes(24).toString('base64url');
@@ -138,10 +146,24 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
   const {chromium} = require(playwrightModule);
   const authorizedSubjects = entries.filter(({workspace}) => workspace==='teacher' || workspace==='student')
     .map(({sub}) => sub);
-  let browser,broker,sink,v5,classroom;
+  let browser,broker,sink,v5,classroom,practice;
   try {
+    let cat4,correctById;
+    if (ipadBank) {
+      const bank = JSON.parse(await readFile(ipadBank,'utf8'));
+      practice = openCat4Practice(join(scratch,'cat4.sqlite'));
+      const {version,counts} = practice.install(bank);
+      assert.equal(version,'2697d666bf41c3fe15e68b7619f153d0481f7ea58489f05c51258b162abab733');
+      assert.equal(Object.keys(counts).length,4);
+      assert(Object.values(counts).every(({approved,review})=>approved===25 && review===0));
+      correctById = new Map(bank.questions.map(({id,answer})=>[id,answer]));
+      const cohortId = 'synthetic-ipad-cat4';
+      practice.activate(cohortId,version);
+      cat4 = {practice,cohortId,members:{teacher:entries.find(entry=>entry.workspace==='teacher').sub,
+        student:entries.filter(entry=>entry.workspace==='student').map(entry=>entry.sub)}};
+    }
     v5 = await startV5HttpsPilot({checkout:root,issuer,clientId,clientSecret,resolveActor,
-      appPool,binderPool,mediaStore,assetDirectory,tls:v5Tls,
+      appPool,binderPool,mediaStore,assetDirectory,tls:v5Tls,cat4,
       handleSimulatedRoom(request,{origin,core}) {
         classroom ??= createSimulatedClassroom(origin,core,{authorizedSubjects});
         return classroom.handle(request);
@@ -149,7 +171,7 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
     const {origin} = v5;
     assert.match(origin,/^https:\/\/localhost:\d+$/);
     sink = await startSmtpCapture({tls:mailTls,user,password:mailPassword,from:sender,
-      recipients:entries.map(entry => entry.email)});
+      recipients:entries.map(entry => entry.deliveryEmail ?? entry.email)});
     const transport = createSmtpTransport({mode:'tls',host:'127.0.0.1',port:sink.port,
       servername:'localhost',ca,user,password:mailPassword});
     const encryptionKey = randomBytes(32);
@@ -166,8 +188,20 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
 
     for (const entry of entries) broker.store.invite({email:entry.email,sub:entry.sub});
     assert.throws(() => broker.store.invite({email:'not-approved@example.invalid',sub:'unapproved-recipient'}));
-    assert.deepEqual(await broker.mail.dispatchDue(),{sent:3,retried:0,discarded:0});
-    assert.equal(sink.count,3);
+    assert.deepEqual(await broker.mail.dispatchDue(),{sent:entries.length,retried:0,discarded:0});
+    assert.equal(sink.count,entries.length);
+    if (ipadBank) {
+      const {verifyIpadStudent} = await import('./ipad-student-browser.mjs');
+      await verifyIpadStudent({playwright:require(playwrightModule),entries,sink,issuer,origin,core,output,refs,
+        signIn,enterPassword,practice,correctById,cohortId:cat4.cohortId,revokeStudent(sub) {
+          assert.equal(sub,'https-mail-student');
+          const count = query(`WITH revoked AS (UPDATE auth.external_identities
+            SET status='DISABLED', disabled_at=clock_timestamp()
+            WHERE issuer='${issuer}' AND subject='${sub}' RETURNING 1) SELECT count(*) FROM revoked`);
+          assert.equal(count,'1');
+        }});
+      return;
+    }
     browser = await chromium.launch({headless:true,
       executablePath:process.env.NOVA_HTTPS_BROWSER,
       args:[`--ignore-certificate-errors-spki-list=${pins.core},${pins.v5}`]});
@@ -216,7 +250,10 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
     try { await browser?.close(); }
     finally {
       try { await broker?.close(); }
-      finally { await Promise.allSettled([sink?.close(),v5?.close()]); }
+      finally {
+        await Promise.allSettled([sink?.close(),v5?.close()]);
+        practice?.close();
+      }
     }
   }
 }
