@@ -210,7 +210,7 @@ test('docs-only Website matrix placeholder is accepted only as an authentic skip
   assert.ok((await collect()).integrityProblems.includes('unmapped-job:website-pr-checks.yml::matrix.site'));
 });
 
-function reusableFixture() {
+function reusableFixture({ sharedBackendEnabled = true } = {}) {
   const run = { id: 700, run_attempt: 1, head_sha: headSha, workflow_id: 51 };
   const plan = routeChanges([{ status: 'A', paths: ['unknown-service/runtime.json'] }], {
     source_head_sha: headSha, base_sha: baseSha, expected_sha: mergeSha, tested_sha: mergeSha,
@@ -222,9 +222,9 @@ function reusableFixture() {
     const [workflow, name] = check.id.split('::');
     const called = workflow !== 'canonical-0035-premerge.yml';
     const dynamicBackend = called && sharedBackendWorkflowNames.has(workflow) && name === 'Prepare backend once';
-    const job = { id: 1000 + index, name: dynamicBackend ? dynamicBackendName : (called ? `CI V2 fallback call: ${workflow} / ${name}` : name),
-      run_id: run.id, run_attempt: 1, status: 'completed', conclusion: 'success' };
-    annotations.set(job.id, jobAnnotations(workflow, run.id,
+    const job = { id: 1000 + index, name: called ? `CI V2 fallback call: ${workflow} / ${dynamicBackend ? dynamicBackendName : name}` : name,
+      run_id: run.id, run_attempt: 1, status: 'completed', conclusion: dynamicBackend && !sharedBackendEnabled ? 'skipped' : 'success' };
+    if (job.conclusion !== 'skipped') annotations.set(job.id, jobAnnotations(workflow, run.id,
       workflowSourceModes[workflow] === 'head' ? headSha : mergeSha, { called, jobName: dynamicBackend ? 'Prepare backend once' : name }));
     return job;
   });
@@ -235,7 +235,7 @@ function reusableFixture() {
     getCheckRun: async ({ job }) => ({ id: job.id, name: job.name, app: { id: 15368 }, head_sha: headSha, status: job.status, conclusion: job.conclusion })
   };
   const collect = async () => collectEvidence({ owner: 'test', repo: 'phoenix', token: 'test-only', repositoryId: 1346413559, prNumber: 131,
-    runsByWorkflow: new Map([['canonical-0035-premerge.yml', run]]), plan, sharedBackendEnabled: true,
+    runsByWorkflow: new Map([['canonical-0035-premerge.yml', run]]), plan, sharedBackendEnabled,
     currentRunId: run.id, readers });
   const evaluate = result => evaluateGate(plan, result.evidence, { tested_sha: mergeSha, run_id: String(run.id), run_attempt: '1',
     workflow_expectations: result.workflowExpectations, collector_problems: result.integrityProblems });
@@ -290,20 +290,58 @@ test('maps the exact GitHub dynamic shared-backend job name only for registered 
     'p0-learning-catalog.yml', 'service-project-workbench.yml'
   ];
   for (const workflow of consumers) {
+    const prefixed = `CI V2 fallback call: ${workflow} / ${dynamic}`;
     assert.equal(fallbackCheckId(workflow, dynamic), `${workflow}::Prepare backend once`);
+    assert.equal(fallbackCheckId(workflow, prefixed), `${workflow}::Prepare backend once`);
+    for (const spoofed of [
+      `CI V2 fallback call: website-pr-checks.yml / ${dynamic}`,
+      `extra / ${prefixed}`, `${prefixed} (spoof)`, `${prefixed} / Prepare backend once`,
+      `${dynamic} / Prepare backend once`
+    ]) assert.equal(fallbackCheckId(workflow, spoofed), null);
   }
   assert.equal(fallbackCheckId('website-pr-checks.yml', dynamic), null);
+  assert.equal(fallbackCheckId('website-pr-checks.yml', `CI V2 fallback call: website-pr-checks.yml / ${dynamic}`), null);
+  assert.equal(fallbackCheckId('unknown.yml', `CI V2 fallback call: unknown.yml / ${dynamic}`), null);
+  assert.equal(fallbackCheckId('family-service-p1.yml', `CI V2 fallback call: canonical-0037-read-audit.yml / ${dynamic}`), null);
   assert.equal(fallbackCheckId('family-service-p1.yml', 'Prepare backend once (spoof)'), null);
+});
+
+test('Hosted-prefixed disabled fallback producers retain 42 passed checks and six legal N/A records', async () => {
+  const f = reusableFixture({ sharedBackendEnabled: false });
+  const skipped = f.jobs.filter(job => job.conclusion === 'skipped');
+  assert.equal(skipped.length, 6);
+  assert.ok(skipped.every(job => job.name.startsWith('CI V2 fallback call: ') && !f.annotations.has(job.id)));
+  const result = await f.collect();
+  assert.deepEqual(result.integrityProblems, []);
+  assert.equal(result.evidence.length, checks.length);
+  const gate = f.evaluate(result);
+  assert.equal(gate.status, 'CI_PASS');
+  assert.deepEqual(gate.counts, { PASSED: 42, FAILED: 0, CANCELLED: 0, NOT_APPLICABLE: 6, MISSING_EVIDENCE: 0 });
+  assert.ok(gate.checks.filter(item => item.status === 'NOT_APPLICABLE').every(item =>
+    item.check.endsWith('::Prepare backend once') && item.shared_backend_enabled === false
+    && item.reason === 'independently-disabled-shared-backend-original-preparation-required'));
+});
+
+test('Hosted-prefixed dynamic producer cannot be relabelled by another consumer annotation', async () => {
+  const f = reusableFixture();
+  const job = f.jobs.find(item => item.name.startsWith('CI V2 fallback call: family-service-p1.yml / inputs.'));
+  const annotations = f.annotations.get(job.id).map(item => item.title === 'CI V2 fallback consumer'
+    ? { ...item, message: '.github/workflows/canonical-0037-read-audit.yml' } : item);
+  f.annotations.set(job.id, annotations);
+  const result = await f.collect();
+  assert.ok(result.integrityProblems.some(problem => problem.startsWith('fallback-workflow-identity-mismatch:')));
+  assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
 });
 
 test('collectEvidence accepts a registered dynamic backend job only as its own skipped record', async () => {
   const f = reusableFixture();
-  const job = f.jobs.find(item => item.name.startsWith("inputs.ci_v2_fallback_consumer && format(") && item.name.includes('Prepare backend once'));
+  const job = f.jobs.find(item => item.name.includes(" / inputs.ci_v2_fallback_consumer && format(") && item.name.includes('Prepare backend once'));
   assert.ok(job);
   job.status = 'completed';
   job.conclusion = 'skipped';
+  f.annotations.delete(job.id);
   const result = await f.collect();
-  assert.equal(result.integrityProblems.some(problem => problem.includes('unmapped-job')), false);
+  assert.deepEqual(result.integrityProblems, []);
   assert.equal(f.evaluate(result).status, 'CI_BLOCKED');
 });
 

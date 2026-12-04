@@ -54,8 +54,12 @@ export function fallbackConsumerFromAnnotations(annotations) {
 
 export function fallbackCheckId(workflow, jobName) {
   if (!fullFallbackWorkflows.includes(workflow) || typeof jobName !== 'string') return null;
-  if (sharedBackendWorkflows.has(workflow) && jobName === DYNAMIC_SHARED_BACKEND_JOB_NAME) {
-    return `${workflow}::Prepare backend once`;
+  if (jobName.includes(DYNAMIC_SHARED_BACKEND_JOB_NAME)) {
+    const exactName = jobName === DYNAMIC_SHARED_BACKEND_JOB_NAME
+      || jobName === `CI V2 fallback call: ${workflow} / ${DYNAMIC_SHARED_BACKEND_JOB_NAME}`;
+    // Reusable calls add their own caller prefix; malformed dynamic names must
+    // not fall through to the generic registered-check suffix matching below.
+    return sharedBackendWorkflows.has(workflow) && exactName ? `${workflow}::Prepare backend once` : null;
   }
   const candidates = checks.filter(item => item.id.startsWith(`${workflow}::`))
     .filter(item => {
