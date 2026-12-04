@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createExecutionEvent, encodeExecutionEvent, executionEventFromAnnotations,
   executionEventProblems, EXECUTION_EVENT_TITLE, policyDigestAtCheckout } from './ci-v2-execution-event.mjs';
 import { buildChecks, jobKeyForCheck } from './ci-v2-check-catalog.mjs';
 import { policy } from './ci-v2-router.mjs';
 
-// These Head/Base/Merge/run values come from PR #131's two real control
-// artifacts: 46961571762-1 (temporary base) and 46964851275-1 (main).
-const head = '85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073';
-const oldBase = 'c63293c2db803d0e4b3b959e45e335360f15e921';
-const oldMerge = '8291690b51a49ae756341fceff095995395d8404';
-const mainBase = '51eccfdf5d19c2d75204b97f280c3a50f921726e';
-const mainMerge = '9eb4a51150aefd207afaa639aac7e20af70ceec7';
+// Synthetic event identities; no dependency on historical Git objects.
+const head = 'a'.repeat(40);
+const oldBase = 'b'.repeat(40);
+const oldMerge = 'c'.repeat(40);
+const mainBase = 'e'.repeat(40);
+const mainMerge = '1'.repeat(40);
 const policyDigest = 'd'.repeat(40);
 const repository = 'yvettfang-netizen/phoenix';
 const event = {
@@ -88,7 +88,11 @@ test('missing or inconsistent execution payload fails before any success annotat
   assert.throws(() => createExecutionEvent({ event, env, checkoutSha: 'f'.repeat(40), policyDigest }), /Incomplete/);
   assert.throws(() => createExecutionEvent({ event, env: { ...env, GITHUB_REPOSITORY_ID: '1' },
     checkoutSha: oldMerge, policyDigest }), /Incomplete/);
-  assert.match(policyDigestAtCheckout(head), /^[a-f0-9]{40}$/);
+  const checkout = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const expectedTree = execFileSync('git', ['rev-parse', '--verify', `${checkout}:.github`], { encoding: 'utf8' }).trim();
+  assert.match(expectedTree, /^[a-f0-9]{40}$/);
+  assert.equal(policyDigestAtCheckout(checkout), expectedTree);
+  assert.throws(() => policyDigestAtCheckout('invalid'), /Invalid checkout SHA/);
 });
 
 test('every registered check maps to a real workflow job key', () => {

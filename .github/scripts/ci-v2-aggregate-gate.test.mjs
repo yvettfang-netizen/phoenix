@@ -45,6 +45,8 @@ test('selects only matching immutable run API identity, leaving historical Base 
   });
   const selected = selectPullRequestRun([
     run(10, '2026-12-01T00:00:00Z'), run(11, '2026-12-02T00:00:00Z'),
+    run(18, '2026-12-09T00:00:00Z', 'pull_request', headSha, baseSha, { pull_requests: [{ number: 136 }] }),
+    run(19, '2026-12-10T00:00:00Z', 'pull_request', headSha, baseSha, { pull_requests: [] }),
     run(12, '2026-12-03T00:00:00Z', 'workflow_dispatch'), run(13, '2026-12-04T00:00:00Z', 'pull_request', 'd'.repeat(40)),
     run(14, '2026-12-05T00:00:00Z', 'pull_request', headSha, baseSha, { workflow_id: 1 }),
     run(15, '2026-12-06T00:00:00Z', 'pull_request', headSha, baseSha, { head_branch: 'other-branch' }),
@@ -53,6 +55,21 @@ test('selects only matching immutable run API identity, leaving historical Base 
   ], { workflow: 'identity-page-validation.yml', workflowId: 402782791, repositoryId: 1346413559,
     headRepositoryId: 1346413559, headBranch: 'codex/test', pullRequestNumber: 131, headSha, baseSha });
   assert.equal(selected.id, 11);
+});
+
+test('rejects missing or invalid target PR and unbound runs', () => {
+  const identity = { workflow: 'identity-page-validation.yml', workflowId: 402782791,
+    repositoryId: 1346413559, headRepositoryId: 1346413559, headBranch: 'codex/test', headSha };
+  const run = { id: 1, path: '.github/workflows/identity-page-validation.yml', workflow_id: 402782791,
+    repository: { id: 1346413559 }, head_repository: { id: 1346413559 }, head_branch: 'codex/test',
+    head_sha: headSha, run_attempt: 1, event: 'pull_request', pull_requests: [{ number: 135 }] };
+  for (const pullRequestNumber of [undefined, null, 0, -1, '135', NaN]) {
+    assert.equal(selectPullRequestRun([run], { ...identity, pullRequestNumber }), null);
+  }
+  for (const pull_requests of [undefined, [], [{ number: 136 }], [{ number: '135' }]]) {
+    assert.equal(selectPullRequestRun([{ ...run, pull_requests }], { ...identity, pullRequestNumber: 135 }), null);
+  }
+  assert.equal(selectPullRequestRun([run], { ...identity, pullRequestNumber: 135 }).id, 1);
 });
 
 test('check-run evidence is bound to the expected GitHub Actions check identity and job result', () => {

@@ -14,7 +14,8 @@ const ACTIONS_APP_ID = 15368;
 const POLL_MS = 15_000;
 const TIMEOUT_MS = 45 * 60_000;
 
-export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId, headRepositoryId, headBranch, headSha }) {
+export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId, headRepositoryId, headBranch, headSha, pullRequestNumber }) {
+  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) return null;
   return runs
     .filter(run => {
       const runPath = String(run.path ?? '').split('@')[0];
@@ -27,6 +28,8 @@ export function selectPullRequestRun(runs, { workflow, workflowId, repositoryId,
         && String(run.head_repository?.id) === String(headRepositoryId)
         && run.head_branch === headBranch
         && run.head_sha === headSha
+        && Array.isArray(run.pull_requests)
+        && run.pull_requests.some(pr => pr?.number === pullRequestNumber)
         && Number.isInteger(Number(run.run_attempt)) && Number(run.run_attempt) > 0;
     })
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] ?? null;
