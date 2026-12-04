@@ -5,17 +5,16 @@ import Link from 'next/link';
 import {BookOpen, ClipboardCheck} from 'lucide-react';
 import type {FamilyLearning, LearningAcademyCourse, LearningAcademyLesson} from '@/lib/family-learning';
 
-type View = {state: 'loading' | 'unavailable' | 'denied' | 'sign-in'} | {state: 'ready'; data: FamilyLearning};
+type View = {state: 'loading' | 'unavailable' | 'denied' | 'sign-in'} | {state: 'ready'; data: FamilyLearning; loadedAt: number};
 
-function GuardianCourses({courses,locale}:{courses:LearningAcademyCourse[];locale:'zh'|'en'}) {
+function GuardianCourses({courses,locale,loadedAt}:{courses:LearningAcademyCourse[];locale:'zh'|'en';loadedAt:number}) {
   const t = (zh:string,en:string) => locale === 'en' ? en : zh;
   const slotDate = new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'});
   const slotTime = new Intl.DateTimeFormat(locale,{timeStyle:'short'});
   const states = {SCHEDULED:t('已排课','Scheduled'),COMPLETED:t('已完成','Completed'),CANCELLED:t('已取消','Cancelled')};
   const attendance = {PRESENT:t('出席','Present'),ABSENT:t('缺席','Absent'),LATE:t('迟到','Late'),LEAVE:t('请假','Excused absence')};
-  const currentTime = Date.now();
   const next = courses.flatMap(course => course.lessons.map(lesson => ({title:course.title, lesson})))
-    .filter(({lesson}) => lesson.status === 'SCHEDULED' && Date.parse(lesson.startsAt) >= currentTime)
+    .filter(({lesson}) => lesson.status === 'SCHEDULED' && Date.parse(lesson.startsAt) >= loadedAt)
     .sort((first, second) => Date.parse(first.lesson.startsAt) - Date.parse(second.lesson.startsAt))[0];
   const slot = (lesson: LearningAcademyLesson) => <div className="fc-learning-slot">
     <time dateTime={lesson.startsAt}>{slotDate.format(new Date(lesson.startsAt))}</time>
@@ -86,7 +85,7 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
       const timeout = setTimeout(() => controller.abort('timeout'), 8000);
       try {
         const response = await fetch('/api/family-learning', {cache: 'no-store', signal: controller.signal});
-        const next: View = response.ok ? {state: 'ready', data: await response.json()} :
+        const next: View = response.ok ? {state: 'ready', data: await response.json(), loadedAt: Date.now()} :
           {state: response.status === 401 ? 'sign-in' : response.status === 403 ? 'denied' : 'unavailable'};
         if (!controller.signal.aborted) {
           setView(next);
@@ -136,7 +135,7 @@ export function FamilyLearningP1({locale, reviewOnly = false}: {locale: 'zh' | '
       </button>
     </nav>
     {section === 'academy' && selected && hasAcademy && (selected.academyCourses?.length
-      ? <GuardianCourses courses={selected.academyCourses} locale={locale}/>
+      ? <GuardianCourses courses={selected.academyCourses} locale={locale} loadedAt={view.state === 'ready' ? view.loadedAt : 0}/>
       : <div className="fc-learning-grid">
       <section aria-labelledby="fc-course-plan">
         <h3 id="fc-course-plan">{t('课程规划', 'Course plan')}</h3>

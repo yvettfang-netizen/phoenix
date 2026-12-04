@@ -589,6 +589,10 @@ export async function prepareTeachingScreenshots({privateGuide=false,studentName
             const page = await context.newPage();
             await page.goto(origin+'/__pilot/guardian');
             if (preset.key.includes('-class-')) {
+              for (const value of [guardianFixture.publicCard,guardianFixture.publicReport]) {
+                const disclosure = page.locator('details').filter({has:page.getByText(value,{exact:true})});
+                await disclosure.locator('summary').click();
+              }
               await page.getByText(guardianFixture.publicCard,{exact:true}).waitFor();
               await page.getByText(guardianFixture.publicReport,{exact:true}).waitFor();
               await page.getByText('Late',{exact:true}).waitFor();

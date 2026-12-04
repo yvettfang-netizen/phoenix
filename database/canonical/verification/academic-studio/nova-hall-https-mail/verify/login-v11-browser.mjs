@@ -152,7 +152,8 @@ export async function verifyLoginV11({browser,safari,devices,contextFor,origin,i
   await page.setViewportSize(original);
 
   const badPassword = await submitRejected(page,origin,issuer,{...student,password:incorrectPassword});
-  const unknown = await submitRejected(page,origin,issuer,{...student,studentId:'NH-WXYZ-2345'});
+  assert.match(student.studentId,/^NH\d{2}-00001$/);
+  const unknown = await submitRejected(page,origin,issuer,{...student,studentId:student.studentId.slice(0,5)+'99999'});
   const unactivated = await submitRejected(page,origin,issuer,inactive);
   assert(badPassword);
   assert.equal(badPassword,unknown);

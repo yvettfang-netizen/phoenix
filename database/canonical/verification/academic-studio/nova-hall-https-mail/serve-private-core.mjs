@@ -59,7 +59,7 @@ export function readStagingOptions(file) {
   const approved = approveRecipients(approvedRecipients,mode);
   const novaHallLoginLogo = novaHallLoginLogoFile === undefined ? undefined :
     validateLoginLogo(readConfigFile(novaHallLoginLogoFile,{maxBytes:256*1024}));
-  assert(!approved.byStudentId.size || novaHallLoginLogo,'Student ID invitations require the Nova Hall sign-in form');
+  assert(!approved.students.size || novaHallLoginLogo,'Student ID invitations require the Nova Hall sign-in form');
   const clientSecret = privateText(config.clientSecretFile);
   assert.match(clientSecret,/^[a-zA-Z0-9_-]{32,256}$/);
   const keyText = privateText(config.outboxKeyFile);
@@ -74,8 +74,8 @@ export function readStagingOptions(file) {
   const signingKey = createPrivateKey(readConfigFile(config.signingKeyFile,{privateFile:true}));
   assert(signingKey.asymmetricKeyType==='ec' && signingKey.asymmetricKeyDetails.namedCurve==='prime256v1');
   const transport = readSmtp(smtp,sender);
-  const mailFactory = ({db,issuer,clock,allowRegisteredRecipient}) => createMailOutbox({db,issuer,clock,from:sender,
-    approvedRecipients,allowRegisteredRecipient,encryptionKey,transport,
+  const mailFactory = ({db,issuer,clock,allowRegisteredRecipient,assignedStudentId}) => createMailOutbox({db,issuer,clock,from:sender,
+    approvedRecipients,allowRegisteredRecipient,assignedStudentId,encryptionKey,transport,
     loginUrl:new URL('/__pilot/zh/login',redirectUrl.origin).href});
   const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
     mode,tls,signingKey,mailFactory,trustLoopbackClientAddress,registrationEnabled,novaHallLoginLogo};
@@ -83,8 +83,9 @@ export function readStagingOptions(file) {
 }
 
 async function run(command, configPath, subject) {
-  assert(['check','smtp-preflight','serve','invite'].includes(command) && (command==='invite')===Boolean(subject),
-    'use check CONFIG, smtp-preflight CONFIG, serve CONFIG or invite CONFIG SUBJECT');
+  assert(['check','smtp-preflight','serve','invite','student-id'].includes(command) &&
+    ['invite','student-id'].includes(command)===Boolean(subject),
+    'use check CONFIG, smtp-preflight CONFIG, serve CONFIG, invite CONFIG SUBJECT or student-id CONFIG SUBJECT');
   const {broker,approved,transport} = readStagingOptions(configPath);
   if (command==='check') {
     console.log('Configuration checked locally. No network connection made.');
@@ -92,14 +93,18 @@ async function run(command, configPath, subject) {
     const result = await transport.preflight();
     console.log(JSON.stringify(result));
     if (result.status !== 'AUTHENTICATED') process.exitCode = 1;
-  } else if (command==='invite') {
+  } else if (command==='invite' || command==='student-id') {
     const email = approved.bySubject.get(subject);
     assert(email,'subject is not on the explicit pilot roster');
+    if (command==='student-id') assert(approved.students.has(subject),'subject is not an approved student');
     const store = openBrokerStore({directory:broker.stateDir,issuer:broker.origin+ISSUER_PATH,
       approved,mailFactory:broker.mailFactory});
     try {
-      store.invite({email,sub:subject});
-      console.log('Approved invitation queued. The running Core worker will submit it.');
+      if (command==='student-id') console.log(store.assignedStudentId(subject));
+      else {
+        store.invite({email,sub:subject});
+        console.log('Approved invitation queued. The running Core worker will submit it.');
+      }
     } finally {
       await store.close();
     }

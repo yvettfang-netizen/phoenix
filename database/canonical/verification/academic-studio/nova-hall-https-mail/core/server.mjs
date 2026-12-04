@@ -232,7 +232,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     `<p>${signInLink}</p>` :
     '<p>Return to the teaching site to sign in with your password.</p>';
   const approved = approveRecipients(approvedRecipients, mode);
-  if (approved.byStudentId.size && !loginLogo) throw new Error('Student ID invitations require the Nova Hall sign-in form');
+  if (approved.students.size && !loginLogo) throw new Error('Student ID invitations require the Nova Hall sign-in form');
   const secret = secretDigest(clientSecret);
   const issuer = origin + ISSUER_PATH;
   const loginPolicy = {'Content-Security-Policy':securityPolicy(' ' + redirectUrl.origin)};

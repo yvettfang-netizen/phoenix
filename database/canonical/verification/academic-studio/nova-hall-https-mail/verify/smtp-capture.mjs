@@ -44,8 +44,9 @@ export async function startSmtpCapture({tls,user,password,from,recipients}) {
   });
 
   return {port:sink.server.address().port, get count() {return messages.length;},
-    linkFor({email,deliveryEmail=email,issuer,kind}) {
+    linkFor({email,deliveryEmail=email,issuer,kind,studentId}) {
       const links = messages.filter(message => message.to === deliveryEmail && message.secure &&
+        (!studentId || message.plain.split(/\r?\n/).some(line=>line.startsWith('Student ID / ') && line.trim().endsWith(': '+studentId))) &&
         (email === deliveryEmail ? !message.plain.includes('Nova Hall sign-in ID') :
           message.plain.includes('Nova Hall sign-in ID') &&
           message.plain.split(/\r?\n/).some(line => line.trim().endsWith(': '+email))))

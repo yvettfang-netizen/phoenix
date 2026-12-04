@@ -27,6 +27,7 @@ const passwordBlocklist = new Set([
 ]);
 const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/;
 const studentIdPattern = /^NH-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/i;
+const assignedStudentIdPattern = /^NH[0-9]{2}-(?!00000)[0-9]{5}$/i;
 const opaque = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest('base64url');
 const dummySalt = randomBytes(16);
@@ -37,6 +38,7 @@ const schema = [
   ' status TEXT NOT NULL CHECK(status IN (\'INVITED\',\'ACTIVE\',\'REVOKED\')), salt TEXT, hash TEXT, revision INTEGER NOT NULL DEFAULT 0) STRICT;',
   'CREATE TABLE IF NOT EXISTS account_registrations (sub TEXT PRIMARY KEY REFERENCES accounts(sub),',
   ' email TEXT NOT NULL, registered_at INTEGER NOT NULL) STRICT;',
+  'CREATE TABLE IF NOT EXISTS student_identifiers (sub TEXT PRIMARY KEY, student_id TEXT UNIQUE NOT NULL) STRICT;',
   'CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, sub TEXT NOT NULL REFERENCES accounts(sub),',
   ' kind TEXT NOT NULL CHECK(kind IN (\'activate\',\'reset\')), expires INTEGER NOT NULL) STRICT;',
   'CREATE TABLE IF NOT EXISTS requests (hash TEXT PRIMARY KEY, binding TEXT NOT NULL, expires INTEGER NOT NULL,',
@@ -58,7 +60,7 @@ export function normalizeEmail(email) {
 export function normalizeStudentId(value) {
   if (typeof value !== 'string' || value.length > 32) return null;
   const candidate = value.trim();
-  return studentIdPattern.test(candidate) ? candidate.toUpperCase() : null;
+  return studentIdPattern.test(candidate) || assignedStudentIdPattern.test(candidate) ? candidate.toUpperCase() : null;
 }
 
 export function registrationAddress(email, mode) {
@@ -76,6 +78,7 @@ export function approveRecipients(recipients, mode) {
   const byEmail = new Map();
   const bySubject = new Map();
   const byStudentId = new Map();
+  const students = new Set();
   for (const entry of recipients) {
     const email = normalizeEmail(entry?.email);
     const sub = entry?.sub;
@@ -84,17 +87,20 @@ export function approveRecipients(recipients, mode) {
     const validDelivery = deliveryEmail === undefined || (typeof deliveryEmail === 'string' &&
       normalizeEmail(deliveryEmail) === deliveryEmail && (mode === 'local-test') === fixtureDomain.test(deliveryEmail));
     const validStudent = studentId === undefined || (studentId === normalizeStudentId(studentId) &&
-      typeof studentId === 'string' && deliveryEmail !== undefined && deliveryEmail !== email && !byStudentId.has(studentId));
+      studentIdPattern.test(studentId) && !byStudentId.has(studentId));
+    const student = entry?.student === true || studentId !== undefined;
     if (entry?.email !== email || !email || typeof sub !== 'string' || !subjectPattern.test(sub) ||
         byEmail.has(email) || bySubject.has(sub) || (mode === 'local-test') !== fixtureDomain.test(email) ||
-        !validDelivery || !validStudent) {
+        !validDelivery || !validStudent || (entry?.student !== undefined && entry.student !== true) ||
+        (student && (deliveryEmail === undefined || deliveryEmail === email))) {
       throw new Error('invalid or duplicate approved mail identity');
     }
     byEmail.set(email, sub);
     bySubject.set(sub, email);
     if (studentId !== undefined) byStudentId.set(studentId, sub);
+    if (student) students.add(sub);
   }
-  return {byEmail, bySubject, byStudentId};
+  return {byEmail, bySubject, byStudentId, students};
 }
 
 export function validNewPassword(password) {
@@ -147,9 +153,25 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
 
   function approvedStudent(studentId) {
     const id = normalizeStudentId(studentId);
-    const sub = approved.byStudentId.get(id);
+    const sub = approved.byStudentId.get(id) ?? (id && get('SELECT sub FROM student_identifiers WHERE student_id=?',id)?.sub);
+    if (!approved.students?.has(sub)) return null;
     const email = approved.bySubject.get(sub);
     return email ? {sub,email} : null;
+  }
+
+  function assignedStudentId(sub) {
+    return approved.students?.has(sub) ? get('SELECT student_id FROM student_identifiers WHERE sub=?',sub)?.student_id : undefined;
+  }
+
+  function allocateStudentIds() {
+    const prefix = 'NH'+String(new Date(clock()).getUTCFullYear()).slice(-2)+'-';
+    const last = get('SELECT MAX(student_id) AS id FROM student_identifiers WHERE student_id GLOB ?',prefix+'*').id;
+    let next = last ? Number(last.slice(prefix.length))+1 : 1;
+    for (const sub of approved.students ?? []) {
+      if (assignedStudentId(sub)) continue;
+      if (next > 99999) throw new Error('Nova Hall student identifier range exhausted');
+      run('INSERT INTO student_identifiers(sub,student_id) VALUES(?,?)',sub,prefix+String(next++).padStart(5,'0'));
+    }
   }
 
   function allowRegisteredRecipient(recipient) {
@@ -166,7 +188,8 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
   try {
     db.exec('PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA trusted_schema=OFF;');
     db.exec(schema);
-    mail = mailFactory({db, issuer, clock, allowRegisteredRecipient});
+    atomic(allocateStudentIds);
+    mail = mailFactory({db, issuer, clock, allowRegisteredRecipient, assignedStudentId});
     if (!['enqueue','invalidate','stop','dispatchDue','start'].every(method => typeof mail?.[method] === 'function')) {
       throw new Error('Core mail outbox interface is required');
     }
@@ -271,6 +294,7 @@ export function openBrokerStore({directory, issuer, clock = Date.now, approved, 
 
   return {
     mail,
+    assignedStudentId,
     invite({email, sub}) {
       const normalized = normalizeEmail(email);
       if (!normalized || approved.bySubject.get(sub) !== normalized) throw new Error('identity is absent from the approved roster');

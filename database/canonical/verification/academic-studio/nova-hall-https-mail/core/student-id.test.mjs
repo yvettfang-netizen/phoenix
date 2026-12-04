@@ -19,8 +19,8 @@ const legacyPassword = 'Sparrow-64!';
 const authorization = () => ({state:'state',nonce:'nonce',redirect,client,
   challenge:createHash('sha256').update(verifier).digest('base64url')});
 
-function open(directory, roster, messages) {
-  return openBrokerStore({directory,issuer,mode:'local-test',approved:approveRecipients(roster,'local-test'),
+function open(directory, roster, messages, clock) {
+  return openBrokerStore({directory,issuer,clock,mode:'local-test',approved:approveRecipients(roster,'local-test'),
     mailFactory:() => ({enqueue(message) { messages.push(message); },invalidate() {},
       dispatchDue() {},start() {},async stop() {}})});
 }
@@ -78,6 +78,11 @@ test('invitation and reset use the mapped student account while legacy email and
     const session = store.redeem({code:result.code,client,verifier,redirect});
     assert.equal(session?.sub,student.sub);
     assert.equal(store.session(client,session.accessToken).active,true);
+    const assigned = store.assignedStudentId(student.sub);
+    assert.match(assigned,/^NH\d{2}-00001$/);
+    assert.equal(store.studentSignInBudgetKey(assigned),studentBudget);
+    const current = await signIn({studentId:assigned,password});
+    assert.equal(store.redeem({code:current.code,client,verifier,redirect})?.sub,student.sub);
 
     store.invite(guardian);
     assert(await store.setPassword('activate',tokenOf(messages.at(-1)),legacyPassword));
@@ -102,6 +107,25 @@ test('invitation and reset use the mapped student account while legacy email and
     await store.close();
     rmSync(directory,{recursive:true});
   }
+});
+
+test('server allocations are unique across restarts and withdrawn IDs are never reassigned', async t => {
+  const directory = mkdtempSync(join(tmpdir(),'phoenix-student-sequence-'));
+  const next = {email:'second@signin.example.invalid',sub:'novahall-second',student:true,deliveryEmail:guardian.email};
+  let instant = Date.UTC(2026,5,1);
+  const clock = () => instant;
+  let store = open(directory,[student,guardian],[],clock);
+  t.after(async () => {await store.close(); rmSync(directory,{recursive:true,force:true});});
+  assert.equal(store.assignedStudentId(student.sub),'NH26-00001');
+  await store.close();
+  store = open(directory,[next,guardian],[],clock);
+  assert.equal(store.assignedStudentId(student.sub),undefined);
+  assert.equal(store.assignedStudentId(next.sub),'NH26-00002');
+  await store.close();
+  instant = Date.UTC(2027,5,1);
+  store = open(directory,[student,next,guardian],[],clock);
+  assert.equal(store.assignedStudentId(student.sub),'NH26-00001');
+  assert.equal(store.assignedStudentId(next.sub),'NH26-00002');
 });
 
 test('a roster mapping cannot sign in or reset a different existing Core subject with the same email', async () => {

@@ -90,10 +90,10 @@ function setUpActors(actors,issuer,query,binderPool,ipad,brandedLogin) {
     entries.push({...actors.otherStudent,workspace:'student',sub:'https-mail-other-student',
       email:'student-b@signin.example.invalid',deliveryEmail:'other-guardian@example.invalid',password:accountPassword()});
     if (brandedLogin) {
-      student.studentId = 'NH-2345-6789';
-      entries.at(-1).studentId = 'NH-ABCD-EFGH';
+      student.student = true;
+      entries.at(-1).student = true;
       entries.push({workspace:'student',sub:'https-mail-unactivated-student',email:'inactive@signin.example.invalid',
-        studentId:'NH-JKLM-NPQR',deliveryEmail:'inactive-guardian@example.invalid',password:accountPassword(),unactivated:true});
+        student:true,deliveryEmail:'inactive-guardian@example.invalid',password:accountPassword(),unactivated:true});
     }
   }
   const bySubject = new Map(entries.filter(entry=>!entry.unactivated).map(entry => [entry.sub,entry]));
@@ -146,7 +146,7 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
   const clientId = 'nova-hall-https-mail-verification';
   const clientSecret = randomBytes(48).toString('base64url');
   const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool,Boolean(ipadBank),brandedLogin);
-  const approvedRecipients = entries.map(({email,sub,deliveryEmail,studentId}) => ({email,sub,deliveryEmail,studentId}));
+  const approvedRecipients = entries.map(({email,sub,deliveryEmail,student}) => ({email,sub,deliveryEmail,student}));
   const sender = 'nova-hall@example.invalid';
   const user = 'test-account';
   const mailPassword = randomBytes(24).toString('base64url');
@@ -190,8 +190,8 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
     broker = await startBroker({origin:core,clientId,clientSecret,redirectUri:`${origin}/__pilot/oidc/callback`,
       stateDir:join(native.owned,'core-https'),mode:'local-test',tls:coreTls,approvedRecipients,
       novaHallLoginLogo,registrationEnabled:brandedLogin,
-      mailFactory:({db,issuer,clock,allowRegisteredRecipient}) =>
-        createMailOutbox({db,issuer,clock,from:sender,approvedRecipients,encryptionKey,transport,allowRegisteredRecipient})});
+      mailFactory:({db,issuer,clock,allowRegisteredRecipient,assignedStudentId}) =>
+        createMailOutbox({db,issuer,clock,from:sender,approvedRecipients,encryptionKey,transport,allowRegisteredRecipient,assignedStudentId})});
     const endpoints = [issuer + '/.well-known/openid-configuration', origin + '/__pilot/login'];
     const secured = await Promise.all(endpoints.map(address => probe(address,ca)));
     assert.deepEqual(secured.map(item => item.status),[200,303]);
@@ -200,7 +200,10 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
       ['UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN'].includes(error.code));
     console.log('PASS Core and V5 TLS certificate and hostname validation, private CA required');
 
-    for (const entry of entries) broker.store.invite({email:entry.email,sub:entry.sub});
+    for (const entry of entries) {
+      entry.studentId = broker.store.assignedStudentId(entry.sub);
+      broker.store.invite({email:entry.email,sub:entry.sub});
+    }
     assert.throws(() => broker.store.invite({email:'not-approved@example.invalid',sub:'unapproved-recipient'}));
     assert.deepEqual(await broker.mail.dispatchDue(),{sent:entries.length,retried:0,discarded:0});
     assert.equal(sink.count,entries.length);

@@ -83,7 +83,7 @@ function messageFor({from, email, deliveryEmail, studentId, link, id, kind, logi
 }
 
 export function createMailOutbox({db, issuer, from, approvedRecipients, encryptionKey, transport, loginUrl,
-  allowRegisteredRecipient = () => false, clock = Date.now}) {
+  allowRegisteredRecipient = () => false, assignedStudentId = () => undefined, clock = Date.now}) {
   const trustedIssuer = new URL(issuer);
   if (trustedIssuer.protocol !== 'https:' || trustedIssuer.href !== issuer || trustedIssuer.username ||
     trustedIssuer.password || trustedIssuer.search || trustedIssuer.hash || trustedIssuer.pathname !== '/canonical-identity' ||
@@ -128,7 +128,8 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
     if (typeof sub !== 'string' || !subjectPattern.test(sub) || typeof email !== 'string' ||
         normalizeMailAddress(email) !== email || !validKind(kind)) return null;
     const invitation = approved.get(sub);
-    if (invitation?.email === email) return {deliveryEmail:invitation.deliveryEmail,studentId:invitation.studentId,registration:false};
+    if (invitation?.email === email) return {deliveryEmail:invitation.deliveryEmail,
+      studentId:assignedStudentId(sub) ?? invitation.studentId,legacyId:invitation.studentId,registration:false};
     return allowRegisteredRecipient({sub,email,kind}) === true ? {deliveryEmail:email,registration:true} : null;
   }
 
@@ -175,7 +176,8 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
       try {
         mail = decode(row);
         source = recipientSource({sub:row.subject,email:mail.email,kind:row.kind});
-        if (!source || source.deliveryEmail !== (mail.deliveryEmail ?? mail.email) || source.studentId !== mail.studentId ||
+        if (!source || source.deliveryEmail !== (mail.deliveryEmail ?? mail.email) ||
+          (source.studentId !== mail.studentId && !(source.legacyId && source.legacyId === mail.studentId)) ||
           !checkLink(issuer, row.kind, mail.link) || row.expires_at <= clock()) throw new Error('Invalid outbox record');
       } catch {
         finish.run(row.id, owner);
@@ -183,7 +185,7 @@ export function createMailOutbox({db, issuer, from, approvedRecipients, encrypti
         continue;
       }
       try {
-        await transport.send(messageFor({from,...mail,...source,id:row.id,kind:row.kind,loginUrl}));
+        await transport.send(messageFor({from,...mail,...source,studentId:mail.studentId,id:row.id,kind:row.kind,loginUrl}));
       } catch (error) {
         const next = clock() + Math.min(60_000, 5_000 * 2 ** (row.attempts - 1));
         if (error?.permanent || row.attempts >= maxAttempts || next >= row.expires_at) {

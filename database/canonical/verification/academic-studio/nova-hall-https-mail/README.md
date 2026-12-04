@@ -54,7 +54,7 @@ SMTP 配置字段可参阅 [Nodemailer SMTP 官方文档](https://nodemailer.com
 
 V5 的 `/__pilot/zh/login` 和 `/__pilot/en/login` 继续启动原 Core OIDC 授权请求，保留已登记的回调、`state`、`nonce`、S256 PKCE 和绑定 Cookie。设置 V5 的 `forwardLoginLocale: true` 只会附带界面语言。Core 配置的 `novaHallLoginLogoFile` 启用品牌登录并核验获批的 Phoenix Nova 横版标识，Core 网关将 `/canonical-identity/assets/phoenix-nova.png` 转发到同一 Core。候选未切换现有公网或 UAT 网关。
 
-学生、家长和老师标签只决定显示哪个字段。已批准的学生在私有 Core 名册增加唯一 `studentId`（`NH-XXXX-XXXX`，由管理员分配），沿用已有的账号主体和独立密码。学生编号、旧邮箱登录名共用该账号的限流。学生邀请与重设投递到 `deliveryEmail`，不得由表单填写或修改。V5 取得已验证的 Core 主体后，再以原 Canonical 规则确定工作台、入班和监护权限。家长只在已启用自助注册的环境看到注册入口，新账号验证后按原流程等待角色开通。
+学生、家长和老师标签只决定显示哪个字段。为获准学生在私有 Core 名册设置 `student: true` 和经核验的 `deliveryEmail`。Core 在原身份库里按 UTC 年份事务分配 `NHYY-NNNNN`（例如 `NH26-00001`），账号主体、密码与既有编号跨重启保留。旧格式 `studentId` 可保留在历史名册中供登录兼容，新邀请及重设使用服务端分配的编号。管理员可通过 `node serve-private-core.mjs student-id CONFIG SUBJECT` 查看已分配编号，无需重新邀请。编号与旧邮箱登录名共用账号限流。V5 仍按 Canonical 权限决定工作台及监护范围。家长只在已启用自助注册的环境看到注册入口。
 
 问思洲官方插图留存源为四境 V2.1 `public/images/four-realms-v21/askwise-world.webp`，预期 SHA-256 `86c06e599fe33d934ad777fee92f52f9b92a5d3723661fb71a33f995ba5ae9ad`。本候选的启明堂及 ASKWISE 学生界面都使用鳌鱼文字占位。经批准取得源文件后，从同一经摘要验证的源发布到四境、启明堂和 ASKWISE，继续沿用现有成长设定。
 

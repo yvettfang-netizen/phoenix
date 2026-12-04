@@ -137,7 +137,8 @@ test('Core registration is scoped, email-only, origin-bound and neutral through 
   const activation = new URL(issued.link);
   const token = activation.searchParams.get('token');
   assert.equal((await get(activation.pathname+activation.search)).status,200);
-  assert.equal((await form(activation.pathname,{token,password:'Fixture-8127',confirmation:'Fixture-8127'})).status,200);
+  const password = randomBytes(12).toString('base64url');
+  assert.equal((await form(activation.pathname,{token,password,confirmation:password})).status,200);
   const usedLink = await get(activation.pathname+activation.search);
   assert.equal(usedLink.status,410);
   assert.match(usedLink.body,/Request a new verification email/);
