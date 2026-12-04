@@ -540,6 +540,11 @@ async function main() {
   if (timedOut) integrityProblems.push(`workflow-results-timeout:${unresolved.join(',')}`);
 
   const context = {
+    mode: process.env.CI_V2_MODE,
+    control_mode: process.env.CI_V2_CONTROL_MODE,
+    require_control_binding: true,
+    control_digest: process.env.CI_V2_CONTROL_DIGEST,
+    control_attempt: process.env.CI_V2_CONTROL_ATTEMPT,
     tested_sha: plan.tested_sha,
     run_id: process.env.GITHUB_RUN_ID,
     run_attempt: process.env.GITHUB_RUN_ATTEMPT,
