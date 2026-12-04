@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
+import { apiJson, buildFailureReceipt, checkRunIdentityProblem, collectEvidence, completeDerivedTestedShas, directWebsiteFallbackProblems, fallbackCheckId, fallbackConsumerFromAnnotations, makeWorkflowExpectation, selectExecutedJobsByAttempt, selectPullRequestRun, sharedBackendIsEnabled, testedShaFromAnnotations, unresolvedWorkflows } from './ci-v2-aggregate-gate.mjs';
 import { checks, evaluateGate, workflowSourceModes } from './ci-v2-gate.mjs';
 import { routeChanges } from './ci-v2-router.mjs';
 import { createExecutionEvent, encodeExecutionEvent, EXECUTION_EVENT_TITLE } from './ci-v2-execution-event.mjs';
@@ -381,4 +381,14 @@ test('full fallback keeps direct Website validation dormant', () => {
     .includes('duplicate-direct-website-validation-executed'));
   assert.ok(directWebsiteFallbackProblems([{ job_name: 'Route Website checks', status: 'failure' }])
     .includes('direct-website-fallback-route-did-not-pass'));
+});
+
+
+test('GitHub transient HTTP failures retry boundedly; permanent failures fail closed', async () => {
+  for (const [statuses, success, count] of [[[502,200],true,2],[[503,504,200],true,3],[[502,502,502],false,3],[[401],false,1],[[403],false,1],[[404],false,1],[[200],true,1]]) {
+    let calls=0; const delays=[];
+    const request=apiJson('/test','synthetic',{fetcher:async()=>{const status=statuses[calls++];return {status,ok:status===200,json:async()=>({evidence:[]}),body:{cancel:async()=>{}}};},sleep:async ms=>delays.push(ms)});
+    if(success) assert.deepEqual(await request,{evidence:[]}); else await assert.rejects(request,/GitHub API/);
+    assert.equal(calls,count); assert.deepEqual(delays,[1000,2000].slice(0,count-1));
+  }
 });

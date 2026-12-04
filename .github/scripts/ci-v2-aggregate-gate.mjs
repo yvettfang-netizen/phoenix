@@ -167,16 +167,16 @@ export function directWebsiteFallbackProblems(records) {
   return problems;
 }
 
-async function apiJson(path, token) {
-  const response = await fetch(`${API}${path}`, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28'
-    }
-  });
-  if (!response.ok) throw new Error(`GitHub API ${response.status} for ${path}`);
-  return response.json();
+export async function apiJson(path, token, {fetcher = fetch, sleep = pause} = {}) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetcher(`${API}${path}`, {
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' }
+    });
+    if (response.ok) return response.json();
+    if (![502, 503, 504].includes(response.status) || attempt === 2) throw new Error(`GitHub API ${response.status} for ${path}`);
+    await response.body?.cancel();
+    await sleep(1000 * (attempt + 1));
+  }
 }
 
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
