@@ -3,6 +3,7 @@ import {lstatSync, readFileSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:https';
 import {isIP} from 'node:net';
 import {isAbsolute, join} from 'node:path';
+import {resolveCoreNetwork} from './network.mjs';
 import {
   approveRecipients, ensurePrivateDirectory, newPasswordMaxLength, newPasswordMinLength,
   normalizeEmail, opaqueFormat, openBrokerStore, validNewPassword,
@@ -12,13 +13,12 @@ export const ISSUER_PATH = '/canonical-identity';
 const JWKS_PATH = '/.well-known/phoenix-canonical-jwks.json';
 const authorizePath = ISSUER_PATH + '/authorize';
 const discoveryPath = ISSUER_PATH + '/.well-known/openid-configuration';
-const authorizationCookie = '__Host-core-authorize';
+const hostAuthorizationCookie = {name:'__Host-core-authorize',path:'/'};
+const scopedAuthorizationCookie = {name:'__Secure-phx-core-authorize',path:authorizePath};
 const bodyLimit = 8 * 1024;
 const minute = 60_000;
-const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const correlation = /^[A-Za-z0-9._~-]{16,256}$/;
 const clientName = /^[A-Za-z0-9._-]{3,80}$/;
-const privateDns = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 const htmlEscape = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -69,13 +69,13 @@ function hidden(name, value) {
   return '<input type="hidden" name="' + name + '" value="' + htmlEscape(value) + '">';
 }
 
-function showSignIn(response, request, {status = 200, message, headers} = {}) {
+function showSignIn(response, request, {status = 200, message, headers, recoveryEnabled} = {}) {
   page(response, status, 'Sign in', [
     message ? '<p role="alert">' + htmlEscape(message) + '</p>' : '',
     '<form method="post" action="', authorizePath, '">', hidden('request', request),
     emailField, '<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">',
     '<button type="submit">Sign in</button></form>',
-    '<a href="', ISSUER_PATH, '/forgot">Forgot your password?</a>',
+    recoveryEnabled ? `<a href="${ISSUER_PATH}/forgot">Forgot your password?</a>` : '',
   ].join(''), headers);
 }
 
@@ -86,24 +86,6 @@ function showPassword(response, kind, token, {status = 200, message} = {}) {
     `<p>Use ${passwordLength}.</p><form method="post" action="`, ISSUER_PATH, '/', kind, '">', hidden('token', token),
     newPasswordField, repeatPasswordField, '<button type="submit">Set password</button></form>',
   ].join(''));
-}
-
-function readUrl(configValue, label, mode) {
-  let url;
-  try { url = new URL(configValue); }
-  catch { throw new Error(label + ' must be a valid HTTPS URL'); }
-  const validHost = mode === 'local-test' ? loopback.has(url.hostname) && url.port : privateDns.test(url.hostname);
-  if (url.protocol !== 'https:' || !validHost || url.username || url.password || url.hash) {
-    throw new Error(label + ' must use the approved HTTPS origin for this environment');
-  }
-  return url;
-}
-
-function isPrivateBind(address) {
-  if (address === '127.0.0.1' || address === '::1') return true;
-  if (isIP(address) !== 4) return false;
-  const [first,second] = address.split('.').map(Number);
-  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
 }
 
 function validateTlsForOrigin(tls, hostname) {
@@ -186,36 +168,35 @@ function verifiesClient(request, form, clientId, secret) {
     timingSafeEqual(secretDigest(submittedSecret), secret);
 }
 
-function authorizationBinding(request) {
-  const prefix = authorizationCookie + '=';
+function authorizationBinding(request, {name}) {
+  const prefix = name + '=';
   const values = (request.headers.cookie ?? '').split(';').map(part => part.trim())
     .filter(part => part.startsWith(prefix)).map(part => part.slice(prefix.length));
   return values.length === 1 ? values[0] : undefined;
 }
 
-function authCookie(value, lifetime) {
-  return authorizationCookie + '=' + value + '; Max-Age=' + lifetime + '; Path=/; HttpOnly; Secure; SameSite=Lax';
+function authCookie(value, lifetime, {name,path}) {
+  return `${name}=${value}; Max-Age=${lifetime}; Path=${path}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 export async function startBroker({origin, clientId, clientSecret, redirectUri, stateDir, tls, approvedRecipients,
-  mailFactory, signingKey: managedSigningKey, bindAddress, mode = 'local-test', clock = Date.now,
+  mailFactory, signingKey: managedSigningKey, bindAddress, publicDeployment, mode = 'local-test', clock = Date.now,
   mailIntervalMs = mode === 'private-staging' ? 1000 : null}) {
-  if (!['local-test','private-staging'].includes(mode)) throw new Error('invalid Core runtime mode');
-  const originUrl = readUrl(origin, 'CORE_ORIGIN', mode);
-  if (origin !== originUrl.origin) throw new Error('CORE_ORIGIN must contain only scheme, host and port');
-  const redirectUrl = readUrl(redirectUri, 'CORE_REDIRECT_URI', mode);
-  const hostname = originUrl.hostname.replace(/^\[|\]$/g,'');
-  const bind = bindAddress ?? (hostname === '::1' ? '::1' : '127.0.0.1');
-  if (redirectUri !== redirectUrl.href || redirectUrl.search || redirectUrl.origin === origin ||
-      !clientName.test(clientId ?? '') || typeof clientSecret !== 'string' ||
+  const {originUrl,redirectUrl,hostname,bind,port,deployment} =
+    resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
+  if (!clientName.test(clientId ?? '') || typeof clientSecret !== 'string' ||
       !/^[a-zA-Z0-9_-]{32,256}$/.test(clientSecret) || typeof stateDir !== 'string' || !isAbsolute(stateDir) ||
-      typeof mailFactory !== 'function' || !isPrivateBind(bind) ||
-      (mode === 'local-test' && bind !== (hostname === '::1' ? '::1' : '127.0.0.1')) ||
+      typeof mailFactory !== 'function' ||
       (mode === 'private-staging' && !managedSigningKey) ||
       (mailIntervalMs !== null && !(Number.isInteger(mailIntervalMs) && mailIntervalMs >= 100 && mailIntervalMs <= 60_000))) {
     throw new Error('invalid Core HTTPS, client, state or mail configuration');
   }
   validateTlsForOrigin(tls, hostname);
+  const authorizationCookie = deployment?.sharedOrigin ? scopedAuthorizationCookie : hostAuthorizationCookie;
+  const recoveryEnabled = deployment?.exposeRecovery ?? true;
+  const completion = deployment ?
+    `<p><a href="${htmlEscape(new URL('/__pilot/zh/login',redirectUrl.origin).href)}">Sign in to Nova Hall / 登录启明堂</a></p>` :
+    '<p>Return to the teaching site to sign in with your password.</p>';
   const approved = approveRecipients(approvedRecipients, mode);
   const secret = secretDigest(clientSecret);
   const issuer = origin + ISSUER_PATH;
@@ -274,7 +255,8 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const auth = store.beginAuthorization({
       state:params.state,nonce:params.nonce,challenge:params.code_challenge,redirect:redirectUri,client:clientId,
     });
-    return showSignIn(response,auth.request,{headers:{...loginPolicy,'Set-Cookie':authCookie(auth.binding,300)}});
+    return showSignIn(response,auth.request,{recoveryEnabled,
+      headers:{...loginPolicy,'Set-Cookie':authCookie(auth.binding,300,authorizationCookie)}});
   }
 
   async function acceptPassword(request, response, form) {
@@ -282,20 +264,20 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     const clientWithinBudget = permit(request,'sign-in',30);
     const emailWithinBudget = clientWithinBudget && store.recordBudget('sign-in-email:' + (address ?? ''),8,5*minute);
     const signedIn = emailWithinBudget && await store.signIn({
-      request:form.request,binding:authorizationBinding(request),email:address,password:form.password,
+      request:form.request,binding:authorizationBinding(request,authorizationCookie),email:address,password:form.password,
     });
     if (!signedIn) {
       const message = clientWithinBudget && emailWithinBudget ?
         'Sign-in failed. Check your details or restart sign-in.' : 'Sign-in temporarily unavailable. Try again later.';
       const status = clientWithinBudget && emailWithinBudget ? 401 : 429;
-      return showSignIn(response,form.request ?? '',{status,message,headers:loginPolicy});
+      return showSignIn(response,form.request ?? '',{status,message,headers:loginPolicy,recoveryEnabled});
     }
     const next = new URL(signedIn.redirect);
     next.searchParams.set('code',signedIn.code);
     next.searchParams.set('state',signedIn.state);
     return send(response,303,'text/plain; charset=utf-8','', {
       Location:next.href,
-      'Set-Cookie':authCookie('',0),
+      'Set-Cookie':authCookie('',0,authorizationCookie),
     });
   }
 
@@ -327,8 +309,13 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
     if (url.origin !== origin) return json(response,400,{error:'invalid_request'});
     const {pathname} = url;
     const action = pathname.slice(ISSUER_PATH.length + 1);
-    const mailPage = pathname === ISSUER_PATH + '/activate' || pathname === ISSUER_PATH + '/reset';
+    const reset = pathname === ISSUER_PATH + '/reset';
+    const mailPage = pathname === ISSUER_PATH + '/activate' || reset;
     const forgot = pathname === ISSUER_PATH + '/forgot';
+    if (!recoveryEnabled && (forgot || reset)) {
+      request.resume();
+      return json(response,404,{error:'not_found'});
+    }
     if (request.method === 'GET') {
       if (pathname === JWKS_PATH) return json(response,200,jwks);
       if (pathname === discoveryPath) return json(response,200,metadata);
@@ -379,7 +366,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
         return showPassword(response,action,form.token,{status:429,message:'Please try again later.'});
       }
       const title = action === 'activate' ? 'Password set' : 'Password reset';
-      return page(response,200,title,'<p>Return to the teaching site to sign in with your password.</p>');
+      return page(response,200,title,completion);
     }
     return json(response,404,{error:'not_found'});
   }
@@ -395,7 +382,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
   try {
     await new Promise((resolveListen,rejectListen) => {
       server.once('error',rejectListen);
-      server.listen(Number(originUrl.port || 443),bind,() => {
+      server.listen(port,bind,() => {
         server.off('error',rejectListen);
         resolveListen();
       });

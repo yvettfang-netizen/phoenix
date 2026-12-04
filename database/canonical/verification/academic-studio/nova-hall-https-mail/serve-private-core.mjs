@@ -3,13 +3,13 @@ import {createPrivateKey,X509Certificate} from 'node:crypto';
 import {lstatSync,readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {coreCallbackPath,resolveCoreNetwork} from './core/network.mjs';
 import {ISSUER_PATH,startBroker} from './core/server.mjs';
 import {approveRecipients,openBrokerStore} from './core/store.mjs';
 import {normalizeMailAddress} from './mail/mail-address.mjs';
 import {createMailOutbox} from './mail/outbox.mjs';
-import {createSmtpTransport} from './mail/smtp.mjs';
+import {createGmailSmtpTransport,createSmtpTransport} from './mail/smtp.mjs';
 
-const dns = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const mode = 'private-staging';
 
 function readConfigFile(path,{privateFile = false} = {}) {
@@ -25,15 +25,26 @@ function readConfigFile(path,{privateFile = false} = {}) {
 const privateText = path => readConfigFile(path,{privateFile:true}).toString('utf8').trim();
 const privateJson = path => JSON.parse(privateText(path));
 
+function readSmtp(smtp,sender) {
+  const {provider = 'smtp',host,port,mode,servername,userFile,passwordFile,caFile,loopbackForwardPort} = smtp;
+  if (provider === 'gmail') {
+    const expectedMode = port === 587 ? 'starttls' : 'tls';
+    assert((host === undefined || host === 'smtp.gmail.com') &&
+      (servername === undefined || servername === 'smtp.gmail.com') &&
+      (mode === undefined || mode === expectedMode) && caFile === undefined);
+    if (userFile !== undefined) assert.equal(privateText(userFile),sender,'Gmail SMTP user must equal the sender');
+    return createGmailSmtpTransport({sender,password:privateText(passwordFile),port,loopbackForwardPort});
+  }
+  assert(provider === 'smtp' && loopbackForwardPort === undefined,'unsupported SMTP transport configuration');
+  return createSmtpTransport({host,port,mode,servername,user:privateText(userFile),password:privateText(passwordFile),
+    ca:caFile ? readConfigFile(caFile) : undefined});
+}
+
 export function readStagingOptions(file) {
   const config = privateJson(file);
-  const {origin,redirectUri,clientId,stateDir,bindAddress,approvedRecipientsFile,sender,smtp} = config;
-  const source = new URL(origin);
-  const callback = new URL(redirectUri);
-  assert(source.protocol==='https:' && dns.test(source.hostname) && source.origin===origin);
-  assert(callback.protocol==='https:' && dns.test(callback.hostname) && callback.origin!==origin &&
-    !callback.username && !callback.password && !callback.search && !callback.hash &&
-    callback.href===redirectUri && callback.pathname==='/__pilot/oidc/callback');
+  const {origin,redirectUri,clientId,stateDir,bindAddress,publicDeployment,approvedRecipientsFile,sender,smtp} = config;
+  const {originUrl,redirectUrl} = resolveCoreNetwork({origin,redirectUri,bindAddress,mode,publicDeployment});
+  assert.equal(redirectUrl.pathname,coreCallbackPath);
   assert(typeof stateDir==='string' && isAbsolute(stateDir));
   assert(typeof clientId==='string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,79}$/.test(clientId));
   assert(typeof sender==='string' && normalizeMailAddress(sender)===sender);
@@ -48,26 +59,29 @@ export function readStagingOptions(file) {
   assert(encryptionKey.length===32 && encryptionKey.toString('base64url')===keyText);
   const tls = {key:readConfigFile(config.tlsKeyFile,{privateFile:true}),cert:readConfigFile(config.tlsCertFile)};
   const certificate = new X509Certificate(tls.cert);
-  assert(certificate.checkHost(source.hostname,{subject:'never',partialWildcards:false,multiLabelWildcards:false}) &&
+  assert(certificate.checkHost(originUrl.hostname,{subject:'never',partialWildcards:false,multiLabelWildcards:false}) &&
     certificate.checkPrivateKey(createPrivateKey(tls.key)) &&
     Date.parse(certificate.validFrom)<=Date.now() && Date.now()<=Date.parse(certificate.validTo));
   const signingKey = createPrivateKey(readConfigFile(config.signingKeyFile,{privateFile:true}));
   assert(signingKey.asymmetricKeyType==='ec' && signingKey.asymmetricKeyDetails.namedCurve==='prime256v1');
-  const transport = createSmtpTransport({host:smtp.host,port:smtp.port,mode:smtp.mode,servername:smtp.servername,
-    user:privateText(smtp.userFile),password:privateText(smtp.passwordFile),
-    ca:smtp.caFile ? readConfigFile(smtp.caFile) : undefined});
+  const transport = readSmtp(smtp,sender);
   const mailFactory = ({db,issuer,clock}) => createMailOutbox({db,issuer,clock,from:sender,
     approvedRecipients,encryptionKey,transport});
-  const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,approvedRecipients,mode,tls,signingKey,mailFactory};
-  return {broker,approved};
+  const broker = {origin,redirectUri,clientId,clientSecret,stateDir,bindAddress,publicDeployment,approvedRecipients,
+    mode,tls,signingKey,mailFactory};
+  return {broker,approved,transport};
 }
 
 async function run(command, configPath, subject) {
-  assert(['check','serve','invite'].includes(command) && (command==='invite')===Boolean(subject),
-    'use check CONFIG, serve CONFIG or invite CONFIG SUBJECT');
-  const {broker,approved} = readStagingOptions(configPath);
+  assert(['check','smtp-preflight','serve','invite'].includes(command) && (command==='invite')===Boolean(subject),
+    'use check CONFIG, smtp-preflight CONFIG, serve CONFIG or invite CONFIG SUBJECT');
+  const {broker,approved,transport} = readStagingOptions(configPath);
   if (command==='check') {
     console.log('Configuration checked locally. No network connection made.');
+  } else if (command==='smtp-preflight') {
+    const result = await transport.preflight();
+    console.log(JSON.stringify(result));
+    if (result.status !== 'AUTHENTICATED') process.exitCode = 1;
   } else if (command==='invite') {
     const email = approved.bySubject.get(subject);
     assert(email,'subject is not on the explicit pilot roster');

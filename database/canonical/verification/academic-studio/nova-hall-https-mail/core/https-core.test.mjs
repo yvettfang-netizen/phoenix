@@ -10,6 +10,7 @@ import {basename, dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {checkServerIdentity} from 'node:tls';
 import {fileURLToPath} from 'node:url';
+import {coreCallbackPath,resolveCoreNetwork} from './network.mjs';
 import {startBroker} from './server.mjs';
 
 const testDirectory = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +66,33 @@ function extractHidden(html, field) {
   assert(result);
   return result;
 }
+
+test('public Core deployment pins the HTTPS issuer, callback and loopback listener',() => {
+  const origin = 'https://identity.pilot.example.test';
+  const redirectUri = 'https://academy.pilot.example.test' + coreCallbackPath;
+  const settings = {origin,redirectUri,mode:'private-staging',bindAddress:loopback,
+    publicDeployment:{issuerOrigin:origin,callbackUrl:redirectUri,loopbackPort:41001}};
+  const checked = resolveCoreNetwork(settings);
+  assert.deepEqual(checked.deployment,{port:41001,sharedOrigin:false,exposeRecovery:false});
+  assert.equal(checked.bind,loopback);
+  assert.equal(checked.originUrl.origin,origin);
+  assert.throws(() => resolveCoreNetwork({...settings,mode:'local-test'}),/HTTPS/);
+  assert.throws(() => resolveCoreNetwork({...settings,bindAddress:'10.1.2.3'}),/explicit public/);
+  assert.throws(() => resolveCoreNetwork({...settings,publicDeployment:{...settings.publicDeployment,loopbackPort:443}}),/explicit public/);
+  assert.throws(() => resolveCoreNetwork({...settings,publicDeployment:{...settings.publicDeployment,issuerOrigin:redirectUri}}),/explicit public/);
+  assert.throws(() => resolveCoreNetwork({...settings,publicDeployment:{...settings.publicDeployment,allowSameOrigin:true}}),/explicit public/);
+
+  const unapprovedCallback = redirectUri + '/extra';
+  assert.throws(() => resolveCoreNetwork({...settings,redirectUri:unapprovedCallback,
+    publicDeployment:{...settings.publicDeployment,callbackUrl:unapprovedCallback}}),/explicit public/);
+  const sameOrigin = origin + coreCallbackPath;
+  assert.throws(() => resolveCoreNetwork({...settings,redirectUri:sameOrigin,publicDeployment:undefined}),/redirect/);
+  assert.throws(() => resolveCoreNetwork({...settings,redirectUri:sameOrigin,
+    publicDeployment:{...settings.publicDeployment,callbackUrl:sameOrigin}}),/explicit public/);
+  assert.deepEqual(resolveCoreNetwork({...settings,redirectUri:sameOrigin,
+    publicDeployment:{...settings.publicDeployment,callbackUrl:sameOrigin,allowSameOrigin:true,exposeRecovery:true}}).deployment,
+  {port:41001,sharedOrigin:true,exposeRecovery:true});
+});
 
 test('Core runs on trusted loopback HTTPS and commits mail atomically with token state',async () => {
   const directory = await mkdtemp(join(testDirectory,'https-core-test-'));
@@ -216,6 +244,65 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
     assert.deepEqual(broker.store.invite(staged),staged);
     assert.equal(new URL(message('activate',staged.sub).link).origin,stageOrigin);
     assert.throws(() => broker.store.invite({email:'other@example.com',sub:staged.sub}),/approved roster/);
+    await broker.close();
+
+    const publicOrigin = `https://${stagedHost}`;
+    const publicCallback = publicOrigin+coreCallbackPath;
+    const loopbackPort = await port();
+    const publicSettings = {...stageConfig,origin:publicOrigin,redirectUri:publicCallback,stateDir:join(directory,'public'),
+      signingKey:privateKey,publicDeployment:{issuerOrigin:publicOrigin,callbackUrl:publicCallback,loopbackPort,allowSameOrigin:true}};
+    const fromProxy = (pathname,options = {},form) => direct(publicOrigin + pathname,{
+      ca:stageTls.cert,port:loopbackPort,lookup(hostname,settings,done) {
+        assert.equal(hostname,stagedHost);
+        if (settings.all) done(null,[{address:loopback,family:4}]);
+        else done(null,loopback,4);
+      },...options,headers:{Host:stagedHost,...options.headers},
+    },form);
+    broker = await startBroker(publicSettings);
+    assert.deepEqual(broker.server.address(),{address:loopback,family:'IPv4',port:loopbackPort});
+    const publicDiscovery = await fromProxy('/canonical-identity/.well-known/openid-configuration');
+    assert.equal(publicDiscovery.status,200);
+    assert.equal(JSON.parse(publicDiscovery.body).issuer,`${publicOrigin}/canonical-identity`);
+    const authorize = new URLSearchParams({response_type:'code',scope:'openid',client_id:clientId,redirect_uri:publicCallback,
+      state:randomBytes(32).toString('base64url'),nonce:randomBytes(32).toString('base64url'),code_challenge_method:'S256',
+      code_challenge:randomBytes(32).toString('base64url')});
+    const open = await fromProxy('/canonical-identity/authorize?' + authorize);
+    assert.equal(open.status,200);
+    assert.match(open.headers['set-cookie'][0],/^__Secure-phx-core-authorize=/);
+    assert.match(open.headers['set-cookie'][0],/; Path=\/canonical-identity\/authorize; HttpOnly; Secure; SameSite=Lax$/);
+    assert.doesNotMatch(open.body,/Forgot your password/);
+    assert.equal((await fromProxy('/canonical-identity/forgot')).status,404);
+    assert.equal((await fromProxy('/canonical-identity/reset')).status,404);
+    broker.store.invite(staged);
+    const activation = new URL(message('activate',staged.sub).link);
+    assert.equal(activation.origin,publicOrigin);
+    const activated = await fromProxy(activation.pathname,{method:'POST',headers:{Origin:publicOrigin}},
+      {token:activation.searchParams.get('token'),password:firstPassword,confirmation:firstPassword});
+    assert.equal(activated.status,200);
+    assert.match(activated.body,/href="https:\/\/core\.private\.example\.test\/__pilot\/zh\/login"/);
+    const accepted = await fromProxy('/canonical-identity/authorize',{method:'POST',
+      headers:{Origin:publicOrigin,Cookie:open.headers['set-cookie'][0].split(';')[0]}},
+    {request:extractHidden(open.body,'request'),email:staged.email,password:firstPassword});
+    assert.equal(accepted.status,303);
+    const next = new URL(accepted.headers.location);
+    assert.equal(next.origin+next.pathname,publicCallback);
+    assert.match(accepted.headers['set-cookie'][0],/^__Secure-phx-core-authorize=; Max-Age=0; Path=\/canonical-identity\/authorize;/);
+    await broker.close();
+
+    broker = await startBroker({...publicSettings,publicDeployment:{...publicSettings.publicDeployment,exposeRecovery:true}});
+    const recovery = await fromProxy('/canonical-identity/authorize?' + authorize);
+    assert.match(recovery.body,/Forgot your password/);
+    assert.equal((await fromProxy('/canonical-identity/forgot',{method:'POST',headers:{Origin:stageOrigin}},{email:staged.email})).status,403);
+    const requestReset = email => fromProxy('/canonical-identity/forgot',{method:'POST',headers:{Origin:publicOrigin}},{email});
+    const approvedReset = await requestReset(staged.email);
+    const unrelatedReset = await requestReset('other@example.com');
+    assert.equal(approvedReset.status,200);
+    assert.equal(approvedReset.body,unrelatedReset.body);
+    const reset = new URL(message('reset',staged.sub).link);
+    assert.equal(reset.origin,publicOrigin);
+    const resetForm = await fromProxy(reset.pathname+reset.search);
+    assert.equal(resetForm.status,200);
+    assert.match(resetForm.body,/Use 8 to 16 characters/);
   } finally {
     await broker?.close();
     const owned = await realpath(directory);

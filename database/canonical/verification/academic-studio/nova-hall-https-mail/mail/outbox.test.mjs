@@ -5,9 +5,10 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
+import nodemailer from 'nodemailer';
 import smtpServer from 'smtp-server';
 import {createMailOutbox} from './outbox.mjs';
-import {createSmtpTransport} from './smtp.mjs';
+import {createGmailSmtpTransport,createSmtpTransport} from './smtp.mjs';
 
 const issuer = 'https://localhost:8443/canonical-identity';
 const from = 'phoenix@example.invalid';
@@ -121,6 +122,87 @@ test('SMTP requires TLS before credentials or mail on a non-STARTTLS server', as
       messageId:'<mail-fixture@example.invalid>'}), /^Error: SMTP submission failed$/);
     assert.equal(authentication,0);
     assert.equal(submissions,0);
+  } finally {
+    await new Promise(resolve => receiver.close(resolve));
+  }
+});
+
+const gmailSender = 'smtp.fixture@gmail.com';
+const appPassword = () => randomBytes(8).toString('hex');
+
+test('Gmail direct and loopback routes authenticate using the exact Gmail TLS hostname', async t => {
+  const options = [];
+  t.mock.method(nodemailer,'createTransport',config => {
+    options.push(config);
+    return {async verify(){return true;},async sendMail(){assert.fail('Preflight must not submit mail');}};
+  });
+  const password = appPassword();
+  const direct = createGmailSmtpTransport({sender:gmailSender,password:password.match(/.{4}/g).join(' ')});
+  const forwarded = createGmailSmtpTransport({sender:gmailSender,password,port:587,loopbackForwardPort:1587});
+  assert.deepEqual(await direct.preflight(), {status:'AUTHENTICATED',route:'direct',mode:'tls'});
+  assert.deepEqual(await forwarded.preflight(), {status:'AUTHENTICATED',route:'loopback-forward',mode:'starttls'});
+  assert.deepEqual(options.map(({host,port,secure,requireTLS,ignoreTLS}) => ({host,port,secure,requireTLS,ignoreTLS})),[
+    {host:'smtp.gmail.com',port:465,secure:true,requireTLS:false,ignoreTLS:false},
+    {host:'127.0.0.1',port:1587,secure:false,requireTLS:true,ignoreTLS:false},
+  ]);
+  for (const config of options) {
+    assert.deepEqual(config.tls,{servername:'smtp.gmail.com',minVersion:'TLSv1.2',rejectUnauthorized:true});
+    assert.deepEqual(config.auth,{user:gmailSender,pass:password});
+    assert.equal(config.forceAuth,true);
+    assert.equal(config.logger,false);
+    assert.equal(config.debug,false);
+  }
+});
+
+test('Gmail rejects a different sender and returns only a redacted auth failure', async t => {
+  t.mock.method(nodemailer,'createTransport',() => ({
+    async verify(){throw Object.assign(new Error('provider detail'),{code:'EAUTH',response:'private provider detail'});},
+    async sendMail(){assert.fail('The other sender must never reach the relay');},
+  }));
+  const config = {sender:gmailSender,password:appPassword()};
+  const transport = createGmailSmtpTransport(config);
+  assert.throws(() => createGmailSmtpTransport({...config,port:25}),/requires port/);
+  assert.throws(() => createGmailSmtpTransport({...config,loopbackForwardPort:'1587'}),/forwarding port/);
+  assert.throws(() => createGmailSmtpTransport({...config,sender:'smtp@example.invalid'}),/exact Gmail/);
+  assert.throws(() => createGmailSmtpTransport({...config,password:'password-with-a-newline\n'}),/app password/);
+  await assert.rejects(transport.send({from:'other@gmail.com'}),{permanent:true});
+  assert.deepEqual(await transport.preflight(),{status:'FAILED',reason:'AUTHENTICATION_REJECTED',route:'direct',mode:'tls'});
+});
+
+test('Gmail forwarded STARTTLS rejects a plaintext relay before authentication or mail', async () => {
+  let authentication = 0;
+  let submissions = 0;
+  const {SMTPServer} = smtpServer;
+  const receiver = new SMTPServer({secure:false,disabledCommands:['STARTTLS'],authOptional:false,
+    onAuth(_auth,_session,callback){authentication++;callback(null,{user:'fixture'});},
+    onData(stream,_session,callback){submissions++;stream.resume();stream.once('end',()=>callback());},
+  });
+  await new Promise(resolve => receiver.listen(0,'127.0.0.1',resolve));
+  try {
+    const transport = createGmailSmtpTransport({sender:gmailSender,password:appPassword(),port:587,
+      loopbackForwardPort:receiver.server.address().port});
+    assert.deepEqual(await transport.preflight(),{status:'FAILED',reason:'TLS_UNAVAILABLE',route:'loopback-forward',mode:'starttls'});
+    assert.equal(authentication,0);
+    assert.equal(submissions,0);
+  } finally {
+    await new Promise(resolve => receiver.close(resolve));
+  }
+});
+
+test('Gmail forwarded implicit TLS rejects an untrusted relay certificate before authentication', async () => {
+  let authentication = 0;
+  const {SMTPServer} = smtpServer;
+  const receiver = new SMTPServer({secure:true,authOptional:false,
+    onAuth(_auth,_session,callback){authentication++;callback(null,{user:'fixture'});},
+  });
+  // The fixture's bundled certificate is not trusted by the Gmail transport.
+  receiver.on('error', () => {});
+  await new Promise(resolve => receiver.listen(0,'127.0.0.1',resolve));
+  try {
+    const transport = createGmailSmtpTransport({sender:gmailSender,password:appPassword(),
+      loopbackForwardPort:receiver.server.address().port});
+    assert.equal((await transport.preflight()).status,'FAILED');
+    assert.equal(authentication,0);
   } finally {
     await new Promise(resolve => receiver.close(resolve));
   }

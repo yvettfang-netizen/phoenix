@@ -101,16 +101,18 @@ function verifyIdToken(token, jwks, {issuer, clientId, nonce}) {
   return claims;
 }
 
-export function createV5OidcSession({origin, issuer, clientId, clientSecret, resolveActor}) {
+export function createV5OidcSession({origin, issuer, clientId, clientSecret, resolveActor,
+  callbackUri = origin + callbackPath, fetchFromCore = fetch}) {
   const v5 = new URL(origin);
   const core = new URL(issuer);
   if (!allowedTransport(v5) || v5.origin !== origin || !allowedTransport(core) ||
       core.href !== issuer || core.origin === origin || core.username || core.password || core.search || core.hash ||
       core.pathname === '/' || core.pathname.endsWith('/') || typeof clientId !== 'string' || !clientId ||
-      typeof clientSecret !== 'string' || !clientSecret || typeof resolveActor !== 'function') {
+      typeof clientSecret !== 'string' || !clientSecret || typeof resolveActor !== 'function' ||
+      callbackUri !== origin + callbackPath || typeof fetchFromCore !== 'function') {
     throw new Error('V5 requires independent trusted origins and a configured OIDC client');
   }
-  const redirectUri = origin + callbackPath;
+  const redirectUri = callbackUri;
   const formEncode = (value) => new URLSearchParams({v:value}).toString().slice(2);
   const basic = 'Basic ' + Buffer.from(`${formEncode(clientId)}:${formEncode(clientSecret)}`).toString('base64');
   const transactions = new Map();
@@ -118,7 +120,7 @@ export function createV5OidcSession({origin, issuer, clientId, clientSecret, res
   let discovery;
 
   async function responseJson(url, fields) {
-    const response = await fetch(url, {redirect:'error', signal:AbortSignal.timeout(requestTimeout),
+    const response = await fetchFromCore(url, {redirect:'error', signal:AbortSignal.timeout(requestTimeout),
       ...(fields ? {method:'POST', headers:{Authorization:basic}, body:new URLSearchParams(fields)} : {})});
     if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) {
       await response.body?.cancel();

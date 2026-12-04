@@ -1,0 +1,18 @@
+{
+  "artifactDirectory": "/srv/novahall/releases/current",
+  "sourceCommit": "0000000000000000000000000000000000000000",
+  "compositionModule": "/etc/novahall/authorized-host.mjs",
+  "compositionSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "origin": "https://classroom.example.org",
+  "issuer": "https://identity.example.org/canonical-identity",
+  "callbackUri": "https://classroom.example.org/__pilot/oidc/callback",
+  "clientId": "nova-hall",
+  "singleProcessSessions": true,
+  "port": 47443,
+  "corePort": 47442,
+  "coreCaFile": "/etc/novahall/core-upstream-ca.pem",
+  "proxyClientCaFile": "/etc/novahall/ingress-client-ca.pem",
+  "tlsCertFile": "/etc/novahall/v5-upstream.pem",
+  "tlsKeyFile": "/run/credentials/novahall-v5.service/v5-tls-key",
+  "clientSecretFile": "/run/credentials/novahall-v5.service/oidc-client-secret"
+}

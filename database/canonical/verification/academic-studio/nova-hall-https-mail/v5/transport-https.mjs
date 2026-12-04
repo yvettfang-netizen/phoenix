@@ -1,5 +1,7 @@
 import {once} from 'node:events';
 import {createServer, request as httpsRequest} from 'node:https';
+import {X509Certificate} from 'node:crypto';
+import {checkedHttpsOrigin} from './ingress-origins.mjs';
 
 const bindAddress = '127.0.0.1';
 const hostName = 'localhost';
@@ -29,22 +31,36 @@ async function readBounded(incoming) {
   return Buffer.concat(chunks, bytes);
 }
 
-export async function openV5HttpsTransport(handle, {tls, port = 0} = {}) {
+export async function openV5HttpsTransport(handle, {tls, port = 0, ingress} = {}) {
   if (typeof handle !== 'function' || !tls?.key || !tls.cert || !Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error('V5 private HTTPS requires a key, certificate, and valid loopback port');
   }
   const {key, cert, ca = cert} = tls;
+  const ingressUrl = ingress && checkedHttpsOrigin(ingress.origin);
+  if (ingress && (!ingress.proxyClientCa ||
+      !new X509Certificate(cert).checkHost(ingressUrl.hostname,{subject:'never',partialWildcards:false}))) {
+    throw new Error('V5 ingress requires its DNS TLS certificate and dedicated proxy client CA');
+  }
   let host, origin, checkedTls;
 
   async function respond(incoming, outgoing) {
     try {
-      if (incoming.headers.host !== host || !originPath(incoming.url)) return reject(outgoing, 400);
+      if (incoming.headers.host !== host || !originPath(incoming.url) ||
+          (ingress && new URL(origin + incoming.url).pathname !== incoming.url.split('?',1)[0])) {
+        return reject(outgoing, 400);
+      }
       if (!['GET','HEAD','POST'].includes(incoming.method)) return reject(outgoing, 405);
       const body = await readBounded(incoming);
       if (body === null) return reject(outgoing, 413);
       if (body.length && incoming.method !== 'POST') return reject(outgoing, 400);
+      const headersIn = new Headers(incoming.headers);
+      if (ingress) {
+        for (const name of [...headersIn.keys()]) {
+          if (name === 'forwarded' || name.startsWith('x-forwarded-')) headersIn.delete(name);
+        }
+      }
       const result = await handle(new Request(origin + incoming.url, {method:incoming.method,
-        headers:new Headers(incoming.headers), body:body.length ? body : undefined}));
+        headers:headersIn, body:body.length ? body : undefined}));
       if (!result) return reject(outgoing, 404);
       const headers = Object.fromEntries([...result.headers].filter(([name]) => name !== 'set-cookie'));
       const cookies = result.headers.getSetCookie();
@@ -57,22 +73,25 @@ export async function openV5HttpsTransport(handle, {tls, port = 0} = {}) {
     }
   }
 
-  const server = createServer({key, cert, minVersion:'TLSv1.2', headersTimeout:timeoutMs, requestTimeout:timeoutMs,
+  const mutualTls = ingress ? {requestCert:true,rejectUnauthorized:true,ca:ingress.proxyClientCa} : {};
+  const server = createServer({key, cert, ...mutualTls, minVersion:'TLSv1.2', headersTimeout:timeoutMs, requestTimeout:timeoutMs,
     keepAliveTimeout:1_000, maxHeaderSize:8_192}, (incoming, outgoing) => { void respond(incoming, outgoing); });
   server.setTimeout(timeoutMs, socket => socket.destroy());
   const ready = once(server, 'listening');
   server.listen({host:bindAddress, port, exclusive:true});
   await ready;
   const actualPort = server.address().port;
-  host = `${hostName}:${actualPort}`;
-  origin = `https://${host}`;
+  host = ingressUrl?.host ?? `${hostName}:${actualPort}`;
+  origin = ingressUrl?.origin ?? `https://${host}`;
 
-  async function request(path, {method = 'GET', headers = {}, body} = {}) {
+  async function request(path, {method = 'GET', headers = {}, body, clientTls} = {}) {
     if (!originPath(path)) throw new Error('V5 HTTPS probe requires a relative path');
     const outgoingHeaders = Object.fromEntries(new Headers(headers));
     outgoingHeaders.host ??= host;
     return new Promise((resolve, rejectRequest) => {
-      const client = httpsRequest({hostname:bindAddress, servername:hostName, port:actualPort, path, method,
+      const client = httpsRequest({hostname:bindAddress, servername:ingressUrl?.hostname ?? hostName,
+        ...(ingress && clientTls && {key:clientTls.key,cert:clientTls.cert}),
+        port:actualPort, path, method,
         headers:outgoingHeaders, timeout:timeoutMs, agent:false, ca, minVersion:'TLSv1.2', rejectUnauthorized:true},
       async incoming => {
         try {
@@ -108,5 +127,5 @@ export async function openV5HttpsTransport(handle, {tls, port = 0} = {}) {
     });
   }
 
-  return {origin, request, close, get tls() { return checkedTls; }};
+  return {origin, listenPort:actualPort, request, close, get tls() { return checkedTls; }};
 }
