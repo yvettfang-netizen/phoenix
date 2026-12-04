@@ -15,7 +15,7 @@ import {verifyCorePasswordTeachingBrowser} from './teaching-browser.mjs';
 import {createSimulatedClassroom,rehearseClassroom} from './mock-classroom.mjs';
 import {verifyBusinessBrowserAudit} from './audit.mjs';
 
-const password = () => randomBytes(24).toString('base64url');
+const accountPassword = () => randomBytes(12).toString('base64url');
 const teacherApi = '/api/academy/teacher/workspace';
 const roles = ['teacher','student','guardian'];
 
@@ -81,7 +81,7 @@ async function holdVerifiedFixture(issuer,origin) {
 
 function setUpActors(actors,issuer,query,binderPool) {
   const entries = roles.map(workspace => ({...actors[workspace],workspace,
-    sub:`https-mail-${workspace}`,email:`nova-hall.${workspace}@example.invalid`,password:password()}));
+    sub:`https-mail-${workspace}`,email:`nova-hall.${workspace}@example.invalid`,password:accountPassword()}));
   const bySubject = new Map(entries.map(entry => [entry.sub,entry]));
   // Seed only the isolated Canonical fixture. Native staff and family mappings
   // use their own trusted channels and the same Academy authorization checks.
@@ -128,12 +128,12 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
   const core = await coreOrigin();
   const issuer = `${core}/canonical-identity`;
   const clientId = 'nova-hall-https-mail-verification';
-  const clientSecret = password() + password();
+  const clientSecret = randomBytes(48).toString('base64url');
   const {entries,resolveActor} = setUpActors(actors,issuer,query,binderPool);
   const approvedRecipients = entries.map(({email,sub}) => ({email,sub}));
   const sender = 'nova-hall@example.invalid';
   const user = 'test-account';
-  const mailPassword = password();
+  const mailPassword = randomBytes(24).toString('base64url');
   const require = createRequire(import.meta.url);
   const {chromium} = require(playwrightModule);
   const authorizedSubjects = entries.filter(({workspace}) => workspace==='teacher' || workspace==='student')
@@ -196,7 +196,7 @@ export async function runHttpsVerification({root,query,actors,refs,appPool,binde
     await page.getByRole('button',{name:'Send reset link',exact:true}).click();
     assert.deepEqual(await broker.mail.dispatchDue(),{sent:1,retried:0,discarded:0});
     assert.equal(sink.count,4);
-    const replacement = {...teacher,password:password()};
+    const replacement = {...teacher,password:accountPassword()};
     await enterPassword(page,sink.linkFor({...teacher,issuer,kind:'reset'}),replacement.password);
     assert.equal((await workspaces.teacher.context.request.get(origin+teacherApi)).status(),401);
     await signIn({page,origin,issuer,entry:teacher,expected:false});

@@ -133,12 +133,19 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
       const {link} = message(kind);
       const linkBody = await direct(link,{ca:tls.cert});
       assert.equal(linkBody.status,200);
+      assert.match(linkBody.body,/Use 8 to 16 characters/);
       const token = extractHidden(linkBody.body,'token');
+      const invalid = ['a'.repeat(7),'a'.repeat(17),'Password'];
+      for (const candidate of invalid) {
+        const rejected = await browserPost('/' + kind,{token,password:candidate,confirmation:candidate});
+        assert.equal(rejected.status,400);
+        assert.match(rejected.body,/Enter matching passwords of 8 to 16 characters/);
+      }
       assert.equal((await browserPost('/' + kind,{token,password,confirmation:password})).status,200);
       assert.equal((await direct(link,{ca:tls.cert})).status,410);
       assert.equal(message(kind),null);
     }
-    const firstPassword = randomBytes(24).toString('base64url');
+    const firstPassword = randomBytes(6).toString('base64url');
     await setPassword('activate',firstPassword);
 
     async function signIn(password,expected = 303) {
@@ -172,7 +179,7 @@ test('Core runs on trusted loopback HTTPS and commits mail atomically with token
     const normal = await browserPost('/forgot',{email:owner.email});
     const unknown = await browserPost('/forgot',{email:'unknown@example.invalid'});
     assert.equal(normal.body,unknown.body);
-    const newPassword = randomBytes(24).toString('base64url');
+    const newPassword = '🔑' + randomBytes(12).toString('base64url').slice(0,15);
     await setPassword('reset',newPassword);
     assert.equal(JSON.parse((await machine('/session',{token:old})).body).active,false);
     await signIn(firstPassword,401);

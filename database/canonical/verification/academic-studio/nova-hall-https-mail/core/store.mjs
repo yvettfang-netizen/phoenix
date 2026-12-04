@@ -17,7 +17,12 @@ const sessionLifetime = 60 * minute;
 const scryptProfile = {N: 2 ** 17, r: 8, p: 1, maxmem: 160 * 1024 * 1024};
 const fixtureDomain = /\.(?:invalid|test)$/;
 export const opaqueFormat = /^[A-Za-z0-9_-]{43}$/;
-const passwordBlocklist = new Set(['passwordpassword', '123456789012345', 'letmeinletmein1']);
+export const newPasswordMinLength = 8;
+export const newPasswordMaxLength = 16;
+const passwordBlocklist = new Set([
+  'password', 'password1', 'passwordpassword', '12345678', '123456789', '1234567890',
+  '123456789012345', 'qwerty123', 'letmeinletmein1',
+]);
 const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/;
 const opaque = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest('base64url');
@@ -66,7 +71,8 @@ export function validNewPassword(password) {
   if (typeof password !== 'string' || password.length > 128 || /[\u0000-\u001f\u007f]/u.test(password)) return false;
   const normalized = password.normalize('NFC');
   const length = Array.from(normalized).length;
-  return length >= 15 && length <= 64 && !passwordBlocklist.has(normalized.toLowerCase());
+  return length >= newPasswordMinLength && length <= newPasswordMaxLength &&
+    !passwordBlocklist.has(normalized.toLowerCase());
 }
 
 function passwordMaterial(password) {

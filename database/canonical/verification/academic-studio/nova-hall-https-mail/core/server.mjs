@@ -3,7 +3,10 @@ import {lstatSync, readFileSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:https';
 import {isIP} from 'node:net';
 import {isAbsolute, join} from 'node:path';
-import {approveRecipients, ensurePrivateDirectory, normalizeEmail, opaqueFormat, openBrokerStore, validNewPassword} from './store.mjs';
+import {
+  approveRecipients, ensurePrivateDirectory, newPasswordMaxLength, newPasswordMinLength,
+  normalizeEmail, opaqueFormat, openBrokerStore, validNewPassword,
+} from './store.mjs';
 
 export const ISSUER_PATH = '/canonical-identity';
 const JWKS_PATH = '/.well-known/phoenix-canonical-jwks.json';
@@ -59,6 +62,7 @@ function page(response, status, title, markup, headers) {
 const emailField = '<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254">';
 const newPasswordField = '<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128">';
 const repeatPasswordField = '<label for="confirmation">Confirm password</label><input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required maxlength="128">';
+const passwordLength = `${newPasswordMinLength} to ${newPasswordMaxLength} characters`;
 const invalidMailLink = '<p>This link has expired or has already been used.</p>';
 
 function hidden(name, value) {
@@ -79,7 +83,7 @@ function showPassword(response, kind, token, {status = 200, message} = {}) {
   const title = kind === 'activate' ? 'Set your password' : 'Reset your password';
   page(response, status, title, [
     message ? '<p role="alert">' + htmlEscape(message) + '</p>' : '',
-    '<p>Use 15 to 64 characters.</p><form method="post" action="', ISSUER_PATH, '/', kind, '">', hidden('token', token),
+    `<p>Use ${passwordLength}.</p><form method="post" action="`, ISSUER_PATH, '/', kind, '">', hidden('token', token),
     newPasswordField, repeatPasswordField, '<button type="submit">Set password</button></form>',
   ].join(''));
 }
@@ -367,7 +371,7 @@ export async function startBroker({origin, clientId, clientSecret, redirectUri, 
       if (!store.linkIsActive(action,form.token)) return page(response,410,'Link unavailable',invalidMailLink);
       if (form.password !== form.confirmation || !validNewPassword(form.password)) {
         return showPassword(response,action,form.token,{
-          status:400,message:'Enter matching passwords of 15 to 64 characters and avoid commonly used passwords.',
+          status:400,message:`Enter matching passwords of ${passwordLength} and avoid commonly used passwords.`,
         });
       }
       if (!await store.setPassword(action,form.token,form.password)) {
