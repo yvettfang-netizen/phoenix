@@ -87,6 +87,7 @@ export async function verifyLoginV11({browser,safari,devices,contextFor,origin,i
   const teacher = entries.find(entry=>entry.workspace==='teacher');
   const guardian = entries.find(entry=>entry.workspace==='guardian');
   const inactive = entries.find(entry=>entry.unactivated);
+  const incorrectPassword = randomBytes(12).toString('base64url');
   const profiles = [
     ['ipad-portrait',safari,devices['iPad Pro 11'],'student'],
     ['ipad-landscape',safari,devices['iPad Pro 11 landscape'],'guardian'],
@@ -134,7 +135,7 @@ export async function verifyLoginV11({browser,safari,devices,contextFor,origin,i
   await page.locator(tab('guardian')).focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator(tab('teacher')).getAttribute('aria-selected'),'true');
-  await page.locator(password).fill('temporary-fixture');
+  await page.locator(password).fill(incorrectPassword);
   await page.locator('[data-password-toggle]').click();
   assert.equal(await page.locator(password).getAttribute('type'),'text');
   await page.locator(tab('student')).focus();
@@ -150,20 +151,20 @@ export async function verifyLoginV11({browser,safari,devices,contextFor,origin,i
   await checkLayout(page);
   await page.setViewportSize(original);
 
-  const badPassword = await submitRejected(page,origin,issuer,{...student,password:'WrongFixture31'});
+  const badPassword = await submitRejected(page,origin,issuer,{...student,password:incorrectPassword});
   const unknown = await submitRejected(page,origin,issuer,{...student,studentId:'NH-WXYZ-2345'});
   const unactivated = await submitRejected(page,origin,issuer,inactive);
   assert(badPassword);
   assert.equal(badPassword,unknown);
   assert.equal(badPassword,unactivated);
   await openLogin(page,origin,issuer,'en');
-  await fill(page,{...student,password:'WrongFixture31'},'student');
+  await fill(page,{...student,password:incorrectPassword},'student');
   await page.locator(submit).click();
   await page.locator(error).waitFor();
   await capture(page,output,'login-wrong-password');
 
   const foreign = await keyboard.request.post(issuer+'/authorize',{headers:{Origin:'https://other.example.invalid'},
-    form:{request:'x',role:'student',identifier:student.studentId,password:'WrongFixture31',ui_locale:'en'},maxRedirects:0});
+    form:{request:'x',role:'student',identifier:student.studentId,password:incorrectPassword,ui_locale:'en'},maxRedirects:0});
   assert.equal(foreign.status(),403);
   const invalidCallback = await keyboard.request.get(origin+'/__pilot/oidc/callback?state=unexpected&code=bad',
     {maxRedirects:0});
