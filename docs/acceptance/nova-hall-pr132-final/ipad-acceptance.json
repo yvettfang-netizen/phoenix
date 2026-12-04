@@ -1,0 +1,76 @@
+{
+  "status": "PASS",
+  "startedAt": "2026-12-04T14:37:32.000Z",
+  "endedAt": "2026-12-04T14:38:56.315Z",
+  "revision": "390d5c0a2a20b3a0cef2acd3b7fa8a738e720bd1",
+  "environment": "Isolated loopback HTTPS, Phoenix Core, Canonical PostgreSQL, SQLite rehearsal and local SMTP only",
+  "fixtureEntry": "https://localhost:53271/__pilot/zh/student",
+  "bankVersion": "2697d666bf41c3fe15e68b7619f153d0481f7ea58489f05c51258b162abab733",
+  "workbenchDigest": "e75adc0e2876041c01e76ea6acedfb8a49dcf48efd12a4fe59ab89ca3f126f34",
+  "realIpad": "IPAD_DEVICE_UAT_NOT_RUN",
+  "profiles": [
+    {
+      "profile": "WebKit iPad portrait",
+      "home": {
+        "viewport": 834,
+        "content": 834
+      },
+      "practice": {
+        "viewport": 834,
+        "content": 834,
+        "answerHeight": 52,
+        "nextHeight": 44
+      }
+    },
+    {
+      "profile": "WebKit iPad landscape",
+      "home": {
+        "viewport": 1194,
+        "content": 1194
+      },
+      "practice": {
+        "viewport": 1194,
+        "content": 1194,
+        "answerHeight": 52,
+        "nextHeight": 44
+      }
+    },
+    {
+      "profile": "WebKit 390px phone",
+      "home": {
+        "viewport": 390,
+        "content": 390
+      },
+      "practice": {
+        "viewport": 390,
+        "content": 390,
+        "answerHeight": 52,
+        "nextHeight": 44
+      }
+    },
+    {
+      "profile": "Chromium desktop",
+      "home": {
+        "viewport": 1440,
+        "content": 1440
+      },
+      "practice": {
+        "viewport": 1440,
+        "content": 1440,
+        "answerHeight": 52,
+        "nextHeight": 44
+      }
+    }
+  ],
+  "checks": [
+    "Guardian mailbox delivery and independent Core account",
+    "Authorized class, assignment submission and published feedback",
+    "Eight unique questions, two per domain",
+    "Four saved answers through reload and fresh login",
+    "Offline acknowledged only after persisted reconnect",
+    "Versioned score and repeat submit idempotency",
+    "Two historical rounds and mistakes",
+    "Cross student and family refused",
+    "Anonymous, student publishing, teacher-only data, signed-out and revoked denied"
+  ]
+}

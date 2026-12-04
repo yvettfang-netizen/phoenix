@@ -1,0 +1,488 @@
+{
+  "headSha": "390d5c0a2a20b3a0cef2acd3b7fa8a738e720bd1",
+  "checkedAt": "2026-12-04T14:46:44.971861+00:00",
+  "summary": "17/17 个工作流成功，0 个跳过，0 个其他结果，0 个运行或排队",
+  "workflowCount": 17,
+  "completed": 17,
+  "success": 17,
+  "skipped": 0,
+  "unsuccessful": 0,
+  "jobCount": 38,
+  "runnerMinutes": 80.68,
+  "workflows": [
+    {
+      "name": "Academic Studio C0 six-scale assessment isolated verification",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878528",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "candidate-isolated-pg (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:38:04Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878528/job/145120125588"
+        },
+        {
+          "name": "candidate-isolated-pg (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:34Z",
+          "completed_at": "2026-12-04T14:38:02Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878528/job/145120126160"
+        }
+      ],
+      "runnerMinutes": 1.23
+    },
+    {
+      "name": "Academic Studio P0.1 Package A isolated PostgreSQL smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878525",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "candidate-isolated-pg (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:38:13Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878525/job/145120125214"
+        },
+        {
+          "name": "candidate-isolated-pg (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:38:10Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878525/job/145120125537"
+        }
+      ],
+      "runnerMinutes": 1.78
+    },
+    {
+      "name": "Academic Studio Package B0 isolated teacher scheduling",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878513",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "candidate-isolated-pg (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:39:13Z",
+          "completed_at": "2026-12-04T14:39:42Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878513/job/145120125451"
+        },
+        {
+          "name": "candidate-isolated-pg (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:39:23Z",
+          "completed_at": "2026-12-04T14:39:53Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878513/job/145120125861"
+        }
+      ],
+      "runnerMinutes": 0.98
+    },
+    {
+      "name": "Academy online teaching pilot",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878582",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "Synthetic teaching PG17",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:40:04Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878582/job/145120125424"
+        },
+        {
+          "name": "Synthetic teaching PG16",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:19Z",
+          "completed_at": "2026-12-04T14:39:12Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878582/job/145120125765"
+        }
+      ],
+      "runnerMinutes": 4.65
+    },
+    {
+      "name": "Canonical 0035 pre-merge smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523",
+      "jobs": 8,
+      "jobDetails": [
+        {
+          "name": "public-candidate-scan",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:37:33Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120125176"
+        },
+        {
+          "name": "wealth-compass-regression",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:19Z",
+          "completed_at": "2026-12-04T14:38:24Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120125750"
+        },
+        {
+          "name": "isolated-postgres (16, fresh)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:14Z",
+          "completed_at": "2026-12-04T14:38:48Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120125869"
+        },
+        {
+          "name": "isolated-postgres (17, fresh)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:25Z",
+          "completed_at": "2026-12-04T14:38:56Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120125919"
+        },
+        {
+          "name": "isolated-postgres (17, upgrade)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:39Z",
+          "completed_at": "2026-12-04T14:39:14Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120126114"
+        },
+        {
+          "name": "isolated-postgres (16, upgrade)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:49Z",
+          "completed_at": "2026-12-04T14:39:24Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120126181"
+        },
+        {
+          "name": "website-regression",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:57Z",
+          "completed_at": "2026-12-04T14:40:59Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120126183"
+        },
+        {
+          "name": "education-client-regression",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:39:13Z",
+          "completed_at": "2026-12-04T14:39:27Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878523/job/145120126324"
+        }
+      ],
+      "runnerMinutes": 5.85
+    },
+    {
+      "name": "Canonical 0037 public ID and read audit",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879158",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "scoped-read-audit (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:21Z",
+          "completed_at": "2026-12-04T14:43:54Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879158/job/145120126817"
+        },
+        {
+          "name": "scoped-read-audit (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:48Z",
+          "completed_at": "2026-12-04T14:43:08Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879158/job/145120127645"
+        }
+      ],
+      "runnerMinutes": 10.88
+    },
+    {
+      "name": "Canonical-only legacy database boundary",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878507",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "askwise-retirement",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:19Z",
+          "completed_at": "2026-12-04T14:38:38Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878507/job/145120124541"
+        },
+        {
+          "name": "no-parallel-database",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:04Z",
+          "completed_at": "2026-12-04T14:38:20Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878507/job/145120125615"
+        }
+      ],
+      "runnerMinutes": 1.58
+    },
+    {
+      "name": "Education V3 landing validation",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878484",
+      "jobs": 1,
+      "jobDetails": [
+        {
+          "name": "education",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:42:44Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878484/job/145120124542"
+        }
+      ],
+      "runnerMinutes": 5.43
+    },
+    {
+      "name": "Education assessment Canonical candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878597",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "candidate (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:19Z",
+          "completed_at": "2026-12-04T14:38:22Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878597/job/145120125286"
+        },
+        {
+          "name": "candidate (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:38:22Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878597/job/145120125593"
+        }
+      ],
+      "runnerMinutes": 2.12
+    },
+    {
+      "name": "Family Service P1 integration",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878645",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "synthetic-d1-bff-postgres (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:41:10Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878645/job/145120125702"
+        },
+        {
+          "name": "synthetic-d1-bff-postgres (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:23Z",
+          "completed_at": "2026-12-04T14:41:39Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878645/job/145120126428"
+        }
+      ],
+      "runnerMinutes": 7.13
+    },
+    {
+      "name": "Family Student synthetic projection E2E",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878577",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "family-projection-e2e (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:39:11Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878577/job/145120125809"
+        },
+        {
+          "name": "family-projection-e2e (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:23Z",
+          "completed_at": "2026-12-04T14:40:21Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878577/job/145120126521"
+        }
+      ],
+      "runnerMinutes": 3.85
+    },
+    {
+      "name": "Health Compass V5 validation",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878632",
+      "jobs": 1,
+      "jobDetails": [
+        {
+          "name": "health",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:45:40Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878632/job/145120124814"
+        }
+      ],
+      "runnerMinutes": 8.37
+    },
+    {
+      "name": "Identity V3 landing validation",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878734",
+      "jobs": 1,
+      "jobDetails": [
+        {
+          "name": "identity",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:39:22Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878734/job/145120125173"
+        }
+      ],
+      "runnerMinutes": 2.07
+    },
+    {
+      "name": "P0 learning catalog synthetic E2E",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879166",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "catalog-e2e (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:56Z",
+          "completed_at": "2026-12-04T14:40:14Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879166/job/145120126319"
+        },
+        {
+          "name": "catalog-e2e (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:07Z",
+          "completed_at": "2026-12-04T14:40:21Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355879166/job/145120126966"
+        }
+      ],
+      "runnerMinutes": 4.53
+    },
+    {
+      "name": "Service Project Workbench candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878509",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "synthetic-workbench (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:43:07Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878509/job/145120125426"
+        },
+        {
+          "name": "synthetic-workbench (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:10Z",
+          "completed_at": "2026-12-04T14:44:53Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878509/job/145120126154"
+        }
+      ],
+      "runnerMinutes": 12.53
+    },
+    {
+      "name": "Website PR checks",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878678",
+      "jobs": 3,
+      "jobDetails": [
+        {
+          "name": "website/phoenix-nova-website-v5",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:39:33Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878678/job/145120125019"
+        },
+        {
+          "name": "website/phoenix-east",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:19Z",
+          "completed_at": "2026-12-04T14:38:08Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878678/job/145120125492"
+        },
+        {
+          "name": "website/phoenix-digital-world",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:37:18Z",
+          "completed_at": "2026-12-04T14:37:54Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878678/job/145120125734"
+        }
+      ],
+      "runnerMinutes": 3.67
+    },
+    {
+      "name": "Website consultation candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878681",
+      "jobs": 2,
+      "jobDetails": [
+        {
+          "name": "synthetic-postgres (17)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:38:11Z",
+          "completed_at": "2026-12-04T14:40:15Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878681/job/145120125802"
+        },
+        {
+          "name": "synthetic-postgres (16)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-04T14:39:15Z",
+          "completed_at": "2026-12-04T14:41:12Z",
+          "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/47355878681/job/145120126509"
+        }
+      ],
+      "runnerMinutes": 4.02
+    }
+  ]
+}
