@@ -263,3 +263,13 @@ Canonical and hreflang tags are emitted only for approved canonical URLs. A prev
 - GEO may improve discoverability but cannot guarantee ranking, citation or inclusion by any AI system.
 - No public URL, reviewer, domain, telemetry account or external data feed is fabricated here.
 - No migration, API write path, student/customer table, Compass rewrite, crawler opening or production deployment is part of this design task.
+
+## 10. Nova Hall login V1.1
+
+The education page's Nova Hall and ASKWISE sections and `/{locale}/education/academy` resolve the same existing V5 entry at `/__pilot/{locale}/login`. The Digital World ASKWISE chapter at `/guest/child` leads to the official Nova Hall introduction at `/zh/education/academy#nova-hall-access`. Phoenix Core owns the credential form and V5 keeps its existing OIDC callback and server-side workspace authorization.
+
+The website's server-side `NOVA_HALL_LOGIN_ORIGIN` binding is unset by default. Configure the exact approved Phoenix origin after its login route is available. A website served from the UAT origin can use the UAT binding. The official website only exposes a login link when the approved official origin is configured.
+
+The Four Realms V2.1 installer manifest in [PR #128](https://github.com/yvettfang-netizen/phoenix/pull/128) records the ASKWISE world derivative `/images/four-realms-v21/askwise-world.webp` at SHA-256 `86c06e599fe33d934ad777fee92f52f9b92a5d3723661fb71a33f995ba5ae9ad`. Its original package is separate from Git. Nova Hall uses that same derivative when the preview flags are enabled and the asset binding returns bytes with that digest. Until then, the public entry and approved student surface use the Aoyu text placeholder. ASKWISE's Chenglin V1.1 asset ledger records a separate unavailable character master.
+
+The Digital World No.06 overview uses `website/phoenix-digital-world/public/guardian-aoyu.png` at SHA-256 `9ef53bcfb4e54376a880f01fc12877ea5f0211a1fb6b7fda0e36a7d03f38e3fc`. This static portrait has a different digest from the Four Realms ASKWISE derivative. The separate PR #128 directory can reuse the official introduction link when the candidates are reconciled.

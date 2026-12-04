@@ -80,7 +80,7 @@ try{
   check('server is loopback-only',(await client.query('SHOW listen_addresses')).rows[0].listen_addresses==='127.0.0.1');
   check('fresh database has no application schemas',(await client.query("SELECT count(*)::int AS n FROM pg_namespace WHERE nspname IN ('core','auth','learning')")).rows[0].n===0);
   const directory=path.join(root,'database/canonical/migrations');
-  const files=readdirSync(directory).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort();assert.equal(files.length,37);
+  const files=readdirSync(directory).filter(n=>/^00(?:0[1-9]|[12][0-9]|3[0-7])_.*\.sql$/.test(n)).sort();assert.equal(files.length,37);
   report.migrations=[];
   for(const name of files){
     const bytes=readFileSync(path.join(directory,name)),digest=hash(bytes);

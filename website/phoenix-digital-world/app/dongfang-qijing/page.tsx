@@ -7,7 +7,7 @@ const paths = [
     href: "/guest/child",
     title: "从孩子开始",
     subtitle: "为孩子寻找方向",
-    detail: "Compass · ASKWise · 凤启学苑 · Growth Blueprint",
+    detail: "Compass · ASKWISE · 启明堂 · Growth Blueprint",
   },
   {
     no: "02",

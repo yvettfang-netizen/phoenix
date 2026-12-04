@@ -57,12 +57,14 @@ export const academySchedulingOperations = {
       const query = await client.query('SELECT * FROM learning.read_online_pilot_student_calendar($1,$2)', [
         input.from, input.until,
       ]);
-      return result(200, {lessons: query.rows.map(lesson)});
+      return result(200, {lessons: query.rows.map(row => ({
+        ...lesson(row), ...(row.course_title ? {courseTitle:row.course_title} : {}),
+      }))});
     },
   },
   '/api/academy/lessons/availability': {
     method: 'POST',
-    validate: p => range(p, 31) && Date.parse(p.until) - Date.parse(p.from) >= 90 * 60_000,
+    validate: p => range(p, 31) && Date.parse(p.until) - Date.parse(p.from) >= 60 * 60_000,
     execute: (client, p, channel) => change(client, channel,
       'SELECT learning.set_online_pilot_availability($1,$2,$3) AS ok',
       [academyRecordId(), p.from, p.until]),
@@ -81,15 +83,16 @@ export const academySchedulingOperations = {
   },
   '/api/academy/lessons/create': {
     method: 'POST',
-    validate: p => fields(p, ['classId','startsAt','timezone','meetingUrl']) && uuid(p.classId) && stamp(p.startsAt) &&
+    validate: p => (fields(p, ['classId','startsAt','timezone','meetingUrl']) ||
+      (fields(p, ['classId','startsAt','timezone','meetingUrl','durationMinutes']) && [60,90].includes(p.durationMinutes))) && uuid(p.classId) && stamp(p.startsAt) &&
       typeof p.timezone === 'string' && /^[A-Za-z_+0-9/-]{1,64}$/.test(p.timezone) && meeting(p.meetingUrl),
     async execute(client, input, channel) {
       if (channel !== 'STAFF') return denied();
       const id = academyRecordId();
       const query = await client.query(
-        'SELECT learning.create_online_pilot_slot($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS ok',
+        'SELECT learning.create_online_pilot_slot($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS ok',
         [id, input.classId, input.startsAt, input.timezone, input.meetingUrl,
-          academyRecordId(), academyRecordId(), academyRecordId(), academyRecordId(), 'TEACHER_CREATED_ONLINE_LESSON'],
+          academyRecordId(), academyRecordId(), academyRecordId(), academyRecordId(), 'TEACHER_CREATED_ONLINE_LESSON', input.durationMinutes ?? 60],
       );
       return query.rows[0]?.ok === true ? result(201, {id}) : conflict();
     },

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { EducationLanding } from "@/components/education-landing";
 import { env } from "cloudflare:workers";
 import { freeAssessmentPreviewEnabled } from "@/lib/free-education-assessment";
 import { catalogPreviewEnabled } from "@/lib/canonical-learning-catalog";
 import { educationAlternates } from "@/lib/education-publication";
+import { novaHallLoginHref } from "@/lib/nova-hall-login";
 
 type Props = { params: Promise<{ locale: string }> };
 export const dynamic = "force-dynamic";
@@ -18,5 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EducationPage({ params }: Props) {
   const { locale } = await params;
   if (locale !== "zh" && locale !== "en") notFound();
-  return <EducationLanding locale={locale} freeAssessmentEnabled={freeAssessmentPreviewEnabled(env as Record<string, unknown>)} catalogPreviewEnabled={catalogPreviewEnabled(env as unknown as Record<string, unknown>, process.env.NODE_ENV)} />;
+  const settings = env as unknown as Record<string, unknown>;
+  const loginHref = novaHallLoginHref(locale, settings.NOVA_HALL_LOGIN_ORIGIN, (await headers()).get("x-phoenix-request-origin"));
+  return <EducationLanding locale={locale} loginHref={loginHref} freeAssessmentEnabled={freeAssessmentPreviewEnabled(settings)} catalogPreviewEnabled={catalogPreviewEnabled(settings, process.env.NODE_ENV)} />;
 }

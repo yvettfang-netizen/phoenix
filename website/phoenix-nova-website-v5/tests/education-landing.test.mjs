@@ -123,10 +123,67 @@ test("Education bilingual landing has independent routes, SEO and complete struc
     const introduction = await request(worker, `/${locale}/education/academy`);
     assert.equal(introduction.status, 200);
     const detail = await introduction.text();
-    const title = locale === "zh" ? "启明堂与学习支持" : "Nova Hall &amp; Learning Support";
+    const title = locale === "zh" ? "启明堂" : "Nova Hall";
     assert.match(detail, new RegExp(`<h1[^>]*>${title}</h1>`));
     assert.match(detail, new RegExp(`<title>[^<]*${title}[^<]*</title>`));
+    assert.match(detail, /data-nova-hall-entry/);
+    assert.match(detail, /<button\b(?=[^>]*\bdata-testid=["']nova-hall-login["'])(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>/i);
+    assert.match(detail, /data-testid="nova-hall-student-access"/);
+    assert.match(detail, /data-testid="nova-hall-teacher-access"/);
   }
+});
+
+test("Nova Hall keeps the existing account boundary and gates official Aoyu art", async t => {
+  const worker = createV5Worker();
+  t.after(() => worker.dispose());
+  for (const locale of ["zh", "en"]) {
+    const response = await request(worker, `/${locale}/education/academy`);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /data-art-enabled="false"/);
+    assert.doesNotMatch(html, /src="\/images\/four-realms-v21\/askwise-world\.webp"/);
+    assert.doesNotMatch(html, noSensitiveField, `${locale}: entry must not add another login form or collect student details`);
+    assertBrandMarkup(html, `/${locale}/education/academy`);
+    assertEducationFooter(html, locale);
+  }
+
+  const approvedWorker = createV5Worker({ FOUR_REALMS_V21_ENABLED: "1", FOUR_REALMS_V21_APPROVED_ART: "1" });
+  t.after(() => approvedWorker.dispose());
+  const approvedResponse = await request(approvedWorker, "/zh/education/academy");
+  assert.equal(approvedResponse.status, 200);
+  const approvedHtml = await approvedResponse.text();
+  assert.match(approvedHtml, /data-art-enabled="false"/, "flags alone cannot prove the approved artwork is present");
+  assert.doesNotMatch(approvedHtml, /src="\/images\/four-realms-v21\/askwise-world\.webp"/);
+});
+
+test("education, ASKWISE and Nova Hall link to the same configured Core login", async t => {
+  const official = "https://phoenixnova.com.cn";
+  const uat = "https://uat.phoenixnova.com.cn";
+  const publicWorker = createV5Worker({ NOVA_HALL_LOGIN_ORIGIN: official });
+  const privateWorker = createV5Worker({ NOVA_HALL_LOGIN_ORIGIN: uat });
+  t.after(() => Promise.all([publicWorker.dispose(), privateWorker.dispose()]));
+
+  for (const [worker, origin] of [[publicWorker, official], [privateWorker, uat]]) {
+    for (const locale of ["zh", "en"]) {
+      const target = `${origin}/__pilot/${locale}/login`;
+      const [landing, hall] = await Promise.all([`${origin}/${locale}/education`, `${origin}/${locale}/education/academy`]
+        .map(url => worker.dispatchFetch(url, { headers: { accept: "text/html" } })));
+      assert.equal(landing.status, 200);
+      assert.equal(hall.status, 200);
+      const landingHtml = await landing.text();
+      const hallHtml = await hall.text();
+      assert.equal(landingHtml.split(`href="${target}"`).length - 1, 2);
+      assert.match(hallHtml, hasAttribute("a", "href", target));
+      assert.doesNotMatch(hallHtml, noSensitiveField, "the website must not host its own login form");
+    }
+  }
+
+  const publicHall = await privateWorker.dispatchFetch(official + "/zh/education/academy", {
+    headers: { accept: "text/html", "x-phoenix-request-origin": uat },
+  });
+  const html = await publicHall.text();
+  assert.doesNotMatch(html, /href="[^"]*\/__pilot\/zh\/login"/);
+  assert.match(html, /data-state="coming-soon"/);
 });
 
 test("Education Compass stays controlled under both Health flag states and consultation remains local", async t => {

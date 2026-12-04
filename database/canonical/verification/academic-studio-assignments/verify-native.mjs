@@ -167,14 +167,18 @@ async function main(){
       'student assignment read hides expected answer and rubric');
 
     await bind(id(901),id(3),null,'STAFF');
-    row=await call(
-      'SELECT * FROM academy.create_askwise_exercise_version($1::uuid,$2::uuid,$3::uuid,$4::text,$5::integer,$6::text,$7::jsonb,$8::text)',
-      [id(2100),id(2102),id(2001),'fractions-01',2,'Fractions practice v2',JSON.stringify({question:'2/3 + 1/3'}),'gate-c-prompt-v2']);
-    check(row.outcome==='CONFLICT','parallel exercise identity/version collision is denied');
-    row=await call(
-      'SELECT * FROM academy.create_askwise_exercise_version($1::uuid,$2::uuid,$3::uuid,$4::text,$5::integer,$6::text,$7::jsonb,$8::text)',
-      [id(2100),id(2102),id(2001),'fractions-01',2,'Fractions practice v2',JSON.stringify({question:'2/3 + 1/3'}),'gate-c-prompt-v2']);
-    check(row.outcome==='CONFLICT','exercise identity remains single canonical row');
+    const versionWrite='SELECT * FROM academy.create_askwise_exercise_version($1::uuid,$2::uuid,$3::uuid,$4::text,$5::integer,$6::text,$7::jsonb,$8::text)';
+    const revision=[id(2100),id(2102),id(2001),'fractions-01',2,'Fractions practice v2',
+      JSON.stringify({question:'2/3 + 1/3'}),'gate-c-prompt-v2'];
+    row=await call(versionWrite,revision);
+    check(row.outcome==='CREATED' && row.exercise_id===id(2100) && row.version_no===2,
+      'authorized owner appends version 2 to the original exercise');
+    row=await call(versionWrite,revision);
+    check(row.outcome==='REPLAY' && row.exercise_version_id===id(2102),'identical version retry reuses its original record');
+    row=await call(versionWrite,[revision[0],id(2103),...revision.slice(2)]);
+    check(row.outcome==='VERSION_CONFLICT','another version row cannot claim version 2');
+    row=await call(versionWrite,[id(2110),id(2111),id(2001),'fractions-01',1,...revision.slice(5)]);
+    check(row.outcome==='CONFLICT','the same course exercise key cannot create a parallel identity');
 
     await bind(id(904),id(4),null,'STUDENT');
     row=await call(

@@ -1,0 +1,111 @@
+{
+  "status": "PASS",
+  "revision": "390d5c0a2a20b3a0cef2acd3b7fa8a738e720bd1",
+  "fixtureEntry": "https://localhost:53271/__pilot/zh/login",
+  "screenshots": [
+    {
+      "name": "ipad-portrait",
+      "role": "student",
+      "contrast": 14,
+      "viewport": 834,
+      "content": 834,
+      "columns": 1,
+      "colors": [
+        "rgb(23, 47, 41)",
+        "rgb(255, 253, 248)"
+      ],
+      "rootFont": 16,
+      "fields": [
+        50,
+        50
+      ],
+      "button": 50,
+      "textZoom200": {
+        "viewport": 834,
+        "content": 834,
+        "rootFont": 32
+      }
+    },
+    {
+      "name": "ipad-landscape",
+      "role": "guardian",
+      "contrast": 14,
+      "viewport": 1194,
+      "content": 1194,
+      "columns": 2,
+      "colors": [
+        "rgb(23, 47, 41)",
+        "rgb(255, 253, 248)"
+      ],
+      "rootFont": 16,
+      "fields": [
+        50,
+        50
+      ],
+      "button": 50,
+      "textZoom200": {
+        "viewport": 1194,
+        "content": 1194,
+        "rootFont": 32
+      }
+    },
+    {
+      "name": "phone-390",
+      "role": "student",
+      "contrast": 14,
+      "viewport": 390,
+      "content": 390,
+      "columns": 1,
+      "colors": [
+        "rgb(23, 47, 41)",
+        "rgb(255, 253, 248)"
+      ],
+      "rootFont": 16,
+      "fields": [
+        50,
+        50
+      ],
+      "button": 50,
+      "textZoom200": {
+        "viewport": 390,
+        "content": 390,
+        "rootFont": 32
+      }
+    },
+    {
+      "name": "desktop",
+      "role": "teacher",
+      "contrast": 14,
+      "viewport": 1440,
+      "content": 1440,
+      "columns": 2,
+      "colors": [
+        "rgb(23, 47, 41)",
+        "rgb(255, 253, 248)"
+      ],
+      "rootFont": 16,
+      "fields": [
+        50,
+        50
+      ],
+      "button": 50,
+      "textZoom200": {
+        "viewport": 1440,
+        "content": 1440,
+        "rootFont": 32
+      }
+    }
+  ],
+  "realIpad": "IPAD_DEVICE_UAT_NOT_RUN",
+  "checks": [
+    "Three server-authorized destinations and refresh",
+    "Tab role cannot grant a different workspace",
+    "Keyboard and password controls",
+    "Uniform errors for incorrect password, unknown or unactivated account",
+    "Origin and callback rejection",
+    "Processing visible during a real POST",
+    "Old session rejected after sign-out",
+    "Student ID recovery goes to guardian",
+    "Guardian registration and activation leaves access pending"
+  ]
+}

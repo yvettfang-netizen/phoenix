@@ -27,17 +27,22 @@ export function createAcademyRequestScope({appPool, binderPool, resolveSession})
       const current = await resolveSession(request);
       if (!sameSession(session, current)) return deny();
       const expires = new Date(Math.min(current.expiresAt, Date.now() + 30_000));
-      const ticket = await binderPool.query(
-        'SELECT auth.issue_context_ticket($1::uuid,$2::uuid,$3::uuid,$4::text,$5::timestamptz,$6::uuid,$1::uuid) AS id',
-        [session.principalId, session.personId, session.familyId, session.channel, expires, randomUUID()],
-      );
-      if (ticket.rowCount !== 1 || !ticket.rows[0].id) return deny();
+      try {
+        const ticket = await binderPool.query(
+          'SELECT auth.issue_context_ticket($1::uuid,$2::uuid,$3::uuid,$4::text,$5::timestamptz,$6::uuid,$1::uuid) AS id',
+          [session.principalId, session.personId, session.familyId, session.channel, expires, randomUUID()],
+        );
+        if (ticket.rowCount !== 1 || !ticket.rows[0].id) return deny();
 
-      // Consume the ticket in its own transaction. A failed business operation
-      // cannot roll its redemption back into a reusable credential.
-      await client.query('SELECT auth.redeem_context_ticket($1::uuid,$2::uuid)', [
-        ticket.rows[0].id, session.principalId,
-      ]);
+        // Consume the ticket in its own transaction so a business failure
+        // cannot roll its redemption back into a reusable credential.
+        await client.query('SELECT auth.redeem_context_ticket($1::uuid,$2::uuid)', [
+          ticket.rows[0].id, session.principalId,
+        ]);
+      } catch (error) {
+        if (error?.code==='P0001' && error.message==='CONTEXT_STAFF_CAPABILITY_REQUIRED') return deny();
+        throw error;
+      }
       const bound = await client.query(
         `SELECT auth.current_principal_id()=$1::uuid AND auth.current_actor_person_id()=$2::uuid
           AND auth.current_family_id() IS NOT DISTINCT FROM $3::uuid AND auth.current_channel()=$4::text AS ok`,
@@ -45,8 +50,9 @@ export function createAcademyRequestScope({appPool, binderPool, resolveSession})
       );
       if (bound.rows[0]?.ok !== true || !sameSession(session, await resolveSession(request))) return deny();
 
-      const value = await operation(client, session.channel, session);
-      if (read && !sameSession(session, await resolveSession(request))) return deny();
+      const isCurrent = async () => sameSession(session, await resolveSession(request));
+      const value = await operation(client, session.channel, session, isCurrent);
+      if (read && !await isCurrent()) return deny();
       return {ok: true, value};
     });
   };

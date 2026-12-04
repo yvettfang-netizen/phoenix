@@ -1,4 +1,10 @@
-# Phoenix Canonical PostgreSQL — isolated 0036/0037 compatibility candidate
+# Phoenix Canonical PostgreSQL
+
+## Nova Hall teaching migration
+
+[`0046_nova_hall_teaching.sql`](migrations/0046_nova_hall_teaching.sql) adds the Nova Hall teaching data plane after the exact `0001`–`0037` ledger. Release operators use the [target-bound migration runbook](migration-manifests/0046-nova-hall-teaching.md). The legacy compatibility suites described below still exercise their original databases.
+
+## Historical 0036/0037 compatibility candidate
 
 The unique merged Schema/Migration authority is `yvettfang-netizen/phoenix/main`, under `database/canonical/`. The inspected main at `9de1e8ddeecbd338d53230ef0ff3b3a82ac3e2fc` contains0001–0035. The private source repository preserves historical evidence; it is not a second migration mainline.
 

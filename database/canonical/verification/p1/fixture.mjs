@@ -5,10 +5,11 @@ import {mkdirSync,readFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {createCluster,id,protect} from '../v0038/cluster.mjs'
+import {id,protect} from '../v0038/cluster.mjs'
 import {seedWorkbench} from '../v0038/fixtures.mjs'
 import {startWorkbench} from '../v0038/runtime.mjs'
 import {createSyntheticAuthFixture} from './canonical-auth-fixture.mjs'
+import {createP1Cluster} from './cluster.mjs'
 
 const project=n=>id(n)
 
@@ -37,7 +38,7 @@ export async function startP1Fixture({root=process.cwd(),version='16'}={}){
   try{db?.cleanup()}catch{}
  }
  try{
-  db=await createCluster(version)
+  db=await createP1Cluster(version)
   const summarySql=path.resolve(root,'database/canonical/forward-candidates/service-workbench/0039_service_project_summary.sql')
   db.sql(readFileSync(summarySql,'utf8'))
   const credentials=seedWorkbench(db)

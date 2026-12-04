@@ -1,0 +1,27 @@
+[Unit]
+Description=Nova Hall V5 protected teaching workbench
+Requires=novahall-core.service
+After=novahall-core.service postgresql.service
+
+[Service]
+Type=simple
+User=novahall-v5
+Group=novahall-v5
+UMask=0077
+StateDirectory=novahall-v5/media novahall-v5/guides
+StateDirectoryMode=0700
+LoadCredential=oidc-client-secret:/etc/novahall/credentials/oidc-client-secret
+LoadCredential=v5-tls-key:/etc/novahall/credentials/v5-tls-key
+LoadCredential=canonical-app-password:/etc/novahall/credentials/canonical-app-password
+LoadCredential=canonical-binder-password:/etc/novahall/credentials/canonical-binder-password
+ExecStart=/opt/novahall/node/bin/node /srv/novahall/releases/current/source/database/canonical/verification/academic-studio/nova-hall-https-mail/release/run-v5.mjs /etc/novahall/v5.json
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

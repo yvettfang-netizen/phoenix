@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AoyuWorldArt } from "@/components/aoyu-world-art";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,6 +31,7 @@ type Lesson = {
   endsAt: string;
   timezone?: string;
   classId?: string;
+  courseTitle?: string;
 };
 
 type CalendarPayload = { lessons?: Lesson[] };
@@ -47,6 +49,8 @@ type RequestError = Error & { status?: number; code?: string };
 type Props = {
   locale: Locale;
   workspace: AcademyWorkspace;
+  approvedAoyuArt?: boolean;
+  embeddedPilot?: boolean;
 };
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,14 +89,19 @@ const text = {
     startTime: "开始时间",
     meetingUrl: "腾讯会议链接",
     meetingHint: "仅接受服务端允许的 meeting.tencent.com 链接。",
-    create: "创建 90 分钟课堂",
+    create: "创建课堂",
     creating: "正在提交创建…",
-    fixedDuration: "时长固定为 90 分钟；结束时间由服务端排课规则计算。",
+    fixedDuration: "选择 60 或 90 分钟；结束时间由服务端计算。",
+    duration: "课堂时长",
     studentCalendar: "学生课堂日历",
     studentCalendarHint: "仅显示当前身份授权范围内的课堂；选择课堂后，页面才会请求进入授权。",
     loadStudentCalendar: "读取我的课堂",
     loadingStudentCalendar: "正在读取我的课堂…",
     noStudentLessons: "该范围没有返回当前身份可见的课堂。",
+    todaysLessons: "今日课程",
+    loadingTodaysLessons: "正在读取今日课程…",
+    noTodaysLessons: "今天没有已授权的课程。",
+    unavailableTodaysLessons: "暂时无法读取今日课程，请重新读取我的课堂。",
     selectLesson: "选择课堂",
     lessonReference: "课堂编号",
     lessonReferenceHint: "输入服务端提供的 lesson reference；不会猜测或生成课堂。",
@@ -167,14 +176,19 @@ const text = {
     startTime: "Start time",
     meetingUrl: "Tencent Meeting URL",
     meetingHint: "Only meeting.tencent.com links accepted by the server can be used.",
-    create: "Create 90-minute lesson",
+    create: "Create lesson",
     creating: "Submitting creation…",
-    fixedDuration: "Duration is fixed at 90 minutes; the server owns the final slot rules.",
+    fixedDuration: "Choose 60 or 90 minutes; the server computes the end time.",
+    duration: "Lesson duration",
     studentCalendar: "Student lesson calendar",
     studentCalendarHint: "Only lessons in the current authorisation scope are shown; selecting a lesson requests join authorisation.",
     loadStudentCalendar: "Read my lessons",
     loadingStudentCalendar: "Reading my lessons…",
     noStudentLessons: "No lessons visible to this identity were returned for this range.",
+    todaysLessons: "Today's lessons",
+    loadingTodaysLessons: "Loading today's lessons…",
+    noTodaysLessons: "No authorised lessons are scheduled for today.",
+    unavailableTodaysLessons: "Today's lessons could not be read; reload my lessons to try again.",
     selectLesson: "Select lesson",
     lessonReference: "Lesson reference",
     lessonReferenceHint: "Enter a lesson reference supplied by the server; none is guessed or generated here.",
@@ -277,6 +291,40 @@ function formatDay(value: string, locale: Locale, timezone?: string): string {
   }
 }
 
+function dateKeyInTimezone(value: string | Date, timezone?: string): string | null {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      ...(timezone ? { timeZone: timezone } : {}),
+    }).formatToParts(date);
+    const year = parts.find(part => part.type === "year")?.value;
+    const month = parts.find(part => part.type === "month")?.value;
+    const day = parts.find(part => part.type === "day")?.value;
+    return year && month && day ? `${year}-${month}-${day}` : null;
+  } catch {
+    return localDateValue(date);
+  }
+}
+
+function lessonIsToday(lesson: Lesson, now = new Date()): boolean {
+  const today = dateKeyInTimezone(now, lesson.timezone);
+  if (!today) return false;
+  return dateKeyInTimezone(lesson.startsAt, lesson.timezone) === today || dateKeyInTimezone(lesson.endsAt, lesson.timezone) === today;
+}
+
+function lessonsForToday(lessons: Lesson[], now = new Date()): Lesson[] {
+  return lessons.filter(lesson => lessonIsToday(lesson, now)).sort(lessonSort);
+}
+
+function lessonTitle(lesson: Lesson, locale: Locale): string {
+  const title = lesson.courseTitle?.trim();
+  return title || formatDateTime(lesson.startsAt, locale, lesson.timezone);
+}
+
 function apiError(locale: Locale, status: number, code?: string): string {
   if (status === 404 || code === "NOT_FOUND") return t(locale, "apiNotConnected");
   if (status === 401 || code === "AUTH_REQUIRED") return t(locale, "authRequired");
@@ -343,49 +391,70 @@ function ActionState({ locale, busy, error, notice }: { locale: Locale; busy: bo
   );
 }
 
-export function AcademyOnlineWorkspace({ locale, workspace }: Props) {
+export function AcademyOnlineWorkspace({ locale, workspace, approvedAoyuArt = false, embeddedPilot = false }: Props) {
   const isTeacher = workspace === "teacher";
   const heading = isTeacher ? t(locale, "teacherTitle") : t(locale, "studentTitle");
+  const roleLead = isTeacher ? t(locale, "teacherLead") : t(locale, "studentLead");
+  const workspaceClass = embeddedPilot ? `${styles.workspace} ${styles.embeddedWorkspace}` : styles.workspace;
 
   return (
-    <section className={styles.workspace} aria-labelledby="academy-workspace-title">
+    <section className={workspaceClass} aria-labelledby="academy-workspace-title">
       <div className={styles.shell}>
-        <div className={styles.topbar}>
+        {!embeddedPilot && <div className={styles.topbar}>
           <Link href={`/${locale}/education`} className={styles.workspaceMark} aria-label={locale === "zh" ? "返回凤启教育" : "Back to Phoenix Education"}>
             <span>PHOENIX NOVA™</span>
             <small>{locale === "zh" ? "启明堂 · 在线课堂" : "Nova Hall · Online learning"}</small>
           </Link>
           <div className={styles.topbarActions}>
-            <Link href={`/${locale}/education`} className={styles.textLink}><ArrowLeft size={15} aria-hidden="true" />{t(locale, "back")}</Link>
+            <Link href={`/${locale}/education`} className={styles.textLink} aria-label={t(locale, "back")}><ArrowLeft size={16} aria-hidden="true" /><span>{t(locale, "back")}</span></Link>
             <Link href={`/${locale === "zh" ? "en" : "zh"}/academy/${workspace}`} className={styles.localeLink}>{locale === "zh" ? "EN" : "中文"}</Link>
           </div>
-        </div>
+        </div>}
 
         <header className={styles.hero}>
           <div>
-            <p className={styles.eyebrow}>{t(locale, "candidate")}</p>
-            <p className={styles.kicker}>PHOENIX NOVA™ · {locale === "zh" ? "启明堂" : "NOVA HALL"}</p>
-            <h1 id="academy-workspace-title">{t(locale, "title")}</h1>
-            <p className={styles.lead}>{t(locale, "lead")}</p>
+            {!embeddedPilot && <>
+              <p className={styles.eyebrow}>{t(locale, "candidate")}</p>
+              <p className={styles.kicker}>PHOENIX NOVA™ · {locale === "zh" ? "启明堂" : "NOVA HALL"}</p>
+            </>}
+            <h1 id="academy-workspace-title">{embeddedPilot ? heading : t(locale, "title")}</h1>
+            <p className={styles.lead}>{embeddedPilot ? roleLead : t(locale, "lead")}</p>
           </div>
-          <div className={styles.heroCard} aria-label={heading}>
+          {!embeddedPilot && <div className={styles.heroCard} aria-label={heading}>
             <GraduationCap size={30} aria-hidden="true" />
             <strong>{heading}</strong>
-            <span>{isTeacher ? t(locale, "teacherLead") : t(locale, "studentLead")}</span>
-          </div>
+            <span>{roleLead}</span>
+          </div>}
         </header>
 
-        <nav className={styles.workspaceNav} aria-label={locale === "zh" ? "工作区切换" : "Workspace switcher"}>
+        {!embeddedPilot && <nav className={styles.workspaceNav} aria-label={locale === "zh" ? "工作区切换" : "Workspace switcher"}>
           <Link href={`/${locale}/academy/teacher`} className={isTeacher ? styles.activeNav : undefined} aria-current={isTeacher ? "page" : undefined}>{t(locale, "switchToTeacher")}</Link>
           <Link href={`/${locale}/academy/student`} className={!isTeacher ? styles.activeNav : undefined} aria-current={!isTeacher ? "page" : undefined}>{t(locale, "switchToStudent")}</Link>
+        </nav>}
+
+        <nav className={styles.taskNav} aria-label={locale === "zh" ? "常用操作" : "Workspace actions"}>
+          {isTeacher ? <>
+            <a href="#teacher-create-title">{t(locale, "create")}</a>
+            <a href="#academy-assignments-title">{locale === "zh" ? "布置作业" : "Assign work"}</a>
+            <a href="#academy-assignment-review">{locale === "zh" ? "评阅作答" : "Review responses"}</a>
+            {embeddedPilot && <a href="#nova-reports">{locale === "zh" ? "教学报告" : "Teaching reports"}</a>}
+          </> : <>
+            <a href="#student-todays-lessons-title">{t(locale, "todaysLessons")}</a>
+            <a href="#academy-assignments-title">{locale === "zh" ? "已发布作业" : "Published work"}</a>
+          </>}
         </nav>
+
+        {!isTeacher && approvedAoyuArt ? <aside className={styles.aoyuCompanion} data-testid="askwise-aoyu-companion">
+          <AoyuWorldArt enabled={approvedAoyuArt} locale={locale} variant="companion" />
+          <div><p>{locale === "zh" ? "ASKWISE · 学习伙伴" : "ASKWISE · LEARNING COMPANION"}</p><strong>{locale === "zh" ? "鳌鱼 · 问思洲" : "Aoyu · ASKWISE"}</strong></div>
+        </aside> : null}
 
         {isTeacher ? <TeacherWorkspace locale={locale} /> : <StudentWorkspace locale={locale} />}
 
-        <aside className={styles.privateNote} role="note">
+        {!embeddedPilot && <aside className={styles.privateNote} role="note">
           <LockKeyhole size={17} aria-hidden="true" />
           <span>{t(locale, "privateNote")}</span>
-        </aside>
+        </aside>}
       </div>
     </section>
   );
@@ -401,7 +470,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null);
-  const [createForm, setCreateForm] = useState({ classId: "", startsAt: "", meetingUrl: "" });
+  const [createForm, setCreateForm] = useState({ classId: "", startsAt: "", meetingUrl: "", durationMinutes: 60 });
   const [roster, setRoster] = useState<SchedulingRosterEntry[]>();
   const [rosterError, setRosterError] = useState<string | null>(null);
   const [rosterReload, setRosterReload] = useState(0);
@@ -518,11 +587,12 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
           startsAt: localDateTimeStamp(createForm.startsAt),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Hong_Kong",
           meetingUrl: createForm.meetingUrl.trim(),
+          durationMinutes: createForm.durationMinutes,
         }),
       });
       if (!payload.id) throw new Error(t(locale, "unavailable"));
       setNotice(`${t(locale, "lessonCreated")}${payload.id}`);
-      setCreateForm({ classId: "", startsAt: "", meetingUrl: "" });
+      setCreateForm({ classId: "", startsAt: "", meetingUrl: "", durationMinutes: 60 });
       await loadCalendar();
     });
   };
@@ -601,7 +671,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
         </section>
 
         <section className={styles.panel} aria-labelledby="teacher-create-title">
-          <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "teacher")}</p><h2 id="teacher-create-title">{t(locale, "create")}</h2></div><Video size={26} aria-hidden="true" /></div>
+          <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "teacher")}</p><h2 id="teacher-create-title" tabIndex={-1}>{t(locale, "create")}</h2></div><Video size={26} aria-hidden="true" /></div>
           <p className={styles.panelIntro}>{t(locale, "fixedDuration")}</p>
           <form className={styles.form} onSubmit={submitCreate}>
             <label className={styles.field}>
@@ -622,6 +692,7 @@ function TeacherWorkspace({ locale }: { locale: Locale }) {
               setRosterReload(value => value + 1);
             }}>{t(locale, "readClasses")}</button>
             <label className={styles.field}><span>{t(locale, "startTime")}</span><input type="datetime-local" value={createForm.startsAt} onChange={event => setCreateForm(current => ({ ...current, startsAt: event.target.value }))} required /></label>
+            <label className={styles.field}><span>{t(locale, "duration")}</span><select value={createForm.durationMinutes} onChange={event => setCreateForm(current => ({ ...current, durationMinutes: Number(event.target.value) }))}><option value={60}>60 {locale === "zh" ? "分钟" : "minutes"}</option><option value={90}>90 {locale === "zh" ? "分钟" : "minutes"}</option></select></label>
             <label className={styles.field}><span>{t(locale, "meetingUrl")}</span><input type="url" value={createForm.meetingUrl} onChange={event => setCreateForm(current => ({ ...current, meetingUrl: event.target.value }))} placeholder="https://meeting.tencent.com/…" autoComplete="url" required aria-describedby="academy-meeting-hint" /><small id="academy-meeting-hint">{t(locale, "meetingHint")}</small></label>
             <button className={styles.primaryButton} type="submit" disabled={busy || !roster?.length} aria-busy={action === "create"}>{action === "create" ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "creating")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "create")}</>}</button>
           </form>
@@ -645,11 +716,32 @@ function LessonCard({ locale, lesson, action, attendance, onAttendance, onSaveAt
   );
 }
 
-function StudentWorkspace({ locale }: { locale: Locale }) {
+function StudentLessonCard({ locale, lesson, selected, joinState, selectedError, selectedResult, onJoin, compact = false }: { locale: Locale; lesson: Lesson; selected: boolean; joinState: "idle" | "loading" | "ready" | "error"; selectedError: string | null; selectedResult: JoinPayload | null; onJoin: () => void; compact?: boolean }) {
+  const courseTitle = lesson.courseTitle?.trim();
+  return (
+    <article className={`${styles.lesson} ${selected ? styles.studentLessonSelected : ""}`}>
+      <div className={styles.lessonTime}><Clock3 size={16} aria-hidden="true" /><strong>{lessonTitle(lesson, locale)}</strong><span>{courseTitle ? `${formatDateTime(lesson.startsAt, locale, lesson.timezone)} – ${formatDateTime(lesson.endsAt, locale, lesson.timezone)}` : formatDateTime(lesson.endsAt, locale, lesson.timezone)}</span></div>
+      <button className={styles.studentLessonButton} type="button" onClick={onJoin} disabled={joinState === "loading"} aria-pressed={selected}>{joinState === "loading" && selected ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "joining")}</> : selectedResult ? <><Check size={16} aria-hidden="true" />{t(locale, "joinReady")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "selectLesson")}</>}</button>
+      {selectedError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{selectedError}</p>}
+      {selectedResult?.lesson && <p className={styles.lessonSummary} role="status"><Clock3 size={16} aria-hidden="true" />{formatDateTime(selectedResult.lesson.startsAt, locale, selectedResult.lesson.timezone)} · {t(locale, "joinLinkReady")}</p>}
+      {selectedResult?.joinUrl && <a className={styles.primaryButton} href={selectedResult.joinUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />{t(locale, "joinReady")}</a>}
+      {!compact && <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>}
+    </article>
+  );
+}
+
+export function AcademyStudentToday({ locale }: { locale: Locale }) {
+  return <StudentWorkspace locale={locale} todayOnly />;
+}
+
+function StudentWorkspace({ locale, todayOnly = false }: { locale: Locale; todayOnly?: boolean }) {
   const [range, setRange] = useState({ from: "", until: "" });
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [calendarState, setCalendarState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [todayLessons, setTodayLessons] = useState<Lesson[]>([]);
+  const [todayState, setTodayState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [todayError, setTodayError] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [lessonReference, setLessonReference] = useState("");
   const [joinSource, setJoinSource] = useState<"calendar" | "reference" | null>(null);
@@ -659,6 +751,7 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
   const initialLoad = useRef(false);
 
   const loadStudentCalendar = useCallback(async (nextRange = range) => {
+    setRange(nextRange);
     setCalendarState("loading");
     setCalendarError(null);
     setLessons([]);
@@ -678,13 +771,37 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
     }
   }, [locale, range]);
 
+  const loadTodaysLessons = useCallback(async () => {
+    setTodayState("loading");
+    setTodayError(null);
+    setTodayLessons([]);
+    try {
+      const now = Date.now();
+      const windowMs = 2 * 86_400_000;
+      const query = new URLSearchParams({
+        from: new Date(now - windowMs).toISOString(),
+        until: new Date(now + windowMs).toISOString(),
+      });
+      const payload = await requestJson<CalendarPayload>(locale, `/api/academy/lessons/student-calendar?${query.toString()}`);
+      const nextLessons = Array.isArray(payload.lessons) ? payload.lessons.filter(validLesson).sort(lessonSort) : [];
+      setTodayLessons(lessonsForToday(nextLessons));
+      setTodayState("ready");
+    } catch (error) {
+      setTodayLessons([]);
+      setTodayState("error");
+      setTodayError(friendlyActionError(locale, error));
+    }
+  }, [locale]);
+
   useEffect(() => {
-    if (initialLoad.current) return;
-    initialLoad.current = true;
-    const nextRange = initialRange();
-    setRange(nextRange);
-    void loadStudentCalendar(nextRange);
-  }, [loadStudentCalendar]);
+    const load = window.setTimeout(() => {
+      if (initialLoad.current) return;
+      initialLoad.current = true;
+      if (!todayOnly) void loadStudentCalendar(initialRange());
+      void loadTodaysLessons();
+    }, 0);
+    return () => window.clearTimeout(load);
+  }, [loadStudentCalendar, loadTodaysLessons, todayOnly]);
 
   const submitStudentRange = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -694,6 +811,7 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
       return;
     }
     void loadStudentCalendar(range);
+    void loadTodaysLessons();
   };
 
   const joinLesson = (id: string, source: "calendar" | "reference") => {
@@ -727,34 +845,50 @@ function StudentWorkspace({ locale }: { locale: Locale }) {
     joinLesson(id, "reference");
   };
 
+  const renderLesson = (lesson: Lesson, compact = false) => {
+    const selected = selectedLessonId === lesson.id;
+    const selectedError = selected && joinSource === "calendar" ? joinError : null;
+    const selectedResult = selected && joinSource === "calendar" && joinState === "ready" ? joinResult : null;
+    return <StudentLessonCard key={lesson.id} locale={locale} lesson={lesson} selected={selected} joinState={joinState}
+      selectedError={selectedError} selectedResult={selectedResult} compact={compact} onJoin={() => joinLesson(lesson.id, "calendar")} />;
+  };
+  const todayContent = <>
+    {todayState === "loading" && <p className={styles.busy} role="status"><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "loadingTodaysLessons")}</p>}
+    {todayState === "error" && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{todayError || t(locale, "unavailableTodaysLessons")}</p>}
+    {todayState === "idle" && !todayOnly && <p className={styles.empty}>{t(locale, "noCalendarYet")}</p>}
+    {todayState === "ready" && todayLessons.length === 0 && <p className={styles.empty}>{t(locale, "noTodaysLessons")}</p>}
+    {todayLessons.length > 0 && <div className={styles.calendarList} aria-live="polite">
+      {todayLessons.map(lesson => renderLesson(lesson, todayOnly))}
+    </div>}
+  </>;
+  if (todayOnly) return <div className={styles.todayCompact}
+    aria-busy={todayState === "loading" || joinState === "loading"}>
+    {todayContent}
+    {todayState === "error" && <button className={styles.secondaryButton} type="button" onClick={() => { void loadTodaysLessons(); }}>
+      {locale === "zh" ? "重新读取今日课程" : "Reload today's lessons"}
+    </button>}
+  </div>;
+
   return (
-    <div className={styles.content} aria-busy={joinState === "loading"}>
+    <div className={styles.content} aria-busy={calendarState === "loading" || todayState === "loading" || joinState === "loading"}>
       <div className={styles.studentGrid}>
         <section className={styles.panel} aria-labelledby="student-calendar-title">
           <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{t(locale, "student")}</p><h2 id="student-calendar-title">{t(locale, "studentCalendar")}</h2></div><CalendarDays size={26} aria-hidden="true" /></div>
+          <section className={styles.todayLessons} aria-labelledby="student-todays-lessons-title">
+            <div className={styles.panelHeading}><h3 id="student-todays-lessons-title" tabIndex={-1}>{t(locale, "todaysLessons")}</h3><Clock3 size={22} aria-hidden="true" /></div>
+            {todayContent}
+          </section>
           <p className={styles.panelIntro}>{t(locale, "studentCalendarHint")}</p>
           <form className={styles.rangeForm} onSubmit={submitStudentRange}>
             <label className={styles.field}><span>{t(locale, "from")}</span><input type="date" value={range.from} onChange={event => setRange(current => ({ ...current, from: event.target.value }))} required aria-label={t(locale, "from")} /></label>
             <label className={styles.field}><span>{t(locale, "until")}</span><input type="date" value={range.until} onChange={event => setRange(current => ({ ...current, until: event.target.value }))} required aria-label={t(locale, "until")} /></label>
-            <button className={styles.primaryButton} type="submit" disabled={calendarState === "loading" || joinState === "loading"} aria-busy={calendarState === "loading"}><RefreshCw size={16} aria-hidden="true" />{calendarState === "loading" ? t(locale, "loadingStudentCalendar") : t(locale, "loadStudentCalendar")}</button>
+            <button className={styles.primaryButton} type="submit" disabled={calendarState === "loading" || todayState === "loading" || joinState === "loading"} aria-busy={calendarState === "loading" || todayState === "loading"}><RefreshCw size={16} aria-hidden="true" />{calendarState === "loading" || todayState === "loading" ? t(locale, "loadingStudentCalendar") : t(locale, "loadStudentCalendar")}</button>
           </form>
           {calendarState === "loading" && <p className={styles.busy} role="status"><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "loadingStudentCalendar")}</p>}
           {calendarError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{calendarError}</p>}
           {calendarState === "ready" && lessons.length === 0 && <p className={styles.empty}>{t(locale, "noStudentLessons")}</p>}
           {calendarState === "error" && <div className={styles.scopedNotice}><ShieldCheck size={21} aria-hidden="true" /><div><strong>{t(locale, "missingListTitle")}</strong><p>{t(locale, "missingListBody")}</p></div></div>}
-          {lessons.length > 0 && <div className={styles.calendarList} aria-live="polite">{lessons.map(lesson => {
-            const selected = selectedLessonId === lesson.id;
-            const selectedError = selected && joinSource === "calendar" ? joinError : null;
-            const selectedResult = selected && joinSource === "calendar" && joinState === "ready" ? joinResult : null;
-            return <article key={lesson.id} className={`${styles.lesson} ${selected ? styles.studentLessonSelected : ""}`}>
-              <div className={styles.lessonTime}><Clock3 size={16} aria-hidden="true" /><strong>{formatDateTime(lesson.startsAt, locale, lesson.timezone)}</strong><span>{formatDateTime(lesson.endsAt, locale, lesson.timezone)}</span></div>
-              <dl className={styles.lessonMeta}><div><dt>{t(locale, "lessonReference")}</dt><dd>{lesson.id}</dd></div>{lesson.timezone && <div><dt>{t(locale, "timezone")}</dt><dd>{lesson.timezone}</dd></div>}</dl>
-              <button className={styles.studentLessonButton} type="button" onClick={() => joinLesson(lesson.id, "calendar")} disabled={joinState === "loading"} aria-pressed={selected}>{joinState === "loading" && selected ? <><LoaderCircle size={16} aria-hidden="true" className={styles.spin} />{t(locale, "joining")}</> : selectedResult ? <><Check size={16} aria-hidden="true" />{t(locale, "joinReady")}</> : <><ArrowRight size={16} aria-hidden="true" />{t(locale, "selectLesson")}</>}</button>
-              {selectedError && <p className={styles.error} role="alert"><X size={16} aria-hidden="true" />{selectedError}</p>}
-              {selectedResult?.lesson && <p className={styles.lessonSummary} role="status"><Clock3 size={16} aria-hidden="true" />{formatDateTime(selectedResult.lesson.startsAt, locale, selectedResult.lesson.timezone)} · {t(locale, "joinLinkReady")}</p>}
-              {selectedResult?.joinUrl && <a className={styles.primaryButton} href={selectedResult.joinUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />{t(locale, "joinReady")}</a>}
-            </article>;
-          })}</div>}
+          {lessons.length > 0 && <div className={styles.calendarList} aria-live="polite">{lessons.map(lesson => renderLesson(lesson))}</div>}
         </section>
 
         <section className={styles.panel} aria-labelledby="student-join-title">

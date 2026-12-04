@@ -1,0 +1,22 @@
+{
+  "origin": "https://core.campus.example:8443",
+  "redirectUri": "https://academy.campus.example/__pilot/oidc/callback",
+  "bindAddress": "127.0.0.1",
+  "stateDir": "/var/lib/phoenix-core-email-stage",
+  "clientId": "nova-hall-pilot",
+  "clientSecretFile": "/run/credentials/phoenix-core/client-secret",
+  "signingKeyFile": "/run/credentials/phoenix-core/oidc-es256.pem",
+  "outboxKeyFile": "/run/credentials/phoenix-core/outbox-key",
+  "tlsKeyFile": "/run/credentials/phoenix-core/tls-key.pem",
+  "tlsCertFile": "/etc/phoenix-core/tls-fullchain.pem",
+  "approvedRecipientsFile": "/etc/phoenix-core/approved-pilot-recipients.json",
+  "sender": "academy@campus.example",
+  "smtp": {
+    "host": "smtp.campus.example",
+    "port": 587,
+    "mode": "starttls",
+    "servername": "smtp.campus.example",
+    "userFile": "/run/credentials/phoenix-core/smtp-user",
+    "passwordFile": "/run/credentials/phoenix-core/smtp-password"
+  }
+}
