@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "purpose": "Temporary real pull_request FULL_FALLBACK acceptance probe for PR #135 R2; never merge.",
+  "candidate_pr": 135,
+  "candidate_head_sha": "9209b6f1a91dee03b38ebcfb1903b171fd1820f0",
+  "candidate_github_tree": "ddd15adfc472ba24780390ee16709fc0e4caebed",
+  "expected_routing": "FULL_FALLBACK",
+  "expected_fallback_workflow_count": 17,
+  "runtime_changes": false,
+  "merge_authorized": false,
+  "deploy_authorized": false
+}
