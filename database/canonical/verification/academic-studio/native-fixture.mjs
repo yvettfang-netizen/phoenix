@@ -104,7 +104,7 @@ export async function openNativeFixture({bin, root, version, password, scratchPa
     run(process.execPath,[script,String(port),database,driver],{input,allowFailure});
   function installFormal() {
     const migrations=path.join(root,'database/canonical/migrations');
-    const files=readdirSync(migrations).filter(name=>/^\d{4}_.*\.sql$/.test(name)).sort();
+    const files=readdirSync(migrations).filter(name=>/^00(?:0[1-9]|[12][0-9]|3[0-7])_.*\.sql$/.test(name)).sort();
     assert.equal(files.length,37);
     for(const name of files){
       assert.match(name,/^[\w.]+$/);

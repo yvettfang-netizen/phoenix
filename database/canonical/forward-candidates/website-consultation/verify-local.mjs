@@ -47,7 +47,7 @@ const sourceId = "019347ec-7740-7000-a000-000000000002";
 const contractId = "019347ec-7740-7000-a000-000000000003";
 try {
   const migrations = new URL("../../migrations/", import.meta.url);
-  const files = (await readdir(migrations)).filter(name => /^\d{4}_.+\.sql$/.test(name)).sort();
+  const files = (await readdir(migrations)).filter(name => /^00(?:0[1-9]|[12][0-9]|3[0-7])_.+\.sql$/.test(name)).sort();
   for (const file of files) await db.query(await readFile(new URL(file, migrations), "utf8"));
   console.log("Applied numbered SQL files:", files.length);
   await db.query(await readFile(new URL("./intake.sql", import.meta.url), "utf8"));

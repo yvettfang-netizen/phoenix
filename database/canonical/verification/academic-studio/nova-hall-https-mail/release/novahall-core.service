@@ -1,0 +1,28 @@
+[Unit]
+Description=Nova Hall Core HTTPS and mail worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=novahall-core
+Group=novahall-core
+UMask=0077
+StateDirectory=novahall-core
+StateDirectoryMode=0700
+LoadCredential=oidc-client-secret:/etc/novahall/credentials/oidc-client-secret
+LoadCredential=core-outbox-key:/etc/novahall/credentials/core-outbox-key
+LoadCredential=core-signing-key:/etc/novahall/credentials/core-signing-key
+LoadCredential=core-tls-key:/etc/novahall/credentials/core-tls-key
+LoadCredential=gmail-app-password:/etc/novahall/credentials/gmail-app-password
+ExecStart=/opt/novahall/node/bin/node /srv/novahall/releases/current/source/database/canonical/verification/academic-studio/nova-hall-https-mail/serve-private-core.mjs serve /etc/novahall/core.json
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

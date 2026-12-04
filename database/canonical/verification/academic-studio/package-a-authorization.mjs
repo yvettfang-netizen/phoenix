@@ -125,7 +125,7 @@ function fixture(db) {
 
 const base=readFileSync(candidatePath,'utf8');
 assert(/^\s*(?:--[^\n]*\n\s*)*BEGIN;/.test(base) && base.trim().endsWith('COMMIT;'),'SQL_TRANSACTION_WRAPPED');
-assert.equal(readdirSync(migrationPath).filter(x=>/^\d{4}_.*\.sql$/.test(x)).length,37);
+assert.equal(readdirSync(migrationPath).filter(x=>/^00(?:0[1-9]|[12][0-9]|3[0-7])_.*\.sql$/.test(x)).length,37);
 assert(!/CREATE TABLE auth[.]principals|CREATE TABLE core[.]people|CREATE TABLE auth[.]session_contexts/i.test(base));
 console.log('SOURCE SHA256 '+createHash('sha256').update(base).digest('hex')+' (unnumbered candidate; synthetic only)');
 
@@ -139,6 +139,7 @@ try {
   } else {
     docker(['exec',db.id,'mkdir','-p','/opt/canonical-migrations','/opt/verification']);
     docker(['cp',migrationPath+'/.',db.id+':/opt/canonical-migrations']);
+    docker(['exec',db.id,'rm','-f','/opt/canonical-migrations/0046_nova_hall_teaching.sql']);
     docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),db.id+':/opt/verification/migrate.sh']);
     const installed=docker(['exec','-e','CANONICAL_EXPECTED_MIGRATIONS=37',db.id,
       'bash','/opt/verification/migrate.sh']);

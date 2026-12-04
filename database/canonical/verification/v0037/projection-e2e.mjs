@@ -124,6 +124,7 @@ async function migrationChecks(db){
   const upgrade=await cluster('upgrade-probe');
   docker(['exec',upgrade.id,'mkdir','-p','/opt/canonical-migrations','/opt/verification']);
   docker(['cp',path.join(root,'database/canonical/migrations')+'/.',upgrade.id+':/opt/canonical-migrations']);
+  docker(['exec',upgrade.id,'rm','-f','/opt/canonical-migrations/0046_nova_hall_teaching.sql']);
   docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),upgrade.id+':/opt/verification/migrate.sh']);
   docker(['exec',upgrade.id,'mv','/opt/canonical-migrations/0037_scoped_public_id_projection_read_audit.sql','/tmp/0037.sql']);
   if(combined)docker(['exec',upgrade.id,'mv','/opt/canonical-migrations/0036_crm_acquisition_provenance_and_need_facts.sql','/tmp/0036.sql']);
@@ -234,6 +235,7 @@ try{
   const db=await cluster('fresh');
   docker(['exec',db.id,'mkdir','-p','/opt/canonical-migrations','/opt/verification']);
   docker(['cp',path.join(root,'database/canonical/migrations')+'/.',`${db.id}:/opt/canonical-migrations`]);
+  docker(['exec',db.id,'rm','-f','/opt/canonical-migrations/0046_nova_hall_teaching.sql']);
   docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),`${db.id}:/opt/verification/migrate.sh`]);
   const initialized=docker(['exec','-e',`CANONICAL_EXPECTED_MIGRATIONS=${migrationCount}`,db.id,'bash','/opt/verification/migrate.sh']);
   assert.match(initialized,new RegExp(`PASS ledger=${migrationCount} files=${migrationCount} expected=${migrationCount}`));

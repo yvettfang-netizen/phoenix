@@ -41,7 +41,7 @@ let appPool, binderPool;
 
 async function installFormal() {
   const directory = path.join(root,'database/canonical/migrations');
-  const migrations = readdirSync(directory).filter(name => /^\d{4}_.+\.sql$/.test(name)).sort();
+  const migrations = readdirSync(directory).filter(name => /^00(?:0[1-9]|[12][0-9]|3[0-7])_.+\.sql$/.test(name)).sort();
   assert.equal(migrations.length,37);
   const db = new Client({host:'127.0.0.1',port:native.port,database:'phoenix_canonical_dev',
     user:'phoenix_bootstrap',password});

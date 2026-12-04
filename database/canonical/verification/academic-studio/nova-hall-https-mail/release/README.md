@@ -14,9 +14,24 @@ sha256sum --check --strict SHA256SUMS
 mkdir source
 tar -xzf runtime-source.tar.gz -C source
 npm --prefix "source/$COMPONENT/mail" ci --omit=dev --ignore-scripts
+npm --prefix "source/$COMPONENT/release" ci --omit=dev --ignore-scripts
 ```
 
-验收时记录 `release.json` 中的完整 Git SHA、源码归档 SHA-256 和工作台摘要。装配模块 `connectNovaHall()` 由目标环境的应用负责人提供，路径和 SHA-256 填入 `v5.example.json` 对应配置。该模块提供 `resolveActor`、分开的 `appPool` 与 `binderPool`、私有 `mediaStore`、`resolveLesson09TeacherGuide` 以及可选的 `close()`。身份解析须接已获准的 Core 与 Canonical 角色，不在启动时创建角色或名册。V5 当前按单实例运行；重启会清除该进程的 V5 会话，用户随后重新登录。
+验收时记录 `release.json` 中的完整 Git SHA、源码归档 SHA-256、教学迁移和工作台摘要。使用随包提供的 `canonical-composition.mjs`，把模块 SHA-256 写入 `v5.json`，再按 `canonical.example.json` 配置本机 PostgreSQL Unix socket。V5 按单实例运行，重启会清除该进程的会话。
+
+## Canonical 教学迁移和账号绑定
+
+正式迁移 0046 在独立目标教学库上应用。先用目标快照演练并验证恢复，再登记目标的数据库名、数据库 OID、集群系统标识符、显式连接地址和迁移用户。已有官方 0001–0037 账本是迁移前提。保存目标为受控 JSON，并通过 PostgreSQL 密钥文件为迁移用户提供凭据。
+
+```bash
+CANONICAL_PG_DRIVER_MANIFEST="$PWD/source/$COMPONENT/release/package.json" \
+  node source/database/canonical/migration-manifests/apply-0046-nova-hall-teaching.mjs \
+  --apply /etc/novahall/canonical-migration-target.json
+```
+
+运行期使用两个独立 PostgreSQL 登录，分别仅加入 `phoenix_canonical_app` 与 `phoenix_canonical_context_binder`，并允许通过配置的本机 Unix socket 登录。迁移所有者和运行登录分别管理。Core 邮箱名单与 Canonical 绑定使用同一个区分大小写的 Core subject。具有绑定内部服务上下文的迁移所有者核对既有任教、入班、监护和学习同意后，通过 `auth.register_novahall_actor` 登记启明堂的专属工作台和家长家庭，再将该邮箱加入受限邀请名单。撤销使用 `auth.revoke_novahall_actor`，V5 下一次访问重新核验权限。
+
+媒体与教案各使用 V5 服务账号独占的 `0700` 目录。教案文件以 `<classId>_<courseVersionId>.json` 命名，权限为 `0600`，内容包含 `title`、`lessonMinutes`、`homeworkMinutes` 和 `sections`。应用只向通过班级授权的教师返回教案。
 
 ## 目标环境预检
 
@@ -28,10 +43,11 @@ npm --prefix "source/$COMPONENT/mail" ci --omit=dev --ignore-scripts
 node "source/$COMPONENT/serve-private-core.mjs" check /etc/novahall/core.json
 node "source/$COMPONENT/serve-private-core.mjs" smtp-preflight /etc/novahall/core.json
 node "source/$COMPONENT/serve-private-core.mjs" serve /etc/novahall/core.json
+node "source/$COMPONENT/release/run-v5.mjs" /etc/novahall/v5.json --check
 node "source/$COMPONENT/release/run-v5.mjs" /etc/novahall/v5.json
 ```
 
-Core、V5 的 `serve` 由各自常驻服务管理。预检只连接并认证 Gmail。目标环境验证 Core 与 V5 的证书、精确回调、匿名和跨角色拒绝、邮件登录与旧会话撤销。再用获准角色验收真实邮件到达及三端工作台，执行备份恢复和回退演练。
+包内的 Core、V5 systemd 服务从 `/opt/novahall/node/bin/node` 使用已核验的 Node.js 24，并通过 `LoadCredential` 提供私钥、数据库凭据和 Gmail 应用密码。反向代理片段按对应的独立 HTTPS 虚拟主机安装，先在隔离监听器运行 `nginx -t`。目标环境验证证书、精确回调、匿名和跨角色拒绝、真实邮件到达、三端工作台与旧会话撤销，再执行备份恢复和回退演练。
 
 ## Gmail 发信
 

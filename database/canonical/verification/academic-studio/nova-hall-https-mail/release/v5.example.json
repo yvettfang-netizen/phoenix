@@ -1,7 +1,8 @@
 {
   "artifactDirectory": "/srv/novahall/releases/current",
   "sourceCommit": "0000000000000000000000000000000000000000",
-  "compositionModule": "/etc/novahall/authorized-host.mjs",
+  "compositionModule": "/srv/novahall/releases/current/source/database/canonical/verification/academic-studio/nova-hall-https-mail/release/canonical-composition.mjs",
+  "compositionConfigFile": "/etc/novahall/canonical.json",
   "compositionSha256": "0000000000000000000000000000000000000000000000000000000000000000",
   "origin": "https://classroom.example.org",
   "issuer": "https://identity.example.org/canonical-identity",

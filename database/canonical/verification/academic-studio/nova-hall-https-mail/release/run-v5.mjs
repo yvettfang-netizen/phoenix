@@ -13,9 +13,10 @@ async function readAbsolute(file,{secret = false} = {}) {
   return readFile(file);
 }
 
-async function run(configPath) {
+async function run(configPath,{checkOnly}) {
   const config = JSON.parse((await readAbsolute(configPath,{secret:true})).toString('utf8'));
   assert(isAbsolute(config.artifactDirectory) && isAbsolute(config.compositionModule));
+  if (config.compositionConfigFile !== undefined) assert(isAbsolute(config.compositionConfigFile));
   assert.match(config.sourceCommit,/^[a-f0-9]{40}$/);
   assert.match(config.compositionSha256,/^[a-f0-9]{64}$/);
   assert(Number.isInteger(config.port) && config.port>=1024 && config.port<=65535);
@@ -35,16 +36,17 @@ async function run(configPath) {
   assert.match(clientSecret,/^[A-Za-z0-9_-]{32,256}$/);
   const {connectNovaHall} = await import(pathToFileURL(config.compositionModule));
   assert.equal(typeof connectNovaHall,'function','deployment composition must export connectNovaHall');
-  const host = await connectNovaHall();
+  const host = await connectNovaHall({configFile:config.compositionConfigFile});
   try {
     const {resolveActor,appPool,binderPool,mediaStore,resolveLesson09TeacherGuide} = host;
     const checkout = fileURLToPath(new URL('../../../../../../',import.meta.url));
     const server = await startV5Ingress({checkout,origin:config.origin,issuer:config.issuer,
       callbackUri:config.callbackUri,clientId:config.clientId,clientSecret,coreBackchannel:{port:config.corePort,ca:coreCa},
-      tls:{key,cert},proxyClientCa,port:config.port,resolveActor,appPool,binderPool,mediaStore,resolveLesson09TeacherGuide,
+      tls:{key,cert},proxyClientCa,port:checkOnly ? 0 : config.port,resolveActor,appPool,binderPool,mediaStore,resolveLesson09TeacherGuide,
       workbench,singleProcessSessions:config.singleProcessSessions});
     try {
       console.log(JSON.stringify({ready:true,service:'novahall-v5',sourceCommit:config.sourceCommit}));
+      if (checkOnly) return;
       await new Promise(resolveStop => {
         process.once('SIGINT',resolveStop);
         process.once('SIGTERM',resolveStop);
@@ -58,8 +60,10 @@ async function run(configPath) {
 }
 
 try {
-  assert(process.argv.length===3,'use run-v5 CONFIG');
-  await run(resolve(process.argv[2]));
+  const [configuration,check] = process.argv.slice(2);
+  assert(configuration && (process.argv.length===3 || (process.argv.length===4 && check==='--check')),
+    'use run-v5 CONFIG [--check]');
+  await run(resolve(configuration),{checkOnly:check==='--check'});
 } catch (error) {
   const code = typeof error?.message === 'string' && /^ACADEMY_[A-Z_]+$/.test(error.message) ? ` ${error.message}` : '';
   console.error(`Nova Hall V5 did not start.${code} Check the approved configuration, release and composition.`);

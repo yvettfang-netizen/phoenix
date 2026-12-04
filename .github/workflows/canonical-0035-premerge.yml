@@ -94,6 +94,15 @@ jobs:
             if ($line -match '^\| ([0-9]{4}) \| `([0-9a-f]{64})` \|$') { $expected[$Matches[1]] = $Matches[2] }
           }
           $allFiles = @(Get-ChildItem (Join-Path $selectedRoot 'migrations') -File -Filter '*.sql' | Sort-Object Name)
+          $novaHall = @($allFiles | Where-Object Name -eq '0046_nova_hall_teaching.sql')
+          if ($novaHall.Count -eq 1) {
+            $novaHallManifest = Get-Content (Join-Path $selectedRoot 'migration-manifests/0046-nova-hall-teaching.json') -Raw | ConvertFrom-Json
+            if ($novaHallManifest.migration.file -ne $novaHall[0].Name -or
+                (Get-FileHash $novaHall[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $novaHallManifest.migration.sha256) {
+              throw 'NOVA_HALL_0046_SOURCE_DRIFT'
+            }
+            $allFiles = @($allFiles | Where-Object { $_ -notin $novaHall })
+          }
           $files = @($allFiles | Where-Object { $_.Name -match '^00(0[1-9]|[12][0-9]|3[0-5])_' })
           $extras = @($allFiles | Where-Object { $_ -notin $files })
           if ($extras.Count -gt 0) {
