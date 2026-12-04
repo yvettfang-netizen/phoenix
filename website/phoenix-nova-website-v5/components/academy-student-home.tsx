@@ -103,7 +103,7 @@ export function AcademyStudentHome({locale, approvedAoyuArt = false}: {locale: L
         <p>{wording.subheading}</p>
       </div>
       <aside className={styles.companion} data-testid="askwise-student-home-aoyu" data-art-enabled={approvedAoyuArt ? "true" : "false"}>
-        <AoyuWorldArt enabled={approvedAoyuArt} locale={locale} variant="companion" src="/__pilot/assets/askwise-world.webp" />
+        <AoyuWorldArt enabled={approvedAoyuArt} locale={locale} variant="companion" />
         <span>{wording.companion}</span>
       </aside>
     </header>

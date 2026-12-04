@@ -39,6 +39,29 @@
   padding: 3%;
 }
 
+.gate1States { position: absolute; inset: 0; animation: aoyuGate1Cycle 12s ease-in-out infinite; }
+.gate1States .image { opacity: 0; animation: aoyuGate1State 12s ease-in-out infinite; }
+.gate1States .stateBoy { animation-delay: 0s; }
+.gate1States .stateThinking { animation-delay: 3s; }
+.gate1States .stateGuiding { animation-delay: 6s; }
+.gate1States .stateCelebrating { animation-delay: 9s; }
+
+@keyframes aoyuGate1Cycle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.03); }
+}
+
+@keyframes aoyuGate1State {
+  0%, 22% { opacity: 1; }
+  25%, 100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate1States { animation: none; }
+  .gate1States .image { animation: none; opacity: 0; }
+  .gate1States .stateBoy { opacity: 1; }
+}
+
 .pending {
   display: grid;
   width: 100%;
