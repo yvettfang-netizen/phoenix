@@ -274,9 +274,9 @@ try {
       for (let index = 0; index < 3; index++) {
         const card = productGrid.locator("[data-product-entry]").nth(index);
         assert.ok((await card.locator("h3").innerText()).trim(), `/${locale}/education: product ${index + 1} needs a Chinese name`);
-        assert.ok((await card.locator(".productNameEn").innerText()).trim(), `/${locale}/education: product ${index + 1} needs an English name`);
-        assert.equal((await card.locator(".productKeywords").innerText()).trim(), expectedKeywords[index]);
-        assert.equal(await card.locator(".entryButton").count(), 1, `/${locale}/education: product ${index + 1} needs one entry action`);
+        assert.ok((await card.locator("[data-product-name-en]").innerText()).trim(), `/${locale}/education: product ${index + 1} needs an English name`);
+        assert.equal((await card.locator("[data-product-keywords]").innerText()).trim(), expectedKeywords[index]);
+        assert.equal(await card.locator("[data-product-entry-button]").count(), 1, `/${locale}/education: product ${index + 1} needs one entry action`);
       }
       const productColumns = await productGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
       assert.equal(productColumns, width > 1000 ? 3 : width > 700 ? 2 : 1, `/${locale}/education: product layout at ${width}px`);

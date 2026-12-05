@@ -104,25 +104,25 @@ export function EducationLanding({ locale, catalogPreviewEnabled = false, freeAs
         <div className={styles.productGrid} data-testid="askwise-product-grid">
           <article className={styles.productCard} id="student-application-hub" data-testid="student-application-hub-product" data-product-entry="nova-beacon">
             <ProductBuildingIcon building="beacon" />
-            <h3>启明塔</h3><p className={styles.productNameEn}>NOVA BEACON</p>
+            <h3>启明塔</h3><p className={styles.productNameEn} data-product-name-en>NOVA BEACON</p>
             <p className={styles.productDescription}>{t("学生申请中心：规划、档案、申请与升学进度。复用 #122 的申请中心，不在本页创建档案或收集材料。", "Student Application Hub for planning, profiles, applications and progress. Reuses PR #122; this page does not create profiles or collect materials.")}</p>
-            <p className={styles.productKeywords} data-testid="nova-beacon-keywords">{t("规划 · 档案 · 申请 · 升学", "Planning · Profile · Applications · Progression")}</p>
+            <p className={styles.productKeywords} data-testid="nova-beacon-keywords" data-product-keywords>{t("规划 · 档案 · 申请 · 升学", "Planning · Profile · Applications · Progression")}</p>
             <p className={styles.entryState}>{studentApplicationHubHref ? t("申请中心已按部署与功能开关开放；登录及权限沿用现有 Family OS / Core。", "The deployed hub is enabled; sign-in and permissions remain with the existing Family OS / Core.") : t("PR #122 尚未合入 main 或完成部署；申请中心待开放。", "PR #122 is not yet merged to main or deployed; the application hub is pending.")}</p>
-            {studentApplicationHubHref ? <a className={styles.entryButton} href={studentApplicationHubHref} data-testid="student-application-hub-entry">{t("开启升学之旅 →", "Begin your admissions journey →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="student-application-hub-entry-disabled">{t("开启升学之旅 →", "Begin your admissions journey →")}</button>}
+            {studentApplicationHubHref ? <a className={styles.entryButton} href={studentApplicationHubHref} data-testid="student-application-hub-entry" data-product-entry-button>{t("开启升学之旅 →", "Begin your admissions journey →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="student-application-hub-entry-disabled" data-product-entry-button>{t("开启升学之旅 →", "Begin your admissions journey →")}</button>}
           </article>
           <article className={styles.productCard} id="academy-booking" data-testid="nova-hall-product" data-product-entry="nova-hall">
             <ProductBuildingIcon building="hall" />
-            <h3 id="academy-title">启明堂</h3><p className={styles.productNameEn}>NOVA HALL</p><p className={styles.productDescription}>{t("课程 · 导师 · 教学 · 成长", "Courses · Mentors · Teaching · Growth")}</p>
+            <h3 id="academy-title">启明堂</h3><p className={styles.productNameEn} data-product-name-en>NOVA HALL</p><p className={styles.productKeywords} data-product-keywords>{t("课程 · 导师 · 教学 · 成长", "Courses · Mentors · Teaching · Growth")}</p>
             <p className={styles.entryState}>{loginHref ? t("Core 登录链接已配置；角色工作区仍需授权验证。", "Core sign-in link is configured; role workspaces still require authorization verification.") : t("Core 登录尚未接通；本候选不会显示为已开放。", "Core sign-in is not connected; this candidate does not mark the service as open.")}</p>
-            {loginHref ? <a className={styles.entryButton} href={loginHref} referrerPolicy="no-referrer" data-nova-hall-login>{t("进入启明堂 →", "Enter Nova Hall →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="nova-hall-login-disabled">{t("进入启明堂 →", "Enter Nova Hall →")}</button>}
+            {loginHref ? <a className={styles.entryButton} href={loginHref} referrerPolicy="no-referrer" data-nova-hall-login data-product-entry-button>{t("进入启明堂 →", "Enter Nova Hall →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="nova-hall-login-disabled" data-product-entry-button>{t("进入启明堂 →", "Enter Nova Hall →")}</button>}
           </article>
           <article className={styles.productCard} id="askwise" data-testid="askwise-product" data-product-entry="askwise">
             <ProductBuildingIcon building="gate" />
-            <h3>问思门</h3><p className={styles.productNameEn}>ASKWISE</p>
-            <p className={styles.productDescription}>{t("提问 · 思考 · 反思 · 探索", "Ask · Think · Reflect · Explore")}</p>
+            <h3>问思门</h3><p className={styles.productNameEn} data-product-name-en>ASKWISE</p>
+            <p className={styles.productKeywords} data-product-keywords>{t("提问 · 思考 · 反思 · 探索", "Ask · Think · Reflect · Explore")}</p>
             <details className={styles.learningStepsMore}><summary>{t("查看问思学习流程", "See the ASKWISE learning flow")}</summary><ol className={styles.learningSteps}>{learningSteps.map(step => <li key={step[1]} data-testid="learning-step">{copy(step)}</li>)}</ol></details>
             <p className={styles.entryState}>{t("问思门的身份接入尚未连通；不创建第二套账户或绕过 Core 权限。", "Askwise Gate authentication is not connected; no second account system or Core permission bypass is added.")}</p>
-            <button className={styles.entryButton} type="button" disabled data-testid="askwise-entry-disabled">{t("开启问思之旅 →", "Begin the ASKWISE journey →")}</button>
+            <button className={styles.entryButton} type="button" disabled data-testid="askwise-entry-disabled" data-product-entry-button>{t("开启问思之旅 →", "Begin the ASKWISE journey →")}</button>
           </article>
         </div>
       </div></section>
