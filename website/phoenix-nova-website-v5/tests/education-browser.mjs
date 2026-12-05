@@ -164,6 +164,13 @@ async function assertServiceDetails(route) {
 }
 
 async function assertLearningSteps(route) {
+  const learningFlow = page.getByTestId("askwise-learning-flow");
+  assert.equal(await learningFlow.count(), 1, `${route}: ASKWISE learning flow must remain available`);
+  if (!(await learningFlow.evaluate(element => element.open))) {
+    await learningFlow.locator("summary").focus();
+    await page.keyboard.press("Enter");
+  }
+  assert.equal(await learningFlow.evaluate(element => element.open), true, `${route}: ASKWISE learning flow must open`);
   const steps = page.getByTestId("learning-step");
   assert.equal(await steps.count(), 7, `${route}: seven ordered learning steps are required`);
   const texts = [];

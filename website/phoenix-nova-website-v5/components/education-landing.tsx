@@ -120,7 +120,7 @@ export function EducationLanding({ locale, catalogPreviewEnabled = false, freeAs
             <ProductBuildingIcon building="gate" />
             <h3>问思门</h3><p className={styles.productNameEn} data-product-name-en>ASKWISE</p>
             <p className={styles.productKeywords} data-product-keywords>{t("提问 · 思考 · 反思 · 探索", "Ask · Think · Reflect · Explore")}</p>
-            <details className={styles.learningStepsMore}><summary>{t("查看问思学习流程", "See the ASKWISE learning flow")}</summary><ol className={styles.learningSteps}>{learningSteps.map(step => <li key={step[1]} data-testid="learning-step">{copy(step)}</li>)}</ol></details>
+            <details className={styles.learningStepsMore} data-testid="askwise-learning-flow"><summary>{t("查看问思学习流程", "See the ASKWISE learning flow")}</summary><ol className={styles.learningSteps}>{learningSteps.map(step => <li key={step[1]} data-testid="learning-step">{copy(step)}</li>)}</ol></details>
             <p className={styles.entryState}>{t("问思门的身份接入尚未连通；不创建第二套账户或绕过 Core 权限。", "Askwise Gate authentication is not connected; no second account system or Core permission bypass is added.")}</p>
             <button className={styles.entryButton} type="button" disabled data-testid="askwise-entry-disabled" data-product-entry-button>{t("开启问思之旅 →", "Begin the ASKWISE journey →")}</button>
           </article>
