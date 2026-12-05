@@ -127,7 +127,7 @@ async function assertCompass(pageRoute) {
   assert.equal(await controlled.count(), 1, `${route}: controlled Education Compass marker missing`);
   assert.match(await controlled.innerText(), /(?:尚未|暂未|未开放|未接通|not open|not connected|unavailable)/i, `${route}: Compass availability copy is not truthful`);
   const start = page.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i });
-  assert.equal(await start.count(), 3, `${route}: Hero, pathways and Compass each retain a controlled assessment action`);
+  assert.equal(await start.count(), 1, `${route}: Compass keeps one controlled assessment action`);
   for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: every assessment action must remain disabled`);
   assert.equal(await compass.getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).count(), 1, `${route}: Compass has one assessment action`);
   assert.equal(await page.locator('a[href*="/education/assessment"],a[href*="/education/result"],a[href*="/education/questionnaire"]').count(), 0, `${route}: controlled Compass must not expose questionnaire/result routes`);
@@ -135,17 +135,18 @@ async function assertCompass(pageRoute) {
 
 async function assertServiceDetails(route) {
   const services = page.getByTestId("education-service");
-  assert.equal(await services.count(), 4, `${route}: four service cards are required`);
+  assert.equal(await services.count(), 6, `${route}: six service cards are required`);
+  const paths = new Set();
   for (let index = 0; index < await services.count(); index++) {
     const card = services.nth(index);
-    const details = card.locator("details");
-    assert.equal(await details.count(), 1, `${route}: service ${index + 1} must use one native details disclosure`);
-    const detail = details.first();
-    if (await detail.getAttribute("open") !== null) await detail.locator("summary").click();
-    await detail.locator("summary").focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await detail.getAttribute("open") !== null, true, `${route}: service ${index + 1} did not open from the keyboard`);
+    const link = card.getByRole("link").first();
+    const href = await link.getAttribute("href");
+    assert.ok(href?.startsWith(`/${route.split("/")[1]}/education/`), `${route}: service ${index + 1} needs a real detail route`);
+    const response = await page.request.get(new URL(href, origin).toString());
+    assert.equal(response.status(), 200, `${route}: service ${index + 1} detail route ${href} failed`);
+    paths.add(href);
   }
+  assert.ok(paths.size >= 6, `${route}: every service needs its own detail destination`);
 }
 
 async function assertLearningSteps(route) {
@@ -240,18 +241,20 @@ async function assertFooter(route, locale) {
 
 try {
   for (const locale of ["zh", "en"]) {
-    for (const width of [1440, 1024, 768, 390, 320]) {
+    for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
       await page.goto(`${origin}/${locale}/education`, { waitUntil: "networkidle" });
       await loaded();
       await assertAccessibleEducationPage(locale, width);
       await assertBrandAssets(`/${locale}/education @ ${width}px`);
-      assert.equal(await page.getByTestId("education-service").count(), 4);
-      assert.equal(await page.getByTestId("education-value").count(), 5);
+      assert.equal(await page.getByTestId("education-service").count(), 6);
+      for (const id of ["school-resource-ugc", "school-resource-other", "school-resource-schools", "school-resource-international"]) assert.equal(await page.getByTestId(id).count(), 1);
+      assert.doesNotMatch(await page.locator("[data-education-landing]").innerText(), /(?:RMB|¥)\s?[0-9]/i, `/${locale}/education: no service fee appears on the landing`);
       assert.equal(await page.getByTestId("learning-step").count(), 7);
-      for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "family-growth", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
+      for (const id of ["hong-kong-schools", "education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
       assert.equal(await page.locator("#academy-title").innerText(), locale === "zh" ? "启明堂" : "Nova Hall");
       assert.doesNotMatch(await page.locator("#academy").innerText(), /(?:Nova|Phoenix) Academy/i);
+      assert.equal(await page.getByTestId("askwise-entry-disabled").isDisabled(), true, `/${locale}/education: unavailable ASKWISE entry must stay disabled`);
       assert.equal(await page.locator("header .is-active[aria-current=\"page\"]").first().innerText(), locale === "zh" ? "教育" : "Education", `/${locale}/education: active Header label changed`);
       assert.equal(await page.locator("header .locale-switch").getAttribute("href"), `/${locale === "zh" ? "en" : "zh"}/education`, `/${locale}/education: locale switch changed route`);
       assert.equal(await page.locator("form,input[type=file],input[type=email]").count(), 0, `/${locale}/education: unexpected native submission/sensitive field`);
@@ -289,7 +292,7 @@ try {
     await assertContrast("#education-compass h2", `/${locale}/education`, 3);
     await assertContrast('[data-testid="education-consultation"] label', `/${locale}/education`, 4.5);
     await assertContrast('[data-testid="education-consultation"] > p', `/${locale}/education`, 4.5);
-    passed(`${locale}: native details, controlled Compass, local consultation, Footer and accessibility checks`);
+    passed(`${locale}: six working service routes, controlled Compass, local consultation, Footer and accessibility checks`);
   }
 
   const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });

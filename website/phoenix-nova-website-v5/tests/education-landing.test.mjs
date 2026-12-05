@@ -44,18 +44,26 @@ function assertLocaleNavigation(html, locale) {
 function assertEducationStructure(html, locale) {
   assert.ok(educationLanding(html), `${locale}: data-education-landing marker is missing`);
   assert.equal((html.match(/<h1\b/gi) ?? []).length, 1, `${locale}: Education needs one h1`);
-  assert.equal(testIdCount(html, "education-service"), 4, `${locale}: Education needs four services`);
-  assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
+  assert.equal(testIdCount(html, "education-service"), 6, `${locale}: Education needs six service cards`);
+  for (const id of ["school-resource-ugc", "school-resource-other", "school-resource-schools", "school-resource-international"]) assert.equal(testIdCount(html, id), 1, `${locale}: ${id} must appear once`);
+  assert.match(html, /href="https:\/\/internationalschools\.edb\.gov\.hk\/en\/about\/our-schools\.html"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/i, `${locale}: international-schools resource must use the official EDB source safely`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
   assert.equal(testIdCount(html, "education-preparation-status"), 1, `${locale}: Education preparation status must be unique`);
-  for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "family-growth", "consultation"]) {
+  for (const id of ["hong-kong-schools", "education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) {
     assert.equal((html.match(new RegExp(`\\bid=["']${escapeRegExp(id)}["']`, "gi")) ?? []).length, 1, `${locale}: #${id} must be unique`);
   }
+  const schoolsAt = html.indexOf('id="hong-kong-schools"');
   const servicesAt = html.indexOf('id="education-services"');
   const compassAt = html.indexOf('id="education-compass"');
   const academyAt = html.indexOf('id="academy"');
-  assert.ok(servicesAt >= 0 && servicesAt < compassAt && compassAt < academyAt, `${locale}: education Compass section order changed`);
+  const consultationAt = html.indexOf('id="consultation"');
+  assert.ok(schoolsAt >= 0 && schoolsAt < servicesAt && servicesAt < compassAt && compassAt < academyAt && academyAt < consultationAt, `${locale}: V7 Education section order changed`);
+  assert.match(html, /立足香港，放眼全球|Rooted in Hong Kong\. Open to the world/);
+  assert.doesNotMatch(html, /(?:RMB|¥)\s?[0-9]/i, `${locale}: the service landing must not show package prices`);
+  assert.equal(testIdCount(html, "nova-hall-product"), 1);
+  assert.equal(testIdCount(html, "askwise-product"), 1);
+  assert.match(html, unavailableCopy, `${locale}: unconnected product entries must not be presented as open`);
   assert.match(html.slice(compassAt, academyAt), /education-compass-controlled/i, `${locale}: controlled Education Compass marker is missing`);
   assert.match(html.slice(compassAt, academyAt), unavailableCopy, `${locale}: Compass state must be truthful and unavailable`);
   assert.match(html, hasAttribute("select", "id", "education-direction"), `${locale}: consultation direction select is missing`);
@@ -63,17 +71,19 @@ function assertEducationStructure(html, locale) {
     assert.match(html, new RegExp(`<option\\b(?=[^>]*\\bvalue=["']${escapeRegExp(value)}["'])[^>]*>`, "i"), `${locale}: consultation option ${value} is missing`);
   }
   const compass = html.slice(compassAt, academyAt);
-  const hall = html.slice(academyAt, html.indexOf('id="askwise"'));
+  const hall = html.slice(academyAt, consultationAt);
   const hallName = locale === "zh" ? "启明堂" : "Nova Hall";
-  assert.match(hall, new RegExp(`<h2 id="academy-title">${hallName}</h2>`));
-  assert.match(hall, locale === "zh" ? /NOVA HALL/ : /A New Home for Learning &amp; Discovery/);
+  assert.match(hall, new RegExp(`<h3 id="academy-title">${hallName}</h3>`));
+  assert.match(hall, /data-product-entry="nova-hall"/);
+  assert.match(hall, /data-testid="askwise-entry-disabled"/);
+  assert.match(hall, locale === "zh" ? /问思洲上的学堂/ : /THE LEARNING HALL/);
   assert.doesNotMatch(hall, /(?:Nova|Phoenix) Academy/i);
-  assert.match(compass, /<button\b(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>[\s\S]{0,500}(?:开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment)/i, `${locale}: controlled Compass action must be disabled and explain its state in SSR`);
+  assert.match(compass, /<button\b(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>[\s\S]{0,500}(?:教育评估|Education assessment)/i, `${locale}: controlled Compass action must be disabled and explain its state in SSR`);
   assert.match(html, /<div\b(?=[^>]*\brole=["']status["'])(?=[^>]*data-testid=["']education-preparation-status["'])[^>]*>/i, `${locale}: preparation status needs an accessible live region`);
   assert.match(html, /(?:尚未发送咨询|No enquiry has been sent)/i, `${locale}: initial preparation status is missing`);
   assert.doesNotMatch(html, noSensitiveField, `${locale}: Education page must not expose a questionnaire or sensitive field`);
   assert.doesNotMatch(html, noQuestionnaireRoute, `${locale}: Education page must not invent a questionnaire/result route`);
-  assert.doesNotMatch(html, /href=["'][^"']*\?/i, `${locale}: links must not carry query-sensitive data`);
+  assert.doesNotMatch(html, /href=["'][^"']*\?(?!stage=|curriculum=)[^"']*["']/i, `${locale}: links must not carry user-provided query data`);
 }
 
 function assertEducationFooter(html, locale) {
@@ -172,7 +182,10 @@ test("education, ASKWISE and Nova Hall link to the same configured Core login", 
       assert.equal(hall.status, 200);
       const landingHtml = await landing.text();
       const hallHtml = await hall.text();
-      assert.equal(landingHtml.split(`href="${target}"`).length - 1, 2);
+      assert.equal(landingHtml.split(`href="${target}"`).length - 1, 1);
+      assert.match(landingHtml, /data-product-entry="nova-hall"/);
+      assert.match(landingHtml, /data-testid="askwise-entry-disabled"/);
+      assert.match(landingHtml, /ASKWISE.{0,200}(?:not connected|入口尚未接通)/is);
       assert.match(hallHtml, hasAttribute("a", "href", target));
       assert.doesNotMatch(hallHtml, noSensitiveField, "the website must not host its own login form");
     }
@@ -222,4 +235,40 @@ test("Education addition preserves Health probe and legacy Compass routes", asyn
   for (const path of ["/education", "/fr/education", "/zh/education/assessment", "/en/education/result"]) {
     assert.equal((await request(worker, path)).status, 404, `${path} must not become an unreviewed public route`);
   }
+});
+
+test("Education fees stay off the landing and existing confirmed packages live on bilingual detail routes", async t => {
+  const worker = createV5Worker();
+  t.after(() => worker.dispose());
+  const details = [
+    ["postgraduate", ["¥19,800", "¥39,800", "¥80,000", "¥100,000"]],
+    ["undergraduate", ["¥19,800", "¥39,800", "¥49,800", "¥69,800", "¥100,000"]],
+    ["kindergarten", ["¥19,800"]],
+    ["primary-schools", ["¥19,800"]],
+    ["secondary-schools", ["¥19,800"]],
+    ["academic", ["¥138,000", "¥258,000", "¥398,000"]],
+    ["application-fees", ["¥39.9", "¥980"]],
+    ["signature", ["¥100,000"]],
+  ];
+  for (const locale of ["zh", "en"]) {
+    const landing = await request(worker, `/${locale}/education`);
+    const landingHtml = await landing.text();
+    assert.doesNotMatch(landingHtml, /(?:RMB|¥)\s?[0-9]/i);
+    for (const [section, prices] of details) {
+      const response = await request(worker, `/${locale}/education/${section}`);
+      assert.equal(response.status, 200, `${locale}/${section} must be a real detail route`);
+      const html = await response.text();
+      assert.match(html, /<h1\b/);
+      assert.match(html, /noindex/i, `${locale}/${section} must remain a candidate noindex route`);
+      for (const price of prices) assert.ok(html.includes(price), `${locale}/${section} lost approved package ${price}`);
+      assert.match(html, /data-testid=["']education-pricing-/i);
+    }
+    const doctorate = await request(worker, `/${locale}/education/doctoral`);
+    assert.equal(doctorate.status, 200);
+    assert.match(await doctorate.text(), /评估后书面报价|Written quote after assessment/);
+  }
+  assert.equal((await request(worker, "/zh/education/programmes")).status, 404, "unfinished programme catalogue stays hidden");
+  const sitemap = await request(worker, "/sitemap-programmes.xml");
+  assert.equal(sitemap.status, 200);
+  assert.doesNotMatch(await sitemap.text(), /\/education\/programmes(?:<|[?#])/i, "unfinished programme catalogue must stay out of sitemap");
 });
