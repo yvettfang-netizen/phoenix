@@ -126,13 +126,14 @@ async function assertCompass(pageRoute) {
   const controlled = page.getByTestId("education-compass-controlled");
   assert.equal(await controlled.count(), 1, `${route}: controlled Education Compass marker missing`);
   assert.match(await controlled.innerText(), /(?:尚未|暂未|未开放|未接通|not open|not connected|unavailable)/i, `${route}: Compass availability copy is not truthful`);
-  const start = page.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i });
+  const assessmentButtonName = /教育评估\s*[·•-]?\s*暂未开放|Education assessment\s*[·•-]?\s*Not open/i;
+  const start = page.getByRole("button", { name: assessmentButtonName });
   assert.equal(await start.count(), 1, `${route}: Compass retains one controlled assessment action`);
   const hero = page.locator('section[aria-labelledby="education-title"]');
   const resourceLink = hero.locator('a[href="#hong-kong-schools"]');
   assert.equal(await resourceLink.count(), 1, `${route}: hero resource CTA must be unique`);
   assert.ok(await resourceLink.isVisible(), `${route}: hero resource CTA must be visible`);
-  assert.equal(await hero.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i }).count(), 0, `${route}: hero must not expose the gated assessment`);
+  assert.equal(await hero.getByRole("button", { name: assessmentButtonName }).count(), 0, `${route}: hero must not expose the gated assessment`);
   assert.equal(await page.getByTestId("education-service").count(), 6, `${route}: six services`);
   assert.equal(await page.locator("[data-testid^=school-resource-]").count(), 4, `${route}: four resource categories`);
   const locale = route.split("/")[1];
@@ -141,7 +142,7 @@ async function assertCompass(pageRoute) {
   assert.equal(await page.getByTestId("gaokao-pricing").count(),0);
   assert.equal(await page.getByTestId("masters-pricing").count(),0);
   for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: controlled assessment action must remain disabled`);
-  assert.equal(await compass.getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).count(), 1, `${route}: Compass has one assessment action`);
+  assert.equal(await compass.getByRole("button", { name: assessmentButtonName }).count(), 1, `${route}: Compass has one assessment action`);
   assert.equal(await page.locator('a[href*="/education/assessment"],a[href*="/education/result"],a[href*="/education/questionnaire"]').count(), 0, `${route}: controlled Compass must not expose questionnaire/result routes`);
 }
 
