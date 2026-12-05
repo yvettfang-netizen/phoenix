@@ -1,11 +1,37 @@
 name: Health Compass V5 validation
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - "website/phoenix-nova-website-v5/**"
       - ".github/workflows/health-compass-validation.yml"
 permissions:
   contents: read
+concurrency:
+  group: ${{ inputs.ci_v2_fallback_consumer || github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   health:
     runs-on: ubuntu-24.04
@@ -20,6 +46,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
@@ -30,8 +57,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - uses: actions/setup-python@v5
+        id: browser-python
         with:
           python-version: "3.12"
+      - name: Identify the Python package manager
+        id: browser-pip
+        run: printf 'version=%s\n' "$(python -c 'import pip; print(pip.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Cache pinned Python and browser downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/ms-playwright
+          key: ci-v2-python-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser-python.outputs.python-version }}-pip${{ steps.browser-pip.outputs.version }}-playwright1.57.0-${{ hashFiles('website/phoenix-nova-website-v5/package-lock.json') }}
       - run: python -m pip install playwright==1.57.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/health-browser.py

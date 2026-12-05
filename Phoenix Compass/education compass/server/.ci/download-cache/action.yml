@@ -1,0 +1,17 @@
+name: Cache CI package and browser downloads
+description: Cache download resources only; consumers still perform their locked installations and OS dependency setup.
+runs:
+  using: composite
+  steps:
+    - name: Identify the actual package manager
+      id: toolchain
+      shell: bash
+      run: |
+        printf 'node=%s\nnpm=%s\n' "$(node --version)" "$(npm --version)" >> "$GITHUB_OUTPUT"
+    - name: Cache exact npm and Playwright downloads
+      uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: |
+          ~/.npm
+          ~/.cache/ms-playwright
+        key: ci-v2-web-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.node }}-npm${{ steps.toolchain.outputs.npm }}-playwright1.62.1-${{ hashFiles('Phoenix Compass/education compass/server/package-lock.json', 'website/phoenix-nova-website-v5/package-lock.json') }}

@@ -3,9 +3,11 @@ import {createRequire} from 'node:module';
 import {generateKeyPairSync,randomBytes,randomUUID,sign} from 'node:crypto';
 import path from 'node:path';
 
-/** Called only inside projection-e2e's labelled, disposable fresh/restored fixture. */
-export async function runBrokerSessionRegression({db,sql,id,familyKey,root,work,save,connection,appPassword,binderPassword,docker,nonce,listenPort=0,probeBrowser}) {
-  assert.equal(docker(['inspect','--format','{{index .Config.Labels "canonical.projection.test"}}',db.id]),nonce);
+/** Called only inside an owned, disposable fresh/restored fixture. */
+export async function runBrokerSessionRegression({db,sql,id,familyKey,root,work,save,connection,appPassword,binderPassword,
+  docker,nonce,listenPort=0,probeBrowser,
+  assertOwned=()=>assert.equal(docker(['inspect','--format','{{index .Config.Labels "canonical.projection.test"}}',db.id]),nonce)}) {
+  assertOwned();
   const require=createRequire(path.join(root,'Phoenix Compass/education compass/server/package.json'));
   const {createBrokerVerifier}=require('./dist/auth/broker-identity.js');
   const {loadApplicationSessionProjection}=require('./dist/services/canonical-family-projection.js');

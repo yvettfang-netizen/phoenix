@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 
+function dockerServerLogs(db) {
+  const logs=spawnSync('docker',['logs',db.id],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024});
+  assert.equal(logs.status,0);
+  return logs.stdout+logs.stderr;
+}
+
 // Only called by the owning disposable-cluster harness; no runtime URL/secret input CLI.
-export async function runReadAuditRegression({db,sql,connection,Pool,appPassword,binderPassword,id,issuer,familyKey,randomUUID,docker}) {
+export async function runReadAuditRegression({db,sql,connection,Pool,appPassword,binderPassword,id,issuer,familyKey,randomUUID,
+  readServerLogs=()=>dockerServerLogs(db)}) {
   const appPool=new Pool(connection(db,'projection_app',appPassword));
   const binder=new Pool(connection(db,'projection_binder',binderPassword));
   const pub=n=>'stu_'+id(n).replaceAll('-','');
@@ -89,12 +96,10 @@ export async function runReadAuditRegression({db,sql,connection,Pool,appPassword
       assert.equal(sql(db,`SELECT count(*) FROM audit.access_events WHERE request_nonce='${nonce}'`),'0');
       await app.query('BEGIN');assert.equal((await call(app,q)).status,'ALLOW');await app.query('ROLLBACK');
       assert.equal(sql(db,`SELECT count(*) FROM audit.access_events WHERE request_nonce='${nonce}'`),'0');
-      const logs=spawnSync('docker',['logs',db.id],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024});assert.equal(logs.status,0);
-      assert((logs.stdout+logs.stderr).split('\n').some(x=>x.includes('PHOENIX_AUDIT')&&x.includes(nonce)&&x.includes('action=READ')));
+      assert(readServerLogs().split('\n').some(x=>x.includes('PHOENIX_AUDIT')&&x.includes(nonce)&&x.includes('action=READ')));
       await app.query('BEGIN');assert.equal((await call(app,q)).status,'ALLOW');await app.query('COMMIT');
       assert.equal(sql(db,`SELECT count(*) FROM audit.access_events WHERE request_nonce='${nonce}'`),'1');
-      const after=spawnSync('docker',['logs',db.id],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024});assert.equal(after.status,0);
-      const attempts=[...new Set((after.stdout+after.stderr).split('\n').filter(x=>x.includes(nonce)&&x.includes('action=READ')).map(x=>x.match(/attempt_id=([a-f0-9-]{36})/)?.[1]).filter(Boolean))];
+      const attempts=[...new Set(readServerLogs().split('\n').filter(x=>x.includes(nonce)&&x.includes('action=READ')).map(x=>x.match(/attempt_id=([a-f0-9-]{36})/)?.[1]).filter(Boolean))];
       const committed=sql(db,`SELECT attempt_id FROM audit.access_events WHERE request_nonce='${nonce}'`);
       assert(attempts.includes(committed));assert(attempts.filter(x=>x!==committed).length>=2);
     });

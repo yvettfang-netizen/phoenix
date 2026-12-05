@@ -1,0 +1,19 @@
+[Unit]
+Description=Nova Hall private Gmail SMTP forwarding
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=novahall-mail-forward
+LoadCredential=ssh-key:/etc/novahall/credentials/gmail-forward-key
+ExecStart=/usr/bin/ssh -NT -F /etc/novahall/gmail-forward-ssh.conf novahall-gmail-ingress
+Restart=always
+RestartSec=15s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

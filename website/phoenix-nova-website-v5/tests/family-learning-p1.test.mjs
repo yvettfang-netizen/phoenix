@@ -53,6 +53,38 @@ test('family projection exposes published teacher feedback only after review', (
   assert.equal(project().feedback, undefined);
 });
 
+test('guardian course records expose only bounded attendance, assignment counts and published summaries', () => {
+  const child = student('a');
+  const time = {startsAt:'2026-12-03T08:00:00+00:00',endsAt:'2026-12-03T09:00:00+00:00'};
+  child.academyCourses = [{
+    title:'Synthetic course',
+    classId:'PRIVATE_CLASS_ID',
+    lessons:[
+      {...time,status:'COMPLETED',attendance:'LATE',reasonCode:'PRIVATE_CORRECTION',
+        summary:'Published lesson recap',summaryPublication:'PUBLISHED'},
+      {startsAt:'2026-12-03T10:00:00+00:00',endsAt:'2026-12-03T11:00:00+00:00',status:'COMPLETED',
+        attendance:null,summary:'PRIVATE_DRAFT_CARD',summaryPublication:'DRAFT'},
+    ],
+    reports:[
+      {period:'Term 1',summary:'Published term report',publication:'PUBLISHED',author:'PRIVATE_REPORT_AUTHOR'},
+      {period:'Term 2',summary:'PRIVATE_RETRACTED_REPORT',publication:'RETRACTED'},
+    ],
+    progress:{assigned:3,submitted:2,reviewed:1,attempts:'PRIVATE_ATTEMPTS'},
+  }];
+  const read = (role='PARENT') => projectFamilyLearning({role,students:[child]});
+  const [course] = read().students[0].academyCourses;
+  assert.equal(course.lessons[0].attendance,'LATE');
+  assert.equal(course.lessons[0].summary,'Published lesson recap');
+  assert.equal(course.lessons[1].summary,undefined);
+  assert.deepEqual(course.reports,[{period:'Term 1',summary:'Published term report'}]);
+  assert.deepEqual(course.progress,{assigned:3,submitted:2,reviewed:1});
+  assert(!JSON.stringify(course).includes('PRIVATE_'));
+  assert(!Object.hasOwn(read('STUDENT').students[0],'academyCourses'));
+  child.academyCourses[0].progress.submitted=4;
+  const malformed=read();
+  assert(malformed===null || !malformed.students[0].academyCourses);
+});
+
 test('server scoping receives the verified identity and rejects direct subject overrides', async () => {
   const provider = {async resolve({customerId, sessionHash}) {
     assert.equal(sessionHash, `synthetic-${customerId}`);

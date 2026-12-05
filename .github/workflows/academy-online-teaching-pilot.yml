@@ -1,18 +1,57 @@
 name: Academy online teaching pilot
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/**'
+      - 'database/canonical/migrations/**'
+      - 'database/canonical/migration-manifests/*0046*nova-hall-teaching*'
       - 'database/canonical/verification/academic-studio*/**'
-      - 'askwise/askwise-learning-engine/src/lib/engine/**'
+      - 'Phoenix Compass/education compass/server/**'
+      - 'askwise/**'
       - 'website/phoenix-nova-website-v5/app/api/academy/**'
+      - 'website/phoenix-nova-website-v5/app/academy/**'
+      - 'website/phoenix-nova-website-v5/app/learning/**'
+      - 'website/phoenix-nova-website-v5/app/**/academy/**'
+      - 'website/phoenix-nova-website-v5/app/**/learning/**'
+      - 'website/phoenix-nova-website-v5/app/api/family-learning/**'
+      - 'website/phoenix-nova-website-v5/components/academy-*'
+      - 'website/phoenix-nova-website-v5/components/family-learning-*'
+      - 'website/phoenix-nova-website-v5/components/learning-*'
+      - 'website/phoenix-nova-website-v5/lib/academy-*'
+      - 'website/phoenix-nova-website-v5/lib/canonical-learning-catalog.ts'
+      - 'website/phoenix-nova-website-v5/tests/family-learning-*'
+      - 'website/phoenix-nova-website-v5/tests/canonical-learning-catalog.test.mjs'
       - 'website/phoenix-nova-website-v5/lib/academy-pilot-request.ts'
+      - 'website/phoenix-nova-website-v5/lib/family-learning.ts'
+      - 'website/phoenix-nova-website-v5/worker/index.ts'
       - '.github/workflows/academy-online-teaching-pilot.yml'
 permissions:
   contents: read
 concurrency:
-  group: academy-online-teaching-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'academy-online-teaching' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   synthetic-teaching:
     name: Synthetic teaching PG${{ matrix.pg }}
@@ -33,6 +72,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.19.0'
@@ -69,6 +109,10 @@ jobs:
           echo "ACADEMY_PLAYWRIGHT_MODULE=$RUNNER_TEMP/academy-browser/node_modules/playwright" >> "$GITHUB_ENV"
       - name: Synthetic Academy HTTP and cold recovery
         run: node database/canonical/verification/academic-studio/verify-online-teaching.mjs '${{ matrix.pg }}'
+      - name: Formal Nova Hall migration and target safeguards
+        run: |
+          node database/canonical/migration-manifests/build-0046-nova-hall-teaching.mjs --check
+          node database/canonical/verification/academic-studio/verify-0046-nova-hall-migration.mjs '${{ matrix.pg }}'
       - name: Online scheduling and assignment authorization regressions
         run: |
           node database/canonical/verification/academic-studio-online/acceptance.mjs '${{ matrix.pg }}'

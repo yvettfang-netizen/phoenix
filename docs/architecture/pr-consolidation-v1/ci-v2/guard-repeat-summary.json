@@ -1,0 +1,71 @@
+{
+  "method": "Same strict successful job+step pairing as backend-repeat-summary, per exact distinct source/security step. Counts are step pairs, not distinct runs. Historical gross opportunity for these matched pairs only, not measured net savings.",
+  "matched_step_pairs": 1502,
+  "one_copy_observed_minutes_min": 80.033333,
+  "one_copy_observed_minutes_max": 104.3,
+  "rows": [
+    {
+      "workflow_path": ".github/workflows/canonical-0037-read-audit.yml",
+      "exact_step_name": "Immutable SQL bytes and exact candidate inventory",
+      "successful_step_pairs": 220,
+      "one_copy_observed_seconds_min": 4,
+      "one_copy_observed_seconds_max": 22,
+      "one_copy_observed_minutes_min": 0.066667,
+      "one_copy_observed_minutes_max": 0.366667
+    },
+    {
+      "workflow_path": ".github/workflows/canonical-0037-read-audit.yml",
+      "exact_step_name": "Scoped public candidate scan",
+      "successful_step_pairs": 220,
+      "one_copy_observed_seconds_min": 2298,
+      "one_copy_observed_seconds_max": 2751,
+      "one_copy_observed_minutes_min": 38.3,
+      "one_copy_observed_minutes_max": 45.85
+    },
+    {
+      "workflow_path": ".github/workflows/canonical-0037-read-audit.yml",
+      "exact_step_name": "Scan synthetic drill record summarizer",
+      "successful_step_pairs": 212,
+      "one_copy_observed_seconds_min": 8,
+      "one_copy_observed_seconds_max": 81,
+      "one_copy_observed_minutes_min": 0.133333,
+      "one_copy_observed_minutes_max": 1.35
+    },
+    {
+      "workflow_path": ".github/workflows/family-service-p1.yml",
+      "exact_step_name": "Verify immutable P0 and P1 candidate manifests",
+      "successful_step_pairs": 221,
+      "one_copy_observed_seconds_min": 62,
+      "one_copy_observed_seconds_max": 172,
+      "one_copy_observed_minutes_min": 1.033333,
+      "one_copy_observed_minutes_max": 2.866667
+    },
+    {
+      "workflow_path": ".github/workflows/family-service-p1.yml",
+      "exact_step_name": "Scoped P1 secret scan",
+      "successful_step_pairs": 221,
+      "one_copy_observed_seconds_min": 1158,
+      "one_copy_observed_seconds_max": 1556,
+      "one_copy_observed_minutes_min": 19.3,
+      "one_copy_observed_minutes_max": 25.933333
+    },
+    {
+      "workflow_path": ".github/workflows/service-project-workbench.yml",
+      "exact_step_name": "Existing immutable migration baseline",
+      "successful_step_pairs": 204,
+      "one_copy_observed_seconds_min": 2,
+      "one_copy_observed_seconds_max": 35,
+      "one_copy_observed_minutes_min": 0.033333,
+      "one_copy_observed_minutes_max": 0.583333
+    },
+    {
+      "workflow_path": ".github/workflows/service-project-workbench.yml",
+      "exact_step_name": "Scoped new public candidate scan",
+      "successful_step_pairs": 204,
+      "one_copy_observed_seconds_min": 1270,
+      "one_copy_observed_seconds_max": 1641,
+      "one_copy_observed_minutes_min": 21.166667,
+      "one_copy_observed_minutes_max": 27.35
+    }
+  ]
+}

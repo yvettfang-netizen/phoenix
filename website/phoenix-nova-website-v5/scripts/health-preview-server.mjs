@@ -8,6 +8,8 @@ const root = fileURLToPath(new URL("../dist/client", import.meta.url));
 const worker = createV5Worker({
   HEALTH_COMPASS_PREVIEW: process.env.HEALTH_COMPASS_PREVIEW ?? "",
   EDUCATION_FREE_ASSESSMENT_PREVIEW: process.env.EDUCATION_FREE_ASSESSMENT_PREVIEW ?? "",
+  FOUR_REALMS_V21_ENABLED: process.env.FOUR_REALMS_V21_ENABLED ?? "",
+  FOUR_REALMS_V21_APPROVED_ART: process.env.FOUR_REALMS_V21_APPROVED_ART ?? "",
 });
 const types = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 async function asset(request) {

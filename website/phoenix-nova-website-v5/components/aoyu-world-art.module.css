@@ -1,0 +1,57 @@
+.artwork {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  margin: 0;
+  border-radius: 50%;
+}
+
+.artwork::before,
+.artwork::after {
+  position: absolute;
+  inset: 5%;
+  z-index: -1;
+  border: 1px solid rgba(200, 162, 74, .35);
+  border-radius: 50%;
+  content: "";
+}
+
+.artwork::after {
+  inset: 14%;
+  border-color: rgba(13, 27, 42, .14);
+}
+
+.hero {
+  width: min(100%, 590px);
+  aspect-ratio: 1;
+}
+
+.companion {
+  width: 72px;
+  aspect-ratio: 1;
+  flex: 0 0 72px;
+}
+
+.image {
+  object-fit: contain;
+  object-position: center;
+  padding: 3%;
+}
+
+.pending {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border: 1px solid rgba(200, 162, 74, .2);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 162, 74, .12), rgba(13, 27, 42, 0) 68%);
+}
+
+.pending span {
+  width: 42%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(200, 162, 74, .24);
+  border-radius: 50%;
+}

@@ -7,6 +7,227 @@ concurrency:
   group: canonical-0035-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  ci-v2-control:
+    name: CI V2 routing and artifact contracts
+    runs-on: ubuntu-latest
+    outputs:
+      requires_workflow_fallback: ${{ steps.route.outputs.requires_workflow_fallback }}
+      fallback_workflows: ${{ steps.route.outputs.fallback_workflows }}
+      mode: ${{ steps.route.outputs.mode }}
+      routing_digest: ${{ steps.route.outputs.routing_digest }}
+      control_attempt: ${{ steps.route.outputs.control_attempt }}
+      website-regression: ${{ steps.route.outputs.website-regression }}
+      education-client-regression: ${{ steps.route.outputs.education-client-regression }}
+      wealth-compass-regression: ${{ steps.route.outputs.wealth-compass-regression }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Validate conservative routing and fail-closed artifact and gate contracts
+        shell: bash
+        run: |
+          node --test .github/scripts/ci-v2-router.test.mjs .github/scripts/ci-v2-gate.test.mjs .github/scripts/ci-v2-aggregate-gate.test.mjs .github/scripts/ci-v2-execution-event.test.mjs \
+            'Phoenix Compass/education compass/server/.ci/artifact.test.mjs' \
+            | tee "$RUNNER_TEMP/ci-v2-contracts.tap"
+      - name: Record affected modules and fallback scheduling plan
+        id: route
+        env:
+          CI_V2_MODE: ${{ vars.PHOENIX_CI_V2_MODE }}
+        run: node .github/scripts/ci-v2-router.mjs --output "$RUNNER_TEMP/ci-v2-route.json"
+      - name: Preserve routing and contract evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ci-v2-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ci-v2-route.json
+            ${{ runner.temp }}/ci-v2-contracts.tap
+          if-no-files-found: error
+          retention-days: 14
+  fallback_academic_studio_b0:
+    name: "CI V2 fallback call: academic-studio-b0.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-b0.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/academic-studio-b0.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/academic-studio-b0.yml
+  fallback_academic_studio_c0:
+    name: "CI V2 fallback call: academic-studio-c0.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-c0.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/academic-studio-c0.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/academic-studio-c0.yml
+  fallback_academic_studio_p01_package_a:
+    name: "CI V2 fallback call: academic-studio-p01-package-a.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academic-studio-p01-package-a.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/academic-studio-p01-package-a.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/academic-studio-p01-package-a.yml
+  fallback_academy_online_teaching_pilot:
+    name: "CI V2 fallback call: academy-online-teaching-pilot.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'academy-online-teaching-pilot.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/academy-online-teaching-pilot.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/academy-online-teaching-pilot.yml
+  fallback_canonical_0037_read_audit:
+    name: "CI V2 fallback call: canonical-0037-read-audit.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-0037-read-audit.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/canonical-0037-read-audit.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/canonical-0037-read-audit.yml
+  fallback_canonical_only_legacy_boundary:
+    name: "CI V2 fallback call: canonical-only-legacy-boundary.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'canonical-only-legacy-boundary.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/canonical-only-legacy-boundary.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/canonical-only-legacy-boundary.yml
+  fallback_education_assessment_candidate:
+    name: "CI V2 fallback call: education-assessment-candidate.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-assessment-candidate.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/education-assessment-candidate.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/education-assessment-candidate.yml
+  fallback_education_page_validation:
+    name: "CI V2 fallback call: education-page-validation.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'education-page-validation.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/education-page-validation.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/education-page-validation.yml
+  fallback_family_os_foundation:
+    name: "CI V2 fallback call: family-os-foundation.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-os-foundation.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/family-os-foundation.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/family-os-foundation.yml
+  fallback_family_service_p1:
+    name: "CI V2 fallback call: family-service-p1.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-service-p1.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/family-service-p1.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/family-service-p1.yml
+  fallback_family_student_projection:
+    name: "CI V2 fallback call: family-student-projection.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'family-student-projection.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/family-student-projection.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/family-student-projection.yml
+  fallback_health_compass_validation:
+    name: "CI V2 fallback call: health-compass-validation.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'health-compass-validation.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/health-compass-validation.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/health-compass-validation.yml
+  fallback_identity_page_validation:
+    name: "CI V2 fallback call: identity-page-validation.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'identity-page-validation.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/identity-page-validation.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/identity-page-validation.yml
+  fallback_p0_learning_catalog:
+    name: "CI V2 fallback call: p0-learning-catalog.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'p0-learning-catalog.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/p0-learning-catalog.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/p0-learning-catalog.yml
+  fallback_service_project_workbench:
+    name: "CI V2 fallback call: service-project-workbench.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'service-project-workbench.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/service-project-workbench.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/service-project-workbench.yml
+  fallback_website_consultation_candidate:
+    name: "CI V2 fallback call: website-consultation-candidate.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-consultation-candidate.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/website-consultation-candidate.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/website-consultation-candidate.yml
+  fallback_website_pr_checks:
+    name: "CI V2 fallback call: website-pr-checks.yml"
+    if: ${{ contains(fromJSON(needs.ci-v2-control.outputs.fallback_workflows), 'website-pr-checks.yml') }}
+    needs: ci-v2-control
+    uses: ./.github/workflows/website-pr-checks.yml
+    with:
+      ci_v2_fallback_consumer: .github/workflows/website-pr-checks.yml
+  ci-v2-aggregate-gate:
+    name: CI V2 aggregate gate
+    runs-on: ubuntu-latest
+    needs:
+      - ci-v2-control
+      - public-candidate-scan
+      - isolated-postgres
+      - website-regression
+      - education-client-regression
+      - wealth-compass-regression
+      - fallback_academic_studio_b0
+      - fallback_academic_studio_c0
+      - fallback_academic_studio_p01_package_a
+      - fallback_academy_online_teaching_pilot
+      - fallback_canonical_0037_read_audit
+      - fallback_canonical_only_legacy_boundary
+      - fallback_education_assessment_candidate
+      - fallback_education_page_validation
+      - fallback_family_os_foundation
+      - fallback_family_service_p1
+      - fallback_family_student_projection
+      - fallback_health_compass_validation
+      - fallback_identity_page_validation
+      - fallback_p0_learning_catalog
+      - fallback_service_project_workbench
+      - fallback_website_consultation_candidate
+      - fallback_website_pr_checks
+    if: always() && github.event.action != 'closed'
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.13.0'
+      - name: Collect current PR workflow evidence and evaluate candidate Gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_V2_GATE_SUMMARY: ${{ runner.temp }}/ci-v2-gate-summary.json
+          CI_V2_MODE: ${{ vars.PHOENIX_CI_V2_MODE }}
+          CI_V2_CONTROL_MODE: ${{ needs.ci-v2-control.outputs.mode }}
+          CI_V2_CONTROL_DIGEST: ${{ needs.ci-v2-control.outputs.routing_digest }}
+          CI_V2_CONTROL_ATTEMPT: ${{ needs.ci-v2-control.outputs.control_attempt }}
+          CI_V2_SHARED_BACKEND_OVERRIDE: ${{ vars.PHOENIX_CI_V2_SHARED_BACKEND }}
+        run: node .github/scripts/ci-v2-aggregate-gate.mjs
+      - name: Preserve candidate Gate summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ci-v2-aggregate-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-v2-gate-summary.json
+          if-no-files-found: warn
+          retention-days: 14
   public-candidate-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -14,6 +235,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - name: Scan present allowlisted candidates and mandatory governance files
         shell: bash
         run: |
@@ -40,6 +262,7 @@ jobs:
           # Base SHA may predate two commits; the source guards require its object.
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - name: Fetch immutable public 0035 verification reference
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -94,6 +317,15 @@ jobs:
             if ($line -match '^\| ([0-9]{4}) \| `([0-9a-f]{64})` \|$') { $expected[$Matches[1]] = $Matches[2] }
           }
           $allFiles = @(Get-ChildItem (Join-Path $selectedRoot 'migrations') -File -Filter '*.sql' | Sort-Object Name)
+          $novaHall = @($allFiles | Where-Object Name -eq '0046_nova_hall_teaching.sql')
+          if ($novaHall.Count -eq 1) {
+            $novaHallManifest = Get-Content (Join-Path $selectedRoot 'migration-manifests/0046-nova-hall-teaching.json') -Raw | ConvertFrom-Json
+            if ($novaHallManifest.migration.file -ne $novaHall[0].Name -or
+                (Get-FileHash $novaHall[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $novaHallManifest.migration.sha256) {
+              throw 'NOVA_HALL_0046_SOURCE_DRIFT'
+            }
+            $allFiles = @($allFiles | Where-Object { $_ -notin $novaHall })
+          }
           $files = @($allFiles | Where-Object { $_.Name -match '^00(0[1-9]|[12][0-9]|3[0-5])_' })
           $extras = @($allFiles | Where-Object { $_ -notin $files })
           if ($extras.Count -gt 0) {
@@ -153,6 +385,8 @@ jobs:
         run: |
           & (Join-Path $env:CANONICAL_ROOT 'verification/smoke.ps1') -Version $env:PG_MAJOR -Mode $env:TEST_MODE
   website-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.website-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -162,6 +396,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22.13.0
@@ -172,6 +407,8 @@ jobs:
       - run: npm run lint
       - run: npm test
   education-client-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.education-client-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -181,12 +418,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.0.0
       - run: node tests/run-tests.js
       - run: node tests/validate-ui-contract.js
   wealth-compass-regression:
+    needs: ci-v2-control
+    if: ${{ !cancelled() && (needs.ci-v2-control.result != 'success' || needs.ci-v2-control.outputs.mode != 'enforcement' || needs.ci-v2-control.outputs.wealth-compass-regression != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -196,6 +436,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.0.0

@@ -1,8 +1,8 @@
 {
   "dataClassification": "SYNTHETIC_ONLY",
   "courseTitle": "Year 8 Admissions Preparation",
-  "teacherPersona": "Sophia",
-  "studentPersona": "Coco",
+  "teacherPersona": "Synthetic Teacher A",
+  "studentPersona": "Synthetic Student A",
   "lessonFrequencyPerWeek": 4,
   "lessonDurationMinutes": 90,
   "independentPracticeMinutes": 30,

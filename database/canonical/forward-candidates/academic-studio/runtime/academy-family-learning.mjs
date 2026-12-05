@@ -19,7 +19,8 @@ function project(rows) {
 
 /** Optional private binding for the existing Family Learning route.
  * Composes the Academy feedback projection with the trusted Guardian session. */
-export function createAcademyFamilyLearningProvider({origin, appPool, binderPool, resolveBoundSession}) {
+export function createAcademyFamilyLearningProvider({origin, appPool, binderPool, resolveBoundSession,
+  withGuardianOperations = false}) {
   const base = new URL(origin);
   if (!['127.0.0.1','localhost'].includes(base.hostname) || base.origin !== origin) {
     throw new Error('ACADEMY_PILOT_REQUIRES_LOOPBACK');
@@ -32,6 +33,10 @@ export function createAcademyFamilyLearningProvider({origin, appPool, binderPool
       async function read() {
         const result = await scope(request, async (client, channel, session) => {
           if (channel !== 'FAMILY') return null;
+          if (withGuardianOperations) {
+            const {rows:[row]} = await client.query('SELECT academy.read_guardian_learning() AS learning');
+            return row?.learning ?? null;
+          }
           const parent = await client.query('SELECT auth.can_open_parent_view($1) AS ok',[session.familyId]);
           if (parent.rows[0]?.ok !== true) return null;
           const {rows} = await client.query('SELECT * FROM academy.list_askwise_published_for_family()');

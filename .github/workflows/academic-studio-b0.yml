@@ -1,7 +1,26 @@
 name: Academic Studio Package B0 isolated teacher scheduling
 on:
+  workflow_call:
+    inputs:
+      ci_v2_fallback_consumer:
+        description: Canonical full-fallback caller identity for source annotations
+        required: false
+        type: string
   pull_request:
     paths:
+      - ".github/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "yarn.lock"
+      - "tsconfig*.json"
+      - ".nvmrc"
+      - ".node-version"
+      - ".npmrc"
+      - ".gitleaks*"
+      - "Dockerfile"
+      - "Makefile"
       - 'database/canonical/forward-candidates/academic-studio/scheduling-b0.sql'
       - 'database/canonical/verification/academic-studio-b0/**'
       - '.github/workflows/academic-studio-b0.yml'
@@ -9,8 +28,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: academic-b0-${{ github.ref }}
+  group: ${{ inputs.ci_v2_fallback_consumer || 'academic-b0' }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CI_V2_FALLBACK_CONSUMER: ${{ inputs.ci_v2_fallback_consumer }}
+
 jobs:
   candidate-isolated-pg:
     runs-on: ubuntu-latest
@@ -24,13 +46,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: ./.github/actions/ci-v2-provenance
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.19.0'
-      - name: Check isolated candidate and test scripts
+      - name: Check historical baseline, formal migration and isolated candidate source
         run: |
           set -euo pipefail
-          test "$(find database/canonical/migrations -maxdepth 1 -type f -name '*.sql' | wc -l)" -eq 37
+          node database/canonical/verification/v0037/verify-source.mjs
+          node database/canonical/migration-manifests/build-0046-nova-hall-teaching.mjs --check
           test ! -f database/canonical/migrations/scheduling-b0.sql
           node --check database/canonical/verification/academic-studio-b0/acceptance.mjs
           sha256sum database/canonical/forward-candidates/academic-studio/scheduling-b0.sql
