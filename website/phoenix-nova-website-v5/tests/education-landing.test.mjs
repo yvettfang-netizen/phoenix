@@ -49,6 +49,7 @@ function assertEducationStructure(html, locale) {
   assert.match(html, /href="https:\/\/internationalschools\.edb\.gov\.hk\/en\/about\/our-schools\.html"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/i, `${locale}: international-schools resource must use the official EDB source safely`);
   assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
   assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
+  assert.match(html, new RegExp(`href=["']/${locale}/consultation/education["']`), `${locale}: the existing Education adviser enquiry route must remain reachable`);
   assert.equal(testIdCount(html, "education-preparation-status"), 1, `${locale}: Education preparation status must be unique`);
   for (const id of ["hong-kong-schools", "education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) {
     assert.equal((html.match(new RegExp(`\\bid=["']${escapeRegExp(id)}["']`, "gi")) ?? []).length, 1, `${locale}: #${id} must be unique`);
