@@ -51,8 +51,8 @@ function assertEducationStructure(html, locale) {
   assert.equal(testIdCount(html, "education-home-search"), 1, `${locale}: GET school search must be available`);
   assert.equal(testIdCount(html, "askwise-island-official-art"), 1, `${locale}: official Askwise Island art must be shown`);
   assert.match(html, /askwise-island-official-map\.png/);
-  assert.match(html, /以问启思，以思致远。/);
-  assert.match(html, /以启开智，以明照心。/);
+  assert.match(html, locale === "zh" ? /以问启思，以思致远。/ : /Ask to reflect\. Reflect to go further\./);
+  assert.match(html, locale === "zh" ? /以启开智，以明照心。/ : /Open the mind through learning; let clarity guide the heart\./);
   assert.equal(testIdCount(html, "student-application-hub-product"), 1, `${locale}: Nova Beacon entry must be present`);
   assert.equal(testIdCount(html, "nova-hall-product"), 1, `${locale}: Nova Hall entry must be present`);
   assert.equal(testIdCount(html, "askwise-product"), 1, `${locale}: Askwise Gate entry must be present`);
