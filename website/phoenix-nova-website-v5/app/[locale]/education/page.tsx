@@ -7,6 +7,7 @@ import { freeAssessmentPreviewEnabled } from "@/lib/free-education-assessment";
 import { catalogPreviewEnabled } from "@/lib/canonical-learning-catalog";
 import { educationAlternates } from "@/lib/education-publication";
 import { novaHallLoginHref } from "@/lib/nova-hall-login";
+import { studentApplicationHubEntryReady } from "@/lib/student-application-entry.mjs";
 
 type Props = { params: Promise<{ locale: string }> };
 export const dynamic = "force-dynamic";
@@ -22,5 +23,6 @@ export default async function EducationPage({ params }: Props) {
   if (locale !== "zh" && locale !== "en") notFound();
   const settings = env as unknown as Record<string, unknown>;
   const loginHref = novaHallLoginHref(locale, settings.NOVA_HALL_LOGIN_ORIGIN, (await headers()).get("x-phoenix-request-origin"));
-  return <EducationLanding locale={locale} loginHref={loginHref} freeAssessmentEnabled={freeAssessmentPreviewEnabled(settings)} catalogPreviewEnabled={catalogPreviewEnabled(settings, process.env.NODE_ENV)} />;
+  const studentApplicationHubHref = studentApplicationHubEntryReady(settings) ? `/${locale}/family-center/student-application` : null;
+  return <EducationLanding locale={locale} loginHref={loginHref} studentApplicationHubHref={studentApplicationHubHref} freeAssessmentEnabled={freeAssessmentPreviewEnabled(settings)} catalogPreviewEnabled={catalogPreviewEnabled(settings, process.env.NODE_ENV)} />;
 }

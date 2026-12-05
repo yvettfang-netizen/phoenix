@@ -13,3 +13,27 @@
 @media(prefers-reduced-motion:reduce){.page *{scroll-behavior:auto!important;transition-duration:.01ms!important}}
 .educationSearch{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(150px,.8fr) auto;align-items:end;gap:12px;margin:0 0 20px;padding:16px;border:1px solid var(--education-line);border-radius:5px;background:#fff}.educationSearch label{display:grid;gap:6px;color:var(--education-ink);font-size:13px;font-weight:600}.educationSearch input,.educationSearch select{width:100%;min-height:44px;padding:8px 11px;border:1px solid #aebfb1;border-radius:3px;background:#fff;color:var(--education-ink);font:inherit}.page .searchButton{min-height:44px;padding:8px 17px;border-radius:3px;background:var(--education-forest);color:#fff}
 @media(max-width:700px){.educationSearch{grid-template-columns:1fr;gap:10px;padding:13px}.educationSearch .searchButton{width:100%}}
+
+.learningSection{background:linear-gradient(180deg,#f5f1e8 0%,#fbfaf6 100%);padding-top:58px;padding-bottom:66px}
+.learningSection .sectionHeading{max-width:900px;margin:0 auto 22px;text-align:center}
+.learningSection .sectionHeading>div{max-width:100%}
+.learningSection .sectionHeading h2{color:#153f3d}
+.learningSection .sectionHeading p:last-child{margin-left:auto;margin-right:auto}
+.worldArtwork{margin:20px 0 26px;overflow:hidden;border:1px solid rgba(184,146,85,.52);border-radius:5px;background:#f7f5ef}
+.worldArtwork img{display:block;width:100%;height:auto}
+.productGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.productCard{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;min-height:100%;padding:23px 19px;text-align:center;background:rgba(255,253,247,.96);border:1px solid rgba(184,146,85,.4);border-radius:5px;box-shadow:0 5px 18px rgba(39,60,51,.045)}
+.productCard:first-child{background:rgba(255,253,247,.96)}
+.buildingIcon{display:block;width:68px;height:68px;color:#b38a4d;flex:0 0 auto}
+.productCard h3{margin:1px 0 0;color:#153f3d;font-size:23px;line-height:1.3}
+.productNameEn{margin:0!important;color:#9a7845!important;font-size:12px!important;font-weight:700;letter-spacing:.15em;line-height:1.5}
+.productDescription{margin:3px 0 0!important;color:#425c55!important;font-size:14px!important;line-height:1.6}
+.productKeywords{margin:0!important;color:#947344!important;font-size:13px!important;font-weight:650;letter-spacing:.025em;line-height:1.6}
+.learningStepsMore{width:100%;margin:3px 0 0;text-align:left}
+.learningStepsMore summary{color:#47645a;font-size:13px;font-weight:650;cursor:pointer;text-align:center}
+.learningStepsMore[open] summary{margin-bottom:8px}
+.productCard .entryState{width:100%;margin:6px 0 2px!important;background:#f1f4ee;border-left:2px solid #c5a56d;text-align:left}
+.productCard .entryButton{width:100%;margin-top:auto;min-height:46px;border-color:#b79258;background:#f0e1c2;color:#183f3c;text-align:center}
+.productCard .entryButton:disabled{border-color:#c9c2b5;background:#efede7;color:#72786f;opacity:1}
+@media(max-width:1000px){.productGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(max-width:700px){.learningSection{padding-top:46px;padding-bottom:50px}.worldArtwork{margin:16px 0 20px}.productGrid{grid-template-columns:1fr;gap:12px}.productCard{min-height:0;padding:20px 17px}.buildingIcon{width:60px;height:60px}}

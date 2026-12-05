@@ -37,6 +37,16 @@ The EDB data source and field mapping are recorded in `EDUCATION_PR38_SOURCE_REC
 | `/education/academy` | Implemented public product entry; runtime blocked for real role sign-in verification | Uses the existing Phoenix Core login URL generator. The external Core origin may be absent; teacher/student workspaces are feature-gated to a local development pilot. Do not call it a production-open workspace. |
 | `/education/free-assessment` | Implemented preview-gated route | Hidden by default; no student/customer record creation is claimed. |
 
+## Askwise Island product entries
+
+| Entry | Public display | Route / status | Scope boundary |
+| --- | --- | --- | --- |
+| Student Application Hub | 启明塔 · NOVA BEACON; planning, profile, applications, progression | Reuses `/zh/family-center/student-application` and `/en/family-center/student-application` from PR #122. PR #122 is still open/Draft and not in `main`; this PR #121 candidate shows a disabled “开启升学之旅 →” action with a pending label. | The link appears only when `STUDENT_APPLICATION_HUB_ENTRY_ENABLED`, `STUDENT_APPLICATION_HUB_ENABLED`, `STUDENT_HUB_PRIVATE_WEB_ENABLED`, the existing Canonical/Family flags, a private worker binding and a valid HTTPS runtime origin all pass. Page/API authorization and data handling stay in #122; no copy of its profile, file upload, review, history or report code is added here. |
+| Nova Hall | 启明堂 · NOVA HALL; courses, mentors, teaching, growth | Existing `novaHallLoginHref()` Core URL generation; current candidate has no configured live role runtime, so the button remains closed unless the existing official Core link is configured. | Existing session and teacher/student authorization stay in Core. |
+| ASKWISE Gate | 问思门 · ASKWISE; ask, think, reflect, explore | No authenticated ASKWISE route is connected in this candidate; “开启问思之旅 →” is disabled and labeled pending. | No second account or permission system. |
+
+All three entries use custom champagne-gold inline SVG architecture icons and share the same responsive three-card layout. The supplied official Askwise Island / Four Seas and Eight Wilds map is included without cropping or repainting at `public/images/education-v3/askwise-island-official-map.png` (SHA-256 `CA7ED13FB2BB0D475B17E16E73CE018C48082050A48162EF67F587C2B85B0681`). The lighthouse on the map is named Nova Beacon in the page copy; the original art's composition and Aoyu are unchanged. No fourth building, account system, database or API is introduced by #121.
+
 ## Institution-to-cycle hierarchy
 
 The preserved #38 university records and profile pages currently cover the **University** node for eight Hong Kong UGC-funded institutions. V7.1 adds typed `EducationFaculty` / `EducationDepartment` nodes and their stable parent entity IDs to the in-memory schema. No faculty or department rows are seeded. `EducationProgramme` supports institution, optional faculty and department parent IDs; `AdmissionCycle` aliases the existing source-backed `ProgrammeCycle` contract.

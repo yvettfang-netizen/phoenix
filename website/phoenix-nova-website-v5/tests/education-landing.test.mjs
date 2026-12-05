@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createV5Worker } from "./worker-fixture.mjs";
 import { assertBrandMarkup, assertBrandSource } from "./brand-integrity.mjs";
+import { studentApplicationHubEntryReady } from "../lib/student-application-entry.mjs";
 
 const request = (worker, path) => worker.dispatchFetch(`http://localhost${path}`, {
   headers: { accept: "text/html" },
@@ -48,6 +49,18 @@ function assertEducationStructure(html, locale) {
   assert.equal(testIdCount(html, "education-service"), 6, `${locale}: six education services must be rendered`);
   for (const id of ["ugc", "macao", "schools", "international"]) assert.equal(testIdCount(html, `school-resource-${id}`), 1, `${locale}: four resource categories must be present`);
   assert.equal(testIdCount(html, "education-home-search"), 1, `${locale}: GET school search must be available`);
+  assert.equal(testIdCount(html, "askwise-island-official-art"), 1, `${locale}: official Askwise Island art must be shown`);
+  assert.match(html, /askwise-island-official-map\.png/);
+  assert.match(html, /以问启思，以思致远。/);
+  assert.match(html, /以启开智，以明照心。/);
+  assert.equal(testIdCount(html, "student-application-hub-product"), 1, `${locale}: Nova Beacon entry must be present`);
+  assert.equal(testIdCount(html, "nova-hall-product"), 1, `${locale}: Nova Hall entry must be present`);
+  assert.equal(testIdCount(html, "askwise-product"), 1, `${locale}: Askwise Gate entry must be present`);
+  for (const name of ["启明塔", "启明堂", "问思门"]) assert.ok(html.includes(name), `${locale}: Chinese product name ${name} is missing`);
+  for (const icon of ["beacon", "hall", "gate"]) assert.match(html, new RegExp(`data-building-icon=[\"']${icon}[\"']`), `${locale}: ${icon} SVG must render`);
+  for (const brand of ["NOVA BEACON", "NOVA HALL", "ASKWISE"]) assert.ok(html.includes(brand), `${locale}: bilingual product name ${brand} is missing`);
+  for (const keywords of [/规划 · 档案 · 申请 · 升学/, /课程 · 导师 · 教学 · 成长/, /提问 · 思考 · 反思 · 探索/]) assert.match(html, keywords);
+  assert.equal(testIdCount(html, "student-application-hub-entry-disabled"), 1, `${locale}: unmerged #122 must stay visibly closed`);
   for (const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic-support","overseas-admissions"]) assert.ok(html.includes(`href="/${locale}/education/${slug}"`), `Service card must navigate to route ${slug}`);
   for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on Education homepage: "+id);
   const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
@@ -64,8 +77,7 @@ function assertEducationStructure(html, locale) {
   assert.match(html, /id=["']consultation["']/, `${locale}: education consultation section is missing`);
   const compass = html.slice(compassAt, academyAt);
   const hall = html.slice(academyAt, html.indexOf('id="askwise"'));
-  const hallName = locale === "zh" ? "启明堂" : "Nova Hall";
-  assert.match(hall, new RegExp(`<h3 id="academy-title">${hallName}</h3>`));
+  assert.match(hall, /<h3 id="academy-title">启明堂<\/h3>/);
   assert.match(hall, /NOVA HALL/);
   assert.doesNotMatch(hall, /(?:Nova|Phoenix) Academy/i);
   assert.match(compass, /education-compass-controlled/i, `${locale}: controlled Compass availability marker is missing`);
@@ -74,6 +86,24 @@ function assertEducationStructure(html, locale) {
   assert.doesNotMatch(html, noQuestionnaireRoute, `${locale}: Education page must not invent a questionnaire/result route`);
   assert.doesNotMatch(html, /href=["'][^"']*\?/i, `${locale}: links must not carry query-sensitive data`);
 }
+
+test("Nova Beacon entry requires the deployed #122 route and private Family/Core runtime", () => {
+  assert.equal(studentApplicationHubEntryReady({}), false, "missing flags must keep the entry closed");
+  const enabled = {
+    STUDENT_APPLICATION_HUB_ENTRY_ENABLED: "true",
+    STUDENT_APPLICATION_HUB_ENABLED: "true",
+    STUDENT_HUB_PRIVATE_WEB_ENABLED: "true",
+    STUDENT_HUB_PRIVATE_WEB_ORIGIN: "https://student-hub.internal.example",
+    STUDENT_HUB_PRIVATE_WEB: { fetch() {} },
+    CUSTOMER_CANONICAL_BRIDGE_ENABLED: "true",
+    CANONICAL_CUSTOMER_AUTH_ENABLED: "1",
+  };
+  assert.equal(studentApplicationHubEntryReady(enabled), true, "the deployed private runtime with Core flags may reveal the existing route");
+  assert.equal(studentApplicationHubEntryReady({ ...enabled, FAMILY_CENTER_MAINTENANCE_ENABLED: "true" }), false);
+  assert.equal(studentApplicationHubEntryReady({ ...enabled, FAMILY_P1_UI_REVIEW: "1" }), false);
+  assert.equal(studentApplicationHubEntryReady({ ...enabled, STUDENT_HUB_PRIVATE_WEB_ORIGIN: "http://student-hub.internal.example" }), false);
+  assert.equal(studentApplicationHubEntryReady({ ...enabled, STUDENT_HUB_PRIVATE_WEB: {} }), false);
+});
 
 function assertEducationFooter(html, locale) {
   const footerStart = html.indexOf('<footer class="site-footer');

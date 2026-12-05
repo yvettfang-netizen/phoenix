@@ -265,8 +265,29 @@ try {
       assert.equal(await page.locator("[data-testid^=school-resource-]").count(), 4);
       assert.equal(await page.getByTestId("education-home-search").count(), 1);
       assert.equal(await page.getByTestId("learning-step").count(), 7);
+      const productGrid = page.getByTestId("askwise-product-grid");
+      assert.equal(await productGrid.locator("[data-product-entry]").count(), 3, `/${locale}/education: exactly three product entries`);
+      assert.deepEqual(await productGrid.locator("svg[data-building-icon]").evaluateAll(icons => icons.map(icon => icon.getAttribute("data-building-icon"))), ["beacon", "hall", "gate"]);
+      const expectedKeywords = locale === "zh"
+        ? ["规划 · 档案 · 申请 · 升学", "课程 · 导师 · 教学 · 成长", "提问 · 思考 · 反思 · 探索"]
+        : ["Planning · Profile · Applications · Progression", "Courses · Mentors · Teaching · Growth", "Ask · Think · Reflect · Explore"];
+      for (let index = 0; index < 3; index++) {
+        const card = productGrid.locator("[data-product-entry]").nth(index);
+        assert.ok((await card.locator("h3").innerText()).trim(), `/${locale}/education: product ${index + 1} needs a Chinese name`);
+        assert.ok((await card.locator(".productNameEn").innerText()).trim(), `/${locale}/education: product ${index + 1} needs an English name`);
+        assert.equal((await card.locator(".productKeywords").innerText()).trim(), expectedKeywords[index]);
+        assert.equal(await card.locator(".entryButton").count(), 1, `/${locale}/education: product ${index + 1} needs one entry action`);
+      }
+      const productColumns = await productGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+      assert.equal(productColumns, width > 1000 ? 3 : width > 700 ? 2 : 1, `/${locale}/education: product layout at ${width}px`);
+      assert.equal(await page.getByTestId("student-application-hub-entry-disabled").isDisabled(), true, "PR #122 is not merged or deployed, so Nova Beacon remains pending");
+      assert.equal(await page.locator(`a[href="/${locale}/family-center/student-application"]`).count(), 0, "Do not expose the PR #122 route before deployment and feature flags");
+      assert.equal(await page.getByTestId("askwise-entry-disabled").isDisabled(), true, "ASKWISE remains pending until its authenticated route is connected");
       for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
-      assert.equal(await page.locator("#academy-title").innerText(), locale === "zh" ? "启明堂" : "Nova Hall");
+      assert.equal(await page.locator("#academy-title").innerText(), "启明堂");
+      assert.equal(await page.getByTestId("student-application-hub-product").getByText("NOVA BEACON", { exact: true }).count(), 1);
+      assert.equal(await page.getByTestId("nova-hall-product").getByText("NOVA HALL", { exact: true }).count(), 1);
+      assert.equal(await page.getByTestId("askwise-product").getByText("ASKWISE", { exact: true }).count(), 1);
       assert.doesNotMatch(await page.locator("#academy").innerText(), /(?:Nova|Phoenix) Academy/i);
       assert.equal(await page.locator("header .is-active[aria-current=\"page\"]").first().innerText(), locale === "zh" ? "教育" : "Education", `/${locale}/education: active Header label changed`);
       assert.equal(await page.locator("header .locale-switch").getAttribute("href"), `/${locale === "zh" ? "en" : "zh"}/education`, `/${locale}/education: locale switch changed route`);

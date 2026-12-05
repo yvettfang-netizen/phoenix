@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, BrainCircuit, Building2, GraduationCap, Landmark, School, ShieldCheck, Sparkles } from "lucide-react";
+import { BookOpen, Building2, GraduationCap, Landmark, School, ShieldCheck, Sparkles } from "lucide-react";
 import { SiteHeader, SiteFooter, type Locale } from "./v5-site";
 import { Button } from "./ui/button";
 import { EducationConsultation } from "./education-consultation";
@@ -26,7 +26,26 @@ const schoolCards = [
   { id: "international", cn: "海外名校", en: "Overseas universities", cnBody: "查看海外升学规划入口。海外院校目录与独立档案尚待官方来源核验。", enBody: "Explore overseas admissions planning. An overseas institution directory and individual profiles await official-source verification.", href: "overseas-universities", icon: BookOpen },
 ] as const;
 
-export function EducationLanding({ locale, catalogPreviewEnabled = false, freeAssessmentEnabled = false, loginHref }: { locale: Locale; catalogPreviewEnabled?: boolean; freeAssessmentEnabled?: boolean; loginHref?: string }) {
+type ProductBuilding = "beacon" | "hall" | "gate";
+
+function ProductBuildingIcon({ building }: { building: ProductBuilding }) {
+  return <svg className={styles.buildingIcon} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false" data-building-icon={building}>
+    {building === "beacon" ? <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M25 53h14M27 48h10l-2-24h-6l-2 24Z"/><path d="m27 24-3-8h16l-3 8M24 16l-4-5h24l-4 5M32 11V5"/>
+      <path d="M25 32H11M39 32h14M23 36l-8 2M41 36l8 2M22 25l-7-4M42 25l7-4"/><path d="M21 53h22"/>
+    </g> : null}
+    {building === "hall" ? <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 24c7 0 9-4 11-9 3 4 8 6 14 6s11-2 14-6c2 5 4 9 11 9"/><path d="M10 24h44M14 28h36M17 28v21M26 28v21M38 28v21M47 28v21"/>
+      <path d="M12 49h40M9 54h46M29 38v11M35 38v11M29 38c0-4 6-4 6 0"/><path d="M32 18v-5"/>
+    </g> : null}
+    {building === "gate" ? <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 20c8 0 10-4 12-9 3 4 7 6 12 6s9-2 12-6c2 5 4 9 12 9"/><path d="M11 21h42M14 26h36M17 26v25M47 26v25M12 51h40M9 56h46"/>
+      <path d="M24 51V35c0-7 16-7 16 0v16M28 38h8M32 34v13"/><path d="M22 27h20"/>
+    </g> : null}
+  </svg>;
+}
+
+export function EducationLanding({ locale, catalogPreviewEnabled = false, freeAssessmentEnabled = false, loginHref, studentApplicationHubHref = null }: { locale: Locale; catalogPreviewEnabled?: boolean; freeAssessmentEnabled?: boolean; loginHref?: string; studentApplicationHubHref?: string | null }) {
   const zh = locale === "zh";
   const t = (cn: string, en: string) => zh ? cn : en;
   const copy = (value: EducationCopy) => value[zh ? 0 : 1];
@@ -78,10 +97,33 @@ export function EducationLanding({ locale, catalogPreviewEnabled = false, freeAs
 
       <section className={`${styles.section} ${styles.learningSection}`} id="academy" aria-labelledby="learning-title"><div className={styles.container}>
         {catalogPreviewEnabled ? <LearningCourseCatalog locale={locale} /> : null}
-        <header className={styles.sectionHeading}><div><p className={styles.eyebrow}>{t("问思洲 · LEARNING SPACE", "ASKWISE ISLAND · LEARNING SPACE")}</p><h2 id="learning-title">{t("问思洲上的学堂与学习系统。", "A learning home and a system for reflection.")}</h2><p>{t("问思洲是鳌鱼所居之境；启明堂 Nova Hall 是问思洲上的学堂；问思 ASKWISE 是智能学习与反思系统。鳌鱼是唯一官方守护灵与成长伙伴。", "Askwise Island is Aoyu’s home. Nova Hall is the learning hall on Askwise Island. ASKWISE is the intelligent learning and reflection system. Aoyu is the sole official guardian and learning companion.")}</p></div></header>
-        <div className={styles.productGrid}>
-          <article className={styles.productCard} id="academy-booking" data-testid="nova-hall-product" data-product-entry="nova-hall"><div className={styles.productMark}><GraduationCap size={27} aria-hidden="true" /><span>{t("问思洲上的学堂", "THE LEARNING HALL")}</span></div><div><p className={styles.eyebrow}>NOVA HALL</p><h3 id="academy-title">{t("启明堂", "Nova Hall")}</h3><p>{t("沿用 Phoenix Core 会话进入已有学习空间；学生、教师及其他账号由现有权限校验。", "Use the existing Phoenix Core session. Student, teacher and other accounts remain subject to the current permission checks.")}</p><p className={styles.entryState}>{loginHref ? t("Core 登录链接已配置；角色工作区仍需授权验证。", "Core sign-in link is configured; role workspaces still require authorization verification.") : t("Core 登录尚未接通；本候选不会显示为已开放。", "Core sign-in is not connected; this candidate does not mark the service as open.")}</p>{loginHref ? <a className={styles.entryButton} href={loginHref} referrerPolicy="no-referrer" data-nova-hall-login>{t("进入启明堂", "Enter Nova Hall")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="nova-hall-login-disabled">{t("入口待接通", "Access not connected")}</button>}</div></article>
-          <article className={styles.productCard} id="askwise" data-testid="askwise-product"><div className={styles.productMark}><BrainCircuit size={27} aria-hidden="true" /><span>{t("智能学习与反思系统", "INTELLIGENT LEARNING & REFLECTION")}</span></div><div><p className={styles.eyebrow}>ASKWISE</p><h3>{t("问思", "ASKWISE")}</h3><p>{t("理解、练习、反馈与复盘，帮助学生建立自己的学习节奏。", "Understand, practise, receive feedback and reflect to build a steady learning rhythm.")}</p><ol className={styles.learningSteps}>{learningSteps.map(step => <li key={step[1]} data-testid="learning-step">{copy(step)}</li>)}</ol><p className={styles.entryState}>{t("ASKWISE 独立认证入口尚未接通；不创建第二套账户或绕过 Core 权限。", "ASKWISE’s authenticated application entry is not connected; no second account system or Core permission bypass is added.")}</p><button className={styles.entryButton} type="button" disabled data-testid="askwise-entry-disabled">{t("问思入口待接通", "ASKWISE access not connected")}</button></div></article>
+        <header className={styles.sectionHeading}><div><p className={styles.eyebrow}>{t("问思洲 · LEARNING SPACE", "ASKWISE ISLAND · LEARNING SPACE")}</p><h2 id="learning-title">{t("以问启思，以思致远。", "Ask to reflect. Reflect to go further.")}</h2><p>{t("以启开智，以明照心。启明塔、启明堂与问思门，陪伴规划、学习与成长。", "Open the mind through learning; let clarity guide the heart. Nova Beacon, Nova Hall and Askwise Gate support planning, learning and growth.")}</p><p>{t("问思洲远方海岬上的指引灯塔，命名为启明塔。", "The guiding lighthouse on Askwise Island’s far cape is named Nova Beacon.")}</p></div></header>
+        <figure className={styles.worldArtwork} data-testid="askwise-island-official-art">
+          <Image src="/images/education-v3/askwise-island-official-map.png" alt={t("问思洲四海八荒灵境共修地图原画，保留原有山海、建筑与鳌鱼构图", "Official Askwise Island Four Seas and Eight Wilds co-cultivation map, preserving its original landscape, buildings and Aoyu composition")} width={1584} height={1000} sizes="(max-width: 1440px) 100vw, 1280px" unoptimized />
+        </figure>
+        <div className={styles.productGrid} data-testid="askwise-product-grid">
+          <article className={styles.productCard} id="student-application-hub" data-testid="student-application-hub-product" data-product-entry="nova-beacon">
+            <ProductBuildingIcon building="beacon" />
+            <h3>启明塔</h3><p className={styles.productNameEn}>NOVA BEACON</p>
+            <p className={styles.productDescription}>{t("学生申请中心：规划、档案、申请与升学进度。复用 #122 的申请中心，不在本页创建档案或收集材料。", "Student Application Hub for planning, profiles, applications and progress. Reuses PR #122; this page does not create profiles or collect materials.")}</p>
+            <p className={styles.productKeywords} data-testid="nova-beacon-keywords">{t("规划 · 档案 · 申请 · 升学", "Planning · Profile · Applications · Progression")}</p>
+            <p className={styles.entryState}>{studentApplicationHubHref ? t("申请中心已按部署与功能开关开放；登录及权限沿用现有 Family OS / Core。", "The deployed hub is enabled; sign-in and permissions remain with the existing Family OS / Core.") : t("PR #122 尚未合入 main 或完成部署；申请中心待开放。", "PR #122 is not yet merged to main or deployed; the application hub is pending.")}</p>
+            {studentApplicationHubHref ? <a className={styles.entryButton} href={studentApplicationHubHref} data-testid="student-application-hub-entry">{t("开启升学之旅 →", "Begin your admissions journey →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="student-application-hub-entry-disabled">{t("开启升学之旅 →", "Begin your admissions journey →")}</button>}
+          </article>
+          <article className={styles.productCard} id="academy-booking" data-testid="nova-hall-product" data-product-entry="nova-hall">
+            <ProductBuildingIcon building="hall" />
+            <h3 id="academy-title">启明堂</h3><p className={styles.productNameEn}>NOVA HALL</p><p className={styles.productDescription}>{t("课程 · 导师 · 教学 · 成长", "Courses · Mentors · Teaching · Growth")}</p>
+            <p className={styles.entryState}>{loginHref ? t("Core 登录链接已配置；角色工作区仍需授权验证。", "Core sign-in link is configured; role workspaces still require authorization verification.") : t("Core 登录尚未接通；本候选不会显示为已开放。", "Core sign-in is not connected; this candidate does not mark the service as open.")}</p>
+            {loginHref ? <a className={styles.entryButton} href={loginHref} referrerPolicy="no-referrer" data-nova-hall-login>{t("进入启明堂 →", "Enter Nova Hall →")}</a> : <button className={styles.entryButton} type="button" disabled data-testid="nova-hall-login-disabled">{t("进入启明堂 →", "Enter Nova Hall →")}</button>}
+          </article>
+          <article className={styles.productCard} id="askwise" data-testid="askwise-product" data-product-entry="askwise">
+            <ProductBuildingIcon building="gate" />
+            <h3>问思门</h3><p className={styles.productNameEn}>ASKWISE</p>
+            <p className={styles.productDescription}>{t("提问 · 思考 · 反思 · 探索", "Ask · Think · Reflect · Explore")}</p>
+            <details className={styles.learningStepsMore}><summary>{t("查看问思学习流程", "See the ASKWISE learning flow")}</summary><ol className={styles.learningSteps}>{learningSteps.map(step => <li key={step[1]} data-testid="learning-step">{copy(step)}</li>)}</ol></details>
+            <p className={styles.entryState}>{t("问思门的身份接入尚未连通；不创建第二套账户或绕过 Core 权限。", "Askwise Gate authentication is not connected; no second account system or Core permission bypass is added.")}</p>
+            <button className={styles.entryButton} type="button" disabled data-testid="askwise-entry-disabled">{t("开启问思之旅 →", "Begin the ASKWISE journey →")}</button>
+          </article>
         </div>
       </div></section>
 
