@@ -22,7 +22,8 @@ The fee detail pages use the most recent explicit Founder decisions recorded in 
 
 - **Nova Hall:** the Education page uses the existing `novaHallLoginHref()` generator. It only renders a sign-in link for the configured official Core origin; the local candidate has no production Core session/provider. Teacher, student, and unauthorized identity redirects were not verifiable in this local environment and remain a required product acceptance check.
 - **ASKWISE:** there is no confirmed Core-integrated login entry in this V5 website. The page labels the product and its learning-support relationship, but keeps its entry disabled and states that it is not connected. This does not satisfy a live ASKWISE handoff; do not describe it as open until its approved destination and authorization flow are verified.
-- No new data collection, order, CRM write, or API connection is added.
+- **Adviser consultation:** the page links to the existing `/consultation/education` privacy-noticed form. The landing adds no collection fields or CRM/API writes; the existing form collects service choice, email, and explicit consent.
+- No new student data collection, order, CRM write, or product API connection is added.
 
 ## Validation record
 
@@ -33,8 +34,11 @@ Local results before remote CI:
 - Vinext production build: `node node_modules/vinext/dist/cli.js build` — PASS, exit 0. The normal Bash wrapper could not start in this Windows environment.
 - Education source, model and publication tests — PASS, 6/6, exit 0.
 - Education landing/Worker tests — NOT PASS locally: all six could not start Miniflare because Windows `workerd` terminated with access violation `0xc0000005` / stack overflow. This is a runtime startup failure before assertions; the suite remains required in Linux CI.
-- Browser suite and screenshots — pending the Education CI V2 run. The Windows local Worker preview also hit the same `workerd` startup boundary; no screenshot is represented as a local browser pass.
-- CI V2 Router, exact run URLs, screenshot artifact, and final PR SHA — pending.
+- Browser suite and screenshots — remote Linux CI PASS on current PR HEAD `665b1df1d9380a71122ef3ddc30bc8d0a0b0c7c2`: 14 checks passed across Chinese/English at 1440/768/390/320 px, including no horizontal overflow, locale navigation, six service routes, school cards, Compass state, adviser route, accessibility, footer, and no-JS. Knowledge browser checks: 148 passed; readiness browser checks: 75 passed; anonymous Education 8+4 scenarios passed at 390/1440 px.
+- Current SHA CI V2: [Education run 47482160414](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160414), [Website run 47482160473](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160473), [Identity 47482160472](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160472), [Health 47482160436](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160436), [Family Service 47482160400](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160400), [Family Student 47482160404](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160404), [P0 Learning Catalog 47482160525](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160525), [Canonical 0037 47482160444](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160444), and [Canonical 0035 / FULL_FALLBACK 47482160529](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160529) all PASS. P0 Learning Catalog PG17 first returned upstream HTTP 503 despite prior-SHA success; only that failed PG17 job was rerun and it passed.
+- [Screenshot and browser evidence artifact](https://github.com/yvettfang-netizen/phoenix/actions/runs/47482160414/artifacts/15916792362) includes full-page Chinese and English screenshots at 1440/768/390/320 px plus hero, Compass, footer, Knowledge, Readiness and browser-result evidence. Artifact expires 2026-12-19.
+- The implementation and browser evidence correspond to `665b1df1d9380a71122ef3ddc30bc8d0a0b0c7c2`, based on latest `main` `6a9f4562872bc93246352b11598d73aff3bd38d3`. The final evidence-record update is documentation only; PR #145 remains Draft for Founder visual/product acceptance. The PR metadata contains the current branch HEAD and compare state.
+- The Windows local Worker preview also hit the `workerd` startup boundary; remote Linux CI supplied the passing browser/Worker evidence above.
 
 ## Staging, release and rollback
 
@@ -42,4 +46,4 @@ Local results before remote CI:
 - Keep candidate `noindex`; do not bind a formal domain, open robots/sitemap indexing, deploy production, or change DNS as part of this PR.
 - No database or migration impact. No backups or migration plan are required because no database change is proposed.
 - Before deployment, rollback is to leave/close this draft PR and retain the current V5 candidate. If a later authorized Staging publication occurs, restore the prior immutable Sites version and recheck `noindex`; no database rollback is required.
-- Review/merge status: pending PR creation, CI V2, and Founder visual/product review. No independent reviewer approval is claimed.
+- Review/merge status: PR #145 is open as Draft; CI V2 passed. Founder visual/product acceptance remains pending. No independent review approval is claimed or required for this Founder preview package.
