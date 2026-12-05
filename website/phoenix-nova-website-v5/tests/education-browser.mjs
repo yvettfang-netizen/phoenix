@@ -328,7 +328,7 @@ try {
   assert.equal(await noJsPage.locator("h1").count(), 1, "No-JS Education route must retain a readable heading");
   assert.equal(await noJsPage.locator('form[method="get"][action="/zh/education/schools"]').count(), 1, "No-JS route must retain the read-only school search");
   assert.equal(await noJsPage.locator("input[type=file],input[type=email],input[type=tel],input[type=password]").count(), 0, "No-JS route must not collect sensitive fields");
-  assert.equal(await noJsPage.locator("#education-compass").getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).isDisabled(), true, "No-JS controlled Compass action must remain disabled");
+  assert.equal(await noJsPage.locator("#education-compass").getByRole("button", { name: /教育评估\s*[·•-]?\s*暂未开放|Education assessment\s*[·•-]?\s*Not open/i }).isDisabled(), true, "No-JS controlled Compass action must remain disabled");
   assert.match(await noJsPage.getByTestId("education-preparation-status").innerText(), /(?:尚未发送咨询|No enquiry has been sent)/i, "No-JS local status must remain truthful");
   await noJs.close();
   passed("No-JS route has readable content and no native submission");
