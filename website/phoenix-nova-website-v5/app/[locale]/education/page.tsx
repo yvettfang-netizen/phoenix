@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (locale !== "zh" && locale !== "en") return {};
-  const title = locale === "zh" ? "全球教育规划与智能学习" : "Global Education Planning & Intelligent Learning";
-  const description = locale === "zh" ? "让每个孩子看见更大的世界。了解 Education Compass、全球升学规划、启明堂与 ASKWISE，连接课程、导师及家庭长期成长。" : "A world of opportunities. Explore Education Compass, global admissions, Nova Hall and ASKWISE for learning, tutor support and long-term family growth.";
+  const title = locale === "zh" ? "香港教育资源与全球升学规划" : "Hong Kong Education & Global Admissions Planning";
+  const description = locale === "zh" ? "查找香港学校资源与院校官方招生入口，了解六类教育服务、Education Compass、启明堂 Nova Hall 与问思 ASKWISE 的开放状态。" : "Explore Hong Kong school resources and official university entry points, six education services, Education Compass, Nova Hall and ASKWISE access status.";
   return { title, description, alternates: educationAlternates(locale), robots: { index: false, follow: false, nocache: true }, openGraph: { title: `${title}｜Phoenix Nova™`, description, type: "website", siteName: "Phoenix Nova™", locale: locale === "zh" ? "zh_CN" : "en_GB", images: [{ url: "/images/education-v3/education-hero.png", alt: title }] }, twitter: { card: "summary_large_image", title, description, images: ["/images/education-v3/education-hero.png"] } };
 }
 export default async function EducationPage({ params }: Props) {

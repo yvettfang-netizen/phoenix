@@ -139,7 +139,7 @@ export default async function Schools({ params, searchParams }: Props) {
         <button type="submit">{t("组合检索", "Search with filters")}</button> <Link href={`/${locale}/education/schools`}>{t("清除条件", "Clear filters")}</Link>
       </form>
       <section aria-live="polite">
-        <h2>{t(`已核实结果：${result.total}`, `Verified results: ${result.total}`)}</h2>
+        <h2>{t(`检索结果：${result.total}`, `Search results: ${result.total}`)}</h2>
         <p className={styles.filterNote}>{t("本候选检索页可显示来源支持的候选记录；候选记录不等同于正式公开发布，字段仍需逐项审核。", "This candidate search may show source-backed candidate records; candidate records are not formally published and remain subject to field-level review.")}</p>
         {result.items.map(item => <article key={item.entityId}><h3>{item.names[locale]}</h3>{item.publication.state === "candidate" ? <small className={styles.filterNote}>{t("候选记录 · 待审核", "Candidate record · review pending")}</small> : null}{item.officialHomepage ? <a href={item.officialHomepage} rel="noopener noreferrer">{t("学校官方网站", "Official school website")} ↗</a> : null}</article>)}
         {result.total === 0 && <p>{t("目前没有符合条件、已获准展示的学校记录。可能是筛选条件没有匹配，或相关字段尚未完成官方核实；这不代表香港没有这些学校。您可先使用教育局官方检索。", "No approved school records currently match. The filters may have no match, or the relevant fields may not yet be officially verified; this does not mean such schools do not exist. Use the Education Bureau's official search meanwhile.")}</p>}

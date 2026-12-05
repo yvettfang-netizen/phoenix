@@ -20,7 +20,7 @@ const testIdCount = (html, id) => (html.match(new RegExp(`data-testid=[\"']${esc
 const educationLanding = html => /data-education-landing(?:[=\s>])/i.test(html);
 const unavailableCopy = /(?:尚未|暂未|未开放|未接通|不可用|not open|not connected|unavailable|not available)/i;
 const noQuestionnaireRoute = /href=["'][^"']*\/education\/(?:assessment|result|questionnaire)(?:["'/?#])/i;
-const noSensitiveField = /<form\b|type=["'](?:file|email|tel|password)["']|name=["'](?:student|email|passport|identity|phone)/i;
+const noSensitiveField = /type=["'](?:file|email|tel|password)["']|name=["'](?:student|email|passport|identity|phone)/i;
 
 function assertSeoMarkup(html, locale) {
   assert.match(html, /<title>[^<]+<\/title>/i, `${locale}: document title is missing`);
@@ -43,22 +43,16 @@ function assertLocaleNavigation(html, locale) {
 
 function assertEducationStructure(html, locale) {
   assert.ok(educationLanding(html), `${locale}: data-education-landing marker is missing`);
-  assert.match(html, /href=["\']#education-services["\']/, `${locale}: primary pricing CTA missing`);
+  assert.match(html, /href=["\']#hong-kong-schools["\']/, `${locale}: hero resource CTA missing`);
   assert.equal((html.match(/<h1\b/gi) ?? []).length, 1, `${locale}: Education needs one h1`);
-  assert.equal(testIdCount(html, "education-service"), 4, `${locale}: Education needs four services`);
-  assert.equal(testIdCount(html, "education-stage-card"), 8, "Eight stage cards required");
-  const stages = html.slice(html.indexOf('id="education-pathways"'), html.indexOf('id="education-services"'));
-  for (const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","subdegrees","postgraduate","doctoral","global"]) assert.ok(stages.includes('href="/'+locale+'/education/'+slug+'"'), "Stage must navigate to third-level route: "+slug);
-  for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on second-level page: "+id);
-  assert.doesNotMatch(stages, /19,800|39,980|100,000/, "Information navigation has no service prices");
+  assert.equal(testIdCount(html, "education-service"), 6, `${locale}: six education services must be rendered`);
+  for (const id of ["ugc", "macao", "schools", "international"]) assert.equal(testIdCount(html, `school-resource-${id}`), 1, `${locale}: four resource categories must be present`);
+  assert.equal(testIdCount(html, "education-home-search"), 1, `${locale}: GET school search must be available`);
+  for (const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic","global"]) assert.ok(html.includes(`href="/${locale}/education/${slug}"`), `Service card must navigate to route ${slug}`);
+  for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on Education homepage: "+id);
   const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
-  for (const slug of ["hk-admissions","overseas-admissions","academic-support","research-collaboration"]) assert.ok(serviceArea.includes('href="/'+locale+'/education/'+slug+'"'), "Missing service route "+slug);
   assert.doesNotMatch(serviceArea,/19,800|138,000|258,000|398,000|100,000/, "Service overview is price-free");
-  assert.equal(testIdCount(html, "education-value"), 5, `${locale}: Education needs five values`);
-  assert.equal(testIdCount(html, "learning-step"), 7, `${locale}: Education needs seven ordered learning steps`);
-  assert.equal(testIdCount(html, "education-consultation"), 1, `${locale}: Education consultation panel must be unique`);
-  assert.equal(testIdCount(html, "education-preparation-status"), 1, `${locale}: Education preparation status must be unique`);
-  for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "family-growth", "consultation"]) {
+  for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) {
     assert.equal((html.match(new RegExp(`\\bid=["']${escapeRegExp(id)}["']`, "gi")) ?? []).length, 1, `${locale}: #${id} must be unique`);
   }
   const servicesAt = html.indexOf('id="education-services"');
@@ -67,19 +61,15 @@ function assertEducationStructure(html, locale) {
   assert.ok(servicesAt >= 0 && servicesAt < compassAt && compassAt < academyAt, "Education section order changed");
   assert.match(html.slice(compassAt, academyAt), /education-compass-controlled/i, `${locale}: controlled Education Compass marker is missing`);
   assert.match(html.slice(compassAt, academyAt), unavailableCopy, `${locale}: Compass state must be truthful and unavailable`);
-  assert.match(html, hasAttribute("select", "id", "education-direction"), `${locale}: consultation direction select is missing`);
-  for (const value of ["planning", "hong-kong", "global", "academic", "academy"]) {
-    assert.match(html, new RegExp(`<option\\b(?=[^>]*\\bvalue=["']${escapeRegExp(value)}["'])[^>]*>`, "i"), `${locale}: consultation option ${value} is missing`);
-  }
+  assert.match(html, /id=["']consultation["']/, `${locale}: education consultation section is missing`);
   const compass = html.slice(compassAt, academyAt);
   const hall = html.slice(academyAt, html.indexOf('id="askwise"'));
   const hallName = locale === "zh" ? "启明堂" : "Nova Hall";
-  assert.match(hall, new RegExp(`<h2 id="academy-title">${hallName}</h2>`));
-  assert.match(hall, locale === "zh" ? /NOVA HALL/ : /A New Home for Learning &amp; Discovery/);
+  assert.match(hall, new RegExp(`<h3 id="academy-title">${hallName}</h3>`));
+  assert.match(hall, /NOVA HALL/);
   assert.doesNotMatch(hall, /(?:Nova|Phoenix) Academy/i);
-  assert.match(compass, /<button\b(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>[\s\S]{0,500}(?:开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment)/i, `${locale}: controlled Compass action must be disabled and explain its state in SSR`);
-  assert.match(html, /<div\b(?=[^>]*\brole=["']status["'])(?=[^>]*data-testid=["']education-preparation-status["'])[^>]*>/i, `${locale}: preparation status needs an accessible live region`);
-  assert.match(html, /(?:尚未发送咨询|No enquiry has been sent)/i, `${locale}: initial preparation status is missing`);
+  assert.match(compass, /education-compass-controlled/i, `${locale}: controlled Compass availability marker is missing`);
+  assert.match(compass, unavailableCopy, `${locale}: Compass state must be truthful`);
   assert.doesNotMatch(html, noSensitiveField, `${locale}: Education page must not expose a questionnaire or sensitive field`);
   assert.doesNotMatch(html, noQuestionnaireRoute, `${locale}: Education page must not invent a questionnaire/result route`);
   assert.doesNotMatch(html, /href=["'][^"']*\?/i, `${locale}: links must not carry query-sensitive data`);
@@ -112,7 +102,12 @@ function assertNoTransportSource() {
   for (const file of files) {
     const source = readFileSync(file, "utf8");
     assert.doesNotMatch(source, /fetch\s*\(|window\.fetch|sendBeacon|XMLHttpRequest|navigator\.sendBeacon|localStorage|sessionStorage|document\.cookie|indexedDB/i, `${file} must remain local-only`);
-    assert.doesNotMatch(source, /<form\b|type=["'](?:file|email|tel|password)["']/i, `${file} must not collect sensitive fields`);
+    assert.doesNotMatch(source, /method=["']post["']|type=["'](?:file|email|tel|password)["']/i, `${file} must not collect sensitive fields or POST student data`);
+    if (/<form\b/i.test(source)) {
+      assert.match(source, /method="get"[^\n]+action=\{`\$\{schoolPath|method="get"[^\n]+education\/schools/i, `${file} may only expose the read-only school GET search`);
+      assert.match(source, /name="q"/i);
+      assert.match(source, /name="stage"/i);
+    }
   }
 }
 
@@ -129,6 +124,14 @@ test("Education bilingual landing has independent routes, SEO and complete struc
     assertLocaleNavigation(html, locale);
     assertBrandMarkup(html, `/${locale}/education`);
     assertEducationFooter(html, locale);
+    assert.equal(testIdCount(html, "education-home-search"), 1, `${locale}: home school search must be available`);
+    for (const [id, path] of [["ugc", "hong-kong-universities"], ["macao", "macao-universities"], ["schools", "schools"], ["international", "overseas-universities"]]) {
+      assert.equal(testIdCount(html, `school-resource-${id}`), 1, `${locale}: ${id} resource category must be unique`);
+      assert.ok(html.includes(`href="/${locale}/education/${path}"`), `${locale}: ${id} category route is missing`);
+    }
+    assert.match(html, locale === "zh" ? /不自行生成名校排名/ : /does not create school rankings/);
+    assert.match(html, locale === "zh" ? /尚待官方来源核验/ : /individual profiles await official-source verification/);
+    assert.doesNotMatch(html, /19,800|39,800|49,800|69,800|138,000|258,000|398,000/);
     const introduction = await request(worker, `/${locale}/education/academy`);
     assert.equal(introduction.status, 200);
     const detail = await introduction.text();
@@ -139,6 +142,29 @@ test("Education bilingual landing has independent routes, SEO and complete struc
     assert.match(detail, /<button\b(?=[^>]*\bdata-testid=["']nova-hall-login["'])(?=[^>]*\bdisabled(?:=|\s|>))[^>]*>/i);
     assert.match(detail, /data-testid="nova-hall-student-access"/);
     assert.match(detail, /data-testid="nova-hall-teacher-access"/);
+  }
+});
+
+test("education resource hierarchy routes retain verified and pending states", async t => {
+  const worker = createV5Worker();
+  t.after(() => worker.dispose());
+  for (const locale of ["zh", "en"]) {
+    const macao = await request(worker, `/${locale}/education/macao-universities`);
+    assert.equal(macao.status, 200);
+    const macaoHtml = await macao.text();
+    assert.equal(testIdCount(macaoHtml, "macao-official-directory"), 1);
+    assert.match(macaoHtml, /portal\.dsedj\.gov\.mo\/webdsejspace\/site\/studyinmacau/);
+    assert.match(macaoHtml, locale === "zh" ? /院系层级待后续核实/ : /faculty profiles remain pending verification/);
+    assert.match(macaoHtml, /BreadcrumbList/);
+    assert.match(macaoHtml, /hreflang="(?:zh|en)/);
+
+    const overseas = await request(worker, `/${locale}/education/overseas-universities`);
+    assert.equal(overseas.status, 200);
+    const overseasHtml = await overseas.text();
+    assert.equal(testIdCount(overseasHtml, "overseas-directory-pending"), 1);
+    assert.match(overseasHtml, locale === "zh" ? /目录状态：待完善/ : /Directory status: pending/);
+    assert.doesNotMatch(overseasHtml, /QS\s*[#:]|Times Higher|admission rate|录取率|排名前/);
+    assert.match(overseasHtml, /robots[^>]+noindex/i);
   }
 });
 
@@ -165,7 +191,7 @@ test("Nova Hall keeps the existing account boundary and gates official Aoyu art"
   assert.doesNotMatch(approvedHtml, /src="\/images\/four-realms-v21\/askwise-world\.webp"/);
 });
 
-test("education, ASKWISE and Nova Hall link to the same configured Core login", async t => {
+test("Nova Hall uses the configured Core login and ASKWISE stays unavailable until its route is real", async t => {
   const official = "https://phoenixnova.com.cn";
   const uat = "https://uat.phoenixnova.com.cn";
   const publicWorker = createV5Worker({ NOVA_HALL_LOGIN_ORIGIN: official });
@@ -181,7 +207,9 @@ test("education, ASKWISE and Nova Hall link to the same configured Core login", 
       assert.equal(hall.status, 200);
       const landingHtml = await landing.text();
       const hallHtml = await hall.text();
-      assert.equal(landingHtml.split(`href="${target}"`).length - 1, 2);
+      assert.equal(landingHtml.split(`href="${target}"`).length - 1, 1, "only the Nova Hall card may use its approved Core login link");
+      assert.match(landingHtml, /data-testid="askwise-entry-disabled"/);
+      assert.doesNotMatch(landingHtml.slice(landingHtml.indexOf('id="askwise"')), /href=["'][^"']*(?:askwise|__pilot)/i, "ASKWISE must not point to an unverified auth destination");
       assert.match(hallHtml, hasAttribute("a", "href", target));
       assert.doesNotMatch(hallHtml, noSensitiveField, "the website must not host its own login form");
     }
@@ -287,6 +315,10 @@ test("Service fees stay in service routes, separate from knowledge pages", async
     assert.ok(academic.includes(locale==="zh"?"另220节个性化学术提升与课程辅导，共300节":"220 further personalised academic development and tutoring lessons, 300 lessons in total"));
     assert.equal(testIdCount(overseas,"canada-school-partners"),1);
     assert.equal(testIdCount(research,"research-collaboration-service"),1);
-    for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","postgraduate","doctoral","global"]) {const html=await get(slug);assert.equal(testIdCount(html,"education-stage-pricing"),0,"Knowledge must not expose service packages");}
+    for(const slug of ["kindergarten","primary-schools","secondary-schools","hong-kong-universities","global"]) {const html=await get(slug);assert.equal(testIdCount(html,"education-stage-pricing"),0,"Knowledge pages must not expose unrelated service packages");}
+    for (const [slug, marker] of [["postgraduate", "masters-pricing"], ["undergraduate", "education-pricing-package"], ["doctoral", "doctoral-pricing"]]) {
+      const detail = await get(slug);
+      assert.equal(testIdCount(detail, marker), 1, `${slug} service detail must retain approved pricing`);
+    }
   }
 });
