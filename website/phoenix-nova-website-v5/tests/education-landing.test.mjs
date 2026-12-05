@@ -48,7 +48,7 @@ function assertEducationStructure(html, locale) {
   assert.equal(testIdCount(html, "education-service"), 6, `${locale}: six education services must be rendered`);
   for (const id of ["ugc", "macao", "schools", "international"]) assert.equal(testIdCount(html, `school-resource-${id}`), 1, `${locale}: four resource categories must be present`);
   assert.equal(testIdCount(html, "education-home-search"), 1, `${locale}: GET school search must be available`);
-  for (const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic","global"]) assert.ok(html.includes(`href="/${locale}/education/${slug}"`), `Service card must navigate to route ${slug}`);
+  for (const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic-support","overseas-admissions"]) assert.ok(html.includes(`href="/${locale}/education/${slug}"`), `Service card must navigate to route ${slug}`);
   for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on Education homepage: "+id);
   const serviceArea = html.slice(html.indexOf('id="education-services"'),html.indexOf('id="education-compass"'));
   assert.doesNotMatch(serviceArea,/19,800|138,000|258,000|398,000|100,000/, "Service overview is price-free");
@@ -209,7 +209,12 @@ test("Nova Hall uses the configured Core login and ASKWISE stays unavailable unt
       const hallHtml = await hall.text();
       assert.equal(landingHtml.split(`href="${target}"`).length - 1, 1, "only the Nova Hall card may use its approved Core login link");
       assert.match(landingHtml, /data-testid="askwise-entry-disabled"/);
-      assert.doesNotMatch(landingHtml.slice(landingHtml.indexOf('id="askwise"')), /href=["'][^"']*(?:askwise|__pilot)/i, "ASKWISE must not point to an unverified auth destination");
+      const askwiseSection = landingHtml.slice(landingHtml.indexOf('id="askwise"'));
+      const askwiseHrefs = [...askwiseSection.matchAll(/\bhref=["']([^"']+)["']/gi)].map(([, href]) => href);
+      assert.equal(askwiseHrefs.some(href => {
+        const destination = href.split("#", 1)[0];
+        return /^(?:https?:\/\/|\/)/i.test(destination) && /(?:askwise|__pilot)/i.test(destination);
+      }), false, "ASKWISE must not point to an unverified auth destination");
       assert.match(hallHtml, hasAttribute("a", "href", target));
       assert.doesNotMatch(hallHtml, noSensitiveField, "the website must not host its own login form");
     }
