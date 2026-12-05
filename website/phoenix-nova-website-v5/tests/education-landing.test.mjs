@@ -59,7 +59,10 @@ function assertEducationStructure(html, locale) {
   for (const name of ["启明塔", "启明堂", "问思门"]) assert.ok(html.includes(name), `${locale}: Chinese product name ${name} is missing`);
   for (const icon of ["beacon", "hall", "gate"]) assert.match(html, new RegExp(`data-building-icon=[\"']${icon}[\"']`), `${locale}: ${icon} SVG must render`);
   for (const brand of ["NOVA BEACON", "NOVA HALL", "ASKWISE"]) assert.ok(html.includes(brand), `${locale}: bilingual product name ${brand} is missing`);
-  for (const keywords of [/规划 · 档案 · 申请 · 升学/, /课程 · 导师 · 教学 · 成长/, /提问 · 思考 · 反思 · 探索/]) assert.match(html, keywords);
+  const productKeywords = locale === "zh"
+    ? [/规划 · 档案 · 申请 · 升学/, /课程 · 导师 · 教学 · 成长/, /提问 · 思考 · 反思 · 探索/]
+    : [/Planning · Profile · Applications · Progression/, /Courses · Mentors · Teaching · Growth/, /Ask · Think · Reflect · Explore/];
+  for (const keywords of productKeywords) assert.match(html, keywords);
   assert.equal(testIdCount(html, "student-application-hub-entry-disabled"), 1, `${locale}: unmerged #122 must stay visibly closed`);
   for (const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic-support","overseas-admissions"]) assert.ok(html.includes(`href="/${locale}/education/${slug}"`), `Service card must navigate to route ${slug}`);
   for (const id of ["gaokao-pricing","masters-pricing","shared-signature-pricing","application-fee-journey","masters-risk-sharing","education-pricing-terms"]) assert.equal(testIdCount(html,id), 0, "Detailed pricing must not be on Education homepage: "+id);
