@@ -66,3 +66,12 @@
 .brand :global(.brand-mark__asset-wrap){width:220px}
 @media(min-width:1181px){.header :global(.brand-mark--compact .brand-mark__asset-wrap){width:165px}}
 @media(max-width:700px){.compactLinks :global(.brand-mark__asset-wrap){width:150px}.header :global(.brand-mark--compact .brand-mark__asset-wrap){width:150px!important}.brand :global(.brand-mark__asset-wrap){width:165px}}
+
+/* Privacy Policy / Terms of Service: accessible in full and compact footer. */
+.legalLinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px}
+.legalLinks a{display:inline-flex;align-items:center;min-height:40px;color:inherit;font-size:11px;line-height:1.5;text-decoration:underline;text-underline-offset:4px}
+.legalLinks a:hover{color:#0b5d61}
+.legalLinks a:focus-visible{outline:2px solid #123f48;outline-offset:3px}
+.bottom{flex-wrap:wrap;padding-block:10px}
+.compactCopyright{flex-wrap:wrap;padding-block:7px}
+@media(max-width:700px){.bottom{align-items:flex-start;gap:8px 20px;padding-block:18px}.legalLinks{gap:5px 18px}.compactCopyright{gap:5px 16px}}

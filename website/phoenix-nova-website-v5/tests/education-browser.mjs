@@ -126,29 +126,51 @@ async function assertCompass(pageRoute) {
   const controlled = page.getByTestId("education-compass-controlled");
   assert.equal(await controlled.count(), 1, `${route}: controlled Education Compass marker missing`);
   assert.match(await controlled.innerText(), /(?:尚未|暂未|未开放|未接通|not open|not connected|unavailable)/i, `${route}: Compass availability copy is not truthful`);
-  const start = page.getByRole("button", { name: /开始(?:教育(?:规划)?)?(?:评估|测评)|(?:Start )?Education(?: planning)? assessment/i });
-  assert.equal(await start.count(), 3, `${route}: Hero, pathways and Compass each retain a controlled assessment action`);
-  for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: every assessment action must remain disabled`);
-  assert.equal(await compass.getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).count(), 1, `${route}: Compass has one assessment action`);
+  const assessmentButtonName = /教育评估\s*[·•-]?\s*暂未开放|Education assessment\s*[·•-]?\s*Not open/i;
+  const start = page.getByRole("button", { name: assessmentButtonName });
+  assert.equal(await start.count(), 1, `${route}: Compass retains one controlled assessment action`);
+  const hero = page.locator('section[aria-labelledby="education-title"]');
+  const resourceLink = hero.locator('a[href="#hong-kong-schools"]');
+  assert.equal(await resourceLink.count(), 1, `${route}: hero resource CTA must be unique`);
+  assert.ok(await resourceLink.isVisible(), `${route}: hero resource CTA must be visible`);
+  assert.equal(await hero.getByRole("button", { name: assessmentButtonName }).count(), 0, `${route}: hero must not expose the gated assessment`);
+  assert.equal(await page.getByTestId("education-service").count(), 6, `${route}: six services`);
+  assert.equal(await page.locator("[data-testid^=school-resource-]").count(), 4, `${route}: four resource categories`);
+  const locale = route.split("/")[1];
+  assert.doesNotMatch(await page.locator("#hong-kong-schools, #education-services").allTextContents().then(values => values.join(" ")), /19,800|100,000|39,980/, "Home resource and service navigation must be price-free");
+  for(const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic-support","overseas-admissions"]) assert.ok(await page.locator(`[data-testid="education-service"] a[href="/${locale}/education/${slug}"]`).count() >= 1, `Missing service route ${slug}`);
+  assert.equal(await page.getByTestId("gaokao-pricing").count(),0);
+  assert.equal(await page.getByTestId("masters-pricing").count(),0);
+  for (const action of await start.all()) assert.equal(await action.isDisabled(), true, `${route}: controlled assessment action must remain disabled`);
+  assert.equal(await compass.getByRole("button", { name: assessmentButtonName }).count(), 1, `${route}: Compass has one assessment action`);
   assert.equal(await page.locator('a[href*="/education/assessment"],a[href*="/education/result"],a[href*="/education/questionnaire"]').count(), 0, `${route}: controlled Compass must not expose questionnaire/result routes`);
 }
 
 async function assertServiceDetails(route) {
-  const services = page.getByTestId("education-service");
-  assert.equal(await services.count(), 4, `${route}: four service cards are required`);
-  for (let index = 0; index < await services.count(); index++) {
-    const card = services.nth(index);
-    const details = card.locator("details");
-    assert.equal(await details.count(), 1, `${route}: service ${index + 1} must use one native details disclosure`);
-    const detail = details.first();
-    if (await detail.getAttribute("open") !== null) await detail.locator("summary").click();
-    await detail.locator("summary").focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await detail.getAttribute("open") !== null, true, `${route}: service ${index + 1} did not open from the keyboard`);
+  const locale = route.split("/")[1];
+  assert.equal(await page.getByTestId("education-service").count(),6);
+  for(const slug of ["postgraduate","undergraduate","primary-schools","secondary-schools","kindergarten","academic-support","overseas-admissions"]) {
+    const href=`/${locale}/education/${slug}`;
+    const card=page.locator(`[data-testid="education-service"] a[href="${href}"]`);
+    assert.ok(await card.count()>=1);
+    assert.doesNotMatch(await card.innerText(),/19,800|100,000|138,000|258,000|398,000/);
+    await card.focus();await page.keyboard.press("Enter");
+    await page.waitForURL(`**${href}`);
+    assert.equal(await page.locator("h1").count(), 1, `${href}: service or guidance page must render a title`);
+    assert.equal(await page.locator(`link[rel="canonical"]`).count(), 1, `${href}: canonical must be present`);
+    assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+    await page.goto(`${origin}/${locale}/education`,{waitUntil:"networkidle"});await loaded();
   }
 }
 
 async function assertLearningSteps(route) {
+  const learningFlow = page.getByTestId("askwise-learning-flow");
+  assert.equal(await learningFlow.count(), 1, `${route}: ASKWISE learning flow must remain available`);
+  if (!(await learningFlow.evaluate(element => element.open))) {
+    await learningFlow.locator("summary").focus();
+    await page.keyboard.press("Enter");
+  }
+  assert.equal(await learningFlow.evaluate(element => element.open), true, `${route}: ASKWISE learning flow must open`);
   const steps = page.getByTestId("learning-step");
   assert.equal(await steps.count(), 7, `${route}: seven ordered learning steps are required`);
   const texts = [];
@@ -182,7 +204,11 @@ async function assertConsultation(route) {
   assert.match(await page.getByTestId("education-preparation-status").innerText(), /(?:尚未发送咨询|No enquiry has been sent)/i, `${route}: initial preparation status is missing`);
 
   const requests = [];
-  const record = request => requests.push({ url: request.url(), method: request.method() });
+  const record = request => {
+    const url = new URL(request.url());
+    if (url.searchParams.has("_rsc") || request.headers()["next-router-prefetch"] === "1" || request.headers().purpose === "prefetch") return;
+    requests.push({ url: request.url(), method: request.method() });
+  };
   page.on("request", record);
   try {
     for (const value of ["planning", "hong-kong", "global", "academic", "academy"]) {
@@ -246,15 +272,51 @@ try {
       await loaded();
       await assertAccessibleEducationPage(locale, width);
       await assertBrandAssets(`/${locale}/education @ ${width}px`);
-      assert.equal(await page.getByTestId("education-service").count(), 4);
-      assert.equal(await page.getByTestId("education-value").count(), 5);
+      assert.equal(await page.getByTestId("education-service").count(), 6);
+      assert.equal(await page.locator("[data-testid^=school-resource-]").count(), 4);
+      assert.equal(await page.getByTestId("education-home-search").count(), 1);
       assert.equal(await page.getByTestId("learning-step").count(), 7);
-      for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "family-growth", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
-      assert.equal(await page.locator("#academy-title").innerText(), locale === "zh" ? "启明堂" : "Nova Hall");
+      const productGrid = page.getByTestId("askwise-product-grid");
+      assert.equal(await productGrid.locator("[data-product-entry]").count(), 3, `/${locale}/education: exactly three product entries`);
+      assert.deepEqual(await productGrid.locator("svg[data-building-icon]").evaluateAll(icons => icons.map(icon => icon.getAttribute("data-building-icon"))), ["beacon", "hall", "gate"]);
+      const expectedKeywords = locale === "zh"
+        ? ["规划 · 档案 · 申请 · 升学", "课程 · 导师 · 教学 · 成长", "提问 · 思考 · 反思 · 探索"]
+        : ["Planning · Profile · Applications · Progression", "Courses · Mentors · Teaching · Growth", "Ask · Think · Reflect · Explore"];
+      for (let index = 0; index < 3; index++) {
+        const card = productGrid.locator("[data-product-entry]").nth(index);
+        assert.ok((await card.locator("h3").innerText()).trim(), `/${locale}/education: product ${index + 1} needs a Chinese name`);
+        assert.ok((await card.locator("[data-product-name-en]").innerText()).trim(), `/${locale}/education: product ${index + 1} needs an English name`);
+        assert.equal((await card.locator("[data-product-keywords]").innerText()).trim(), expectedKeywords[index]);
+        assert.equal(await card.locator("[data-product-entry-button]").count(), 1, `/${locale}/education: product ${index + 1} needs one entry action`);
+      }
+      const productColumns = await productGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+      assert.equal(productColumns, width > 1000 ? 3 : width > 700 ? 2 : 1, `/${locale}/education: product layout at ${width}px`);
+      assert.equal(await page.getByTestId("student-application-hub-entry-disabled").isDisabled(), true, "PR #122 is not merged or deployed, so Nova Beacon remains pending");
+      assert.equal(await page.locator(`a[href="/${locale}/family-center/student-application"]`).count(), 0, "Do not expose the PR #122 route before deployment and feature flags");
+      assert.equal(await page.getByTestId("askwise-entry-disabled").isDisabled(), true, "ASKWISE remains pending until its authenticated route is connected");
+      for (const id of ["education-services", "education-compass", "academy", "academy-booking", "askwise", "consultation"]) assert.equal(await page.locator(`#${id}`).count(), 1, `/${locale}/education: #${id} must be unique`);
+      assert.equal(await page.locator("#academy-title").innerText(), "启明堂");
+      assert.equal(await page.getByTestId("student-application-hub-product").getByText("NOVA BEACON", { exact: true }).count(), 1);
+      assert.equal(await page.getByTestId("nova-hall-product").getByText("NOVA HALL", { exact: true }).count(), 1);
+      assert.equal(await page.getByTestId("askwise-product").getByText("ASKWISE", { exact: true }).count(), 1);
       assert.doesNotMatch(await page.locator("#academy").innerText(), /(?:Nova|Phoenix) Academy/i);
       assert.equal(await page.locator("header .is-active[aria-current=\"page\"]").first().innerText(), locale === "zh" ? "教育" : "Education", `/${locale}/education: active Header label changed`);
       assert.equal(await page.locator("header .locale-switch").getAttribute("href"), `/${locale === "zh" ? "en" : "zh"}/education`, `/${locale}/education: locale switch changed route`);
-      assert.equal(await page.locator("form,input[type=file],input[type=email]").count(), 0, `/${locale}/education: unexpected native submission/sensitive field`);
+      assert.equal(await page.locator("form").count(), 1, `/${locale}/education: read-only search form is missing or duplicated`);
+      assert.equal(await page.locator('form[method="get"][action="/' + locale + '/education/schools"]').count(), 1, `/${locale}/education: school search must use safe GET routing`);
+      assert.equal(await page.locator("input[type=file],input[type=email],input[type=tel],input[type=password]").count(), 0, `/${locale}/education: search must not collect sensitive fields`);
+      if (width === 390) {
+        const search = page.getByTestId("education-home-search");
+        await search.locator('input[name="q"]').fill("香港大学");
+        await search.locator('select[name="stage"]').selectOption("primary-schools");
+        await search.getByRole("button", { name: /搜索学校|Search schools/i }).click();
+        await page.waitForURL(`**/${locale}/education/schools?**`);
+        const params = new URL(page.url()).searchParams;
+        assert.equal(params.get("q"), "香港大学");
+        assert.equal(params.get("stage"), "primary-schools");
+        await page.goto(`${origin}/${locale}/education`, { waitUntil: "networkidle" });
+        await loaded();
+      }
       await page.screenshot({ path: resolve(out, `education-${locale}-${width}-full.png`), fullPage: true });
       if (width === 1440 || width === 390) {
         await page.evaluate(() => scrollTo(0, 0));
@@ -296,8 +358,9 @@ try {
   const noJsPage = await noJs.newPage();
   await noJsPage.goto(`${origin}/zh/education`, { waitUntil: "networkidle" });
   assert.equal(await noJsPage.locator("h1").count(), 1, "No-JS Education route must retain a readable heading");
-  assert.equal(await noJsPage.locator("form,input[type=file],input[type=email]").count(), 0, "No-JS Education route must not expose native submission");
-  assert.equal(await noJsPage.locator("#education-compass").getByRole("button", { name: /开始(?:教育规划)?(?:评估|测评)|Start(?: education planning)? assessment/i }).isDisabled(), true, "No-JS controlled Compass action must remain disabled");
+  assert.equal(await noJsPage.locator('form[method="get"][action="/zh/education/schools"]').count(), 1, "No-JS route must retain the read-only school search");
+  assert.equal(await noJsPage.locator("input[type=file],input[type=email],input[type=tel],input[type=password]").count(), 0, "No-JS route must not collect sensitive fields");
+  assert.equal(await noJsPage.locator("#education-compass").getByRole("button", { name: /教育评估\s*[·•-]?\s*暂未开放|Education assessment\s*[·•-]?\s*Not open/i }).isDisabled(), true, "No-JS controlled Compass action must remain disabled");
   assert.match(await noJsPage.getByTestId("education-preparation-status").innerText(), /(?:尚未发送咨询|No enquiry has been sent)/i, "No-JS local status must remain truthful");
   await noJs.close();
   passed("No-JS route has readable content and no native submission");

@@ -23,11 +23,11 @@ test("document language follows every localized public and customer route", () =
     assert.equal(getDocumentLocale(`/${locale}`), locale);
     for (const path of [
       "/about", "/account", "/admissions", "/application", "/compass/health",
-      "/consultation", "/education", "/education/schools", "/family-center",
+      "/consultation", "/contact", "/education", "/education/schools", "/family-center",
       "/health", "/health/providers", "/identity", "/insights",
       "/insights/articles/sample", "/lighthouse", "/my-services",
       "/my-services/01900000-0000-7000-8000-000000000000", "/oriental",
-      "/privacy", "/services", "/wealth",
+      "/privacy", "/terms", "/services", "/wealth",
     ]) {
       assert.equal(getDocumentLocale(`/${locale}${path}`), locale);
     }

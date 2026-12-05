@@ -302,6 +302,31 @@ export interface ProgrammeCycle {
   readonly sources: readonly KnowledgeSource[];
 }
 
+/** Higher-education nodes are separate stable entities; no node is seeded until its official source is reviewed. */
+export interface EducationFaculty {
+  readonly entityId: string;
+  readonly entityType: "faculty" | "school";
+  readonly institutionEntityId: string;
+  readonly names: LocalizedText;
+  readonly officialHomepage: string | null;
+  readonly sources: readonly KnowledgeSource[];
+  readonly publication: PublicationGate;
+}
+
+export interface EducationDepartment {
+  readonly entityId: string;
+  readonly entityType: "department";
+  readonly institutionEntityId: string;
+  readonly facultyEntityId: string;
+  readonly names: LocalizedText;
+  readonly officialHomepage: string | null;
+  readonly sources: readonly KnowledgeSource[];
+  readonly publication: PublicationGate;
+}
+
+/** AdmissionCycle is the domain name for the existing source-backed cycle record. */
+export type AdmissionCycle = ProgrammeCycle;
+
 /**
  * Programme dimensions are optional until each field is verified against an
  * institution's current official programme source.  These are deliberately
@@ -343,6 +368,8 @@ export interface EducationProgramme {
   readonly names: LocalizedText;
   readonly aliases: readonly LocalizedText[];
   readonly institutionEntityId: string | null;
+  readonly facultyEntityId?: string | null;
+  readonly departmentEntityId?: string | null;
   readonly stageIds: readonly EducationStageId[];
   readonly district: HongKongDistrictId | null;
   readonly classifications: EducationClassifications;
@@ -363,6 +390,8 @@ export type EducationKnowledgeEntity = EducationInstitution | EducationProgramme
 export interface EducationKnowledgeDataset {
   readonly version: string;
   readonly institutions: readonly EducationInstitution[];
+  readonly faculties: readonly EducationFaculty[];
+  readonly departments: readonly EducationDepartment[];
   readonly programmes: readonly EducationProgramme[];
   readonly stages: readonly EducationStageDescriptor[];
   readonly districts: readonly HongKongDistrict[];
@@ -503,10 +532,14 @@ export const educationInstitutions = UGC_FUNDED_INSTITUTIONS;
 
 /** No programme cycles are seeded until an official programme source is verified. */
 export const EDUCATION_PROGRAMMES: readonly EducationProgramme[] = [];
+export const EDUCATION_FACULTIES: readonly EducationFaculty[] = [];
+export const EDUCATION_DEPARTMENTS: readonly EducationDepartment[] = [];
 
 export const EDUCATION_KNOWLEDGE_DATASET: EducationKnowledgeDataset = {
   version: EDUCATION_KNOWLEDGE_VERSION,
   institutions: [...UGC_FUNDED_INSTITUTIONS, ...SCHOOL_INSTITUTIONS],
+  faculties: EDUCATION_FACULTIES,
+  departments: EDUCATION_DEPARTMENTS,
   programmes: EDUCATION_PROGRAMMES,
   stages: EDUCATION_STAGE_DESCRIPTORS,
   districts: HONG_KONG_18_DISTRICTS,

@@ -140,6 +140,9 @@ test("production seed is the verified UGC hub roster and keeps bilingual IDs sta
     assert.equal(institution.summary, null, "unverified rich facts stay null");
   }
   assert.equal(knowledge.EDUCATION_PROGRAMMES.length, 0, "no programme facts are fabricated");
+  assert.deepEqual(knowledge.EDUCATION_KNOWLEDGE_DATASET.faculties, [], "unverified faculties stay absent");
+  assert.deepEqual(knowledge.EDUCATION_KNOWLEDGE_DATASET.departments, [], "unverified departments stay absent");
+  assert.deepEqual(knowledge.EDUCATION_KNOWLEDGE_DATASET.programmes, [], "unverified programme/cycle records stay absent");
 });
 
 test("composable facets keep funding, operation, curriculum and district dimensions distinct", () => {
