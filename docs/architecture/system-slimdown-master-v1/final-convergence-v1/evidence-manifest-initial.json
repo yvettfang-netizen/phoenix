@@ -1,0 +1,140 @@
+[
+  {
+    "path": "evidence/masters25-27/MASTERS_25_26_TO_27_CLOSE_ELIGIBILITY.md",
+    "sha256": "bdf0fe5f2ab97ffaa712aa35544cf99f6b15b569fd07c73461c433c74339fcdd",
+    "bytes": 6406,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/retention-proof.json",
+    "sha256": "ae1c3af4b69289fd9223acd1564fd56b84eeaeac67ec41b1c5b870088c6a13c9",
+    "bytes": 41067,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/26-to-27.diff",
+    "sha256": "ec1aea0d0eb1d0a00d5c903cdae97750eb86a5a9464cca4665f22c2aeec91688",
+    "bytes": 16115,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/38198639377-run.json",
+    "sha256": "0038e0f7b0c08cc84d270c6f705db9bc7edd9d8af9ac49f98dacc36cfb9ea231",
+    "bytes": 29049,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/38198639377-jobs.json",
+    "sha256": "a01c0a6f6d4dd65d7aa004c9a6a1782a8286b7d612ee9540be42d17e58606ad0",
+    "bytes": 2118,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/masters-client.log",
+    "sha256": "94d3d25c7c45453b9accc985340a60cb532fd1849aea44a9367e8232c5f7c63c",
+    "bytes": 143,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/masters-report-client.log",
+    "sha256": "29bd38b35aef55d1cee90b1821c0db5027bea22a2d174a45bf2bc48ce09dd0c4",
+    "bytes": 118,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/project-structure.log",
+    "sha256": "ca32f6656bf0bee929adf31d33ebfad86aa719d86d2040f8f2f9984db93b8831",
+    "bytes": 835,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/masters25-27/release-build.log",
+    "sha256": "cc779dc1a1d3f2b74c36dad405698bc23ba6cc61d152e150e3f2728013eb5602",
+    "bytes": 355,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/RETIREMENT_REVIEW_92.md",
+    "sha256": "547db2a1580ba0c11af14ca6a5566c0f9a9d1b7f915ba0c212f0a852332fe330",
+    "bytes": 2345,
+    "private_references_redacted": true
+  },
+  {
+    "path": "evidence/pr92-target-hosted-evidence.json",
+    "sha256": "c11e90a5da8de29b3e5e6255c1b36ccad243dac48aa80bec39405203cbcdc18e",
+    "bytes": 8407,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/pr92-semantic-diff.patch",
+    "sha256": "dc20b3610c3ebe36c19e580194ecfd51826d85d161bd330501a4916d7e221acd",
+    "bytes": 26028,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/RETIREMENT_REVIEW_106_111.md",
+    "sha256": "9e0979a61a7ef9e9b87de992356f854444059cd451826f374746634b186bb503",
+    "bytes": 6856,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/RETIREMENT_REVIEW_106_111_F03_SUPPLEMENT.md",
+    "sha256": "fb29c8c330ef2fe6728738f824186fb7d5a5769b1096c86bdedb9cee58663812",
+    "bytes": 1670,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/retirement-106-111-source-paths.json",
+    "sha256": "59cc7a90825f536f2f9d8e59d82af4567ceb6730efa4b4c8e764164e621b35f7",
+    "bytes": 13639,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/retirement-106-111-f03ffb5a-supplement.json",
+    "sha256": "1d103f6bf40427d4f838cd2709dd0c5a715751724fcf2cc84b6f3c13eb3550f4",
+    "bytes": 17887,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/retirement-106-111-focused.log",
+    "sha256": "5434968d30e978a8b8ceda25c0272d2f18c8876992e6aa2c2b4d07ab503a897a",
+    "bytes": 1072,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-bc/family-learning-browser.log",
+    "sha256": "fc5321ff181ba2b1efb5c82bd049e044e803aac2c44278e1f4dd5158fda9b892",
+    "bytes": 463,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-ef/PR114_CLOSE_ONLY_EVIDENCE.md",
+    "sha256": "2e1b2463a5cb9d4ee6ddc18bea704800e1f07ee5a976167c659dc009c8910ec1",
+    "bytes": 7158,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-ef/remote-121-absorption-receipt.json",
+    "sha256": "8de06c7e4024a4eb0ad7f1b213a38623efedebe7ce6e43a5832fc5abc71ff7ca",
+    "bytes": 2632,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-ef/114-privacy-semantic-absorption.json",
+    "sha256": "7e20476fbdb4758037409728e79d5ce450d788c60f5b667eeab3aa311dafb259",
+    "bytes": 396,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-ef/source-absorption.json",
+    "sha256": "70d0e38f6f9c70113e9984a5b1b7af9c31f7b72393bc1eb5560d923bb3676266",
+    "bytes": 16628,
+    "private_references_redacted": false
+  },
+  {
+    "path": "evidence/phase-ef/pr114-original-legal-acceptance.log",
+    "sha256": "f53687e6ffb43b99c2d14d73d80fd1ad605ca1f19ad85901b1db28a1e0360a86",
+    "bytes": 202,
+    "private_references_redacted": false
+  }
+]

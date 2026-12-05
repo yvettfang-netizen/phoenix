@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "reviewDateAsiaShanghai": "2026-12-03",
+  "scope": "Read-only exact-head absorption review; no new local tests, repository edits, remote writes or later-head chasing.",
+  "reviewedCandidate": {
+    "repository": "yvettfang-netizen/phoenix",
+    "pullRequest": 122,
+    "sha": "917be2971c3d5252e876fc2ecf02ab3019bd3db1",
+    "tree": "43bcf84cd0eec7c463e11b54ddfc83bb14d0391a",
+    "parent": "49b25d39b2ced0d35025e9f68bb043c26144b813",
+    "changesSince401": {
+      "commits": 2,
+      "files": 15
+    },
+    "headFreeze": true
+  },
+  "frozenReferencePatch": {
+    "commit": "c0826a61972595a1b075bea64ab3e7e5e65753f8",
+    "parent": "401990297d3b3527e736a4327898f014903ba8ba",
+    "tree": "78da2df77cf5c9a6bf953b05e5c5a64468ea794f",
+    "worktree": "/workspace/scratch/e0eb0a633109/work/student-hub-recovery-401",
+    "workingTreeClean": true,
+    "patch": "project-review-recovery-401.patch",
+    "patchSha256": "0b55389442585fd6642e9705178b41c76dc0c79335f39eee476fa9fa1f754d3f",
+    "manifest": "PROJECT_REVIEW_RECOVERY_401_MANIFEST.json",
+    "handoff": "PROJECT_REVIEW_RECOVERY_401_HANDOFF.md",
+    "postgres16And17Local": "PASS; 11 groups per major; historical evidence remains valid for c082 only",
+    "disposition": "REFERENCE_ONLY; core project/review recovery superseded by external 917 implementation",
+    "remoteWritten": false,
+    "applyToCurrentCandidate": false
+  },
+  "hosted": {
+    "runId": 46961529704,
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46961529704",
+    "headSha": "917be2971c3d5252e876fc2ecf02ab3019bd3db1",
+    "conclusion": "success",
+    "createdAtUtc": "2026-12-02T20:16:50Z",
+    "updatedAtUtc": "2026-12-02T20:20:03Z",
+    "completedAtAsiaShanghai": "2026-12-03 04:20:03 +08:00",
+    "jobs": [
+      {
+        "postgresMajor": 16,
+        "jobId": 143750624115,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46961529704/job/143750624115",
+        "conclusion": "success",
+        "rawLog": "hosted-917-143750624115.log",
+        "exactShaInCheckout": true,
+        "hydrationCommandObserved": true,
+        "unitTests": 4,
+        "unitPassed": 4,
+        "unitFailed": 0,
+        "passGroupCount": 11,
+        "passGroups": [
+          "PASS PG16 startup, TLS hostname rejection and plaintext denial",
+          "PASS PG16 all 37 formal migrations, isolated profile candidate and execute-only roles",
+          "PASS PG16 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+          "PASS PG16 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+          "PASS PG16 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+          "PASS PG16 encrypted backup and clean database restore, profile/material digest and access state retained",
+          "PASS PG16 clean encrypted project recovery preserved approved report, original bytes, stale and revoked shares, and organization scope",
+          "PASS PG16 approved PDF/XLSX delivery, exact pinned material bytes, archive/content privacy, scope, stale-version and revocation fences",
+          "PASS PG16 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation",
+          "PASS PG16 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+          "PASS PG16 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+        ]
+      },
+      {
+        "postgresMajor": 17,
+        "jobId": 143750623392,
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46961529704/job/143750623392",
+        "conclusion": "success",
+        "rawLog": "hosted-917-143750623392.log",
+        "exactShaInCheckout": true,
+        "hydrationCommandObserved": true,
+        "unitTests": 4,
+        "unitPassed": 4,
+        "unitFailed": 0,
+        "passGroupCount": 11,
+        "passGroups": [
+          "PASS PG17 startup, TLS hostname rejection and plaintext denial",
+          "PASS PG17 all 37 formal migrations, isolated profile candidate and execute-only roles",
+          "PASS PG17 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes",
+          "PASS PG17 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit",
+          "PASS PG17 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope",
+          "PASS PG17 encrypted backup and clean database restore, profile/material digest and access state retained",
+          "PASS PG17 clean encrypted project recovery preserved approved report, original bytes, stale and revoked shares, and organization scope",
+          "PASS PG17 approved PDF/XLSX delivery, exact pinned material bytes, archive/content privacy, scope, stale-version and revocation fences",
+          "PASS PG17 project review draft/approval scope, immutable revisions, stale/self-approval fencing, family visibility and revocation",
+          "PASS PG17 project snapshot HTTP pinning, staff organization scope, replacement invalidation, profile revision pin and Consent revocation",
+          "PASS PG17 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access"
+        ]
+      }
+    ],
+    "runSnapshot": "hosted-917-46961529704-run.json",
+    "jobsSnapshot": "hosted-917-46961529704-jobs.json"
+  },
+  "absorption": [
+    {
+      "area": "Project and review backup dependencies",
+      "status": "ABSORBED",
+      "evidence": "Both c082 and 917 contain the same set of 29 scoped backup tables: original 14 plus 15 project dependencies; 917 keeps its valid insertion order."
+    },
+    {
+      "area": "Fixed snapshot survives clean recovery",
+      "status": "ABSORBED",
+      "evidence": "After startHttp(restored), parent reads the same snapshot ID and receives exact pre-backup JSON; uri() is evaluated for every request."
+    },
+    {
+      "area": "Approved review survives clean recovery",
+      "status": "ABSORBED",
+      "evidence": "After restore, scoped staff reads exact approvedReview JSON; family XLSX worksheet equals pre-backup content."
+    },
+    {
+      "area": "Project-pinned original bytes survive clean recovery",
+      "status": "ABSORBED_AND_EXTENDED",
+      "evidence": "Staff project material endpoint returns exact current original bytes on the restored database."
+    },
+    {
+      "area": "Restored authorization and invalid shares",
+      "status": "ABSORBED_CORE",
+      "evidence": "Restored HTTP denies wrong organization export, external family original download, replaced-material snapshot and explicitly revoked snapshot (403)."
+    },
+    {
+      "area": "Original profile/material recovery protection",
+      "status": "RETAINED",
+      "evidence": "Separate original scoped recovery still checks content, withdrawn/replaced documents, revoked document consent and cross-family denial."
+    },
+    {
+      "area": "Frozen c082 additional post-restore probes",
+      "status": "REFERENCE_ONLY_NOT_IDENTICAL",
+      "evidence": "917 does not repeat c082's project share POST idempotency, independent-approval replay/stale revision, wrong project/student, or old-withdrawn-consent plus fresh-grants non-revival probes after project restore; related source-database checks remain. No new parallel patch is proposed."
+    }
+  ],
+  "newTechnicalCoverage": [
+    "Human-written structured project review with HTTPS evidence sources, independent explicit approval, immutable revisions, latest approved family visibility and revocation.",
+    "Exact approved review PDF/XLSX HTTP attachments, expected MIME/no-store/opaque filename, content/digest/identifier checks, excluded older review/private-field content, XLSX formula/external-reference exclusion.",
+    "Current snapshot-pinned original bytes through a project-scoped download endpoint, including wrong organization/family, stale version and explicit revocation denial.",
+    "Fresh Core/Canonical authorization and digest/version recheck in delivery code before releasing generated/decrypted bytes; no dedicated concurrent-revocation race injection was observed.",
+    "Clean encrypted profile/material and project/review backup restores, 29 scoped tables, ciphertext tamper refusal, restored row counts and no restored live session contexts/tickets."
+  ],
+  "sourceEvidence": [
+    {
+      "path": "database/canonical/verification/student-hub/project-restore-http-cases.mjs",
+      "blob": "2f002d328c83fa19e5d4e51dcf7d18cd717d08a0",
+      "keyLines": [
+        22,
+        23,
+        27,
+        30,
+        31,
+        36,
+        39,
+        40,
+        47
+      ]
+    },
+    {
+      "path": "database/canonical/verification/student-hub/material-http-cases.mjs",
+      "blob": "ad7a1e30fa357d807840de49d0673fade2337e1c",
+      "keyLines": [
+        173,
+        178,
+        183,
+        195,
+        215,
+        226,
+        229,
+        253,
+        254
+      ]
+    },
+    {
+      "path": "database/canonical/verification/student-hub/project-delivery-http-cases.mjs",
+      "blob": "28513eaee4374edef4ef6648fdc0d89ca92a72e5",
+      "keyLines": [
+        12,
+        48,
+        61,
+        67,
+        106,
+        125,
+        126,
+        133
+      ]
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/project-delivery.ts",
+      "blob": "fbe81e0df0a4971451dd0f8e48d437378042d105",
+      "keyLines": [
+        19,
+        36,
+        39,
+        40,
+        45,
+        52,
+        53
+      ]
+    },
+    {
+      "path": "database/canonical/verification/student-hub/profile-http.mjs",
+      "blob": "3d0cbb96a2c6412e49a8abcca0ad2b628422f61a",
+      "keyLines": [
+        109,
+        191,
+        192,
+        195,
+        269
+      ]
+    },
+    {
+      "path": "docs/architecture/student-application-hub-v1/ACCEPTANCE.md",
+      "blob": "472469e168474038462ba8dfd18e03b27826c7d4",
+      "keyLines": [
+        39,
+        47,
+        49,
+        51,
+        63,
+        64
+      ]
+    }
+  ],
+  "remainingGates": [
+    {
+      "area": "Production composition and provisioning",
+      "state": "UNVERIFIED",
+      "details": "Exact reviewed source composes these handlers in the synthetic HTTP harness; no inspected production composition instantiates them. Authorized Core staff organization mapping, assignment/approval provisioning, configured trusted keyring and deployed storage are still required."
+    },
+    {
+      "area": "Real product acceptance",
+      "state": "UNVERIFIED",
+      "details": "Named family/student/adviser/independent approver acceptance, Family OS and native WeChat client workflows, actual business report content approval are not established by synthetic Hosted results."
+    },
+    {
+      "area": "PDF/XLSX product presentation",
+      "state": "UNVERIFIED",
+      "details": "Hosted tests inspect PDF bytes/text and XLSX archive/cells. They do not prove visual layout, target-device font coverage, spreadsheet application compatibility or real-user readability."
+    },
+    {
+      "area": "Full production disaster recovery",
+      "state": "UNVERIFIED",
+      "details": "Scoped logical export restores clean databases in one disposable cluster using the same test process and runtime material keys. No evidence for separate target host, full business/access-audit datasets, key-custody recovery or production retention/purge operation."
+    },
+    {
+      "area": "Legacy candidate completeness and retirement",
+      "state": "UNVERIFIED",
+      "details": "Current version-bound review exports exist and passed technically; this does not establish complete legacy #9/#25/#26/#27 or missing rescue SHA1494235f parity and does not authorize their retirement."
+    }
+  ],
+  "acceptanceStates": {
+    "CODE_MERGED": "NOT_CLAIMED: remote candidate code exists; this review does not establish main merge",
+    "TECHNICAL_PASS": "PASS for exact917 Student Application Hub Hosted PG16/17/build/4-unit scope only",
+    "PRODUCT_ACCEPTED": "NOT_VERIFIED",
+    "RELEASE_READY": "NO",
+    "PRODUCTION_VERIFIED": "NOT_VERIFIED"
+  },
+  "changedThisReview": {
+    "evidenceFilesOnly": true,
+    "repositoryCodeChanged": false,
+    "localTestsRun": false,
+    "remoteWrites": false,
+    "productionDeployment": false,
+    "formalDatabaseChanges": false,
+    "realStudentDataUsed": false,
+    "laterHeadChased": false
+  },
+  "evidenceSha256": {
+    "hosted-917-143750624115.log": "ad8851d1d55225080c1f9cbf656ccc4b381b84e426c5cb6a875dd768a0aaa98c",
+    "hosted-917-143750623392.log": "a5a0ce3f04d88958540088ed6a3d90bb15cab926d8587fb53f3fcbead1ff3c2c",
+    "hosted-917-46961529704-run.json": "ed7e46ef86d51e86f82a7a5fcf9295d5e179d683f6ea3f552f3d0bf9b483af82",
+    "hosted-917-46961529704-jobs.json": "15c3347af5bfec4043be4920396e779b62cb2d0303a04f96dccf780375d12687",
+    "project-review-recovery-401.patch": "0b55389442585fd6642e9705178b41c76dc0c79335f39eee476fa9fa1f754d3f"
+  }
+}

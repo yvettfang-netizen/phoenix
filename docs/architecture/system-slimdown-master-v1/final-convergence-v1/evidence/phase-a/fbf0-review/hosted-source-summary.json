@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "scope": "One fixed observation of fbf0; no further head polling, candidate mutations, production actions, merge or ruleset changes.",
+  "observed_at_utc": "2026-12-02T20:20:00.267Z",
+  "source_head": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+  "base_ref": "codex/ci-v2-docs-base-20261203",
+  "base_sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+  "tested_merge_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+  "source_relationship": {
+    "comparison_base": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "status": "ahead",
+    "ahead_by": 3,
+    "behind_by": 0,
+    "commits": [
+      {
+        "sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+        "parents": [
+          "70043618c5ef5cc737ba578a80e2fad5095ebe9e"
+        ],
+        "subject": "ci: recognize skipped empty Website matrix placeholder"
+      },
+      {
+        "sha": "97c5d055fa25c10fc0a06fb804df399942f7dfc4",
+        "parents": [
+          "c63293c2db803d0e4b3b959e45e335360f15e921"
+        ],
+        "subject": "docs: prepare fixed Website matrix comparison"
+      },
+      {
+        "sha": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+        "parents": [
+          "97c5d055fa25c10fc0a06fb804df399942f7dfc4"
+        ],
+        "subject": "docs: verify fixed docs-only Hosted gate"
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".github/scripts/ci-v2-aggregate-gate.mjs",
+        "blob_oid": "ac0eade7939ed6210eb8fa27bbcdbfccd6450d9b",
+        "status": "modified",
+        "additions": 12,
+        "deletions": 2
+      },
+      {
+        "path": ".github/scripts/ci-v2-aggregate-gate.test.mjs",
+        "blob_oid": "255422792d40ae93048789a98eab2a0ef4144840",
+        "status": "modified",
+        "additions": 33,
+        "deletions": 0
+      },
+      {
+        "path": "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md",
+        "blob_oid": "25a9a1c183de205b2db23a76f250712bcd2cad4b",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0
+      }
+    ]
+  },
+  "canonical": {
+    "run_id": 46960740480,
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46960740480",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 143748520378,
+        "name": "wealth-compass-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:51Z",
+        "completed_at": "2026-12-02T20:14:19Z"
+      },
+      {
+        "id": 143748520709,
+        "name": "public-candidate-scan",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:52Z",
+        "completed_at": "2026-12-02T20:14:14Z"
+      },
+      {
+        "id": 143748520725,
+        "name": "education-client-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:52Z",
+        "completed_at": "2026-12-02T20:14:08Z"
+      },
+      {
+        "id": 143748520765,
+        "name": "isolated-postgres (17, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:51Z",
+        "completed_at": "2026-12-02T20:14:20Z"
+      },
+      {
+        "id": 143748520864,
+        "name": "CI V2 routing and artifact contracts",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:52Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748520889,
+        "name": "isolated-postgres (17, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:52Z",
+        "completed_at": "2026-12-02T20:14:33Z"
+      },
+      {
+        "id": 143748520894,
+        "name": "isolated-postgres (16, upgrade)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:51Z",
+        "completed_at": "2026-12-02T20:14:26Z"
+      },
+      {
+        "id": 143748520911,
+        "name": "isolated-postgres (16, fresh)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:51Z",
+        "completed_at": "2026-12-02T20:14:23Z"
+      },
+      {
+        "id": 143748521093,
+        "name": "website-regression",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:13:51Z",
+        "completed_at": "2026-12-02T20:15:25Z"
+      },
+      {
+        "id": 143748997389,
+        "name": "CI V2 fallback call: canonical-0037-read-audit.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997460,
+        "name": "CI V2 fallback call: academic-studio-c0.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997561,
+        "name": "CI V2 fallback call: health-compass-validation.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997595,
+        "name": "CI V2 fallback call: family-os-foundation.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997728,
+        "name": "CI V2 fallback call: academy-online-teaching-pilot.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997814,
+        "name": "CI V2 fallback call: academic-studio-p01-package-a.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748997832,
+        "name": "CI V2 fallback call: education-page-validation.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998104,
+        "name": "CI V2 fallback call: service-project-workbench.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998145,
+        "name": "CI V2 fallback call: family-service-p1.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998154,
+        "name": "CI V2 fallback call: website-consultation-candidate.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998378,
+        "name": "CI V2 fallback call: website-pr-checks.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998505,
+        "name": "CI V2 fallback call: p0-learning-catalog.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998592,
+        "name": "CI V2 fallback call: canonical-only-legacy-boundary.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998819,
+        "name": "CI V2 fallback call: family-student-projection.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998820,
+        "name": "CI V2 fallback call: academic-studio-b0.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998855,
+        "name": "CI V2 fallback call: identity-page-validation.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143748998906,
+        "name": "CI V2 fallback call: education-assessment-candidate.yml",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-02T20:14:31Z",
+        "completed_at": "2026-12-02T20:14:30Z"
+      },
+      {
+        "id": 143749635006,
+        "name": "CI V2 aggregate gate",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-02T20:15:28Z",
+        "completed_at": "2026-12-02T20:15:56Z"
+      }
+    ]
+  },
+  "website": {
+    "run_id": 46960740202,
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46960740202",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 143748028739,
+        "name": "Route Website checks",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 143748242880,
+        "name": "Website routed checks",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 143748242963,
+        "name": "matrix.site",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "hosted_contracts": {
+    "job_id": 143748520864,
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46960740480/job/143748520864",
+    "node_version": "v22.13.0",
+    "tests": 93,
+    "passed": 93,
+    "failed": 0,
+    "skipped": 0,
+    "selected_public_log_lines": [
+      "2026-12-02T20:14:02.8946697Z HEAD is now at 785bf128 Merge fbf0a643dda56b33d94d643d619cd02336db8f7b into c63293c2db803d0e4b3b959e45e335360f15e921",
+      "2026-12-02T20:14:08.1403461Z node: v22.13.0",
+      "2026-12-02T20:14:24.6588311Z # tests 93",
+      "2026-12-02T20:14:24.6603117Z # pass 93",
+      "2026-12-02T20:14:24.6603325Z # fail 0",
+      "2026-12-02T20:14:24.6603745Z # skipped 0",
+      "2026-12-02T20:14:26.7899833Z SHA256 digest of uploaded artifact zip is 8bcb8d0382d6259842a2857f87671b4c5b519522c851aea24d21ff24af8c0d9a",
+      "2026-12-02T20:14:27.2477812Z Artifact ci-v2-control-46960740480-1.zip successfully finalized. Artifact ID 15649820095"
+    ],
+    "artifact": {
+      "id": 15649820095,
+      "name": "ci-v2-control-46960740480-1",
+      "zip_sha256": "8bcb8d0382d6259842a2857f87671b4c5b519522c851aea24d21ff24af8c0d9a",
+      "payload_downloaded": false
+    }
+  },
+  "omissions": "Raw credential setup, redundant repository payloads, and unneeded log lines are excluded. Every observed job status is retained. Artifact IDs and zip digests are reported by Hosted logs; archive payloads were not independently downloaded."
+}

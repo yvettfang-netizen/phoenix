@@ -1,0 +1,12 @@
+✔ real multipart bytes over 512 KiB keep their digest and field provenance (158.466076ms)
+✔ PDF text yields page evidence and images yield manual review without OCR (1243.61805ms)
+✔ rejects active DOCX, extension spoof, path filenames and oversized input (83.464089ms)
+✔ project checklist follows school status and extraction preserves competing sources (1.153718ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1636.692805

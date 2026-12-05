@@ -1,0 +1,10 @@
+✓ project structure: 23 pages, JSON and JS syntax valid
+✓ Mini Program modules: relative requires resolve and no JSON is loaded as CommonJS
+✓ Mini Program page registration: all 23 Page modules load successfully
+✓ questionnaire schema: client fields match the cross-layer contract
+✓ required data models and future placeholders present
+✓ paid Compass pages: native preview/payment result flow and server-authoritative payment checks
+✓ production family pages: async remote repository adapters and server-owned profile ids
+✓ production privacy guards: opaque session only; no local PII/report persistence
+✓ V0.4.1 Agent client: dual analyses, paid-report gates, consent, safety copy and no local transcript persistence
+✓ dual analysis UX: free limited result, paid full-report analysis, paid follow-up kept separate

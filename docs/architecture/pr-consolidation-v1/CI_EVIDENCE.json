@@ -1,0 +1,129 @@
+{
+  "snapshotDate": "2026-12-01",
+  "repository": "yvettfang-netizen/phoenix",
+  "documentationBranchBase": "aabf55a200c53d36b4928eef3f933c0f2273849d",
+  "documentationBranch": "codex/pr-consolidation-v1",
+  "note": "Workflow runs fetched for exact PR head SHAs. This is PR-triggered Actions evidence only; workflow success does not equal product, private-stage, retirement, or production approval.",
+  "candidates": {
+    "57": {
+      "head": "fb2f49cdc55ba57ec43e5c08ab561ee7bbe0f683",
+      "runs": 8,
+      "success": 8,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/fb2f49cdc55ba57ec43e5c08ab561ee7bbe0f683/checks",
+      "decision": "historical CI only; Family OS combined-target parity not established"
+    },
+    "58": {
+      "head": "a0123c7f39292274962b72b73c06828b85770599",
+      "runs": 8,
+      "success": 8,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/a0123c7f39292274962b72b73c06828b85770599/checks",
+      "decision": "historical CI only; 10 reported recovery scenarios remain HOLD"
+    },
+    "60": {
+      "head": "f37db4e39d2b5018a45098f440ed27dbd6c694f7",
+      "runs": 10,
+      "success": 10,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/f37db4e39d2b5018a45098f440ed27dbd6c694f7/checks",
+      "decision": "not presumed superseded; divergence and unique capability review remain"
+    },
+    "74": {
+      "head": "aabf55a200c53d36b4928eef3f933c0f2273849d",
+      "runs": 13,
+      "success": 13,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/aabf55a200c53d36b4928eef3f933c0f2273849d/checks",
+      "decision": "CI success only; #113/#114/#118 not integrated and product/private/release gates remain"
+    },
+    "113": {
+      "head": "177e64ca2026a881b95f2076b835ecdc47c8616b",
+      "runs": 6,
+      "success": 6,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/177e64ca2026a881b95f2076b835ecdc47c8616b/checks",
+      "decision": "not integrated; no combined #74 exact-head proof"
+    },
+    "114": {
+      "head": "58a3e750cff7a24195852f32c0e35c799c532073",
+      "runs": 11,
+      "success": 10,
+      "failure": 1,
+      "pending": 0,
+      "failedRuns": [
+        {
+          "id": 46181541194,
+          "name": "Health Compass V5 validation"
+        }
+      ],
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/58a3e750cff7a24195852f32c0e35c799c532073/checks",
+      "decision": "not integrated; one CI failure, Founder/legal/production gates remain HOLD"
+    },
+    "118": {
+      "head": "8e691bc50d4d8a413f2b5150164e25270cc6d7a1",
+      "runs": 11,
+      "success": 7,
+      "failure": 4,
+      "pending": 0,
+      "failedRuns": [
+        {
+          "id": 45806995414,
+          "name": "Health Compass V5 validation"
+        },
+        {
+          "id": 45806995496,
+          "name": "Education V3 landing validation"
+        },
+        {
+          "id": 45806995772,
+          "name": "Canonical 0035 pre-merge smoke"
+        },
+        {
+          "id": 45806995717,
+          "name": "Website PR checks"
+        }
+      ],
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/8e691bc50d4d8a413f2b5150164e25270cc6d7a1/checks",
+      "decision": "not integrated; failures and Founder visual review remain"
+    },
+    "122": {
+      "head": "ec3eb247f4d864e947ff5f215ef6371f9d0f109b",
+      "runs": 14,
+      "success": 14,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/ec3eb247f4d864e947ff5f215ef6371f9d0f109b/checks",
+      "decision": "CI success only; private-stage, same-case reminder, rollback and Meta V70 gates remain HOLD"
+    },
+    "125": {
+      "head": "68e620fc0d27072264ec96dedbdef34feba11c9e",
+      "runs": 15,
+      "success": 15,
+      "failure": 0,
+      "pending": 0,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/68e620fc0d27072264ec96dedbdef34feba11c9e/checks",
+      "decision": "read-only exact-head observation; branch unchanged"
+    },
+    "126": {
+      "head": "0176cb59c9ce5957309b3929a400cd7257deccac",
+      "runs": 1,
+      "success": 0,
+      "failure": 0,
+      "pending": 1,
+      "checks": "https://github.com/yvettfang-netizen/phoenix/commit/0176cb59c9ce5957309b3929a400cd7257deccac/checks",
+      "decision": "documentation-only PR; exact-head check incomplete"
+    }
+  },
+  "gates": {
+    "TECHNICAL_GATE": "Partial: record only current PR-triggered workflow conclusions above; required combined integration matrix not run on a unified new candidate.",
+    "PRODUCT_GATE": "HOLD: Founder/Jimson approvals and required private staging/visual evidence are not all complete.",
+    "RETIREMENT_GATE": "HOLD: capability parity, exact combined target SHA, preserved historic evidence and sign-off still required.",
+    "PRODUCTION_RELEASE_GATE": "HOLD: no production, DNS, real-data migration, or release action performed."
+  }
+}

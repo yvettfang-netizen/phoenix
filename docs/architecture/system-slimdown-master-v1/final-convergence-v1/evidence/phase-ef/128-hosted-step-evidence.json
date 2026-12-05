@@ -1,0 +1,496 @@
+{
+  "jobs": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 143272102325,
+        "run_id": 46826299009,
+        "workflow_name": "Website PR checks",
+        "head_branch": "codex/four-realms-v21-v5-integration",
+        "run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/runs/46826299009",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUECj988AAAAhW67JtQ",
+        "head_sha": "dd422386980ec6b21b62f4b13e66daef43cc7346",
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/jobs/143272102325",
+        "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46826299009/job/143272102325",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-02T06:39:04Z",
+        "started_at": "2026-12-02T06:39:05Z",
+        "completed_at": "2026-12-02T06:42:11Z",
+        "name": "website/phoenix-nova-website-v5",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-02T06:39:06Z",
+            "completed_at": "2026-12-02T06:39:06Z"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-02T06:39:06Z",
+            "completed_at": "2026-12-02T06:39:12Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-02T06:39:12Z",
+            "completed_at": "2026-12-02T06:39:17Z"
+          },
+          {
+            "name": "Run npm ci",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-02T06:39:17Z",
+            "completed_at": "2026-12-02T06:39:33Z"
+          },
+          {
+            "name": "Block high and critical V5 dependency vulnerabilities",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-02T06:39:33Z",
+            "completed_at": "2026-12-02T06:40:08Z"
+          },
+          {
+            "name": "Run npm run typecheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-02T06:40:08Z",
+            "completed_at": "2026-12-02T06:40:17Z"
+          },
+          {
+            "name": "Run npm run lint",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-12-02T06:40:17Z",
+            "completed_at": "2026-12-02T06:40:32Z"
+          },
+          {
+            "name": "Run npm test",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-12-02T06:40:32Z",
+            "completed_at": "2026-12-02T06:41:13Z"
+          },
+          {
+            "name": "Four-realms actual V5 browser smoke (synthetic, no role access)",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-12-02T06:41:13Z",
+            "completed_at": "2026-12-02T06:42:02Z"
+          },
+          {
+            "name": "Four-realms authorized component and handler regression (synthetic providers)",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-12-02T06:42:02Z",
+            "completed_at": "2026-12-02T06:42:07Z"
+          },
+          {
+            "name": "Preserve four-realms actual route evidence",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-12-02T06:42:07Z",
+            "completed_at": "2026-12-02T06:42:07Z"
+          },
+          {
+            "name": "Preserve V5 dependency audit evidence",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12,
+            "started_at": "2026-12-02T06:42:07Z",
+            "completed_at": "2026-12-02T06:42:08Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23,
+            "started_at": "2026-12-02T06:42:08Z",
+            "completed_at": "2026-12-02T06:42:08Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24,
+            "started_at": "2026-12-02T06:42:08Z",
+            "completed_at": "2026-12-02T06:42:09Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 25,
+            "started_at": "2026-12-02T06:42:09Z",
+            "completed_at": "2026-12-02T06:42:09Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/check-runs/143272102325",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000013105,
+        "runner_name": "GitHub Actions 1000013105",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 143272102609,
+        "run_id": 46826299009,
+        "workflow_name": "Website PR checks",
+        "head_branch": "codex/four-realms-v21-v5-integration",
+        "run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/runs/46826299009",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUECj988AAAAhW67K0Q",
+        "head_sha": "dd422386980ec6b21b62f4b13e66daef43cc7346",
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/jobs/143272102609",
+        "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46826299009/job/143272102609",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-02T06:39:04Z",
+        "started_at": "2026-12-02T06:39:38Z",
+        "completed_at": "2026-12-02T06:40:30Z",
+        "name": "website/phoenix-digital-world",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-02T06:39:38Z",
+            "completed_at": "2026-12-02T06:39:39Z"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-02T06:39:39Z",
+            "completed_at": "2026-12-02T06:39:45Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-02T06:39:45Z",
+            "completed_at": "2026-12-02T06:39:51Z"
+          },
+          {
+            "name": "Run npm ci",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-02T06:39:51Z",
+            "completed_at": "2026-12-02T06:40:07Z"
+          },
+          {
+            "name": "Block high and critical V5 dependency vulnerabilities",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 5,
+            "started_at": "2026-12-02T06:40:07Z",
+            "completed_at": "2026-12-02T06:40:07Z"
+          },
+          {
+            "name": "Run npm run typecheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-02T06:40:07Z",
+            "completed_at": "2026-12-02T06:40:13Z"
+          },
+          {
+            "name": "Run npm run lint",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-12-02T06:40:13Z",
+            "completed_at": "2026-12-02T06:40:19Z"
+          },
+          {
+            "name": "Run npm test",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-12-02T06:40:19Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Four-realms actual V5 browser smoke (synthetic, no role access)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 9,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Four-realms authorized component and handler regression (synthetic providers)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 10,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Preserve four-realms actual route evidence",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 11,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Preserve V5 dependency audit evidence",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 12,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 25,
+            "started_at": "2026-12-02T06:40:27Z",
+            "completed_at": "2026-12-02T06:40:27Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/check-runs/143272102609",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000013110,
+        "runner_name": "GitHub Actions 1000013110",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 143272102664,
+        "run_id": 46826299009,
+        "workflow_name": "Website PR checks",
+        "head_branch": "codex/four-realms-v21-v5-integration",
+        "run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/runs/46826299009",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUECj988AAAAhW67LCA",
+        "head_sha": "dd422386980ec6b21b62f4b13e66daef43cc7346",
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/jobs/143272102664",
+        "html_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46826299009/job/143272102664",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-02T06:39:04Z",
+        "started_at": "2026-12-02T06:39:14Z",
+        "completed_at": "2026-12-02T06:39:55Z",
+        "name": "website/phoenix-east",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-02T06:39:14Z",
+            "completed_at": "2026-12-02T06:39:15Z"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-02T06:39:15Z",
+            "completed_at": "2026-12-02T06:39:21Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-02T06:39:21Z",
+            "completed_at": "2026-12-02T06:39:25Z"
+          },
+          {
+            "name": "Run npm ci",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-02T06:39:25Z",
+            "completed_at": "2026-12-02T06:39:38Z"
+          },
+          {
+            "name": "Block high and critical V5 dependency vulnerabilities",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 5,
+            "started_at": "2026-12-02T06:39:38Z",
+            "completed_at": "2026-12-02T06:39:38Z"
+          },
+          {
+            "name": "Run npm run typecheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-02T06:39:38Z",
+            "completed_at": "2026-12-02T06:39:42Z"
+          },
+          {
+            "name": "Run npm run lint",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-12-02T06:39:42Z",
+            "completed_at": "2026-12-02T06:39:48Z"
+          },
+          {
+            "name": "Run npm test",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-12-02T06:39:48Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Four-realms actual V5 browser smoke (synthetic, no role access)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 9,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Four-realms authorized component and handler regression (synthetic providers)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 10,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Preserve four-realms actual route evidence",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 11,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Preserve V5 dependency audit evidence",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 12,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 25,
+            "started_at": "2026-12-02T06:39:53Z",
+            "completed_at": "2026-12-02T06:39:53Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/check-runs/143272102664",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000013108,
+        "runner_name": "GitHub Actions 1000013108",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      }
+    ]
+  },
+  "artifacts": {
+    "total_count": 2,
+    "artifacts": [
+      {
+        "id": 15577423447,
+        "node_id": "MDg6QXJ0aWZhY3QxNTU3NzQyMzQ0Nw==",
+        "name": "v5-dependency-audit-e3a3b8674e965e3d38ad09cf0b57a199d1be35e9",
+        "size_in_bytes": 1112,
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/artifacts/15577423447",
+        "archive_download_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/artifacts/15577423447/zip",
+        "expired": false,
+        "digest": "sha256:9727300589559e73c9b3c332f6a0453179c9d5b8498d96975226db586347274e",
+        "created_at": "2026-12-02T06:42:08Z",
+        "updated_at": "2026-12-02T06:42:08Z",
+        "expires_at": "2026-12-16T06:42:08Z",
+        "workflow_run": {
+          "id": 46826299009,
+          "repository_id": 1346413559,
+          "head_repository_id": 1346413559,
+          "head_branch": "codex/four-realms-v21-v5-integration",
+          "head_sha": "dd422386980ec6b21b62f4b13e66daef43cc7346"
+        }
+      },
+      {
+        "id": 15576838982,
+        "node_id": "MDg6QXJ0aWZhY3QxNTU3NjgzODk4Mg==",
+        "name": "v5-four-realms-browser-e3a3b8674e965e3d38ad09cf0b57a199d1be35e9",
+        "size_in_bytes": 2167194,
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/artifacts/15576838982",
+        "archive_download_url": "https://api.github.com/repos/yvettfang-netizen/phoenix/actions/artifacts/15576838982/zip",
+        "expired": false,
+        "digest": "sha256:daf45b15eff87a21f54c16940ddb4842bd823e93f60ffc1e4a7d10222824de65",
+        "created_at": "2026-12-02T06:42:07Z",
+        "updated_at": "2026-12-02T06:42:07Z",
+        "expires_at": "2026-12-16T06:42:07Z",
+        "workflow_run": {
+          "id": 46826299009,
+          "repository_id": 1346413559,
+          "head_repository_id": 1346413559,
+          "head_branch": "codex/four-realms-v21-v5-integration",
+          "head_sha": "dd422386980ec6b21b62f4b13e66daef43cc7346"
+        }
+      }
+    ]
+  }
+}

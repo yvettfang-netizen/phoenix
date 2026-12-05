@@ -1,0 +1,33 @@
+{
+  "base_main_sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "contact_commit": "4aa4161678465606f76b735c73845481b92d08de",
+  "education_commit": "8dad1581e2bd750ac47c8a00ed690ade09f092ea",
+  "final_tree": "35669e140b7f389f505d92d37977670698b0c96a",
+  "build": "PASS",
+  "typecheck": "PASS",
+  "tests": {
+    "pass": 24,
+    "fail": 0,
+    "skip": 0,
+    "suite_files": [
+      "locale-navigation.test.mjs",
+      "public-launch-pages.test.mjs",
+      "website-consultation-intake.test.mjs",
+      "education-landing.test.mjs",
+      "rendered-html.test.mjs"
+    ]
+  },
+  "crm_privacy_and_canonical_diff": [],
+  "remote_written": false,
+  "production_touched": false,
+  "technical_scope": "local website candidate only; no Hosted CI for new local commits, no signed-in business UAT, no live mutation",
+  "patches": [
+    "114-contact-current-main.patch",
+    "121-education-current-main.patch",
+    "114-review-provenance.patch"
+  ],
+  "provenance_archive_commit": "6905bd242ab5c2147241bbe703723d1f5994250e",
+  "complete_candidate_tree": "909e56c357e6424a3096b1783a916cbd580e6959",
+  "complete_candidate_note": "Only historical review markdown was added after the validated functional tree; no code changed.",
+  "public_export_note": "Three named local historical patches (114-contact-current-main.patch,121-education-current-main.patch,114-review-provenance.patch) are not included. Final implementation is retained in exact remote commits/tree and absorption receipts; private review provenance is not re-exported."
+}

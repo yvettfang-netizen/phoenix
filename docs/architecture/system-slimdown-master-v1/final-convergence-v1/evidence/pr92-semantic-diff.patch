@@ -1,0 +1,343 @@
+diff --git a/.github/workflows/academic-studio-p01-package-a.yml b/.github/workflows/academic-studio-p01-package-a.yml
+index d5aedef0..0fb19b9d 100644
+--- a/.github/workflows/academic-studio-p01-package-a.yml
++++ b/.github/workflows/academic-studio-p01-package-a.yml
+@@ -21,6 +21,7 @@ jobs:
+     steps:
+       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+         with:
++          ref: ${{ github.event.pull_request.head.sha }}
+           persist-credentials: false
+       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+         with:
+diff --git a/database/canonical/forward-candidates/academic-studio/001_identity_context.sql b/database/canonical/forward-candidates/academic-studio/001_identity_context.sql
+index adc965b9..4345de11 100644
+--- a/database/canonical/forward-candidates/academic-studio/001_identity_context.sql
++++ b/database/canonical/forward-candidates/academic-studio/001_identity_context.sql
+@@ -108,7 +108,7 @@ BEGIN
+     RAISE EXCEPTION 'ACADEMY_STAFF_GRANT_TRANSITION_INVALID';
+   END IF;
+   IF NEW.status='REVOKED' AND (NEW.revoked_at IS NULL OR NEW.revoked_by_principal_id IS NULL
+-      OR length(btrim(NEW.revoked_reason_code)) NOT BETWEEN 1 AND 200) THEN
++      OR (length(btrim(NEW.revoked_reason_code)) BETWEEN 1 AND 200) IS NOT TRUE) THEN
+     RAISE EXCEPTION 'ACADEMY_STAFF_GRANT_REVOCATION_EVIDENCE_REQUIRED';
+   END IF;
+   IF NEW.status='EXPIRED' AND (NEW.revoked_at IS NOT NULL OR NEW.revoked_by_principal_id IS NOT NULL
+@@ -239,7 +239,7 @@ AS $fn$
+ DECLARE v learning.academy_staff_grants%ROWTYPE;
+ BEGIN
+   SELECT * INTO v FROM learning.academy_staff_grants WHERE grant_id=p_grant_id FOR UPDATE;
+-  IF NOT FOUND OR v.status<>'ACTIVE' OR length(btrim(p_reason_code)) NOT BETWEEN 1 AND 200 THEN
++  IF NOT FOUND OR v.status<>'ACTIVE' OR (length(btrim(p_reason_code)) BETWEEN 1 AND 200) IS NOT TRUE THEN
+     RETURN audit.record_write_decision('REVOKE','ACADEMY_STAFF_CAPABILITY',p_grant_id,false,'GRANT_OR_INPUT_DENIED');
+   END IF;
+   IF v.capability_code='ACADEMY_FOUNDER' THEN
+diff --git a/database/canonical/verification/academic-studio/package-a-authorization.mjs b/database/canonical/verification/academic-studio/package-a-authorization.mjs
+index c8d39329..1b50e614 100644
+--- a/database/canonical/verification/academic-studio/package-a-authorization.mjs
++++ b/database/canonical/verification/academic-studio/package-a-authorization.mjs
+@@ -7,11 +7,15 @@ import path from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ import {createRequire} from 'node:module';
+ import {withCanonicalAcademyContext} from '../../forward-candidates/academic-studio/runtime/safe-context-pool.mjs';
++import {createAcademyRequestScope} from '../../forward-candidates/academic-studio/runtime/academy-request.mjs';
++import {createAcademyHandler} from '../../forward-candidates/academic-studio/runtime/academy-http.mjs';
++import {openNativeFixture} from './native-fixture.mjs';
+ 
+ const version=process.argv[2];
+ assert(['16','17'].includes(version),'PG16_OR_17_REQUIRED');
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..');
+-const require=createRequire(path.join(root,'Phoenix Compass/education compass/server/package.json'));
++const require=createRequire(process.env.ACADEMY_PG_DRIVER_MANIFEST ??
++  path.join(root,'Phoenix Compass/education compass/server/package.json'));
+ const {Client,Pool}=require('pg');
+ const candidatePath=path.join(root,'database/canonical/forward-candidates/academic-studio/001_identity_context.sql');
+ const migrationPath=path.join(root,'database/canonical/migrations');
+@@ -28,7 +32,7 @@ const id=n=>'01910000-0000-7000-8000-'+String(n).padStart(12,'0');
+ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const redact=s=>String(s).replace(/[A-Za-z0-9_=-]{32,}/g,'[REDACTED]');
+ const containers=[];
+-let app,binder;
++let app,binder,native;
+ 
+ function run(args,input,allowFailure=false) {
+   const r=spawnSync('docker',args,{input,encoding:'utf8',timeout:300000,maxBuffer:8*1024*1024,windowsHide:true});
+@@ -37,6 +41,7 @@ function run(args,input,allowFailure=false) {
+ }
+ function docker(args,input) {return run(args,input).stdout.trim();}
+ function sql(db,statement,allowFailure=false) {
++  if(native)return native.sql(statement,allowFailure);
+   return run(['exec','-i','-e','PGPASSFILE=/tmp/academy-a1.pgpass',db.id,'psql',
+     '-X','-q','-At','-h','127.0.0.1','-U','phoenix_bootstrap',
+     '-d','phoenix_canonical_dev','-v','ON_ERROR_STOP=1'],statement,allowFailure);
+@@ -75,13 +80,13 @@ async function connect(db,username,password) {
+   await client.connect();
+   return client;
+ }
+-async function bind(principal,actor,family,channel) {
+-  await app.query('SELECT auth.clear_context()');
++async function bind(principal,actor,family,channel,connection=app) {
++  await connection.query('SELECT auth.clear_context()');
+   const expires=new Date(Date.now()+45000);
+   const ticket=await binder.query(
+     'SELECT auth.issue_context_ticket($1::uuid,$2::uuid,$3::uuid,$4::text,$5::timestamptz,$6::uuid,$7::uuid) AS id',
+     [principal,actor,family,channel,expires,randomUUID(),principal]);
+-  await app.query('SELECT auth.redeem_context_ticket($1::uuid,$2::uuid)',[ticket.rows[0].id,principal]);
++  await connection.query('SELECT auth.redeem_context_ticket($1::uuid,$2::uuid)',[ticket.rows[0].id,principal]);
+ }
+ async function grant(grantId,target,capability,until,reason) {
+   const result=await app.query(
+@@ -125,13 +130,20 @@ assert(!/CREATE TABLE auth[.]principals|CREATE TABLE core[.]people|CREATE TABLE
+ console.log('SOURCE SHA256 '+createHash('sha256').update(base).digest('hex')+' (unnumbered candidate; synthetic only)');
+ 
+ try {
+-  const db=await cluster();
+-  docker(['exec',db.id,'mkdir','-p','/opt/canonical-migrations','/opt/verification']);
+-  docker(['cp',migrationPath+'/.',db.id+':/opt/canonical-migrations']);
+-  docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),db.id+':/opt/verification/migrate.sh']);
+-  const installed=docker(['exec','-e','CANONICAL_EXPECTED_MIGRATIONS=37',db.id,
+-    'bash','/opt/verification/migrate.sh']);
+-  assert.match(installed,/PASS ledger=37 files=37 expected=37/);
++  const bin=process.env.ACADEMY_NATIVE_PG_BIN;
++  if(bin)native=await openNativeFixture({bin,root,version,password:pass});
++  const db=native??await cluster();
++  if(native){
++    assert.equal(native.installFormal(),37);
++    console.log('NATIVE '+native.actualVersion+' '+native.owned);
++  } else {
++    docker(['exec',db.id,'mkdir','-p','/opt/canonical-migrations','/opt/verification']);
++    docker(['cp',migrationPath+'/.',db.id+':/opt/canonical-migrations']);
++    docker(['cp',path.join(root,'database/canonical/verification/migrate.sh'),db.id+':/opt/verification/migrate.sh']);
++    const installed=docker(['exec','-e','CANONICAL_EXPECTED_MIGRATIONS=37',db.id,
++      'bash','/opt/verification/migrate.sh']);
++    assert.match(installed,/PASS ledger=37 files=37 expected=37/);
++  }
+   console.log('PASS PG'+version+' formal 0001-0037 fresh install');
+ 
+   sql(db,"SET phoenix.academic_studio_candidate='isolated';\n"+base);
+@@ -144,6 +156,22 @@ try {
+   assert.equal(one(db,"SELECT count(*) FROM learning.academy_staff_grants"),'0');
+   console.log('PASS PG'+version+' candidate atomic install; repeat rejected; formal ledger unchanged; forced RLS');
+ 
++  // Install the independently guarded scheduling and assessment candidates
++  // only in this disposable combined run. They are not formal migrations.
++  const ledgerBefore=one(db,"SELECT md5(string_agg(migration_name||sha256,',' ORDER BY migration_name)) FROM canonical_migrations.applied");
++  const candidateDir=path.dirname(candidatePath);
++  for(const [name,setting] of [
++    ['scheduling-b0.sql','phoenix.academic_scheduling_candidate'],
++    ['assessments-c0.sql','phoenix.academic_assessment_candidate']
++  ]){
++    const source=readFileSync(path.join(candidateDir,name),'utf8');
++    sql(db,`SET ${setting}='isolated';\n`+source);
++    console.log(name+' SHA256 '+createHash('sha256').update(source).digest('hex'));
++  }
++  assert.equal(one(db,"SELECT md5(string_agg(migration_name||sha256,',' ORDER BY migration_name)) FROM canonical_migrations.applied"),ledgerBefore);
++  assert.equal(one(db,"SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='education.assessment_attempt'::regclass"),'t');
++  console.log('PASS PG'+version+' A/B0/C0 install together, keep formal ledger and force assessment RLS');
++
+   fixture(db);
+   sql(db,"INSERT INTO auth.principals(principal_id,person_id,principal_kind,status,service_label) VALUES('"+id(899)+"',NULL,'SERVICE','ACTIVE','other_internal_service_v1')");
+   sql(db,`INSERT INTO core.people(person_id,display_name) VALUES('01910000-0000-7000-8000-000000000004','Synthetic Subject Learner');
+@@ -163,7 +191,8 @@ INSERT INTO learning.enrollment(enrollment_id,family_id,student_person_id,course
+ INSERT INTO learning.enrollment_class(enrollment_id,class_id,family_id,student_person_id,course_version_id,status) VALUES('01910000-0000-7000-8000-000000003204','01910000-0000-7000-8000-000000003202','01910000-0000-7000-8000-000000000100','01910000-0000-7000-8000-000000000004','01910000-0000-7000-8000-000000003201','ACTIVE');
+ INSERT INTO learning.schedule_slot(slot_id,class_id,teacher_person_id,starts_at,ends_at,created_by_principal_id) VALUES('01910000-0000-7000-8000-000000003205','01910000-0000-7000-8000-000000003202','01910000-0000-7000-8000-000000000003',clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours','01910000-0000-7000-8000-000000000901');
+ INSERT INTO learning.after_class_card(card_id,slot_id,class_id,enrollment_id,family_id,student_person_id,author_teacher_person_id,summary_text,status) VALUES('01910000-0000-7000-8000-000000003206','01910000-0000-7000-8000-000000003205','01910000-0000-7000-8000-000000003202','01910000-0000-7000-8000-000000003204','01910000-0000-7000-8000-000000000100','01910000-0000-7000-8000-000000000004','01910000-0000-7000-8000-000000000003','Subject-scoped Learning Consent synthetic card','PUBLISHED');
+-INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,acted_by_principal_id) VALUES('01910000-0000-7000-8000-000000003207','01910000-0000-7000-8000-000000003206','01910000-0000-7000-8000-000000000100','PUBLISHED','01910000-0000-7000-8000-000000000901');`);
++INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,acted_by_principal_id) VALUES('01910000-0000-7000-8000-000000003207','01910000-0000-7000-8000-000000003206','01910000-0000-7000-8000-000000000100','PUBLISHED','01910000-0000-7000-8000-000000000901');
++INSERT INTO learning.stage_report(report_id,enrollment_id,family_id,student_person_id,author_teacher_person_id,period_label,summary_text,status) VALUES('01910000-0000-7000-8000-000000003208','01910000-0000-7000-8000-000000003204','01910000-0000-7000-8000-000000000100','01910000-0000-7000-8000-000000000004','01910000-0000-7000-8000-000000000003','Synthetic term','Published synthetic report','PUBLISHED');`);
+   app=await connect(db,'academy_a1_app',appPassword);
+   binder=await connect(db,'academy_a1_binder',binderPassword);
+   await app.query('SET ROLE phoenix_canonical_app');
+@@ -256,23 +285,38 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+ 
+   await bind(id(901),id(1),null,'STAFF');
+   assert.equal(await grant(id(2110),id(903),'ACADEMY_FOUNDER',null,'FOUNDER_FORGED'),false);
+-  assert.equal(await grant(id(2111),id(903),'ACADEMY_ADMIN',null,'FOUNDER_ADMIN'),true);
+-  // Same Teacher Principal is not a global course manager except during the
+-  // separately granted, currently ACTIVE Academy Admin capability.
+-  await bind(id(903),id(3),null,'STAFF');
+-  assert.equal((await app.query(
+-    'SELECT learning.create_course($1::uuid,$2::text,$3::text) AS ok',
+-    [id(3301),'ACADEMY-ADMIN-GRANTED','Synthetic granted admin course'])).rows[0].ok,true);
+-  await bind(id(901),id(1),null,'STAFF');
++  const activeAdmin=await connect(db,'academy_a1_app',appPassword);
++  try {
++    await activeAdmin.query('SET ROLE phoenix_canonical_app');
++    await bind(id(903),id(3),null,'STAFF',activeAdmin);
++    const adminBackend=(await activeAdmin.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
++    const create=async number=>(await activeAdmin.query(
++      'SELECT learning.create_course($1::uuid,$2::text,$3::text) AS ok',
++      [id(number),'ACADEMY-ADMIN-'+number,'Synthetic admin course'])).rows[0].ok;
++    assert.equal(await grant(id(2112),id(903),'ACADEMY_ADMIN',new Date(Date.now()+3500),'TEMPORARY_ADMIN'),true);
++    assert.equal(await create(3303),true,'TEMPORARY_ADMIN_CAN_MANAGE_BEFORE_EXPIRY');
++    await activeAdmin.query('SELECT pg_sleep(3.6)');
++    assert.equal(await create(3304),false,'EXPIRED_ADMIN_DENIED_BEFORE_STATUS_ARCHIVAL');
++    assert.equal(await grant(id(2111),id(903),'ACADEMY_ADMIN',null,'FOUNDER_ADMIN'),true);
++    assert.equal(one(db,"SELECT status||'|'||authorization_version FROM learning.academy_staff_grants WHERE grant_id='"+id(2112)+"'"),'EXPIRED|2');
++    assert.equal(await create(3301),true);
++    assert.equal(await revoke(id(2111),'FOUNDER_REMOVES_ADMIN'),true);
++    assert.equal((await activeAdmin.query('SELECT pg_backend_pid() AS pid')).rows[0].pid,adminBackend);
++    assert.equal(await create(3302),false,'REVOKED_ADMIN_GRANT_DENIED_SAME_BACKEND_NEXT_REQUEST');
++    await activeAdmin.query('SELECT auth.clear_context()');
++  } finally {
++    await activeAdmin.end();
++  }
++  console.log('PASS PG'+version+' live Academy Admin expiry, historical transition and revocation on one bound backend');
+   assert.equal(await revoke(id(2101),'SELF_REVOKE'),false);
++  assert.equal(await revoke(id(2102),null),false,'REVOKE_WITHOUT_EVIDENCE_DENIED');
++  assert.equal(await revoke(id(2102),'   '),false,'REVOKE_WITH_BLANK_EVIDENCE_DENIED');
++  assert.equal(one(db,"SELECT status||'|'||authorization_version FROM learning.academy_staff_grants WHERE grant_id='"+id(2102)+"'"),'ACTIVE|1');
++  const missingReason=sql(db,"UPDATE learning.academy_staff_grants SET status='REVOKED', "+
++    "authorization_version=2,revoked_at=clock_timestamp(),revoked_by_principal_id='"+id(901)+
++    "' WHERE grant_id='"+id(2102)+"'",true);
++  assert.match(missingReason.stderr,/ACADEMY_STAFF_GRANT_REVOCATION_EVIDENCE_REQUIRED/);
+   assert.equal(await revoke(id(2102),'FOUNDER_REMOVES_ADMIN'),true);
+-  assert.equal(await revoke(id(2111),'FOUNDER_REMOVES_ADMIN'),true);
+-  await bind(id(903),id(3),null,'STAFF');
+-  assert.equal((await app.query(
+-    'SELECT learning.create_course($1::uuid,$2::text,$3::text) AS ok',
+-    [id(3302),'ACADEMY-ADMIN-REVOKED','Synthetic revoked admin course'])).rows[0].ok,false,
+-    'REVOKED_ADMIN_GRANT_MUST_DENY_NEXT_MANAGER_ACTION');
+-  await bind(id(901),id(1),null,'STAFF');
+   assert.equal(one(db,"SELECT authorization_version FROM learning.academy_staff_grants WHERE grant_id='"+id(2102)+"'"),'2');
+   assert.equal(one(db,"SELECT count(*) FROM learning.academy_staff_grants WHERE status='ACTIVE'"),'1');
+   console.log('PASS PG'+version+' Founder can govern Admin only; cannot self-revoke or mint Founder; revocation version increments');
+@@ -313,6 +357,14 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+   assert.equal((await app.query('SELECT auth.current_channel() AS channel')).rows[0].channel,'STAFF');
+   assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,1,
+     'ASSIGNED_TEACHER_WITH_EXACT_SUBJECT_CONSENT_CAN_READ');
++  const mode='SELECT learning.set_slot_delivery($1,$2,NULL,$3,$4,$5) AS ok';
++  assert.equal((await app.query(mode,[id(3205),'ONLINE','Asia/Hong_Kong',id(3401),'COMBINED_TEST'])).rows[0].ok,true);
++  const participant='SELECT learning.assign_slot_participant($1,$2,$3,$4,$5,$6) AS ok';
++  assert.equal((await app.query(participant,[id(3402),id(3205),id(3204),'ONLINE',id(3403),'COMBINED_TEST'])).rows[0].ok,true);
++  assert.equal((await app.query('SELECT learning.finalize_slot_delivery($1,$2,$3) AS ok',
++    [id(3205),id(3404),'COMBINED_TEST'])).rows[0].ok,true);
++  await assert.rejects(app.query('SELECT * FROM education.assessment_attempt'),error=>error.code==='42501');
++  console.log('PASS PG'+version+' same assigned Core teacher schedules and finalizes B0 without direct C0 access');
+   // A2 physical backend reuse: the same application connection is returned
+   // to the logical pool after clearing its bound context. Verify no previous
+   // teacher access survives, then rebind Parent, Student, Teacher in sequence.
+@@ -470,11 +522,26 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+   assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,false,
+     'PARENT_VIEW_REQUIRES_CURRENT_SCOPE_MATCHED_CONSENT');
+   await bind(id(901),id(1),id(100),'FAMILY');
++  const parentReportCount=async()=>(await app.query(
++    'SELECT count(*)::int AS n FROM learning.read_published_stage_report($1::uuid)',[id(3208)])).rows[0].n;
+   assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,true,
+     'VERIFIED_GUARDIAN_MUST_BE_ABLE_TO_OPEN_PARENT_VIEW');
+   assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,1,
+     'EXACT_VERIFIED_GUARDIAN_WITH_ACTIVE_PARENT_CONSENT_CAN_READ');
++  assert.equal(await parentReportCount(),1,'ACTIVE_PARENT_STAGE_REPORT_READ');
+   console.log('PASS PG'+version+' SAME PRINCIPAL FAMILY→STUDENT→GLOBAL STAFF; subject consent, withdrawal and guardian isolation');
++  // Port the earlier S1 natural-expiry test to the authoritative Package A
++  // function. Keep the same already-bound app connection across wall-clock expiry.
++  const guardianBackend=(await app.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
++  sql(db,"UPDATE core.family_memberships SET valid_until=clock_timestamp()+interval '2 seconds' WHERE membership_id='"+id(1101)+"';");
++  assert.equal((await app.query('SELECT count(*)::int AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,1);
++  await app.query('SELECT pg_sleep(2.1)');
++  assert.equal((await app.query('SELECT pg_backend_pid() AS pid')).rows[0].pid,guardianBackend);
++  assert.equal((await app.query('SELECT count(*)::int AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,0,
++    'NATURAL_MEMBERSHIP_EXPIRY_MUST_DENY_EXISTING_GUARDIAN_CONTEXT');
++  assert.equal(await parentReportCount(),0,'EXPIRED_PARENT_STAGE_REPORT_MUST_DENY');
++  sql(db,"UPDATE core.family_memberships SET valid_until=NULL WHERE membership_id='"+id(1101)+"';");
++  console.log('PASS PG'+version+' S1 wall-clock membership expiry denies same-backend child card');
+   // S1 same-backend next-request guarantee. The already redeemed FAMILY context
+   // must not preserve a guardian's child read after an independently committed
+   // family membership end; the positive read above was made on this same app LOGIN.
+@@ -483,6 +550,7 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+     'COMMITTED_GUARDIAN_MEMBERSHIP_END_MUST_CLOSE_PARENT_VIEW');
+   assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,0,
+     'COMMITTED_GUARDIAN_MEMBERSHIP_END_MUST_DENY_SAME_BACKEND_NEXT_READ');
++  assert.equal(await parentReportCount(),0,'REVOKED_PARENT_STAGE_REPORT_MUST_DENY');
+   console.log('PASS PG'+version+' same-backend next-request FAMILY guardian membership end denies Parent view and published Learning record');
+ 
+   // Synthetic fixture reset to independently test current child family membership.
+@@ -496,6 +564,24 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+   sql(db,"UPDATE core.family_memberships SET valid_until=NULL WHERE membership_id='"+id(1104)+"';");
+   assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,true,
+     'SYNTHETIC_CHILD_MEMBERSHIP_RESET_RESTORES_PARENT_VIEW');
++  sql(db,"UPDATE core.guardian_authorities SET revoked_at=clock_timestamp(),revoked_by_principal_id='"+id(900)+
++    "' WHERE authority_id='"+id(3100)+"';");
++  assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,false,
++    'GUARDIAN_AUTHORITY_REVOCATION_CLOSES_SAME_BACKEND_PARENT_VIEW');
++  assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,0,
++    'GUARDIAN_AUTHORITY_REVOCATION_DENIES_SAME_BACKEND_CARD');
++  assert.equal(await parentReportCount(),0,'GUARDIAN_AUTHORITY_REVOCATION_DENIES_STAGE_REPORT');
++  sql(db,"INSERT INTO core.guardian_authorities(authority_id,family_id,guardian_person_id,subject_person_id,evidence_level,scope,valid_from,valid_until) "+
++    "VALUES('"+id(3111)+"','"+id(100)+"','"+id(1)+"','"+id(4)+"','VERIFIED','GENERAL',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day');");
++  assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,true);
++  assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,1);
++  sql(db,"UPDATE consent.grants SET status='WITHDRAWN',withdrawn_at=clock_timestamp() WHERE consent_id='"+id(3102)+"';");
++  assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,false,
++    'PARENT_CONSENT_WITHDRAWAL_CLOSES_SAME_BACKEND_PARENT_VIEW');
++  assert.equal((await app.query('SELECT count(*)::integer AS n FROM learning.read_published_card($1::uuid)',[id(3206)])).rows[0].n,0,
++    'PARENT_CONSENT_WITHDRAWAL_DENIES_SAME_BACKEND_CARD');
++  assert.equal(await parentReportCount(),0,'PARENT_CONSENT_WITHDRAWAL_DENIES_STAGE_REPORT');
++  console.log('PASS PG'+version+' independent Guardian Authority revocation and Parent Consent withdrawal deny the same backend');
+   sql(db,"UPDATE auth.principals SET status='DISABLED' WHERE principal_id='"+id(901)+"';");
+   assert.equal((await app.query('SELECT auth.can_open_parent_view($1::uuid) AS allowed',[id(100)])).rows[0].allowed,false,
+     'PRINCIPAL_DISABLED_PARENT_VIEW_DENIED_SAME_BACKEND');
+@@ -517,6 +603,48 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+     'ACTIVE_STUDENT_SELF_CARD_ALLOWED');
+   assert.equal((await app.query('SELECT core.can_read_subject_basics($1::uuid) AS allowed',[id(3)])).rows[0].allowed,true,
+     'ACTIVE_STUDENT_SELF_BASICS_ALLOWED');
++  const requestPool = new Pool({
++    host: '127.0.0.1', port: db.port, database: 'phoenix_canonical_dev',
++    user: 'academy_a1_app', password: appPassword, max: 1,
++  });
++  try {
++    const request = new Request('http://127.0.0.1/academy/learning');
++    let session = {
++      principalId: id(903), personId: id(3), channel: 'STUDENT', familyId: null,
++      sessionId: 'synthetic-self-card-session', expiresAt: Date.now() + 30_000,
++    };
++    const scoped = createAcademyRequestScope({
++      appPool: requestPool, binderPool: binder, resolveSession: async () => session,
++    });
++    const readCard = async client => (await client.query(
++      'SELECT count(*)::int AS n FROM learning.read_published_card($1::uuid)', [id(3212)],
++    )).rows[0].n;
++    const handler = createAcademyHandler({
++      origin: 'http://127.0.0.1', scope: scoped, operations: {
++        '/academy/learning': {
++          method: 'GET', validate: input => Object.keys(input).length === 0,
++          execute: async client => ({status: 200, body: {publishedCount: await readCard(client)}}),
++        },
++      },
++    });
++    const scopedRead = await handler(request);
++    assert.equal(scopedRead.headers.get('cache-control'), 'private, no-store');
++    assert.deepEqual(await scopedRead.json(), {publishedCount: 1});
++    assert.equal((await handler(new Request(request, {headers: {origin: 'https://other.invalid'}}))).status, 403);
++    // Simulate the trusted provider withdrawing a session while a read is in
++    // flight. The DB read itself runs on a real app LOGIN with a Core ticket.
++    const revoked = await scoped(request, async client => {
++      const result = await readCard(client);
++      session = null;
++      return result;
++    }, {read: true});
++    assert.deepEqual(revoked, {ok: false, code: 'AUTH_REQUIRED'});
++    assert.equal((await handler(request)).status, 401);
++    assert.equal((await requestPool.query('SELECT auth.current_principal_id() AS id')).rows[0].id, null);
++    console.log('PASS PG'+version+' request scope binds Core ticket, rechecks session and clears pooled context');
++  } finally {
++    await requestPool.end();
++  }
+   sql(db,"UPDATE auth.principals SET status='DISABLED' WHERE principal_id='"+id(903)+"';");
+   assert.equal((await app.query('SELECT auth.current_channel() AS channel')).rows[0].channel,'STUDENT',
+     'STALE_STUDENT_CONTEXT_REMAINS_BOUND_FOR_NEGATIVE_TEST');
+@@ -538,6 +666,7 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+ } finally {
+   if(app){try{await app.end()}catch{}}
+   if(binder){try{await binder.end()}catch{}}
++  native?.stop();
+   for(const cid of containers.reverse()){
+     const label=run(['inspect','--format','{{index .Config.Labels "phoenix.academic.integrated"}}',cid]);
+     assert.equal(label.status,0);
+@@ -545,5 +674,5 @@ INSERT INTO learning.publication(publication_id,card_id,family_id,event_kind,act
+     docker(['rm','-f','-v',cid]);
+   }
+   rmSync(work,{recursive:true,force:true});
+-  console.log('PASS PG'+version+' disposable container/volume/credentials cleaned');
++  console.log('PASS PG'+version+(native?' isolated native cluster stopped':' disposable container/volume/credentials cleaned'));
+ }

@@ -1,0 +1,27 @@
+✔ GET /api/family-services/identity-residence: default-off (4427.674263ms)
+✔ GET /api/family-services/identity-residence: missing-authority (10.277854ms)
+✔ GET /api/family-services/identity-residence: signed-out (7.806525ms)
+✔ GET /api/family-services/identity-residence: allowed (26.56739ms)
+✔ GET /api/family-services/identity-residence: deny-grant (7.743231ms)
+✔ GET /api/family-services/identity-residence: revoke-grant-during-read (14.645134ms)
+✔ GET /api/family-services/identity-residence: revoke-session-during-read (10.974264ms)
+✔ GET /api/family-services/identity-residence: cross-origin (5.531974ms)
+✔ GET /api/family-services/identity-residence: forged-family-header (10.050001ms)
+✔ POST /api/family-services/identity-member-residence: default-off (23.753744ms)
+✔ POST /api/family-services/identity-member-residence: missing-authority (19.661095ms)
+✔ POST /api/family-services/identity-member-residence: signed-out (11.570216ms)
+✔ POST /api/family-services/identity-member-residence: allowed (12.195355ms)
+✔ POST /api/family-services/identity-member-residence: deny-grant (7.918489ms)
+✔ POST /api/family-services/identity-member-residence: revoke-grant-during-read (8.995616ms)
+✔ POST /api/family-services/identity-member-residence: revoke-session-during-read (7.274197ms)
+✔ POST /api/family-services/identity-member-residence: cross-origin (6.012645ms)
+✔ POST /api/family-services/identity-member-residence: forged-family-header (6.435731ms)
+✔ self residence POST retains separate reporting gate when read is authorized (13.29102ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5559.430959

@@ -1,0 +1,48 @@
+{
+  "observed_at": "2026-12-02T19:16:04.205Z",
+  "commit": {
+    "sha": "6ea9d225fcff946b15fd7bb45f6f222688b23d1f",
+    "node_id": "C_kwDOUECj99oAKDZlYTlkMjI1ZmNmZjk0NmIxNWZkN2JiNDVmNmYyMjI2ODhiMjNkMWY",
+    "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/git/commits/6ea9d225fcff946b15fd7bb45f6f222688b23d1f",
+    "html_url": "https://github.com/yvettfang-netizen/phoenix/commit/6ea9d225fcff946b15fd7bb45f6f222688b23d1f",
+    "author": {
+      "name": "yvettfang-netizen",
+      "email": "yvettfang@gmail.com",
+      "date": "2026-12-02T19:13:15Z"
+    },
+    "committer": {
+      "name": "yvettfang-netizen",
+      "email": "yvettfang@gmail.com",
+      "date": "2026-12-02T19:13:15Z"
+    },
+    "tree": {
+      "sha": "909e56c357e6424a3096b1783a916cbd580e6959",
+      "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/git/trees/909e56c357e6424a3096b1783a916cbd580e6959"
+    },
+    "message": "fix(website): carry legal contact and education content onto current CRM main\n\nSynchronize main@51eccfdf without changing main. Preserve #74 canonical privacy/consultation receiver, current Family checks, and anonymous assessment entry. Selectively absorb remaining Contact/locale/legal-navigation capability and historical review provenance from #114; retain existing #121 content and recorded pricing without inventing new approval.\n\nTree equals reviewed local 6905bd242ab5c2147241bbe703723d1f5994250e. Runtime tree passed typecheck, production build and 24 focused tests at 8dad1581e2bd750ac47c8a00ed690ade09f092ea; final change only archives historical review documentation. Hosted, product, legal/commercial release and production binding remain separate gates.",
+    "parents": [
+      {
+        "sha": "4d9e0787b242cb3ef2a08c23008e849681c6348d",
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/git/commits/4d9e0787b242cb3ef2a08c23008e849681c6348d",
+        "html_url": "https://github.com/yvettfang-netizen/phoenix/commit/4d9e0787b242cb3ef2a08c23008e849681c6348d"
+      },
+      {
+        "sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+        "url": "https://api.github.com/repos/yvettfang-netizen/phoenix/git/commits/51eccfdf5d19c2d75204b97f280c3a50f921726e",
+        "html_url": "https://github.com/yvettfang-netizen/phoenix/commit/51eccfdf5d19c2d75204b97f280c3a50f921726e"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "pr114": {
+    "state": "open",
+    "merged": false,
+    "head_sha": "43ecf9d873727e8a6e2bc898647cc2c25621141b"
+  }
+}

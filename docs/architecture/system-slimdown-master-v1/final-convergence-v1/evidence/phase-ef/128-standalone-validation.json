@@ -1,0 +1,69 @@
+{
+  "baseHead": "dd422386980ec6b21b62f4b13e66daef43cc7346",
+  "commit": "244c2bcca5dada532b5284434aeb5769bc4b501f",
+  "tree": "bf902a615cccc490c1a83f9196d040680aa44c89",
+  "parents": [
+    "dd422386980ec6b21b62f4b13e66daef43cc7346"
+  ],
+  "changedPaths": [
+    "website/phoenix-nova-website-v5/app/api/family-services/identity-member-residence/route.ts",
+    "website/phoenix-nova-website-v5/app/api/family-services/identity-residence/route.ts"
+  ],
+  "scope": "Original #128 plus exactly two authority wrapper changes; no Family candidate dependency carried in.",
+  "validation": [
+    {
+      "step": "typecheck",
+      "exit": 0,
+      "elapsedSeconds": 16.83
+    },
+    {
+      "step": "build",
+      "exit": 0,
+      "elapsedSeconds": 27.91
+    },
+    {
+      "step": "tests",
+      "exit": 0,
+      "elapsedSeconds": 4.33
+    }
+  ],
+  "compiledWorkerAuthorityTests": {
+    "pass": 19,
+    "fail": 0,
+    "skip": 0,
+    "log": "128-standalone-route-authority.log",
+    "harness": "128-standalone-route-authority.test.mjs",
+    "provider": "Synthetic server-owned withEnv injection; actual built V5 app router/HTTP wrappers/handlers.",
+    "documentation": "https://developers.cloudflare.com/workers/runtime-apis/bindings/#overriding-env-values"
+  },
+  "remoteWrite": false,
+  "production": "NOT_RUN",
+  "existingTests": {
+    "pass": 41,
+    "fail": 0,
+    "skip": 0
+  },
+  "dependenciesAlreadyOnMain": {
+    "db/customer-auth.ts": {
+      "mainBlob": "d512b62e982a0c5bee575db4d3f525cf0896519a",
+      "candidateBlob": "d512b62e982a0c5bee575db4d3f525cf0896519a"
+    },
+    "lib/customer-auth.ts": {
+      "mainBlob": "bff46355499e74dd42504e456be5d30828d7c89b",
+      "candidateBlob": "bff46355499e74dd42504e456be5d30828d7c89b"
+    },
+    "lib/identity-journey-residence.ts": {
+      "mainBlob": "36bf86a9da94a99f213aecdaf77215d2973a262c",
+      "candidateBlob": "36bf86a9da94a99f213aecdaf77215d2973a262c"
+    },
+    "lib/identity-journey-member-residence.ts": {
+      "mainBlob": "f0ba8991c92be7fb1ba1215c70f9273a5f530a0e",
+      "candidateBlob": "f0ba8991c92be7fb1ba1215c70f9273a5f530a0e"
+    }
+  },
+  "familyCombination": {
+    "exit": 0,
+    "output": "c926199fd61e90504f020434c0e8bb7bc98d4f3e",
+    "expectedPreviouslyTestedTree": "c926199fd61e90504f020434c0e8bb7bc98d4f3e"
+  }
+}

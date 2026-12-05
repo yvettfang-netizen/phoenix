@@ -1,0 +1,17 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> phoenix-family-os-server@0.5.0 test
+> node ../scripts/run-server-tests.js --test=student-application-hub.test.js
+
+✔ real multipart bytes over 512 KiB keep their digest and field provenance (152.425395ms)
+✔ PDF text yields page evidence and images yield manual review without OCR (1063.409688ms)
+✔ rejects active DOCX, extension spoof, path filenames and oversized input (72.830517ms)
+✔ project checklist follows school status and extraction preserves competing sources (0.884846ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1448.629623

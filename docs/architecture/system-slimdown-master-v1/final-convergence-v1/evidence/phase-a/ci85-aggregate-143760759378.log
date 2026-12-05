@@ -1,0 +1,887 @@
+﻿2026-12-02T20:31:41.3502006Z Current runner version: '2.338.2'
+2026-12-02T20:31:41.3552223Z ##[group]Runner Image Provisioner
+2026-12-02T20:31:41.3553090Z Hosted Compute Agent
+2026-12-02T20:31:41.3553718Z Version: 20261111.635
+2026-12-02T20:31:41.3554423Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-02T20:31:41.3555157Z Build Date: 2026-11-11T01:49:01Z
+2026-12-02T20:31:41.3555898Z Worker ID: {b460c248-091b-4d3f-916b-d972c78263d8}
+2026-12-02T20:31:41.3556614Z Region: eastus
+2026-12-02T20:31:41.3557510Z Cloud: Azure
+2026-12-02T20:31:41.3558206Z ##[endgroup]
+2026-12-02T20:31:41.3560146Z ##[group]Operating System
+2026-12-02T20:31:41.3560858Z Ubuntu
+2026-12-02T20:31:41.3561397Z 26.04.1
+2026-12-02T20:31:41.3561985Z LTS
+2026-12-02T20:31:41.3562562Z ##[endgroup]
+2026-12-02T20:31:41.3563139Z ##[group]Runner Image
+2026-12-02T20:31:41.3563731Z Image: ubuntu-26.04
+2026-12-02T20:31:41.3564352Z Version: 20261122.9.1
+2026-12-02T20:31:41.3565632Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-02T20:31:41.3567622Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-12-02T20:31:41.3568704Z ##[endgroup]
+2026-12-02T20:31:41.3570027Z ##[group]GITHUB_TOKEN Permissions
+2026-12-02T20:31:41.3572368Z Actions: read
+2026-12-02T20:31:41.3572980Z Checks: read
+2026-12-02T20:31:41.3573514Z Contents: read
+2026-12-02T20:31:41.3574191Z Metadata: read
+2026-12-02T20:31:41.3574742Z ##[endgroup]
+2026-12-02T20:31:41.3576935Z Secret source: Actions
+2026-12-02T20:31:41.3578288Z Cache mode: write
+2026-12-02T20:31:41.3579100Z Prepare workflow directory
+2026-12-02T20:31:41.3924382Z Prepare all required actions
+2026-12-02T20:31:41.3995482Z Getting action download info
+2026-12-02T20:31:41.7119816Z Download action repository 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683' (SHA:11bd71901bbe5b1630ceea73d27597364c9af683)
+2026-12-02T20:31:41.8325214Z Download action repository 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-02T20:31:41.9010788Z Download action repository 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-02T20:31:42.1301540Z Complete job name: CI V2 aggregate gate
+2026-12-02T20:31:42.2303221Z ##[group]Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+2026-12-02T20:31:42.2304404Z with:
+2026-12-02T20:31:42.2304870Z   fetch-depth: 0
+2026-12-02T20:31:42.2305378Z   persist-credentials: false
+2026-12-02T20:31:42.2305967Z   repository: yvettfang-netizen/phoenix
+2026-12-02T20:31:42.2310920Z   token: ***
+2026-12-02T20:31:42.2311434Z   ssh-strict: true
+2026-12-02T20:31:42.2312065Z   ssh-user: git
+2026-12-02T20:31:42.2312544Z   clean: true
+2026-12-02T20:31:42.2313033Z   sparse-checkout-cone-mode: true
+2026-12-02T20:31:42.2313614Z   fetch-tags: false
+2026-12-02T20:31:42.2314113Z   show-progress: true
+2026-12-02T20:31:42.2314614Z   lfs: false
+2026-12-02T20:31:42.2315061Z   submodules: false
+2026-12-02T20:31:42.2315583Z   set-safe-directory: true
+2026-12-02T20:31:42.2316446Z ##[endgroup]
+2026-12-02T20:31:42.7141160Z Syncing repository: yvettfang-netizen/phoenix
+2026-12-02T20:31:42.7143816Z ##[group]Getting Git version info
+2026-12-02T20:31:42.7144735Z Working directory is '/home/runner/work/phoenix/phoenix'
+2026-12-02T20:31:42.7146526Z [command]/usr/bin/git version
+2026-12-02T20:31:42.7189918Z git version 2.56.1
+2026-12-02T20:31:42.7218861Z ##[endgroup]
+2026-12-02T20:31:42.7231672Z Temporarily overriding HOME='/home/runner/work/_temp/52849ba4-4c4c-4c6f-8fa0-98687089896a' before making global git config changes
+2026-12-02T20:31:42.7234518Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-02T20:31:42.7238424Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/phoenix/phoenix
+2026-12-02T20:31:42.7312261Z Deleting the contents of '/home/runner/work/phoenix/phoenix'
+2026-12-02T20:31:42.7316256Z ##[group]Initializing the repository
+2026-12-02T20:31:42.7322117Z [command]/usr/bin/git init /home/runner/work/phoenix/phoenix
+2026-12-02T20:31:42.7450398Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-02T20:31:42.7452512Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-02T20:31:42.7453800Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-02T20:31:42.7454688Z hint: call:
+2026-12-02T20:31:42.7455197Z hint:
+2026-12-02T20:31:42.7455866Z hint: 	git config --global init.defaultBranch <name>
+2026-12-02T20:31:42.7456611Z hint:
+2026-12-02T20:31:42.7457609Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-02T20:31:42.7458722Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-02T20:31:42.7459611Z hint:
+2026-12-02T20:31:42.7460142Z hint: 	git branch -m <name>
+2026-12-02T20:31:42.7460738Z hint:
+2026-12-02T20:31:42.7461474Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-02T20:31:42.7568158Z Initialized empty Git repository in /home/runner/work/phoenix/phoenix/.git/
+2026-12-02T20:31:42.7581547Z [command]/usr/bin/git remote add origin https://github.com/yvettfang-netizen/phoenix
+2026-12-02T20:31:42.7641766Z ##[endgroup]
+2026-12-02T20:31:42.7643145Z ##[group]Disabling automatic garbage collection
+2026-12-02T20:31:42.7646819Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-02T20:31:42.7707253Z ##[endgroup]
+2026-12-02T20:31:42.7708452Z ##[group]Setting up auth
+2026-12-02T20:31:42.7719657Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-02T20:31:42.7761229Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-02T20:31:42.8571623Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-02T20:31:42.8607210Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-02T20:31:42.8892228Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-02T20:31:42.8937877Z ##[endgroup]
+2026-12-02T20:31:42.8939415Z ##[group]Fetching the repository
+2026-12-02T20:31:42.8951021Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +8291690b51a49ae756341fceff095995395d8404:refs/remotes/pull/131/merge
+2026-12-02T20:31:47.3718574Z From https://github.com/yvettfang-netizen/phoenix
+2026-12-02T20:31:47.3720267Z  * [new branch]        brand/phoenix-nova-logo-v3               -> origin/brand/phoenix-nova-logo-v3
+2026-12-02T20:31:47.3721628Z  * [new branch]        claude/education-compass-virtual-payment-20261012 -> origin/claude/education-compass-virtual-payment-20261012
+2026-12-02T20:31:47.3723242Z  * [new branch]        codex/a2-issue97-bff-transport-candidate-20261123 -> origin/codex/a2-issue97-bff-transport-candidate-20261123
+2026-12-02T20:31:47.3724606Z  * [new branch]        codex/a2-issue97-isolated-bff-20261123   -> origin/codex/a2-issue97-isolated-bff-20261123
+2026-12-02T20:31:47.3725970Z  * [new branch]        codex/a2-issue97-learning-audit-candidate-20261123 -> origin/codex/a2-issue97-learning-audit-candidate-20261123
+2026-12-02T20:31:47.3727700Z  * [new branch]        codex/about-contact-split-v21            -> origin/codex/about-contact-split-v21
+2026-12-02T20:31:47.3729404Z  * [new branch]        codex/about-trust-v2                     -> origin/codex/about-trust-v2
+2026-12-02T20:31:47.3731139Z  * [new branch]        codex/academic-studio-a0-live-access-20261121 -> origin/codex/academic-studio-a0-live-access-20261121
+2026-12-02T20:31:47.3732527Z  * [new branch]        codex/academic-studio-b-scheduling-20261121 -> origin/codex/academic-studio-b-scheduling-20261121
+2026-12-02T20:31:47.3734522Z  * [new branch]        codex/academic-studio-b1-teacher-schedule-20261121 -> origin/codex/academic-studio-b1-teacher-schedule-20261121
+2026-12-02T20:31:47.3736224Z  * [new branch]        codex/academic-studio-c0-assessments-20261121 -> origin/codex/academic-studio-c0-assessments-20261121
+2026-12-02T20:31:47.3738452Z  * [new branch]        codex/academic-studio-c1-assessment-20261121 -> origin/codex/academic-studio-c1-assessment-20261121
+2026-12-02T20:31:47.3739910Z  * [new branch]        codex/academic-studio-p01-capability-grants-20261121 -> origin/codex/academic-studio-p01-capability-grants-20261121
+2026-12-02T20:31:47.3741251Z  * [new branch]        codex/academic-studio-p01-review-20261120 -> origin/codex/academic-studio-p01-review-20261120
+2026-12-02T20:31:47.3742514Z  * [new branch]        codex/academic-studio-s1-revocation-0045-20261120 -> origin/codex/academic-studio-s1-revocation-0045-20261120
+2026-12-02T20:31:47.3743774Z  * [new branch]        codex/academic-studio-s1-revocation-design-20261120 -> origin/codex/academic-studio-s1-revocation-design-20261120
+2026-12-02T20:31:47.3745163Z  * [new branch]        codex/academic-studio-v21-minimal-forward-design-20261120 -> origin/codex/academic-studio-v21-minimal-forward-design-20261120
+2026-12-02T20:31:47.3746619Z  * [new branch]        codex/academic-studio-v21-p0-1-sql-candidate-20261121 -> origin/codex/academic-studio-v21-p0-1-sql-candidate-20261121
+2026-12-02T20:31:47.3748152Z  * [new branch]        codex/academic-studio-v21-p0-20261120    -> origin/codex/academic-studio-v21-p0-20261120
+2026-12-02T20:31:47.3749440Z  * [new branch]        codex/academic-studio-v21-six-page-preview-20261120 -> origin/codex/academic-studio-v21-six-page-preview-20261120
+2026-12-02T20:31:47.3750570Z  * [new branch]        codex/academy-askwise-consolidation-v1   -> origin/codex/academy-askwise-consolidation-v1
+2026-12-02T20:31:47.3751580Z  * [new branch]        codex/academy-askwise-recovery-review    -> origin/codex/academy-askwise-recovery-review
+2026-12-02T20:31:47.3752652Z  * [new branch]        codex/askwise-independent-pilot-db-20261101 -> origin/codex/askwise-independent-pilot-db-20261101
+2026-12-02T20:31:47.3753923Z  * [new branch]        codex/brand-bilingual-logo-v32-20261103  -> origin/codex/brand-bilingual-logo-v32-20261103
+2026-12-02T20:31:47.3754937Z  * [new branch]        codex/broker-session-bridge-20261105     -> origin/codex/broker-session-bridge-20261105
+2026-12-02T20:31:47.3755993Z  * [new branch]        codex/canonical-0035-premerge-audit-20261102 -> origin/codex/canonical-0035-premerge-audit-20261102
+2026-12-02T20:31:47.3757399Z  * [new branch]        codex/canonical-0036-acquisition-contract-20261103 -> origin/codex/canonical-0036-acquisition-contract-20261103
+2026-12-02T20:31:47.3758600Z  * [new branch]        codex/canonical-0037-id-read-audit-20261104 -> origin/codex/canonical-0037-id-read-audit-20261104
+2026-12-02T20:31:47.3759775Z  * [new branch]        codex/canonical-closeout-gates-20261105  -> origin/codex/canonical-closeout-gates-20261105
+2026-12-02T20:31:47.3761006Z  * [new branch]        codex/canonical-combined-bff-20261105    -> origin/codex/canonical-combined-bff-20261105
+2026-12-02T20:31:47.3762077Z  * [new branch]        codex/canonical-governance-bootstrap-20261102 -> origin/codex/canonical-governance-bootstrap-20261102
+2026-12-02T20:31:47.3763225Z  * [new branch]        codex/canonical-only-legacy-db-cleanup-20261110 -> origin/codex/canonical-only-legacy-db-cleanup-20261110
+2026-12-02T20:31:47.3764332Z  * [new branch]        codex/canonical-postgresql-mainline-copy -> origin/codex/canonical-postgresql-mainline-copy
+2026-12-02T20:31:47.3765366Z  * [new branch]        codex/canonical-postmerge-p1-20261103    -> origin/codex/canonical-postmerge-p1-20261103
+2026-12-02T20:31:47.3766310Z  * [new branch]        codex/ci-v2-build-efficiency             -> origin/codex/ci-v2-build-efficiency
+2026-12-02T20:31:47.3767328Z  * [new branch]        codex/ci-v2-docs-base-20261203           -> origin/codex/ci-v2-docs-base-20261203
+2026-12-02T20:31:47.3768629Z  * [new branch]        codex/ci-v2-isolated-baseline-4e81fdc    -> origin/codex/ci-v2-isolated-baseline-4e81fdc
+2026-12-02T20:31:47.3769667Z  * [new branch]        codex/core-identity-gates-0-1-delivery   -> origin/codex/core-identity-gates-0-1-delivery
+2026-12-02T20:31:47.3770588Z  * [new branch]        codex/crm-p0-a-e-20261125                -> origin/codex/crm-p0-a-e-20261125
+2026-12-02T20:31:47.3771523Z  * [new branch]        codex/dec02-family122-academy-gates      -> origin/codex/dec02-family122-academy-gates
+2026-12-02T20:31:47.3772565Z  * [new branch]        codex/education-adviser-expiry-403-20261130 -> origin/codex/education-adviser-expiry-403-20261130
+2026-12-02T20:31:47.3773659Z  * [new branch]        codex/education-canonical-boot-20261118  -> origin/codex/education-canonical-boot-20261118
+2026-12-02T20:31:47.3774804Z  * [new branch]        codex/education-compass-free-assessment-spec-v1 -> origin/codex/education-compass-free-assessment-spec-v1
+2026-12-02T20:31:47.3776026Z  * [new branch]        codex/education-data-contract-unified-20261120 -> origin/codex/education-data-contract-unified-20261120
+2026-12-02T20:31:47.3777363Z  * [new branch]        codex/education-founder-final-alignment  -> origin/codex/education-founder-final-alignment
+2026-12-02T20:31:47.3778384Z  * [new branch]        codex/education-page-v3                  -> origin/codex/education-page-v3
+2026-12-02T20:31:47.3872940Z  * [new branch]        codex/education-service-pricing-review-20261128 -> origin/codex/education-service-pricing-review-20261128
+2026-12-02T20:31:47.3874758Z  * [new branch]        codex/education-v20-geo-20261102         -> origin/codex/education-v20-geo-20261102
+2026-12-02T20:31:47.3876385Z  * [new branch]        codex/enterprise-v3-audit-company-os-20261120 -> origin/codex/enterprise-v3-audit-company-os-20261120
+2026-12-02T20:31:47.3878085Z  * [new branch]        codex/enterprise-v3-workspace-auth-p1-20261120 -> origin/codex/enterprise-v3-workspace-auth-p1-20261120
+2026-12-02T20:31:47.3879401Z  * [new branch]        codex/enterprise-v31-db02-handoff-20261120 -> origin/codex/enterprise-v31-db02-handoff-20261120
+2026-12-02T20:31:47.3880695Z  * [new branch]        codex/enterprise-v31-db03-study-20261120 -> origin/codex/enterprise-v31-db03-study-20261120
+2026-12-02T20:31:47.3881763Z  * [new branch]        codex/enterprise-v31-db04-doc-ai-20261120 -> origin/codex/enterprise-v31-db04-doc-ai-20261120
+2026-12-02T20:31:47.3882840Z  * [new branch]        codex/enterprise-v31-db05-learning-20261120 -> origin/codex/enterprise-v31-db05-learning-20261120
+2026-12-02T20:31:47.3883883Z  * [new branch]        codex/family-center-drills-20261105      -> origin/codex/family-center-drills-20261105
+2026-12-02T20:31:47.3884951Z  * [new branch]        codex/family-center-main-integration-20261109 -> origin/codex/family-center-main-integration-20261109
+2026-12-02T20:31:47.3886124Z  * [new branch]        codex/family-center-sites-v8-readiness-20261106 -> origin/codex/family-center-sites-v8-readiness-20261106
+2026-12-02T20:31:47.3887439Z  * [new branch]        codex/family-center-v2-20261105          -> origin/codex/family-center-v2-20261105
+2026-12-02T20:31:47.3888486Z  * [new branch]        codex/family-os-architecture-20260920    -> origin/codex/family-os-architecture-20260920
+2026-12-02T20:31:47.3889625Z  * [new branch]        codex/family-os-brand-name-unification-20261123 -> origin/codex/family-os-brand-name-unification-20261123
+2026-12-02T20:31:47.3890731Z  * [new branch]        codex/family-os-contract-prep-20260906   -> origin/codex/family-os-contract-prep-20260906
+2026-12-02T20:31:47.3891747Z  * [new branch]        codex/family-os-dashboard-p1-20261106    -> origin/codex/family-os-dashboard-p1-20261106
+2026-12-02T20:31:47.3892776Z  * [new branch]        codex/family-os-doc-baseline-and-ux-v0.2 -> origin/codex/family-os-doc-baseline-and-ux-v0.2
+2026-12-02T20:31:47.3893790Z  * [new branch]        codex/family-os-identity-journey-v2      -> origin/codex/family-os-identity-journey-v2
+2026-12-02T20:31:47.3894952Z  * [new branch]        codex/family-os-p1-learning-20261124     -> origin/codex/family-os-p1-learning-20261124
+2026-12-02T20:31:47.3896189Z  * [new branch]        codex/family-os-synthetic-contract-validation-20260906 -> origin/codex/family-os-synthetic-contract-validation-20260906
+2026-12-02T20:31:47.3897701Z  * [new branch]        codex/family-os-v2-real-activation-gate-20261123 -> origin/codex/family-os-v2-real-activation-gate-20261123
+2026-12-02T20:31:47.3898865Z  * [new branch]        codex/family-os-v2-unified-center-20261123 -> origin/codex/family-os-v2-unified-center-20261123
+2026-12-02T20:31:47.3899808Z  * [new branch]        codex/family-os-v3-ui                    -> origin/codex/family-os-v3-ui
+2026-12-02T20:31:47.3900748Z  * [new branch]        codex/family-os-v7-core-alignment-20260912 -> origin/codex/family-os-v7-core-alignment-20260912
+2026-12-02T20:31:47.3901867Z  * [new branch]        codex/family-service-center-target-mvp-20261123 -> origin/codex/family-service-center-target-mvp-20261123
+2026-12-02T20:31:47.3902984Z  * [new branch]        codex/family-student-projection-20261104 -> origin/codex/family-student-projection-20261104
+2026-12-02T20:31:47.3903972Z  * [new branch]        codex/fengqi-east-source-baseline        -> origin/codex/fengqi-east-source-baseline
+2026-12-02T20:31:47.3904965Z  * [new branch]        codex/founder-phase2-0044-no-0043-20261120 -> origin/codex/founder-phase2-0044-no-0043-20261120
+2026-12-02T20:31:47.3905971Z  * [new branch]        codex/four-realms-v21-v5-integration     -> origin/codex/four-realms-v21-v5-integration
+2026-12-02T20:31:47.3906954Z  * [new branch]        codex/health-apec-replacement-20261105   -> origin/codex/health-apec-replacement-20261105
+2026-12-02T20:31:47.3908351Z  * [new branch]        codex/health-apec-sharing-20261112       -> origin/codex/health-apec-sharing-20261112
+2026-12-02T20:31:47.3909345Z  * [new branch]        codex/health-source-claims-fixes-20261105 -> origin/codex/health-source-claims-fixes-20261105
+2026-12-02T20:31:47.3910368Z  * [new branch]        codex/health-v30-geo-platform-20261102   -> origin/codex/health-v30-geo-platform-20261102
+2026-12-02T20:31:47.3911487Z  * [new branch]        codex/health-v31-founder-20261101        -> origin/codex/health-v31-founder-20261101
+2026-12-02T20:31:47.3912463Z  * [new branch]        codex/health-v6-apec-postevent-20261105  -> origin/codex/health-v6-apec-postevent-20261105
+2026-12-02T20:31:47.3913474Z  * [new branch]        codex/id-read-audit-proposal-20261104    -> origin/codex/id-read-audit-proposal-20261104
+2026-12-02T20:31:47.3914484Z  * [new branch]        codex/identity-evidence-packet-20261104  -> origin/codex/identity-evidence-packet-20261104
+2026-12-02T20:31:47.3915395Z  * [new branch]        codex/identity-page-v3                   -> origin/codex/identity-page-v3
+2026-12-02T20:31:47.3916242Z  * [new branch]        codex/identity-v31-cbi-review            -> origin/codex/identity-v31-cbi-review
+2026-12-02T20:31:47.3917371Z  * [new branch]        codex/insights-preview-fixes             -> origin/codex/insights-preview-fixes
+2026-12-02T20:31:47.3918295Z  * [new branch]        codex/launch-public-pages-v1             -> origin/codex/launch-public-pages-v1
+2026-12-02T20:31:47.3919306Z  * [new branch]        codex/legacy-runtime-ops-retirement-20261120 -> origin/codex/legacy-runtime-ops-retirement-20261120
+2026-12-02T20:31:47.3920327Z  * [new branch]        codex/masters-crm-absorption-v1          -> origin/codex/masters-crm-absorption-v1
+2026-12-02T20:31:47.3921181Z  * [new branch]        codex/masters-intake-p0                  -> origin/codex/masters-intake-p0
+2026-12-02T20:31:47.3922143Z  * [new branch]        codex/meta-canonical-integration-20261105 -> origin/codex/meta-canonical-integration-20261105
+2026-12-02T20:31:47.3923210Z  * [new branch]        codex/meta-v33-crm-linked-evidence-20261128 -> origin/codex/meta-v33-crm-linked-evidence-20261128
+2026-12-02T20:31:47.3924168Z  * [new branch]        codex/nova-hall-lesson09-v1              -> origin/codex/nova-hall-lesson09-v1
+2026-12-02T20:31:47.3925370Z  * [new branch]        codex/nova-homepage-image-performance-20261116 -> origin/codex/nova-homepage-image-performance-20261116
+2026-12-02T20:31:47.3926392Z  * [new branch]        codex/nova-homepage-v6-index             -> origin/codex/nova-homepage-v6-index
+2026-12-02T20:31:47.3927551Z  * [new branch]        codex/nova-homepage-v6-visual-refinement -> origin/codex/nova-homepage-v6-visual-refinement
+2026-12-02T20:31:47.3928523Z  * [new branch]        codex/official-launch-intake             -> origin/codex/official-launch-intake
+2026-12-02T20:31:47.3929428Z  * [new branch]        codex/p0-learning-catalog-20261104       -> origin/codex/p0-learning-catalog-20261104
+2026-12-02T20:31:47.3930453Z  * [new branch]        codex/p1-family-service-integration-20261106 -> origin/codex/p1-family-service-integration-20261106
+2026-12-02T20:31:47.3931590Z  * [new branch]        codex/page-canonical-integration-audit-20261103 -> origin/codex/page-canonical-integration-audit-20261103
+2026-12-02T20:31:47.3932639Z  * [new branch]        codex/phoenix-archive-20261123           -> origin/codex/phoenix-archive-20261123
+2026-12-02T20:31:47.3933556Z  * [new branch]        codex/phoenix-homepage-v6-20261104       -> origin/codex/phoenix-homepage-v6-20261104
+2026-12-02T20:31:47.3934446Z  * [new branch]        codex/phoenix-insights-v1                -> origin/codex/phoenix-insights-v1
+2026-12-02T20:31:47.3935271Z  * [new branch]        codex/pr-consolidation-v1                -> origin/codex/pr-consolidation-v1
+2026-12-02T20:31:47.3936192Z  * [new branch]        codex/pr102-contact-visibility-20261124  -> origin/codex/pr102-contact-visibility-20261124
+2026-12-02T20:31:47.3937377Z  * [new branch]        codex/pr105-transport-candidate-20261201 -> origin/codex/pr105-transport-candidate-20261201
+2026-12-02T20:31:47.3938355Z  * [new branch]        codex/pr132-academy-ci-dispatch          -> origin/codex/pr132-academy-ci-dispatch
+2026-12-02T20:31:47.3939279Z  * [new branch]        codex/pr66-lifecycle-audit-20261112      -> origin/codex/pr66-lifecycle-audit-20261112
+2026-12-02T20:31:47.3940271Z  * [new branch]        codex/pr66-private-auth-readonly-20261109 -> origin/codex/pr66-private-auth-readonly-20261109
+2026-12-02T20:31:47.3941455Z  * [new branch]        codex/service-project-build-first-20261106 -> origin/codex/service-project-build-first-20261106
+2026-12-02T20:31:47.3942507Z  * [new branch]        codex/service-project-workbench-20261105 -> origin/codex/service-project-workbench-20261105
+2026-12-02T20:31:47.3943567Z  * [new branch]        codex/v5-health-compass-integration-20260906 -> origin/codex/v5-health-compass-integration-20260906
+2026-12-02T20:31:47.3944593Z  * [new branch]        codex/v5-simplified-zh-title-20261130    -> origin/codex/v5-simplified-zh-title-20261130
+2026-12-02T20:31:47.3945700Z  * [new branch]        codex/v5-unified-family-center-admissions-20260906 -> origin/codex/v5-unified-family-center-admissions-20260906
+2026-12-02T20:31:47.3946777Z  * [new branch]        codex/wealth-v30-full-page-20261104      -> origin/codex/wealth-v30-full-page-20261104
+2026-12-02T20:31:47.3948042Z  * [new branch]        codex/website-phoenix-v5-digital-east    -> origin/codex/website-phoenix-v5-digital-east
+2026-12-02T20:31:47.3949120Z  * [new branch]        codex/weekend-engineering-closeout-2026-08-29 -> origin/codex/weekend-engineering-closeout-2026-08-29
+2026-12-02T20:31:47.3950144Z  * [new branch]        codex/window-archive-index-20261123      -> origin/codex/window-archive-index-20261123
+2026-12-02T20:31:47.3951173Z  * [new branch]        codex/wiswealth-family-office-sites-20261009 -> origin/codex/wiswealth-family-office-sites-20261009
+2026-12-02T20:31:47.3952355Z  * [new branch]        codex/workbench-canonical-audit-request-id-20261130 -> origin/codex/workbench-canonical-audit-request-id-20261130
+2026-12-02T20:31:47.3953446Z  * [new branch]        deploy/website-v5-tencent-20261105       -> origin/deploy/website-v5-tencent-20261105
+2026-12-02T20:31:47.3954493Z  * [new branch]        docs/chat-handoffs-20261123              -> origin/docs/chat-handoffs-20261123
+2026-12-02T20:31:47.3955475Z  * [new branch]        docs/xuanwu-notion-training-archive-20261124 -> origin/docs/xuanwu-notion-training-archive-20261124
+2026-12-02T20:31:47.3956450Z  * [new branch]        feat/academy-phase1-shell                -> origin/feat/academy-phase1-shell
+2026-12-02T20:31:47.3957583Z  * [new branch]        feat/identity-compass-gate2-sprint       -> origin/feat/identity-compass-gate2-sprint
+2026-12-02T20:31:47.3958549Z  * [new branch]        feature/phoenix-health-landing-v1        -> origin/feature/phoenix-health-landing-v1
+2026-12-02T20:31:47.3959516Z  * [new branch]        integration/family-os-sprint2-20260829   -> origin/integration/family-os-sprint2-20260829
+2026-12-02T20:31:47.3960504Z  * [new branch]        integration/wealth-compass-v0.1-20260829 -> origin/integration/wealth-compass-v0.1-20260829
+2026-12-02T20:31:47.3961306Z  * [new branch]        main                                     -> origin/main
+2026-12-02T20:31:47.3962100Z  * [new branch]        migration/family-os-sprint2-20260829     -> origin/migration/family-os-sprint2-20260829
+2026-12-02T20:31:47.3963085Z  * [new branch]        migration/wealth-compass-v0.1-20260829   -> origin/migration/wealth-compass-v0.1-20260829
+2026-12-02T20:31:47.3964221Z  * [new branch]        revert-62-codex/service-project-build-first-20261106 -> origin/revert-62-codex/service-project-build-first-20261106
+2026-12-02T20:31:47.3965198Z  * [new ref]           8291690b51a49ae756341fceff095995395d8404 -> pull/131/merge
+2026-12-02T20:31:47.3966800Z ##[endgroup]
+2026-12-02T20:31:47.3967543Z ##[group]Determining the checkout info
+2026-12-02T20:31:47.3968140Z ##[endgroup]
+2026-12-02T20:31:47.3968519Z [command]/usr/bin/git sparse-checkout disable
+2026-12-02T20:31:47.3969602Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-02T20:31:47.3970782Z ##[group]Checking out the ref
+2026-12-02T20:31:47.3971344Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/131/merge
+2026-12-02T20:31:48.2391029Z Note: switching to 'refs/remotes/pull/131/merge'.
+2026-12-02T20:31:48.2391702Z 
+2026-12-02T20:31:48.2392120Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-02T20:31:48.2393209Z changes and commit them, and you can discard any commits you make in this
+2026-12-02T20:31:48.2393958Z state without impacting any branches by switching back to a branch.
+2026-12-02T20:31:48.2394335Z 
+2026-12-02T20:31:48.2394590Z If you want to create a new branch to retain commits you create, you may
+2026-12-02T20:31:48.2395195Z do so (now or later) by using -c with the switch command. Example:
+2026-12-02T20:31:48.2395551Z 
+2026-12-02T20:31:48.2395692Z   git switch -c <new-branch-name>
+2026-12-02T20:31:48.2395930Z 
+2026-12-02T20:31:48.2396094Z Or undo this operation with:
+2026-12-02T20:31:48.2396312Z 
+2026-12-02T20:31:48.2396427Z   git switch -
+2026-12-02T20:31:48.2396598Z 
+2026-12-02T20:31:48.2396892Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-02T20:31:48.2397582Z 
+2026-12-02T20:31:48.2398059Z HEAD is now at 8291690b Merge 85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073 into c63293c2db803d0e4b3b959e45e335360f15e921
+2026-12-02T20:31:48.2459359Z ##[endgroup]
+2026-12-02T20:31:48.2514798Z [command]/usr/bin/git log -1 --format=%H
+2026-12-02T20:31:48.2542224Z 8291690b51a49ae756341fceff095995395d8404
+2026-12-02T20:31:48.2552314Z ##[group]Removing auth
+2026-12-02T20:31:48.2555770Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-02T20:31:48.2586229Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-02T20:31:48.2871213Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-02T20:31:48.2895023Z http.https://github.com/.extraheader
+2026-12-02T20:31:48.2903702Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-02T20:31:48.2936520Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-02T20:31:48.3212091Z ##[endgroup]
+2026-12-02T20:31:48.3486651Z ##[group]Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+2026-12-02T20:31:48.3487236Z with:
+2026-12-02T20:31:48.3487466Z   node-version: 22.13.0
+2026-12-02T20:31:48.3487713Z   always-auth: false
+2026-12-02T20:31:48.3487939Z   check-latest: false
+2026-12-02T20:31:48.3490673Z   token: ***
+2026-12-02T20:31:48.3490889Z ##[endgroup]
+2026-12-02T20:31:48.4989031Z Attempting to download 22.13.0...
+2026-12-02T20:31:48.5151791Z (node:2429) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-02T20:31:48.5153343Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-02T20:31:49.1207342Z Acquiring 22.13.0 - x64 from https://github.com/actions/node-versions/releases/download/22.13.0-12683784390/node-22.13.0-linux-x64.tar.gz
+2026-12-02T20:31:49.7473858Z Extracting ...
+2026-12-02T20:31:49.7655763Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/92bf24de-2d63-4090-8575-a10ea4882520 -f /home/runner/work/_temp/dcc09347-e22a-4068-a21d-55b98c234fe7
+2026-12-02T20:31:50.4983114Z Adding to the cache ...
+2026-12-02T20:31:52.2049901Z ##[group]Environment details
+2026-12-02T20:31:52.4502725Z node: v22.13.0
+2026-12-02T20:31:52.4503287Z npm: 10.9.2
+2026-12-02T20:31:52.4505401Z yarn: 1.22.22
+2026-12-02T20:31:52.4505996Z ##[endgroup]
+2026-12-02T20:31:52.4749543Z ##[group]Run node .github/scripts/ci-v2-aggregate-gate.mjs
+2026-12-02T20:31:52.4750104Z [36;1mnode .github/scripts/ci-v2-aggregate-gate.mjs[0m
+2026-12-02T20:31:52.4790569Z shell: /usr/bin/bash -e {0}
+2026-12-02T20:31:52.4790864Z env:
+2026-12-02T20:31:52.4793690Z   GITHUB_TOKEN: ***
+2026-12-02T20:31:52.4794047Z   CI_V2_GATE_SUMMARY: /home/runner/work/_temp/ci-v2-gate-summary.json
+2026-12-02T20:31:52.4794434Z   CI_V2_SHARED_BACKEND_OVERRIDE: 
+2026-12-02T20:31:52.4794691Z ##[endgroup]
+2026-12-02T20:32:26.6389497Z {
+2026-12-02T20:32:26.6390020Z   "schema_version": 1,
+2026-12-02T20:32:26.6390453Z   "evaluator": {
+2026-12-02T20:32:26.6390850Z     "schema_version": 1,
+2026-12-02T20:32:26.6391282Z     "mode": "shadow",
+2026-12-02T20:32:26.6392111Z     "evaluation_scope": "candidate_policy_with_independent_per_workflow_expectations",
+2026-12-02T20:32:26.6393344Z     "routing_digest": "df9527782fe860726317bd99b1b0cb46d53766d1f0da1c5362e29aafeea6b89a",
+2026-12-02T20:32:26.6394408Z     "tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6394796Z     "run_id": "46961571762",
+2026-12-02T20:32:26.6395082Z     "run_attempt": "1",
+2026-12-02T20:32:26.6395340Z     "status": "CI_PASS",
+2026-12-02T20:32:26.6395692Z     "candidate_evaluation_passed": true,
+2026-12-02T20:32:26.6396066Z     "product_acceptance": "NOT_EVALUATED",
+2026-12-02T20:32:26.6396433Z     "human_gate": "HUMAN_GATE_PENDING",
+2026-12-02T20:32:26.6396743Z     "release_ready": false,
+2026-12-02T20:32:26.6397299Z     "production_release_approved": false,
+2026-12-02T20:32:26.6397755Z     "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+2026-12-02T20:32:26.6398120Z     "problems": [],
+2026-12-02T20:32:26.6398346Z     "counts": {
+2026-12-02T20:32:26.6398585Z       "PASSED": 48,
+2026-12-02T20:32:26.6398822Z       "FAILED": 0,
+2026-12-02T20:32:26.6399054Z       "CANCELLED": 0,
+2026-12-02T20:32:26.6399308Z       "NOT_APPLICABLE": 0,
+2026-12-02T20:32:26.6399597Z       "MISSING_EVIDENCE": 0
+2026-12-02T20:32:26.6399852Z     },
+2026-12-02T20:32:26.6400052Z     "checks": [
+2026-12-02T20:32:26.6400328Z       {
+2026-12-02T20:32:26.6400728Z         "check": "canonical-0035-premerge.yml::public-candidate-scan",
+2026-12-02T20:32:26.6401134Z         "applicable": true,
+2026-12-02T20:32:26.6401966Z         "status": "PASSED",
+2026-12-02T20:32:26.6402508Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6403012Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6403447Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6403916Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6404340Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6404629Z       },
+2026-12-02T20:32:26.6404819Z       {
+2026-12-02T20:32:26.6405190Z         "check": "canonical-0035-premerge.yml::isolated-postgres (16, fresh)",
+2026-12-02T20:32:26.6405607Z         "applicable": true,
+2026-12-02T20:32:26.6405929Z         "status": "PASSED",
+2026-12-02T20:32:26.6406257Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6406715Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6407372Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6408433Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6408788Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6409079Z       },
+2026-12-02T20:32:26.6409289Z       {
+2026-12-02T20:32:26.6409690Z         "check": "canonical-0035-premerge.yml::isolated-postgres (16, upgrade)",
+2026-12-02T20:32:26.6410127Z         "applicable": true,
+2026-12-02T20:32:26.6410398Z         "status": "PASSED",
+2026-12-02T20:32:26.6410738Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6411195Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6411646Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6411985Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6412545Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6412873Z       },
+2026-12-02T20:32:26.6413095Z       {
+2026-12-02T20:32:26.6413496Z         "check": "canonical-0035-premerge.yml::isolated-postgres (17, fresh)",
+2026-12-02T20:32:26.6413972Z         "applicable": true,
+2026-12-02T20:32:26.6414264Z         "status": "PASSED",
+2026-12-02T20:32:26.6414587Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6415066Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6415490Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6415821Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6416142Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6416434Z       },
+2026-12-02T20:32:26.6416621Z       {
+2026-12-02T20:32:26.6417271Z         "check": "canonical-0035-premerge.yml::isolated-postgres (17, upgrade)",
+2026-12-02T20:32:26.6417821Z         "applicable": true,
+2026-12-02T20:32:26.6418075Z         "status": "PASSED",
+2026-12-02T20:32:26.6418414Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6418867Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6419298Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6419645Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6419984Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6420271Z       },
+2026-12-02T20:32:26.6420477Z       {
+2026-12-02T20:32:26.6420888Z         "check": "canonical-0035-premerge.yml::CI V2 routing and artifact contracts",
+2026-12-02T20:32:26.6421361Z         "applicable": true,
+2026-12-02T20:32:26.6421643Z         "status": "PASSED",
+2026-12-02T20:32:26.6421960Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6422399Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6422834Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6423166Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6423493Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6423774Z       },
+2026-12-02T20:32:26.6423969Z       {
+2026-12-02T20:32:26.6424297Z         "check": "website-pr-checks.yml::Route Website checks",
+2026-12-02T20:32:26.6424669Z         "applicable": true,
+2026-12-02T20:32:26.6425111Z         "status": "PASSED",
+2026-12-02T20:32:26.6425409Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6425839Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6426589Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6427794Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6428388Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6428837Z       },
+2026-12-02T20:32:26.6429036Z       {
+2026-12-02T20:32:26.6429561Z         "check": "canonical-0035-premerge.yml::website-regression",
+2026-12-02T20:32:26.6429941Z         "applicable": true,
+2026-12-02T20:32:26.6430197Z         "status": "PASSED",
+2026-12-02T20:32:26.6430502Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6430927Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6431320Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6431626Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6431932Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6432189Z       },
+2026-12-02T20:32:26.6432384Z       {
+2026-12-02T20:32:26.6432739Z         "check": "canonical-0035-premerge.yml::education-client-regression",
+2026-12-02T20:32:26.6433136Z         "applicable": true,
+2026-12-02T20:32:26.6433380Z         "status": "PASSED",
+2026-12-02T20:32:26.6433666Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6434074Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6434474Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6434779Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6435080Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6435544Z       },
+2026-12-02T20:32:26.6435745Z       {
+2026-12-02T20:32:26.6436292Z         "check": "canonical-0035-premerge.yml::wealth-compass-regression",
+2026-12-02T20:32:26.6437230Z         "applicable": true,
+2026-12-02T20:32:26.6437524Z         "status": "PASSED",
+2026-12-02T20:32:26.6437859Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6438393Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6439104Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6439658Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6440189Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6440643Z       },
+2026-12-02T20:32:26.6440964Z       {
+2026-12-02T20:32:26.6441600Z         "check": "canonical-only-legacy-boundary.yml::no-parallel-database",
+2026-12-02T20:32:26.6442307Z         "applicable": true,
+2026-12-02T20:32:26.6442754Z         "status": "PASSED",
+2026-12-02T20:32:26.6443242Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6443944Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6444613Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6445106Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6445621Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6446053Z       },
+2026-12-02T20:32:26.6446363Z       {
+2026-12-02T20:32:26.6446952Z         "check": "canonical-only-legacy-boundary.yml::askwise-retirement",
+2026-12-02T20:32:26.6447799Z         "applicable": true,
+2026-12-02T20:32:26.6448215Z         "status": "PASSED",
+2026-12-02T20:32:26.6448678Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6449346Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6449997Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6450493Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6450974Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6451404Z       },
+2026-12-02T20:32:26.6451715Z       {
+2026-12-02T20:32:26.6452273Z         "check": "website-pr-checks.yml::website/phoenix-nova-website-v5",
+2026-12-02T20:32:26.6452937Z         "applicable": true,
+2026-12-02T20:32:26.6453363Z         "status": "PASSED",
+2026-12-02T20:32:26.6454029Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6454806Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6455499Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6456025Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6456562Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6457175Z       },
+2026-12-02T20:32:26.6457484Z       {
+2026-12-02T20:32:26.6458025Z         "check": "website-pr-checks.yml::website/phoenix-east",
+2026-12-02T20:32:26.6458653Z         "applicable": true,
+2026-12-02T20:32:26.6459083Z         "status": "PASSED",
+2026-12-02T20:32:26.6459575Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6460293Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6461015Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6461553Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6462085Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6462554Z       },
+2026-12-02T20:32:26.6462879Z       {
+2026-12-02T20:32:26.6463467Z         "check": "website-pr-checks.yml::website/phoenix-digital-world",
+2026-12-02T20:32:26.6464143Z         "applicable": true,
+2026-12-02T20:32:26.6464568Z         "status": "PASSED",
+2026-12-02T20:32:26.6465699Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6466473Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6488415Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6488772Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6489095Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6489373Z       },
+2026-12-02T20:32:26.6489570Z       {
+2026-12-02T20:32:26.6490103Z         "check": "website-pr-checks.yml::Website routed checks",
+2026-12-02T20:32:26.6490491Z         "applicable": true,
+2026-12-02T20:32:26.6490754Z         "status": "PASSED",
+2026-12-02T20:32:26.6491056Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6491504Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6491933Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6492294Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6492611Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6492878Z       },
+2026-12-02T20:32:26.6493071Z       {
+2026-12-02T20:32:26.6493383Z         "check": "education-page-validation.yml::education",
+2026-12-02T20:32:26.6493737Z         "applicable": true,
+2026-12-02T20:32:26.6493991Z         "status": "PASSED",
+2026-12-02T20:32:26.6494294Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6494731Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6495148Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6495459Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6495762Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6496034Z       },
+2026-12-02T20:32:26.6496223Z       {
+2026-12-02T20:32:26.6496517Z         "check": "identity-page-validation.yml::identity",
+2026-12-02T20:32:26.6496850Z         "applicable": true,
+2026-12-02T20:32:26.6498008Z         "status": "PASSED",
+2026-12-02T20:32:26.6498435Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6498892Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6499434Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6499738Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6500034Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6500297Z       },
+2026-12-02T20:32:26.6500486Z       {
+2026-12-02T20:32:26.6500808Z         "check": "health-compass-validation.yml::health",
+2026-12-02T20:32:26.6501155Z         "applicable": true,
+2026-12-02T20:32:26.6501407Z         "status": "PASSED",
+2026-12-02T20:32:26.6501705Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6502135Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6502723Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6503032Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6503335Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6503598Z       },
+2026-12-02T20:32:26.6503786Z       {
+2026-12-02T20:32:26.6504066Z         "check": "family-os-foundation.yml::validate",
+2026-12-02T20:32:26.6504393Z         "applicable": true,
+2026-12-02T20:32:26.6504642Z         "status": "PASSED",
+2026-12-02T20:32:26.6504931Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6505350Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6505789Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6506098Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6506410Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6506671Z       },
+2026-12-02T20:32:26.6506868Z       {
+2026-12-02T20:32:26.6507521Z         "check": "canonical-0037-read-audit.yml::scoped-read-audit (16)",
+2026-12-02T20:32:26.6508003Z         "applicable": true,
+2026-12-02T20:32:26.6508251Z         "status": "PASSED",
+2026-12-02T20:32:26.6508545Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6508962Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6509363Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6509664Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6509963Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6510230Z       },
+2026-12-02T20:32:26.6510416Z       {
+2026-12-02T20:32:26.6510746Z         "check": "canonical-0037-read-audit.yml::scoped-read-audit (17)",
+2026-12-02T20:32:26.6511267Z         "applicable": true,
+2026-12-02T20:32:26.6511527Z         "status": "PASSED",
+2026-12-02T20:32:26.6511826Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6512261Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6512684Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6512992Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6513299Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6513560Z       },
+2026-12-02T20:32:26.6513747Z       {
+2026-12-02T20:32:26.6514085Z         "check": "education-assessment-candidate.yml::candidate (16)",
+2026-12-02T20:32:26.6514462Z         "applicable": true,
+2026-12-02T20:32:26.6514713Z         "status": "PASSED",
+2026-12-02T20:32:26.6515002Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6515426Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6515839Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6516153Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6516454Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6516713Z       },
+2026-12-02T20:32:26.6516898Z       {
+2026-12-02T20:32:26.6517450Z         "check": "education-assessment-candidate.yml::candidate (17)",
+2026-12-02T20:32:26.6517843Z         "applicable": true,
+2026-12-02T20:32:26.6518086Z         "status": "PASSED",
+2026-12-02T20:32:26.6518375Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6518790Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6519189Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6519491Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6519794Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6520056Z       },
+2026-12-02T20:32:26.6520248Z       {
+2026-12-02T20:32:26.6520589Z         "check": "family-service-p1.yml::synthetic-d1-bff-postgres (16)",
+2026-12-02T20:32:26.6520983Z         "applicable": true,
+2026-12-02T20:32:26.6521227Z         "status": "PASSED",
+2026-12-02T20:32:26.6521521Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6521937Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6522474Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6522773Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6523073Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6523336Z       },
+2026-12-02T20:32:26.6523522Z       {
+2026-12-02T20:32:26.6523849Z         "check": "family-service-p1.yml::synthetic-d1-bff-postgres (17)",
+2026-12-02T20:32:26.6524232Z         "applicable": true,
+2026-12-02T20:32:26.6524480Z         "status": "PASSED",
+2026-12-02T20:32:26.6524764Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6525184Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6525580Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6525887Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6526175Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6526437Z       },
+2026-12-02T20:32:26.6526625Z       {
+2026-12-02T20:32:26.6526989Z         "check": "family-student-projection.yml::family-projection-e2e (16)",
+2026-12-02T20:32:26.6527609Z         "applicable": true,
+2026-12-02T20:32:26.6527855Z         "status": "PASSED",
+2026-12-02T20:32:26.6528146Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6528551Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6528942Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6529241Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6529536Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6529804Z       },
+2026-12-02T20:32:26.6529991Z       {
+2026-12-02T20:32:26.6530340Z         "check": "family-student-projection.yml::family-projection-e2e (17)",
+2026-12-02T20:32:26.6530735Z         "applicable": true,
+2026-12-02T20:32:26.6531108Z         "status": "PASSED",
+2026-12-02T20:32:26.6531399Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6531817Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6532210Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6532514Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6532810Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6533071Z       },
+2026-12-02T20:32:26.6533261Z       {
+2026-12-02T20:32:26.6533562Z         "check": "p0-learning-catalog.yml::catalog-e2e (16)",
+2026-12-02T20:32:26.6533900Z         "applicable": true,
+2026-12-02T20:32:26.6534149Z         "status": "PASSED",
+2026-12-02T20:32:26.6534460Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6534864Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6535257Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6535562Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6535856Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6536113Z       },
+2026-12-02T20:32:26.6536295Z       {
+2026-12-02T20:32:26.6536594Z         "check": "p0-learning-catalog.yml::catalog-e2e (17)",
+2026-12-02T20:32:26.6536945Z         "applicable": true,
+2026-12-02T20:32:26.6537404Z         "status": "PASSED",
+2026-12-02T20:32:26.6537694Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6538101Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6538495Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6538796Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6539100Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6539354Z       },
+2026-12-02T20:32:26.6539538Z       {
+2026-12-02T20:32:26.6539888Z         "check": "service-project-workbench.yml::synthetic-workbench (16)",
+2026-12-02T20:32:26.6540278Z         "applicable": true,
+2026-12-02T20:32:26.6540529Z         "status": "PASSED",
+2026-12-02T20:32:26.6540816Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6541231Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6541632Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6542068Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6542363Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6542629Z       },
+2026-12-02T20:32:26.6542816Z       {
+2026-12-02T20:32:26.6543159Z         "check": "service-project-workbench.yml::synthetic-workbench (17)",
+2026-12-02T20:32:26.6543544Z         "applicable": true,
+2026-12-02T20:32:26.6543781Z         "status": "PASSED",
+2026-12-02T20:32:26.6544063Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6544483Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6544882Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6545189Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6545502Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6545768Z       },
+2026-12-02T20:32:26.6545956Z       {
+2026-12-02T20:32:26.6546341Z         "check": "website-consultation-candidate.yml::synthetic-postgres (16)",
+2026-12-02T20:32:26.6546765Z         "applicable": true,
+2026-12-02T20:32:26.6547010Z         "status": "PASSED",
+2026-12-02T20:32:26.6547519Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6547947Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6548356Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6548656Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6548952Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6549209Z       },
+2026-12-02T20:32:26.6549395Z       {
+2026-12-02T20:32:26.6549763Z         "check": "website-consultation-candidate.yml::synthetic-postgres (17)",
+2026-12-02T20:32:26.6550184Z         "applicable": true,
+2026-12-02T20:32:26.6550431Z         "status": "PASSED",
+2026-12-02T20:32:26.6550906Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6551338Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6551739Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6552050Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6552341Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6552601Z       },
+2026-12-02T20:32:26.6552789Z       {
+2026-12-02T20:32:26.6553112Z         "check": "academic-studio-b0.yml::candidate-isolated-pg (16)",
+2026-12-02T20:32:26.6553482Z         "applicable": true,
+2026-12-02T20:32:26.6553728Z         "status": "PASSED",
+2026-12-02T20:32:26.6554014Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6554425Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6554821Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6555123Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6555427Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6555692Z       },
+2026-12-02T20:32:26.6555878Z       {
+2026-12-02T20:32:26.6556199Z         "check": "academic-studio-b0.yml::candidate-isolated-pg (17)",
+2026-12-02T20:32:26.6556562Z         "applicable": true,
+2026-12-02T20:32:26.6556810Z         "status": "PASSED",
+2026-12-02T20:32:26.6557327Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6557758Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6558160Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6558466Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6558761Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6559041Z       },
+2026-12-02T20:32:26.6559236Z       {
+2026-12-02T20:32:26.6559558Z         "check": "academic-studio-c0.yml::candidate-isolated-pg (16)",
+2026-12-02T20:32:26.6559928Z         "applicable": true,
+2026-12-02T20:32:26.6560173Z         "status": "PASSED",
+2026-12-02T20:32:26.6560465Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6560881Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6561285Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6561726Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6562020Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6562273Z       },
+2026-12-02T20:32:26.6562457Z       {
+2026-12-02T20:32:26.6562785Z         "check": "academic-studio-c0.yml::candidate-isolated-pg (17)",
+2026-12-02T20:32:26.6563147Z         "applicable": true,
+2026-12-02T20:32:26.6563392Z         "status": "PASSED",
+2026-12-02T20:32:26.6563680Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6564094Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6564494Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6564798Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6565089Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6565352Z       },
+2026-12-02T20:32:26.6565539Z       {
+2026-12-02T20:32:26.6565918Z         "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (16)",
+2026-12-02T20:32:26.6566337Z         "applicable": true,
+2026-12-02T20:32:26.6566596Z         "status": "PASSED",
+2026-12-02T20:32:26.6566888Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6567610Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6568026Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6568327Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6568633Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6568894Z       },
+2026-12-02T20:32:26.6569085Z       {
+2026-12-02T20:32:26.6569468Z         "check": "academic-studio-p01-package-a.yml::candidate-isolated-pg (17)",
+2026-12-02T20:32:26.6569881Z         "applicable": true,
+2026-12-02T20:32:26.6570126Z         "status": "PASSED",
+2026-12-02T20:32:26.6570571Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6570999Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6571422Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6571734Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6572040Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6572304Z       },
+2026-12-02T20:32:26.6572503Z       {
+2026-12-02T20:32:26.6572872Z         "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG16",
+2026-12-02T20:32:26.6573282Z         "applicable": true,
+2026-12-02T20:32:26.6573528Z         "status": "PASSED",
+2026-12-02T20:32:26.6573817Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6574244Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6574644Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6574956Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6575254Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6575517Z       },
+2026-12-02T20:32:26.6575712Z       {
+2026-12-02T20:32:26.6576063Z         "check": "academy-online-teaching-pilot.yml::Synthetic teaching PG17",
+2026-12-02T20:32:26.6576466Z         "applicable": true,
+2026-12-02T20:32:26.6576725Z         "status": "PASSED",
+2026-12-02T20:32:26.6577014Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6577574Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6577986Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6578287Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6578582Z         "shared_backend_enabled": null
+2026-12-02T20:32:26.6578839Z       },
+2026-12-02T20:32:26.6579027Z       {
+2026-12-02T20:32:26.6579356Z         "check": "canonical-0037-read-audit.yml::Prepare backend once",
+2026-12-02T20:32:26.6579731Z         "applicable": true,
+2026-12-02T20:32:26.6579970Z         "status": "PASSED",
+2026-12-02T20:32:26.6580261Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6580678Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6581074Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6581379Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6581799Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6582054Z       },
+2026-12-02T20:32:26.6582239Z       {
+2026-12-02T20:32:26.6582588Z         "check": "education-assessment-candidate.yml::Prepare backend once",
+2026-12-02T20:32:26.6582978Z         "applicable": true,
+2026-12-02T20:32:26.6583215Z         "status": "PASSED",
+2026-12-02T20:32:26.6583490Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6583891Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6584277Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6584574Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6584875Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6585141Z       },
+2026-12-02T20:32:26.6585328Z       {
+2026-12-02T20:32:26.6585630Z         "check": "family-service-p1.yml::Prepare backend once",
+2026-12-02T20:32:26.6585982Z         "applicable": true,
+2026-12-02T20:32:26.6586226Z         "status": "PASSED",
+2026-12-02T20:32:26.6586524Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6586943Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6587449Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6587753Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6588053Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6588310Z       },
+2026-12-02T20:32:26.6588508Z       {
+2026-12-02T20:32:26.6588842Z         "check": "family-student-projection.yml::Prepare backend once",
+2026-12-02T20:32:26.6589218Z         "applicable": true,
+2026-12-02T20:32:26.6589473Z         "status": "PASSED",
+2026-12-02T20:32:26.6589762Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6590307Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6590712Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6591014Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6591327Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6591586Z       },
+2026-12-02T20:32:26.6591768Z       {
+2026-12-02T20:32:26.6592072Z         "check": "p0-learning-catalog.yml::Prepare backend once",
+2026-12-02T20:32:26.6592425Z         "applicable": true,
+2026-12-02T20:32:26.6592669Z         "status": "PASSED",
+2026-12-02T20:32:26.6592957Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6593360Z         "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+2026-12-02T20:32:26.6593748Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6594043Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6594335Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6594589Z       },
+2026-12-02T20:32:26.6594786Z       {
+2026-12-02T20:32:26.6595115Z         "check": "service-project-workbench.yml::Prepare backend once",
+2026-12-02T20:32:26.6595485Z         "applicable": true,
+2026-12-02T20:32:26.6595723Z         "status": "PASSED",
+2026-12-02T20:32:26.6596011Z         "reason": "current-check-succeeded",
+2026-12-02T20:32:26.6596428Z         "expected_tested_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+2026-12-02T20:32:26.6596823Z         "expected_run_id": "46961571762",
+2026-12-02T20:32:26.6597244Z         "expected_run_attempt": "1",
+2026-12-02T20:32:26.6597547Z         "shared_backend_enabled": true
+2026-12-02T20:32:26.6597806Z       }
+2026-12-02T20:32:26.6597993Z     ]
+2026-12-02T20:32:26.6598185Z   },
+2026-12-02T20:32:26.6598398Z   "required_workflows": [
+2026-12-02T20:32:26.6598663Z     "academic-studio-b0.yml",
+2026-12-02T20:32:26.6598935Z     "academic-studio-c0.yml",
+2026-12-02T20:32:26.6599241Z     "academic-studio-p01-package-a.yml",
+2026-12-02T20:32:26.6599587Z     "academy-online-teaching-pilot.yml",
+2026-12-02T20:32:26.6599918Z     "canonical-0035-premerge.yml",
+2026-12-02T20:32:26.6600226Z     "canonical-0037-read-audit.yml",
+2026-12-02T20:32:26.6600548Z     "canonical-only-legacy-boundary.yml",
+2026-12-02T20:32:26.6600888Z     "education-assessment-candidate.yml",
+2026-12-02T20:32:26.6601354Z     "education-page-validation.yml",
+2026-12-02T20:32:26.6601664Z     "family-os-foundation.yml",
+2026-12-02T20:32:26.6601946Z     "family-service-p1.yml",
+2026-12-02T20:32:26.6602240Z     "family-student-projection.yml",
+2026-12-02T20:32:26.6602553Z     "health-compass-validation.yml",
+2026-12-02T20:32:26.6602870Z     "identity-page-validation.yml",
+2026-12-02T20:32:26.6603179Z     "p0-learning-catalog.yml",
+2026-12-02T20:32:26.6603483Z     "service-project-workbench.yml",
+2026-12-02T20:32:26.6603821Z     "website-consultation-candidate.yml",
+2026-12-02T20:32:26.6604130Z     "website-pr-checks.yml"
+2026-12-02T20:32:26.6604369Z   ],
+2026-12-02T20:32:26.6604574Z   "fallback_scheduling": {
+2026-12-02T20:32:26.6604824Z     "required": true,
+2026-12-02T20:32:26.6605055Z     "workflow_paths": [
+2026-12-02T20:32:26.6605364Z       ".github/workflows/academic-studio-b0.yml",
+2026-12-02T20:32:26.6605768Z       ".github/workflows/academic-studio-c0.yml",
+2026-12-02T20:32:26.6606186Z       ".github/workflows/academic-studio-p01-package-a.yml",
+2026-12-02T20:32:26.6606633Z       ".github/workflows/academy-online-teaching-pilot.yml",
+2026-12-02T20:32:26.6607179Z       ".github/workflows/canonical-0037-read-audit.yml",
+2026-12-02T20:32:26.6607622Z       ".github/workflows/canonical-only-legacy-boundary.yml",
+2026-12-02T20:32:26.6608067Z       ".github/workflows/education-assessment-candidate.yml",
+2026-12-02T20:32:26.6608489Z       ".github/workflows/education-page-validation.yml",
+2026-12-02T20:32:26.6608886Z       ".github/workflows/family-os-foundation.yml",
+2026-12-02T20:32:26.6609264Z       ".github/workflows/family-service-p1.yml",
+2026-12-02T20:32:26.6609650Z       ".github/workflows/family-student-projection.yml",
+2026-12-02T20:32:26.6610193Z       ".github/workflows/health-compass-validation.yml",
+2026-12-02T20:32:26.6610617Z       ".github/workflows/identity-page-validation.yml",
+2026-12-02T20:32:26.6611004Z       ".github/workflows/p0-learning-catalog.yml",
+2026-12-02T20:32:26.6611401Z       ".github/workflows/service-project-workbench.yml",
+2026-12-02T20:32:26.6611826Z       ".github/workflows/website-consultation-candidate.yml",
+2026-12-02T20:32:26.6612233Z       ".github/workflows/website-pr-checks.yml"
+2026-12-02T20:32:26.6612530Z     ],
+2026-12-02T20:32:26.6612916Z     "evidence_source": "reusable_workflow_jobs_in_current_canonical_pull_request_run"
+2026-12-02T20:32:26.6613328Z   },
+2026-12-02T20:32:26.6613534Z   "observed_workflows": [
+2026-12-02T20:32:26.6613817Z     "canonical-0035-premerge.yml",
+2026-12-02T20:32:26.6614112Z     "website-pr-checks.yml"
+2026-12-02T20:32:26.6614356Z   ],
+2026-12-02T20:32:26.6614560Z   "collector_problems": [],
+2026-12-02T20:32:26.6614814Z   "waiting_ms": 33876
+2026-12-02T20:32:26.6615044Z }
+2026-12-02T20:32:26.6682046Z ##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+2026-12-02T20:32:26.6682473Z with:
+2026-12-02T20:32:26.6682704Z   name: ci-v2-aggregate-gate-46961571762-1
+2026-12-02T20:32:26.6683061Z   path: /home/runner/work/_temp/ci-v2-gate-summary.json
+2026-12-02T20:32:26.6683399Z   if-no-files-found: warn
+2026-12-02T20:32:26.6683637Z   retention-days: 14
+2026-12-02T20:32:26.6683861Z   compression-level: 6
+2026-12-02T20:32:26.6684099Z   overwrite: false
+2026-12-02T20:32:26.6684324Z   include-hidden-files: false
+2026-12-02T20:32:26.6684576Z ##[endgroup]
+2026-12-02T20:32:26.8440871Z (node:2510) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-02T20:32:26.8441877Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-02T20:32:26.8489334Z With the provided path, there will be 1 file uploaded
+2026-12-02T20:32:26.8518833Z Artifact name is valid!
+2026-12-02T20:32:26.8524950Z Root directory input is valid!
+2026-12-02T20:32:27.0777676Z Beginning upload of artifact content to blob storage
+2026-12-02T20:32:27.1084553Z (node:2510) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-02T20:32:27.1391865Z Uploaded bytes 1829
+2026-12-02T20:32:27.1588377Z Finished uploading artifact content to blob storage!
+2026-12-02T20:32:27.1590243Z SHA256 digest of uploaded artifact zip is c1b43499ecf24c24cf652ea4559868b59e633761a0d3be2e8ed1e50b7d4b0a3d
+2026-12-02T20:32:27.1591726Z Finalizing artifact upload
+2026-12-02T20:32:27.6017565Z Artifact ci-v2-aggregate-gate-46961571762-1.zip successfully finalized. Artifact ID 15651800476
+2026-12-02T20:32:27.6019490Z Artifact ci-v2-aggregate-gate-46961571762-1 has been successfully uploaded! Final size is 1829 bytes. Artifact ID is 15651800476
+2026-12-02T20:32:27.6022508Z Artifact download URL: https://github.com/yvettfang-netizen/phoenix/actions/runs/46961571762/artifacts/15651800476
+2026-12-02T20:32:27.6282168Z Post job cleanup.
+2026-12-02T20:32:27.7548275Z (node:2522) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-02T20:32:27.7549428Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-02T20:32:27.7801145Z Post job cleanup.
+2026-12-02T20:32:27.8808234Z [command]/usr/bin/git version
+2026-12-02T20:32:27.8858009Z git version 2.56.1
+2026-12-02T20:32:27.8940453Z Temporarily overriding HOME='/home/runner/work/_temp/124735dd-6f0a-4f89-8e08-e109f77289a5' before making global git config changes
+2026-12-02T20:32:27.8968632Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-02T20:32:27.8978606Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/phoenix/phoenix
+2026-12-02T20:32:27.9029091Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-02T20:32:27.9031878Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-02T20:32:27.9380605Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-02T20:32:27.9442042Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-02T20:32:28.0096783Z Cleaning up orphan processes
+2026-12-02T20:32:28.0616372Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683, actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+

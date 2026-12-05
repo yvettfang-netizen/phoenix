@@ -1,0 +1,362 @@
+{
+  "createdAtUtc": "2026-12-02T19:46:32.863087+00:00",
+  "purpose": "Read-only carry-forward close-only eligibility; no new business acceptance",
+  "refs": {
+    "latestTarget": "f03ffb5a69b853de052629cd8804cfd86c808185",
+    "ab5Target": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37",
+    "priorTarget": "7b309f4cf6fafd3d4415b06943360489c6d91f24",
+    "historicalHosted": "6e0860e66a422eb831765bbe9ce28022c4749d9a",
+    "testedCombination": "eff82a557ae762fca9711b0f4a736110072bef5d"
+  },
+  "totalPaths": 23,
+  "priorEvidenceSha256": "59cc7a90825f536f2f9d8e59d82af4567ceb6730efa4b4c8e764164e621b35f7",
+  "prs": {
+    "106": {
+      "sourceHead": "2a869990dad0053c730bb99ac8558c17f5d2bc05",
+      "sourceAncestorOfLatest": true,
+      "pathCount": 4,
+      "changedPaths": [],
+      "evidenceMismatches": [],
+      "carryForwardCloseOnlyEligibility": true,
+      "paths": [
+        {
+          "path": "database/canonical/verification/p1/browser.mjs",
+          "blobs": {
+            "latestTarget": "bd8c5cbc151491f17f544d4933a8dada32462324",
+            "ab5Target": "bd8c5cbc151491f17f544d4933a8dada32462324",
+            "priorTarget": "bd8c5cbc151491f17f544d4933a8dada32462324",
+            "historicalHosted": "bd8c5cbc151491f17f544d4933a8dada32462324",
+            "testedCombination": "bd8c5cbc151491f17f544d4933a8dada32462324",
+            "source": "67fc983fd2121ee314df8e8d84f3fdb88e183435"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "docs/architecture/family-os-v2-unification-20261123/REAL_ACTIVATION_GATE.md",
+          "blobs": {
+            "latestTarget": "9f1a8b80a9e68f9f8ed643da325cc76729f092fc",
+            "ab5Target": "9f1a8b80a9e68f9f8ed643da325cc76729f092fc",
+            "priorTarget": "9f1a8b80a9e68f9f8ed643da325cc76729f092fc",
+            "historicalHosted": "9f1a8b80a9e68f9f8ed643da325cc76729f092fc",
+            "testedCombination": "9f1a8b80a9e68f9f8ed643da325cc76729f092fc",
+            "source": "6a47f1d3cd9ca019e050088231bf8d50eb6e43cc"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/lib/family-runtime-readiness.ts",
+          "blobs": {
+            "latestTarget": "0f7d305b1567787f30d36093f4440552a3a973a4",
+            "ab5Target": "0f7d305b1567787f30d36093f4440552a3a973a4",
+            "priorTarget": "0f7d305b1567787f30d36093f4440552a3a973a4",
+            "historicalHosted": "0f7d305b1567787f30d36093f4440552a3a973a4",
+            "testedCombination": "0f7d305b1567787f30d36093f4440552a3a973a4",
+            "source": "0f7d305b1567787f30d36093f4440552a3a973a4"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/tests/family-runtime-readiness.test.mjs",
+          "blobs": {
+            "latestTarget": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+            "ab5Target": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+            "priorTarget": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+            "historicalHosted": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+            "testedCombination": "850d5928ca9288a3b7430ace7e33357dd3056b4c",
+            "source": "850d5928ca9288a3b7430ace7e33357dd3056b4c"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        }
+      ]
+    },
+    "111": {
+      "sourceHead": "8f1364a4121b074ebf1af5659f50ed9c81a2d187",
+      "sourceAncestorOfLatest": true,
+      "pathCount": 19,
+      "changedPaths": [],
+      "evidenceMismatches": [],
+      "carryForwardCloseOnlyEligibility": true,
+      "paths": [
+        {
+          "path": "database/canonical/verification/p1/acceptance.mjs",
+          "blobs": {
+            "latestTarget": "1c626cf1a026ac69d9b0a9f8d68b3cc726276972",
+            "ab5Target": "1c626cf1a026ac69d9b0a9f8d68b3cc726276972",
+            "priorTarget": "1c626cf1a026ac69d9b0a9f8d68b3cc726276972",
+            "historicalHosted": "1c626cf1a026ac69d9b0a9f8d68b3cc726276972",
+            "testedCombination": "1c626cf1a026ac69d9b0a9f8d68b3cc726276972",
+            "source": "190b37b98479032c8fdeeee4d1c8072699fe58b7"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/[locale]/family-center/entry/page.tsx",
+          "blobs": {
+            "latestTarget": "beee38c8431151aef164be4261f227345ba09660",
+            "ab5Target": "beee38c8431151aef164be4261f227345ba09660",
+            "priorTarget": "beee38c8431151aef164be4261f227345ba09660",
+            "historicalHosted": "beee38c8431151aef164be4261f227345ba09660",
+            "testedCombination": "beee38c8431151aef164be4261f227345ba09660",
+            "source": "beee38c8431151aef164be4261f227345ba09660"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/[locale]/family-center/page.tsx",
+          "blobs": {
+            "latestTarget": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+            "ab5Target": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+            "priorTarget": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+            "historicalHosted": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+            "testedCombination": "b1a0403ac8e511a3f2a421f15c6c5f03b1f616ce",
+            "source": "7e0462347ce87e7dfef308ff210ddba4c4ee4029"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/[locale]/my-services/[projectId]/page.tsx",
+          "blobs": {
+            "latestTarget": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+            "ab5Target": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+            "priorTarget": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+            "historicalHosted": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+            "testedCombination": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f",
+            "source": "2c0c26de9ec6e2d47f1cb158fe966d0f70e5e70f"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/[locale]/my-services/page.tsx",
+          "blobs": {
+            "latestTarget": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+            "ab5Target": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+            "priorTarget": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+            "historicalHosted": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+            "testedCombination": "8519b12b173c82b7ef0d13624e1293141e0dc3c2",
+            "source": "8519b12b173c82b7ef0d13624e1293141e0dc3c2"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/api/family-learning/route.ts",
+          "blobs": {
+            "latestTarget": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+            "ab5Target": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+            "priorTarget": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+            "historicalHosted": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+            "testedCombination": "a2ab01e4416894d1cc860940d3e13265241bb65f",
+            "source": "a2ab01e4416894d1cc860940d3e13265241bb65f"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/api/family-services/summary/route.ts",
+          "blobs": {
+            "latestTarget": "8c43f8e8cc75243cb36ebd480e8bba53cdff0853",
+            "ab5Target": "8c43f8e8cc75243cb36ebd480e8bba53cdff0853",
+            "priorTarget": "8c43f8e8cc75243cb36ebd480e8bba53cdff0853",
+            "historicalHosted": "8c43f8e8cc75243cb36ebd480e8bba53cdff0853",
+            "testedCombination": "8c43f8e8cc75243cb36ebd480e8bba53cdff0853",
+            "source": "1b4dd759706896f0dfe7a529b253b8244f433b05"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/app/api/service-workbench/[...path]/route.ts",
+          "blobs": {
+            "latestTarget": "9650f31ac67123eb1ba261d06f353a97042a38d1",
+            "ab5Target": "9650f31ac67123eb1ba261d06f353a97042a38d1",
+            "priorTarget": "9650f31ac67123eb1ba261d06f353a97042a38d1",
+            "historicalHosted": "9650f31ac67123eb1ba261d06f353a97042a38d1",
+            "testedCombination": "9650f31ac67123eb1ba261d06f353a97042a38d1",
+            "source": "db129c9bd2b6ccaf6f5ca590f7059e7e9f56ce43"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/components/family-center-v2.css",
+          "blobs": {
+            "latestTarget": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+            "ab5Target": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+            "priorTarget": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+            "historicalHosted": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+            "testedCombination": "8e7a35d2d4cc2cb65fc4ed88007bf9733d48a560",
+            "source": "6147b520f952e1d1be85f95214c374c8acf0a73e"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/components/family-center-v2.tsx",
+          "blobs": {
+            "latestTarget": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+            "ab5Target": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+            "priorTarget": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+            "historicalHosted": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+            "testedCombination": "e03ddeefa54bc88d45eb191cdee13ca624f9cbe9",
+            "source": "8444a917492fcaaa5c79c9c52c6f74746dad9786"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/components/family-learning-p1.tsx",
+          "blobs": {
+            "latestTarget": "913d81ea4850481160834d8f7c20a224181f09c8",
+            "ab5Target": "913d81ea4850481160834d8f7c20a224181f09c8",
+            "priorTarget": "913d81ea4850481160834d8f7c20a224181f09c8",
+            "historicalHosted": "913d81ea4850481160834d8f7c20a224181f09c8",
+            "testedCombination": "913d81ea4850481160834d8f7c20a224181f09c8",
+            "source": "6808ff030f61f8ef17ed74364f08e57cd7149cce"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/components/service-workbench.tsx",
+          "blobs": {
+            "latestTarget": "85c7aaf0c89773f072c62ea1264ed6bb4cd9fb2e",
+            "ab5Target": "85c7aaf0c89773f072c62ea1264ed6bb4cd9fb2e",
+            "priorTarget": "85c7aaf0c89773f072c62ea1264ed6bb4cd9fb2e",
+            "historicalHosted": "85c7aaf0c89773f072c62ea1264ed6bb4cd9fb2e",
+            "testedCombination": "85c7aaf0c89773f072c62ea1264ed6bb4cd9fb2e",
+            "source": "ec778460ab91c18557ca94786c75fba8dba69904"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/docs/FAMILY_OS_P1_ACCEPTANCE.md",
+          "blobs": {
+            "latestTarget": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+            "ab5Target": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+            "priorTarget": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+            "historicalHosted": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+            "testedCombination": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae",
+            "source": "cae4a7f1c3bc458fa6ff65ae09d3acb576a6b8ae"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/lib/family-learning.ts",
+          "blobs": {
+            "latestTarget": "f3d8a74418b74d58677f25ea5228502457484c9e",
+            "ab5Target": "f3d8a74418b74d58677f25ea5228502457484c9e",
+            "priorTarget": "f3d8a74418b74d58677f25ea5228502457484c9e",
+            "historicalHosted": "f3d8a74418b74d58677f25ea5228502457484c9e",
+            "testedCombination": "f3d8a74418b74d58677f25ea5228502457484c9e",
+            "source": "6a36d0aafa980471eb134a5bba47639282038f7c"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/lib/family-p1-session.ts",
+          "blobs": {
+            "latestTarget": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+            "ab5Target": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+            "priorTarget": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+            "historicalHosted": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+            "testedCombination": "101889c6de05bc5b3bfefee1b9e484cd21dba60e",
+            "source": "101889c6de05bc5b3bfefee1b9e484cd21dba60e"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/lib/service-workbench-bff.ts",
+          "blobs": {
+            "latestTarget": "9a7ca56c8f7ee959b1b0d5f1c52bbc31832da72d",
+            "ab5Target": "9a7ca56c8f7ee959b1b0d5f1c52bbc31832da72d",
+            "priorTarget": "9a7ca56c8f7ee959b1b0d5f1c52bbc31832da72d",
+            "historicalHosted": "9a7ca56c8f7ee959b1b0d5f1c52bbc31832da72d",
+            "testedCombination": "9a7ca56c8f7ee959b1b0d5f1c52bbc31832da72d",
+            "source": "3022a9fc229258bbb0db8798f43ee57b873766f7"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/tests/customer-auth-worker.test.mjs",
+          "blobs": {
+            "latestTarget": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+            "ab5Target": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+            "priorTarget": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+            "historicalHosted": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+            "testedCombination": "8f9a40be9a87c0fed2a076973658b8f14424b5c8",
+            "source": "8f9a40be9a87c0fed2a076973658b8f14424b5c8"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "IDENTICAL"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/tests/family-learning-p1.test.mjs",
+          "blobs": {
+            "latestTarget": "2c09c3c388d248efb4c8e42b366b9faeaf60305f",
+            "ab5Target": "2c09c3c388d248efb4c8e42b366b9faeaf60305f",
+            "priorTarget": "2c09c3c388d248efb4c8e42b366b9faeaf60305f",
+            "historicalHosted": "2c09c3c388d248efb4c8e42b366b9faeaf60305f",
+            "testedCombination": "2c09c3c388d248efb4c8e42b366b9faeaf60305f",
+            "source": "b24f0a5c3d40fabdf0eaf5c65db196e6517d5c66"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        },
+        {
+          "path": "website/phoenix-nova-website-v5/tests/rendered-html.test.mjs",
+          "blobs": {
+            "latestTarget": "1e392bb745a867aeeb86f7e7ddec94f1b11c7a5b",
+            "ab5Target": "1e392bb745a867aeeb86f7e7ddec94f1b11c7a5b",
+            "priorTarget": "1e392bb745a867aeeb86f7e7ddec94f1b11c7a5b",
+            "historicalHosted": "1e392bb745a867aeeb86f7e7ddec94f1b11c7a5b",
+            "testedCombination": "1e392bb745a867aeeb86f7e7ddec94f1b11c7a5b",
+            "source": "19ec7ae8b00e44e10c2c7a05189e9574a09b1d99"
+          },
+          "matchesPriorEvidence": true,
+          "latestMatchesAllPreviouslyTestedTargets": true,
+          "sourceAbsorptionState": "EVOLVED"
+        }
+      ]
+    }
+  },
+  "remoteWrites": false,
+  "sourceWrites": false,
+  "newTestsRun": false,
+  "runtimeEvidenceRemainsFrozenAt": "ab5ab8f94bebb3960ff050f2159cc02f763e9e37",
+  "qualifier": "Absorbed into draft #122, not merged into main; live runtime gates remain HOLD."
+}

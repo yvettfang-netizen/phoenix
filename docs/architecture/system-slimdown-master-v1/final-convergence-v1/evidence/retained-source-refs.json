@@ -1,0 +1,77 @@
+{
+  "observed_at_utc": "2026-12-02T20:24:41.954Z",
+  "refs": [
+    {
+      "number": 25,
+      "repository": "Jimson614/phoenix",
+      "ref": "claude/masters-pr9-device-fixes-20261008",
+      "expected_sha": "e2c78186ccef2c441459eabc89276daadd771cd6",
+      "actual_sha": "e2c78186ccef2c441459eabc89276daadd771cd6",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 26,
+      "repository": "Jimson614/phoenix",
+      "ref": "claude/masters-workbench-login-20261012",
+      "expected_sha": "fee6c9eb47f3f6b63b331069247e3cb8d5eb88f6",
+      "actual_sha": "fee6c9eb47f3f6b63b331069247e3cb8d5eb88f6",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 92,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/academic-studio-v21-p0-1-sql-candidate-20261121",
+      "expected_sha": "56a8ca761e0ab09270f5acaf0942ad3688d4f310",
+      "actual_sha": "56a8ca761e0ab09270f5acaf0942ad3688d4f310",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 106,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/family-os-v2-real-activation-gate-20261123",
+      "expected_sha": "2a869990dad0053c730bb99ac8558c17f5d2bc05",
+      "actual_sha": "2a869990dad0053c730bb99ac8558c17f5d2bc05",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 111,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/family-os-p1-learning-20261124",
+      "expected_sha": "8f1364a4121b074ebf1af5659f50ed9c81a2d187",
+      "actual_sha": "8f1364a4121b074ebf1af5659f50ed9c81a2d187",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 114,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/launch-public-pages-v1",
+      "expected_sha": "43ecf9d873727e8a6e2bc898647cc2c25621141b",
+      "actual_sha": "43ecf9d873727e8a6e2bc898647cc2c25621141b",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 130,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/dec02-family122-academy-gates",
+      "expected_sha": "03c4ec32ce1b9d6e5c719f3e799c7003803247b3",
+      "actual_sha": "03c4ec32ce1b9d6e5c719f3e799c7003803247b3",
+      "retained": true,
+      "error": null
+    },
+    {
+      "number": 134,
+      "repository": "yvettfang-netizen/phoenix",
+      "ref": "codex/nova-hall-lesson09-v1",
+      "expected_sha": "449d4cd21d5a5bb54d3e7ef97751b2f61f89f313",
+      "actual_sha": "449d4cd21d5a5bb54d3e7ef97751b2f61f89f313",
+      "retained": true,
+      "error": null
+    }
+  ]
+}

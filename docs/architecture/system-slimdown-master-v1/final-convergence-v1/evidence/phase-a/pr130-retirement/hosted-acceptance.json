@@ -1,0 +1,174 @@
+{
+  "observed_at_utc": "2026-12-02T20:13:15.643Z",
+  "run": {
+    "id": 46954087130,
+    "head_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "created_at": "2026-12-02T19:37:42Z",
+    "updated_at": "2026-12-02T19:41:57Z",
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130"
+  },
+  "jobs": [
+    {
+      "id": 143723327165,
+      "name": "Synthetic teaching PG16",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130/job/143723327165",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/ci-v2-provenance",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install the existing PostgreSQL driver",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "ASKWISE engine and original Compass mock regressions",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Prepare the pinned disposable PostgreSQL toolchain",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install existing workspace assets and browser test dependencies",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Synthetic Academy HTTP and cold recovery",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Online scheduling and assignment authorization regressions",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 143723328051,
+      "name": "Synthetic teaching PG17",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130/job/143723328051",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/ci-v2-provenance",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install the existing PostgreSQL driver",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "ASKWISE engine and original Compass mock regressions",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Prepare the pinned disposable PostgreSQL toolchain",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install existing workspace assets and browser test dependencies",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Synthetic Academy HTTP and cold recovery",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Online scheduling and assignment authorization regressions",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

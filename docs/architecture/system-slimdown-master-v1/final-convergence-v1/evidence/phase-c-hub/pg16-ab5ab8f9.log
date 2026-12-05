@@ -1,0 +1,7 @@
+PASS PG16 startup, TLS hostname rejection and plaintext denial
+PASS PG16 all 37 formal migrations, isolated profile candidate and execute-only roles
+PASS PG16 real Family HTTP profile list/read/save, concurrent revisions, denial with zero business writes
+PASS PG16 field decisions, source-bound revision, conflict fencing, scan manual review and immutable decision audit
+PASS PG16 encrypted original and extraction, real multipart above 512 KiB, idempotency, replacement, withdrawal and scope
+PASS PG16 encrypted backup and clean database restore, profile/material digest and access state retained
+PASS PG16 verified adulthood fences guardian, adult consent uses same record, withdrawal and session loss block access

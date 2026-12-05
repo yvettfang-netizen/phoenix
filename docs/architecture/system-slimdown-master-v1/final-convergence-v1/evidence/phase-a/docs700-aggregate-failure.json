@@ -1,0 +1,53 @@
+{
+  "observed_at_utc": "2026-12-02T20:12:55.644Z",
+  "head": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+  "job_id": 143744909838,
+  "run_id": 46957415670,
+  "summary": {
+    "schema_version": 1,
+    "evaluator": {
+      "schema_version": 1,
+      "mode": "shadow",
+      "evaluation_scope": "candidate_policy_with_independent_per_workflow_expectations",
+      "routing_digest": "97ae3663aadc6db22e8568103d36619608513fd1722b718587cb766c9ee9a7d3",
+      "tested_sha": "0e9054752cce41e1912344120efdd20b8300fff6",
+      "run_id": "46957415670",
+      "run_attempt": "1",
+      "status": "CI_BLOCKED",
+      "candidate_evaluation_passed": false,
+      "product_acceptance": "NOT_EVALUATED",
+      "human_gate": "HUMAN_GATE_PENDING",
+      "release_ready": false,
+      "production_release_approved": false,
+      "activation": "SHADOW_PENDING_FOUNDER_CUTOVER_APPROVAL",
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "checks": []
+    },
+    "required_workflows": [
+      "canonical-0035-premerge.yml"
+    ],
+    "fallback_scheduling": {
+      "required": false,
+      "workflow_paths": [],
+      "evidence_source": null
+    },
+    "observed_workflows": [
+      "canonical-0035-premerge.yml",
+      "website-pr-checks.yml"
+    ],
+    "collector_problems": [
+      "unmapped-job:website-pr-checks.yml::matrix.site"
+    ],
+    "waiting_ms": 13755
+  },
+  "source_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415670/job/143744909838"
+}

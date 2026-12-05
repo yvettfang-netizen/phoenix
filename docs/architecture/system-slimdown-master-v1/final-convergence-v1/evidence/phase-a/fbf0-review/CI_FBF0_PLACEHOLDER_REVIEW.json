@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "title": "PR 131 fixed fbf0 Website empty-matrix regression review",
+  "source_head": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+  "base": {
+    "ref": "codex/ci-v2-docs-base-20261203",
+    "sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+    "is_main": false
+  },
+  "tested_merge_sha": "785bf128ceb7112f2c7d5f55104e9cf1b243a3b1",
+  "observation_window_utc": {
+    "runs": "2026-12-02T20:20:00.267Z",
+    "aggregate_extracted": "2026-12-02T20:23:45.503Z"
+  },
+  "observation_date_shanghai": "2026-12-03",
+  "outcome": "EXTERNAL_FIX_ALREADY_PRESENT_AND_VALIDATED_NO_DUPLICATE_CANDIDATE_CHANGE",
+  "diagnosis": {
+    "prior_head": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "prior_run_id": 46957415670,
+    "prior_gate_job_id": 143744909838,
+    "prior_result": "CI_BLOCKED",
+    "prior_problem": "collector:unmapped-job:website-pr-checks.yml::matrix.site",
+    "prior_evidence": "../docs700-aggregate-failure.json",
+    "external_fix_commit": "c63293c2db803d0e4b3b959e45e335360f15e921",
+    "executable_delta": {
+      "path": ".github/scripts/ci-v2-aggregate-gate.mjs",
+      "added": 12,
+      "removed": 2
+    },
+    "regression_delta": {
+      "path": ".github/scripts/ci-v2-aggregate-gate.test.mjs",
+      "added": 33,
+      "removed": 0
+    }
+  },
+  "reviewed_allowlist": {
+    "workflow": "website-pr-checks.yml",
+    "job_names": [
+      "validate",
+      "matrix.site"
+    ],
+    "route_requirement": "Independent routed Website matrix is empty, OR the existing explicit fallback mode makes the direct Website entry dormant while Canonical called jobs own validation.",
+    "completion_requirement": {
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    "identity_requirements": [
+      "job ID",
+      "job name",
+      "GitHub Actions app ID 15368",
+      "source head SHA",
+      "status and conclusion",
+      "workflow run ID when supplied by job"
+    ],
+    "remains_required": "Route source and same-run Website wrapper provenance; required Canonical control and originally required checks; applicable called consumers under fallback.",
+    "rejected_cases": [
+      "unknown job",
+      "failed/cancelled/successful/queued placeholder",
+      "nonempty direct non-fallback route",
+      "identity mismatch",
+      "missing or wrong Route source",
+      "failed Route",
+      "missing Canonical control",
+      "tampered route"
+    ]
+  },
+  "validation": {
+    "hosted_docs_only": {
+      "status": "PASS",
+      "run_id": 46960740480,
+      "gate_job_id": 143749635006,
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 42,
+        "MISSING_EVIDENCE": 0
+      },
+      "collector_problems": [],
+      "gate_problems": [],
+      "fallback_required": false,
+      "mode": "shadow",
+      "evidence": "fbf0-docs-aggregate-final.json"
+    },
+    "hosted_website": {
+      "status": "success",
+      "run_id": 46960740202,
+      "jobs": {
+        "route": "success",
+        "wrapper": "success",
+        "matrix_placeholder": "skipped"
+      }
+    },
+    "hosted_contracts": {
+      "passed": 93,
+      "failed": 0,
+      "skipped": 0,
+      "node": "v22.13.0",
+      "job_id": 143748520864,
+      "evidence": "hosted-source-summary.json"
+    },
+    "local_contracts": {
+      "passed": 93,
+      "failed": 0,
+      "skipped": 0,
+      "node": "v24.22.3",
+      "source_scope": "Verified 29-file .github export plus five unchanged backend .ci files, each blob OID checked. Not a recreated full repository commit.",
+      "evidence": "full-workflow-contracts.tap"
+    },
+    "local_boundary_probe": {
+      "passed": 17,
+      "failed": 0,
+      "positive_cases": 1,
+      "negative_cases": 16,
+      "evidence": "placeholder-safety-results.json"
+    }
+  },
+  "gate_assessment": {
+    "G03": {
+      "status": "HOLD",
+      "verified": "Historical 4ac/main ordinary full route final CI_PASS 48/48; historical 946 invoked 17 fallback workflows.",
+      "remaining": [
+        "Fixed new implementation unknown-only full-fallback terminal aggregate pass",
+        "Fixed new implementation mixed known/unknown route terminal aggregate pass without duplicate consumers"
+      ],
+      "historical_caveat": "946's cancelled run and failing aggregate cannot satisfy terminal fallback acceptance."
+    },
+    "G06_docs_only": {
+      "status": "HOSTED_PASS_AT_FIXED_SOURCE",
+      "verified": "fbf0 docs-only legal empty matrix, authenticated skipped placeholder, independent Route/wrapper evidence and terminal aggregate 6 PASS / 42 NOT_APPLICABLE."
+    },
+    "G06_other_scenarios": {
+      "status": "SOURCE_SCOPED_NOT_NEWLY_RERUN",
+      "remaining": [
+        "Called Website fallback source accepted by a terminal aggregate, coupled to G03",
+        "Do not re-label historical same-run retry evidence as freshly executed on fbf0"
+      ]
+    },
+    "required_checks": {
+      "status": "ORIGINAL_FIVE_PASS_ON_THIS_MERGE",
+      "modified": false,
+      "checks": [
+        "public-candidate-scan",
+        "isolated-postgres (16, fresh)",
+        "isolated-postgres (16, upgrade)",
+        "isolated-postgres (17, fresh)",
+        "isolated-postgres (17, upgrade)"
+      ],
+      "note": "Shadow candidate gate has not replaced branch protection or Rulesets."
+    },
+    "actual_build_savings": {
+      "status": "UNPROVEN",
+      "remaining": "Matched-input before/after runner time and billed usage including routing/artifact/fallback overhead; fewer docs-selected jobs is not a net cost comparison."
+    }
+  },
+  "acceptance": {
+    "CODE_MERGED": false,
+    "code_merged_scope": "Not merged into main by this work.",
+    "TECHNICAL_PASS": "SCOPED: fixed docs-only Hosted plus local contracts and boundary probes only.",
+    "PRODUCT_ACCEPTED": false,
+    "RELEASE_READY": false,
+    "PRODUCTION_VERIFIED": false
+  },
+  "actions_performed": {
+    "candidate_source_edits": 0,
+    "remote_writes": 0,
+    "merges": 0,
+    "production_actions": 0,
+    "ruleset_changes": 0,
+    "local_source_export": true,
+    "local_test_probe": true
+  },
+  "evidence_digests": {
+    "fbf0-docs-aggregate-final.json": "8800a45e49375368475b5260d39dea9e2279343c4a40f0543b412618a58140df",
+    "hosted-source-summary.json": "0823dc86f1c1b4b50ce51e33077b036853a615a49d4350bc93fb91c4d5c51dbd",
+    "source-manifest.json": "43f00d73f638467aa35ec00f3e73c899ca425fcca3cf03a4894a147212a3c1c3",
+    "full-workflow-contracts.tap": "c103ec5b87ca3cb5fcfe6e7bf886569ea2f9a48cd9ec8d597ab4b2d7ae7e283f",
+    "placeholder-safety-results.json": "4fc19081e06c74575620bcf2e0a5e50e3444fb88fbca70d8c4e6220f5150ff05",
+    "ci-placeholder-safety-probe.mjs": "e9ad093289835f6f353780302d61c55d013b919fe00f01fb2ff07e6838d1d8c6",
+    "existing-c632-placeholder-fix.patch": "57fb132370cbbcf60c18e8be9fca0f18206b8e014c0d7b3dd7500edb09e48aa9"
+  },
+  "privacy": "Public repository source/test metadata only; no student data, private Notion content, credentials or personal Library listings.",
+  "stop_condition": "This review freezes fbf0 and does not follow later external heads."
+}

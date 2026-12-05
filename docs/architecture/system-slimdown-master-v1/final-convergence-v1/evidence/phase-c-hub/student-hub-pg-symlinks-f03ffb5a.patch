@@ -1,0 +1,11 @@
+--- a/.github/workflows/student-application-hub.yml
++++ b/.github/workflows/student-application-hub.yml
+@@ -52,6 +52,8 @@
+           archive="$(npm pack --ignore-scripts --silent "@embedded-postgres/linux-x64@$PG_PACKAGE")"
+           node -e 'const fs=require("node:fs"), crypto=require("node:crypto"); const got="sha512-"+crypto.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64"); if(got!==process.env.PG_INTEGRITY) process.exit(1)' "$archive"
+           tar -xzf "$archive"
++          # npm omits symlinks; restore them from the integrity-checked package.
++          node package/scripts/hydrate-symlinks.js
+       - name: Real TLS PostgreSQL profile, materials, field review, and project sharing
+         env:
+           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -1,0 +1,217 @@
+{
+  "schema": "phoenix-nova.ci-docs-only-final-appendix.v1",
+  "report_created_at_utc": "2026-12-02T20:01:43.838Z",
+  "observed_at_utc": "2026-12-02T19:59:26.538Z",
+  "observed_at_asia_shanghai": "2026-12-03T03:59:26.538+08:00",
+  "repository": "yvettfang-netizen/phoenix",
+  "pull_request": 131,
+  "scope": {
+    "read_only": true,
+    "remote_mutations": false,
+    "matrix_modified": false,
+    "previous_observation_modified": false,
+    "probe_head_fixed": true,
+    "further_head_polling": false
+  },
+  "supersession": {
+    "earlier_observation": "evidence/phase-a/CI_4AC_FINAL_OBSERVATION.json",
+    "treatment": "Preserve as historical evidence at its observation time. Its nonterminal 4ac status is superseded by the terminal receipt below and must not be presented as current.",
+    "terminal_receipt": "evidence/phase-a/ci4ac-aggregate-final.json",
+    "terminal_receipt_sha256": "37a510ea08bdddaa6e119263bf220a23e3a8970fbf58337fd9830520a374d7fd"
+  },
+  "final_4ac_full_configuration_result": {
+    "head_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "base_ref": "main",
+    "base_sha": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+    "observed_at_utc": "2026-12-02T19:58:24.692Z",
+    "run_id": 46954087759,
+    "gate_job_id": 143733401996,
+    "run_status": "completed",
+    "run_conclusion": "success",
+    "source_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143733401996",
+    "artifact_id": 15646417238,
+    "artifact_sha256": "6a519ad7af62a03229658ef4b746a5cf71ec72f1eac53d89b560e4b6c34f9686",
+    "evaluator": {
+      "mode": "shadow",
+      "tested_sha": "dfebb580ff33b01aa6563c92c023841f50fbd489",
+      "run_id": "46954087759",
+      "run_attempt": "1",
+      "status": "CI_PASS",
+      "candidate_evaluation_passed": true,
+      "product_acceptance": "NOT_EVALUATED",
+      "human_gate": "HUMAN_GATE_PENDING",
+      "release_ready": false,
+      "production_release_approved": false,
+      "counts": {
+        "PASSED": 48,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      }
+    },
+    "fallback_scheduling": {
+      "required": false,
+      "workflow_paths": [],
+      "evidence_source": null
+    },
+    "observed_workflow_count": 18,
+    "collector_problems": [],
+    "waiting_ms": 31678,
+    "parent_verified_terminal_summary": {
+      "workflow_runs": 18,
+      "workflow_conclusions": {
+        "success": 18
+      },
+      "checks": 66,
+      "check_conclusions": {
+        "success": 49,
+        "skipped": 17
+      },
+      "provenance": "Parent agent's terminal exact-head observation; the stored aggregate receipt was independently read by this appendix."
+    },
+    "acceptance_scope": "Full-configuration direct-trigger scenario passed on main Base. Because fallback.required=false, this is not a passing unknown-only fallback scenario."
+  },
+  "latest_pr_probe_snapshot": {
+    "state": "open",
+    "draft": true,
+    "merged": false,
+    "head_sha": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "head_ref": "codex/ci-v2-build-efficiency",
+    "base_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "base_ref": "codex/ci-v2-docs-base-20261203",
+    "merge_commit_sha": "0e9054752cce41e1912344120efdd20b8300fff6",
+    "is_main_base": false,
+    "release_candidate_warning": "This snapshot is the isolated docs comparison PR, not a main-based merge candidate.",
+    "compare": {
+      "url": "https://github.com/yvettfang-netizen/phoenix/compare/4ac7618259237351d9d9c9c464608e49e1ec5f0d...70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+      "status": "ahead",
+      "ahead_by": 2,
+      "behind_by": 0,
+      "merge_base": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+      "commits": [
+        {
+          "sha": "79a21a33617d8e9bbae13f0e4f9b342ddb5fd30a",
+          "parents": [
+            "4ac7618259237351d9d9c9c464608e49e1ec5f0d"
+          ],
+          "subject": "docs: prepare final CI V2 docs-only probe"
+        },
+        {
+          "sha": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+          "parents": [
+            "79a21a33617d8e9bbae13f0e4f9b342ddb5fd30a"
+          ],
+          "subject": "docs: trigger exact-base CI V2 docs-only PR event"
+        }
+      ],
+      "files": [
+        {
+          "path": "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md",
+          "status": "modified",
+          "additions": 6,
+          "deletions": 0
+        }
+      ],
+      "implementation_changes": false,
+      "finding": "The only changed file is a documentation probe, with six added lines and no deletions. CI implementation is inherited unchanged from 4ac."
+    }
+  },
+  "docs_only_website_hosted": {
+    "status": "TECHNICAL_PASS_FOR_WEBSITE_EMPTY_MATRIX_SUBSCENARIO",
+    "source_head": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "run_id": 46957415179,
+    "event": "pull_request",
+    "run_status": "completed",
+    "run_conclusion": "success",
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415179",
+    "actual_checkout_sha": "0e9054752cce41e1912344120efdd20b8300fff6",
+    "actual_checkout_evidence": "HEAD is now at 0e905475 Merge 70043618c5ef5cc737ba578a80e2fad5095ebe9e into 4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "route_job_id": 143736195636,
+    "wrapper_job_id": 143737622835,
+    "jobs": [
+      {
+        "id": 143736195636,
+        "name": "Route Website checks",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415179/job/143736195636"
+      },
+      {
+        "id": 143737622835,
+        "name": "Website routed checks",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415179/job/143737622835"
+      },
+      {
+        "id": 143737625139,
+        "name": "matrix.site",
+        "status": "completed",
+        "conclusion": "skipped",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415179/job/143737625139"
+      }
+    ],
+    "observed_wrapper_environment": {
+      "ROUTE_RESULT": "success",
+      "VALIDATE_RESULT": "skipped",
+      "WEBSITE_MATRIX": {
+        "site": []
+      },
+      "WEBSITE_MATRIX_MODE": "active"
+    },
+    "observed_wrapper_result": "Website routed checks passed for 0 selected site(s).",
+    "safe_log_excerpts": [
+      "2026-12-02T19:58:13.6258567Z   ROUTE_RESULT: success",
+      "2026-12-02T19:58:13.6258850Z   VALIDATE_RESULT: skipped",
+      "2026-12-02T19:58:13.6259135Z   WEBSITE_MATRIX: {\"site\":[]}",
+      "2026-12-02T19:58:13.6259430Z   WEBSITE_MATRIX_MODE: active",
+      "2026-12-02T19:58:13.7704631Z Website routed checks passed for 0 selected site(s)."
+    ],
+    "conclusion": "Real PR source is docs-only; the Website Route and wrapper succeeded, selected no sites, and legitimately skipped site validation.",
+    "limit": "This proves Website's empty-matrix behavior. It does not by itself prove that the cross-workflow aggregate accepted legal NOT_APPLICABLE records."
+  },
+  "docs_only_canonical_observation": {
+    "run_id": 46957415670,
+    "head_sha": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "event": "pull_request",
+    "run_attempt": 1,
+    "status": "pending",
+    "conclusion": null,
+    "created_at": "2026-12-02T19:55:02Z",
+    "updated_at": "2026-12-02T19:55:03Z",
+    "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46957415670",
+    "observed_jobs": [],
+    "terminal_aggregate_observed": false,
+    "finding": "Canonical was pending and its job endpoint returned an empty list. No aggregate NOT_APPLICABLE/CI_PASS receipt was available in this bounded observation.",
+    "no_pass_inferred_from_empty_jobs": true
+  },
+  "gate_status": {
+    "G_03": {
+      "status": "VALIDATION_HOLD",
+      "progress": "4ac/main normal full-configuration route now has final CI_PASS 48/48. Earlier 946 invoked all 17 fallback workflows, but had cancelled jobs and an aggregate failure.",
+      "remaining": "Complete successful unknown-only and mixed known+unknown fallback scenarios for the current selective implementation, with stable source/Base and an accepting aggregate."
+    },
+    "G_06": {
+      "status": "PARTIAL_HOSTED_ACCEPTANCE_AGGREGATE_PENDING",
+      "progress": "A real docs-only Website empty-matrix subscenario is now Hosted-verified at 700. Source binding/full-route acceptance is recorded at 4ac; historical same-run retry/carry-forward evidence remains scoped to its earlier Head.",
+      "remaining": "A final 700 docs-only Canonical aggregate receipt accepting legal N/A and applicable evidence. Do not mark the whole finding closed from Website success alone."
+    },
+    "matched_input_net_savings": "NOT_PROVEN",
+    "CODE_MERGED": false,
+    "TECHNICAL_PASS": {
+      "main_base_4ac_full_configuration": true,
+      "isolated_700_website_docs_only": true,
+      "isolated_700_complete_candidate": false
+    },
+    "PRODUCT_ACCEPTED": "NOT_EVALUATED",
+    "RELEASE_READY": false,
+    "PRODUCTION_VERIFIED": "NOT_EVALUATED"
+  },
+  "restrictions_and_next_boundary": {
+    "candidate_base": "At the fixed latest observation, PR #131 targets codex/ci-v2-docs-base-20261203, not main. Restoring a main candidate and verifying its then-current Head/Base is separate work.",
+    "actions_taken": "Read existing PR/run/source/log evidence and write this local public appendix only.",
+    "no_permissions_inferred": "No merge, production, database, Required Check or Ruleset change is authorized or performed by these observations.",
+    "cost": "No matched-input old/new cost or execution-time study was added; successful routing alone is not net savings."
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "dateAsiaShanghai": "2026-12-02",
+  "archive": {
+    "file": "PHOENIX_NOVA_AOYU_MASTER_RIG_V1.1.zip",
+    "bytes": 45794284,
+    "sha256": "998410db87455f7e4391075791c88e1ad69ab05839803fde278f983596291632",
+    "entries": 257,
+    "CRC": "PASS",
+    "allArchivedContentHashes": "PASS"
+  },
+  "packageManifest": {
+    "status": "PASS",
+    "checked": 256,
+    "errors": [],
+    "doesNotProve": "visual, runtime, authorization or release acceptance"
+  },
+  "materializedCandidate": {
+    "status": "CANDIDATE_MATERIALIZED_AND_HASH_VERIFIED",
+    "output": "/workspace/scratch/b1d6b271ed55/aoyu_v11/qa/AOYU_V1_1_CANDIDATE_FINAL",
+    "fileCount": 471,
+    "productionReady": false
+  },
+  "crossReferences": {
+    "layers": 14,
+    "reviewSourceFiles": 55,
+    "rigHandoffEntries": 36,
+    "allSHA256Match": true
+  },
+  "requestedGoalReached": false,
+  "scope": "Verified incremental candidate delivery; not actual Rive export or release",
+  "separateArtifacts": [
+    {
+      "file": "AOYU_MASTER_RIG_V1.1_DELIVERY_REPORT.md",
+      "bytes": 8629,
+      "sha256": "f57c806793d963c0bb6ded9d34e102cd0c20c4865d6d02372a0f2b3bee6d68cd"
+    },
+    {
+      "file": "AOYU_V1.1_FOUNDER_OFFLINE_REVIEW.html",
+      "bytes": 30196807,
+      "sha256": "b9f2c2b627104241882c97c4c81e59516bd2b70d69bf841de4d6bd78be5cd667"
+    },
+    {
+      "file": "PHOENIX_NOVA_FOUR_REALMS_V2.1_AOYU_V1.1_CANDIDATE.html",
+      "bytes": 27784338,
+      "sha256": "73971a2a965f18f58ab99b302c4c622b55e8816c71514bd923b6982af45f8a82"
+    },
+    {
+      "file": "founder-v11-390-simulation.jpg",
+      "bytes": 57072,
+      "sha256": "5b22929f780801673c41260c8035ab32a9acf9d5d313a9757c8ce179e734b73e"
+    },
+    {
+      "file": "founder-v11-desktop-final.jpg",
+      "bytes": 131099,
+      "sha256": "9ad0e7847bffe2e6b7f4a3e251286a21c37e4545489de1549754aa0314a84414"
+    },
+    {
+      "file": "student-v11-390-simulation.jpg",
+      "bytes": 61062,
+      "sha256": "9690853645a6f53bc2603fae17882bc7109ba2985b49a8300ea2d43c6c4de580"
+    }
+  ]
+}

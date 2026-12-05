@@ -1,0 +1,372 @@
+{
+  "schema": "phoenix-nova.pr130-close-only-eligibility.v1",
+  "reviewed_at_utc": "2026-12-02T20:15:37.595304+00:00",
+  "repository": "yvettfang-netizen/phoenix",
+  "source_pr": 130,
+  "source_sha": "03c4ec32ce1b9d6e5c719f3e799c7003803247b3",
+  "source_parent_sha": "6e0860e66a422eb831765bbe9ce28022c4749d9a",
+  "source_tree": "a9421170aafa5d323c2bb488f28be8cc9bde5c36",
+  "source_commit_time": "2026-12-02T14:37:06+08:00",
+  "source_base_ref": "codex/family-os-v3-ui",
+  "source_changed_files": 4,
+  "source_delta_patch": "source-four-file-delta.patch",
+  "source_delta_patch_sha256": "993309412436504ebb53aeafe7106cc848eb6a37f6443f12f0802ffe771cadca",
+  "decision": {
+    "classification": "具备关闭条件",
+    "status": "QUALIFIED_FOR_CLOSE_ONLY_AFTER_INDEX_PERSISTED_IN_EXISTING_126",
+    "safe_to_close_after_conditions": true,
+    "conditions": [
+      "Persist this exact index, byte-identical original docs and hosted evidence into the existing #126 fixed evidence index before executing closure.",
+      "Keep #131 as the sole live CI dependency owner; keep its G-03/G-06, Ruleset and cost gates open until their own evidence passes.",
+      "Keep the recorded historical runtime/Identity/teaching/recovery obligations with #132/#122 and the unified release/Jimson gate.",
+      "Retain #130 source branch and fixed source SHA; close only, do not merge or delete refs."
+    ],
+    "until_persistence": "Keep #130 open if the prepared archive/index has not been made durable in the existing #126 evidence chain.",
+    "not_claimed": [
+      "#130 merged into main",
+      "#122 absorbed #130",
+      "#131 release ready",
+      "real teaching accepted",
+      "production verified",
+      "all old runtime gates passed"
+    ]
+  },
+  "functional_absorption": {
+    "candidate_pr": 131,
+    "implementation_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+    "docs_probe_sha": "70043618c5ef5cc737ba578a80e2fad5095ebe9e",
+    "docs_probe_base_ref": "codex/ci-v2-docs-base-20261203",
+    "probe_inheritance_evidence": "CI_700_DOCS_ONLY_APPENDIX.json records ahead 2 / behind 0 and exactly one docs-only changed file from 4ac; the Academy implementation is unchanged.",
+    "source_is_ancestor": false,
+    "absorption_method": "Literal two-line feature reproduction plus semantic workflow comparison; not Git ancestry.",
+    "two_added_paths": [
+      "website/phoenix-nova-website-v5/lib/family-learning.ts",
+      "website/phoenix-nova-website-v5/worker/index.ts"
+    ],
+    "workflow_equivalence": {
+      "all_original_run_steps_equal_including_run_if_working_directory_env": true,
+      "matrix_and_pinned_pg_archive_digests_equal": true,
+      "runs_on_equal": true,
+      "timeout_equal": true,
+      "permissions_equal": true
+    },
+    "retained_run_step_count": 6,
+    "run_step_digests": [
+      {
+        "name": "Install the existing PostgreSQL driver",
+        "sha256": "402e2246c778548475bc3f027f3fddf8f943e3e460b5315dfbf12da7d303f303"
+      },
+      {
+        "name": "ASKWISE engine and original Compass mock regressions",
+        "sha256": "5d2c18a6a670536d937cf60e12594d0e3b71e8d8708511ba0466ed662372ce98"
+      },
+      {
+        "name": "Prepare the pinned disposable PostgreSQL toolchain",
+        "sha256": "e584af15b80b272f339bfbfbffd3aa2200982f191fb59d80a2b7a5e26d7bd0c8"
+      },
+      {
+        "name": "Install existing workspace assets and browser test dependencies",
+        "sha256": "cd46bcf3fa0b863b6fb115207d926c05cdc33f15b19a76ffb2c4e4fe54590027"
+      },
+      {
+        "name": "Synthetic Academy HTTP and cold recovery",
+        "sha256": "085b07a5b5870f2c9d4d710fd42d1407da022e39ccae3118aa789d5cf0c70c1b"
+      },
+      {
+        "name": "Online scheduling and assignment authorization regressions",
+        "sha256": "cbdd8c52fbe79677d2c315a312f4ff7fcd42055317f2e5b0223a290545d49785"
+      }
+    ],
+    "source_workflow_sha256": "f2ca4f11209a2d1d105dd688dd3a5d972eb087ced04414e4cf8b99e8242cac54",
+    "candidate_workflow_sha256": "1242f959f70d1a12b81c9199538b1a47ba07acb4e73e9adb45e9fcb5a6d684b8",
+    "candidate_changes_beyond_130": [
+      "Expanded direct path coverage, including localized Academy/learning pages and components.",
+      "Added reusable fallback entry and source provenance; original business steps retained.",
+      "Concurrency namespacing for reusable consumer identity."
+    ]
+  },
+  "four_file_review": [
+    {
+      "path": ".github/workflows/academy-online-teaching-pilot.yml",
+      "source_blob_oid": "61b41241c47fe39b41757b46af9d823c93536657",
+      "candidate_blob_oid": "1b81cc47d4211334f29886d3e66853725d001952",
+      "unique_source_delta": "Exactly two added pull_request paths; no job body, matrix, permission or command change in #130.",
+      "semantic_disposition": "FULL_EXECUTABLE_DELTA_ABSORBED_IN_EXISTING_PR_131_CANDIDATE",
+      "acceptance": "Both exact literal path filters retained; six original run steps and all relevant validation settings equal; actual PG16/17 and full normal-route aggregate pass at 4ac.",
+      "limits": "Not an ancestry merge and not proof that #122 contains these changes. No separate only-family-learning or only-worker trigger event was run here."
+    },
+    {
+      "path": "docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md",
+      "source_blob_oid": "ee6fc495af11f0389a1092b48e59e1e5751b366f",
+      "unique_source_delta": "Four added lines dated 2026-12-02 record #122@6e0860e exact V3/Family coverage, absent full teaching CI and continued release HOLD.",
+      "semantic_disposition": "PRESERVED_BYTE_FOR_BYTE_AS_HISTORICAL_EVIDENCE",
+      "decision_retention": "Exact-source/Head rule and separation of merge/retirement/DB/real data/production decisions retained; all runtime requirements mapped to 130-H1/H2/H6/H8."
+    },
+    {
+      "path": "docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md",
+      "source_blob_oid": "ad602aca493b3919b9ad0215e25506607b5cfebe",
+      "unique_source_delta": "Six added lines record same-Head bilingual viewport screenshots, Canonical/P1/Family access-revocation evidence, and the missing Academy trigger dependency.",
+      "semantic_disposition": "PRESERVED_BYTE_FOR_BYTE_AS_HISTORICAL_EVIDENCE",
+      "decision_retention": "Old PASS/failure claims and links remain scoped to their historical Head and environment; Academy narrow dependency now owned/tested by #131. No old result promoted to current acceptance."
+    },
+    {
+      "path": "docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md",
+      "source_blob_oid": "58d7764c447ffd9616775b3ed0969c830a6634ad",
+      "unique_source_delta": "Four added lines record Family Learning versus Academy evidence gap and explicitly retain original real-identity/class/meeting Gates A-E.",
+      "semantic_disposition": "PRESERVED_BYTE_FOR_BYTE_AS_HISTORICAL_EVIDENCE",
+      "decision_retention": "All Gates A-E and runtime provider/rollback/assessment boundaries retained in 130-H1 through 130-H8; historical synthetic schedule and obsolete closure suggestions do not override the current goal/register."
+    }
+  ],
+  "original_documents": [
+    {
+      "original_path": "docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md",
+      "archive_path": "original-docs/FOUNDER_MERGE_GATE.md",
+      "bytes": 2599,
+      "sha256": "9766bfc2896760322cb53e47b71cbe0f9ec704299ad74fd523a03fa782223fb1",
+      "git_blob_oid": "ee6fc495af11f0389a1092b48e59e1e5751b366f",
+      "base_blob_oid": "24cbb1f9ecac19d29038a7b8e65cb2f10f02df90",
+      "source_url": "https://github.com/yvettfang-netizen/phoenix/blob/03c4ec32ce1b9d6e5c719f3e799c7003803247b3/docs/architecture/academy-consolidation/FOUNDER_MERGE_GATE.md",
+      "historical": true,
+      "date_scope": "Original source contains dated 2026-12-01 and 2026-12-02 observations; preserve original dates and exact historical SHAs.",
+      "byte_identical": true
+    },
+    {
+      "original_path": "docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md",
+      "archive_path": "original-docs/INTEGRATION_TEST_REPORT.md",
+      "bytes": 6442,
+      "sha256": "d82a8fc8fcf04c76bc07469cb3c0a527f2998ae99763c83f59017eb6bcb4cabd",
+      "git_blob_oid": "ad602aca493b3919b9ad0215e25506607b5cfebe",
+      "base_blob_oid": "c9a10441bef083898c81d716d4f4d2fde3cdf733",
+      "source_url": "https://github.com/yvettfang-netizen/phoenix/blob/03c4ec32ce1b9d6e5c719f3e799c7003803247b3/docs/architecture/academy-consolidation/INTEGRATION_TEST_REPORT.md",
+      "historical": true,
+      "date_scope": "Original source contains dated 2026-12-01 and 2026-12-02 observations; preserve original dates and exact historical SHAs.",
+      "byte_identical": true
+    },
+    {
+      "original_path": "docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md",
+      "archive_path": "original-docs/TEACHING_LOOP_GATE_REPORT.md",
+      "bytes": 11753,
+      "sha256": "38967dcfba27c93ebf8c94523b138cb2c4e044fb2098e4a9aa76b0c6794db2c9",
+      "git_blob_oid": "58d7764c447ffd9616775b3ed0969c830a6634ad",
+      "base_blob_oid": "76e8643b436536f93ba2bdc1c52fc9986a2f4076",
+      "source_url": "https://github.com/yvettfang-netizen/phoenix/blob/03c4ec32ce1b9d6e5c719f3e799c7003803247b3/docs/architecture/academy-consolidation/TEACHING_LOOP_GATE_REPORT.md",
+      "historical": true,
+      "date_scope": "Original source contains dated 2026-12-01 and 2026-12-02 observations; preserve original dates and exact historical SHAs.",
+      "byte_identical": true
+    }
+  ],
+  "historical_runtime_responsibility": [
+    {
+      "id": "130-H1",
+      "historical_gate": "Founder gate and Gate A: Core identity, session issue/revoke, same-version Family runtime and deploy-level permission equivalence",
+      "owner": "Jimson/Core and Family OS owner",
+      "active_candidates": [
+        "#132",
+        "#122"
+      ],
+      "unified_register_refs": [
+        "REMAINING_BLOCKERS B-01",
+        "JIMSON_HANDOFF section 2 items 1-2",
+        "PRODUCTION_RELEASE_GATE sections 2-3",
+        "FOUNDER_DECISION_QUEUE F-02"
+      ],
+      "status": "BLOCKED_UNTIL_REAL_AUTHORIZED_RUNTIME_ACCEPTANCE"
+    },
+    {
+      "id": "130-H2",
+      "historical_gate": "Gate A: Identity Journey timeline persistence, reminder scheduling and real delivery receipts, delegated authorization persistence",
+      "owner": "Identity Journey / Family OS owner with Jimson environment provision",
+      "active_candidates": [
+        "#122"
+      ],
+      "unified_register_refs": [
+        "PRODUCTION_RELEASE_GATE section 3 same-environment role/session/business-flow requirements",
+        "REMAINING_BLOCKERS R-01",
+        "This index retains the exact Identity subtasks as a #126 historical handoff attachment"
+      ],
+      "status": "PENDING_REAL_IDENTITY_INTEGRATION_NOT_REMOVED_BY_ARCHIVAL"
+    },
+    {
+      "id": "130-H3",
+      "historical_gate": "Gate B: teacher scheduling, real meeting reachability, teacher/student meeting and attendance",
+      "owner": "Teaching operations / Academic Studio owner; Jimson environment support",
+      "active_candidates": [
+        "#132"
+      ],
+      "unified_register_refs": [
+        "REMAINING_BLOCKERS B-01",
+        "JIMSON_HANDOFF section 2 item 2",
+        "FOUNDER_DECISION_QUEUE F-02"
+      ],
+      "status": "PENDING_REAL_TEACHING_ACCEPTANCE"
+    },
+    {
+      "id": "130-H4",
+      "historical_gate": "Gate C: approved identity Provider, independent learner assignment, teacher UAT, reviewed ASKWISE suggestions, human-reviewed official feedback and authorized guardian summary",
+      "owner": "Teaching acceptance owner and ASKWISE/Academy owner",
+      "active_candidates": [
+        "#132"
+      ],
+      "unified_register_refs": [
+        "REMAINING_BLOCKERS B-01 and B-02",
+        "JIMSON_HANDOFF section 2 item 2",
+        "PRODUCTION_RELEASE_GATE PRODUCT_ACCEPTED"
+      ],
+      "status": "PENDING_REAL_AUTHORIZED_UAT",
+      "scope_limits": [
+        "No claim of LLM semantic marking or official standardized assessment scores.",
+        "Existing teacher workspace limits of 100 roster/pending items remain a documented operating limit; pagination requires separate evidence before expanding scope."
+      ]
+    },
+    {
+      "id": "130-H5",
+      "historical_gate": "Gate D: an entire lesson observed with authorized actual roles and learning-outcome acceptance",
+      "owner": "Teaching acceptance owner, with Jimson/Core for authorized environment",
+      "active_candidates": [
+        "#132"
+      ],
+      "unified_register_refs": [
+        "JIMSON_HANDOFF section 2 item 2: current 60-minute pilot",
+        "REMAINING_BLOCKERS B-01",
+        "FOUNDER_DECISION_QUEUE F-02"
+      ],
+      "status": "PENDING_PRODUCT_ACCEPTANCE",
+      "history_warning": "The archived 90-minute synthetic schedule and named synthetic test roles are historical fixtures, not the current 60-minute real pilot or student records."
+    },
+    {
+      "id": "130-H6",
+      "historical_gate": "Gate E: authorized backups, independent preservation, switchback, restored new answers/feedback/suggestions, recovery goals, stop-write window and data-forward migration decision",
+      "owner": "Database/runtime owner and Jimson; Founder approves change window/data handling/release scope",
+      "active_candidates": [
+        "#132",
+        "#122"
+      ],
+      "unified_register_refs": [
+        "JIMSON_HANDOFF section 2 item 5",
+        "PRODUCTION_RELEASE_GATE section 3 backup/restore/RPO/RTO/rollback",
+        "REMAINING_BLOCKERS R-01",
+        "FOUNDER_DECISION_QUEUE F-06"
+      ],
+      "status": "PENDING_APPROVED_ENVIRONMENT_DRILL",
+      "scope_limits": [
+        "Do not mix a restored pre-pilot copy with the new-record candidate copy.",
+        "Synthetic cold-restore evidence does not establish authorized environment RPO/RTO, retention or production rollback."
+      ]
+    },
+    {
+      "id": "130-H7",
+      "historical_gate": "CI trigger completeness, exact-Head Hosted evidence and unchanged required tests",
+      "owner": "Current CI candidate owner/Jimson; engineering reviewer",
+      "active_candidates": [
+        "#131"
+      ],
+      "unified_register_refs": [
+        "REMAINING_BLOCKERS A-01 and A-02",
+        "JIMSON_HANDOFF section 1",
+        "CI_700_DOCS_ONLY_APPENDIX"
+      ],
+      "status": "G03_G06_AND_COST_REMAIN_WITH_131",
+      "completed_narrow_scope": "The two direct Academy path filters contributed by #130 are present in 4ac; identical original validation steps passed on its PG16/17 run."
+    },
+    {
+      "id": "130-H8",
+      "historical_gate": "Separate decisions for merge, historical retirement, shared DB migration, real learner data and production",
+      "owner": "Founder and authorized environment owners",
+      "active_candidates": [
+        "#126 governance",
+        "#131",
+        "#132",
+        "#122"
+      ],
+      "unified_register_refs": [
+        "FOUNDER_DECISION_QUEUE F-01 F-02 F-06",
+        "PRODUCTION_RELEASE_GATE five-stage definitions",
+        "REMAINING_BLOCKERS R-01"
+      ],
+      "status": "NO_NEW_MERGE_DATABASE_OR_PRODUCTION_AUTHORITY"
+    }
+  ],
+  "hosted_evidence": {
+    "detail_file": "hosted-acceptance.json",
+    "academy_run": {
+      "id": 46954087130,
+      "head_sha": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "created_at": "2026-12-02T19:37:42Z",
+      "updated_at": "2026-12-02T19:41:57Z",
+      "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130"
+    },
+    "jobs": [
+      {
+        "id": 143723327165,
+        "name": "Synthetic teaching PG16",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130/job/143723327165"
+      },
+      {
+        "id": 143723328051,
+        "name": "Synthetic teaching PG17",
+        "conclusion": "success",
+        "url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087130/job/143723328051"
+      }
+    ],
+    "normal_route_aggregate": {
+      "head": "4ac7618259237351d9d9c9c464608e49e1ec5f0d",
+      "run_id": 46954087759,
+      "job_id": 143733401996,
+      "source_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46954087759/job/143733401996",
+      "tested_sha": "dfebb580ff33b01aa6563c92c023841f50fbd489",
+      "counts": {
+        "PASSED": 48,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "fallback_required": false
+    },
+    "scope": "Actual original Academy validation steps on PG16/17 and normal full-configuration aggregate; synthetic isolated test environment, not product acceptance. G-03 unknown/mixed and G-06 final N/A remain separately owned by #131."
+  },
+  "unified_register_snapshots": [
+    {
+      "path": "deliverables/REMAINING_BLOCKERS.md",
+      "sha256_at_review": "1bf217586860e5e22c79b257bdad2f197fa1f0ed27ded6635959827870ec0a7e",
+      "scope": "Read only; bodies are not copied into this public archive. These live deliverables may later receive final updates."
+    },
+    {
+      "path": "deliverables/JIMSON_HANDOFF.md",
+      "sha256_at_review": "ab621f7524db3134f0164f40872f664a92dc22d8117fd1008ad127c9e1715c9f",
+      "scope": "Read only; bodies are not copied into this public archive. These live deliverables may later receive final updates."
+    },
+    {
+      "path": "deliverables/PRODUCTION_RELEASE_GATE.md",
+      "sha256_at_review": "eb1b4e777f559dbd23f6ff38d7d7097f281e13b87c08c2e0e962c091a40d9630",
+      "scope": "Read only; bodies are not copied into this public archive. These live deliverables may later receive final updates."
+    },
+    {
+      "path": "deliverables/FOUNDER_DECISION_QUEUE.md",
+      "sha256_at_review": "d7bd2711bc354f5929bea616742a5475c19827dcc8f567f3b2219dfa53213fb1",
+      "scope": "Read only; bodies are not copied into this public archive. These live deliverables may later receive final updates."
+    }
+  ],
+  "public_safety": {
+    "raw_commit_author_identity_excluded": true,
+    "original_docs_reviewed_in_full": true,
+    "private_contact_credentials_or_real_student_records_found": false,
+    "synthetic_role_labels_preserved_as_history": true,
+    "pricing_or_private_workspace_material_included": false,
+    "relative_historical_link_note": "Archived docs are unmodified; relative references outside these three documents resolve at the original fixed source GitHub directory, not as newly authored release policy."
+  },
+  "actions": {
+    "original_files_modified": false,
+    "candidate_modified": false,
+    "matrix_modified": false,
+    "remote_written": false,
+    "pr_closed": false,
+    "branch_deleted": false,
+    "new_tests_run": false
+  }
+}

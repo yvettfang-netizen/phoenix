@@ -1,0 +1,7 @@
+pr,target,unique_scope,evidence_status,retirement_status,remaining_gate
+57,122,"Bilingual Family Center V2 dashboard/fixtures",PARTIAL,RETAIN,"Unique changes not fully compared against #122; #58 depends on history; #122 exact synchronized CI and product gates pending"
+58,122,"R01-R14 controlled failure/recovery drills",PARTIAL,RETAIN,"Keep original reports; ten scenarios HOLD; combined restore/fault suite and signatures pending"
+60,122,"Authorized Service Project dashboard P1",PARTIAL,RETAIN,"One unique commit vs #122, 233 commits behind; #59 dependency; current exact-head review and real activation gates pending"
+113,74,"Queue email-visible flag, staff API and workbench",PARTIAL,RETAIN,"Integrate and test target SQL/API, live permission recheck, org isolation, audit, private SSO and PG16/17"
+114,74,"Bilingual Privacy/Terms and consultation prep",PARTIAL,RETAIN,"Dynamic privacy source conflict, terms missing at #74 SHA, legal/Founder approval and production-control evidence pending"
+118,74,"Bilingual About/Contact and Footer destinations",PARTIAL,RETAIN,"Routes missing at #74 SHA; overlap with #114; exact-head CI and visual review pending"

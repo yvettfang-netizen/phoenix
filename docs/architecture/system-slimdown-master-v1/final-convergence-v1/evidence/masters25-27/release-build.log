@@ -1,0 +1,3 @@
+✓ release size budget: main package 1619119/1835008 bytes; subpackage masters 220475/1835008 bytes; total 1839594 bytes; brand+UI 1148126/1250000 bytes
+✓ release Mini Program modules: relative requires resolve and no JSON is loaded as CommonJS
+✓ remote release boundary: no demo generator, local DB, server source, tourist AppID or admin demo pages

@@ -1,0 +1,15 @@
+PG16 archive SHA512 verified; plain tar extraction initdb exit=127
+/workspace/scratch/e0eb0a633109/work/hub-pg16-hydrate-j1hfv8jd/package/native/bin/initdb: error while loading shared libraries: libicuuc.so.60: cannot open shared object file: No such file or directory
+PG16 verified package hook SHA256=4fed0729a72fbf6308118f3246eb3934089196e776a81e2d67ebb1526b5b693f
+PG16 after hydration initdb (PostgreSQL) 16.16 PASS
+PG16 after hydration pg_ctl (PostgreSQL) 16.16 PASS
+PG16 after hydration postgres (PostgreSQL) 16.16 PASS
+PG16 package manifest links validated 14/14
+PG17 archive SHA512 verified; plain tar extraction initdb exit=127
+/workspace/scratch/e0eb0a633109/work/hub-pg17-hydrate-uptxevbo/package/native/bin/initdb: error while loading shared libraries: libicuuc.so.60: cannot open shared object file: No such file or directory
+PG17 verified package hook SHA256=4fed0729a72fbf6308118f3246eb3934089196e776a81e2d67ebb1526b5b693f
+PG17 after hydration initdb (PostgreSQL) 17.12 PASS
+PG17 after hydration pg_ctl (PostgreSQL) 17.12 PASS
+PG17 after hydration postgres (PostgreSQL) 17.12 PASS
+PG17 package manifest links validated 14/14
+PASS: both integrity-pinned packages reproduce missing ICU after tar-only and recover after explicit package symlink hydration; no DB started.

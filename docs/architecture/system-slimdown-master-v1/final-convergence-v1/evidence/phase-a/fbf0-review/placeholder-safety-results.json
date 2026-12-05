@@ -1,0 +1,273 @@
+{
+  "source_head": "fbf0a643dda56b33d94d643d619cd02336db8f7b",
+  "type": "local_negative_scenario_probe",
+  "passed": 17,
+  "failed": 0,
+  "results": [
+    {
+      "scenario": "authentic docs-only skipped placeholder with independent source annotations",
+      "result": "CI_PASS",
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 42,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [],
+      "collector_problems": []
+    },
+    {
+      "scenario": "failed placeholder cannot be ignored",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "cancelled placeholder cannot be ignored",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "successful placeholder cannot pretend to be skipped",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "queued placeholder cannot be ignored",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "unknown skipped job name remains unmapped",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::unexpected-matrix"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::unexpected-matrix"
+      ]
+    },
+    {
+      "scenario": "nonempty direct Website route cannot ignore skipped placeholder",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:unmapped-job:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "unmapped-job:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "wrong GitHub Actions app blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:check-run-app-mismatch:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "check-run-app-mismatch:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "wrong placeholder source Head blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:check-run-source-sha-mismatch:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "check-run-source-sha-mismatch:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "wrong placeholder job identity blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:check-run-id-mismatch:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "check-run-id-mismatch:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "wrong placeholder run identity blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:job-run-id-mismatch:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "job-run-id-mismatch:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "mismatched placeholder check conclusion blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 0,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 0,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [
+        "collector:check-run-result-mismatch:website-pr-checks.yml::matrix.site"
+      ],
+      "collector_problems": [
+        "check-run-result-mismatch:website-pr-checks.yml::matrix.site"
+      ]
+    },
+    {
+      "scenario": "missing Website route source annotation blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 40,
+        "MISSING_EVIDENCE": 2
+      },
+      "problems": [],
+      "collector_problems": []
+    },
+    {
+      "scenario": "wrong Website route checkout source blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 40,
+        "MISSING_EVIDENCE": 2
+      },
+      "problems": [],
+      "collector_problems": []
+    },
+    {
+      "scenario": "failed Website route cannot be laundered as N/A",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 6,
+        "FAILED": 1,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 41,
+        "MISSING_EVIDENCE": 0
+      },
+      "problems": [],
+      "collector_problems": []
+    },
+    {
+      "scenario": "missing required Canonical route control blocked",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 5,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 42,
+        "MISSING_EVIDENCE": 1
+      },
+      "problems": [],
+      "collector_problems": []
+    },
+    {
+      "scenario": "tampered empty route cannot authorize N/A",
+      "result": "CI_BLOCKED",
+      "counts": {
+        "PASSED": 8,
+        "FAILED": 0,
+        "CANCELLED": 0,
+        "NOT_APPLICABLE": 38,
+        "MISSING_EVIDENCE": 2
+      },
+      "problems": [],
+      "collector_problems": []
+    }
+  ]
+}

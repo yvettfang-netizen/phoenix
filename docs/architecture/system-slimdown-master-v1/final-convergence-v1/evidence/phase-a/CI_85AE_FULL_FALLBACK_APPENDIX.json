@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "scope": "One final read-only observation of fixed PR 131 head 85ae; no following later heads or starting/rerunning Hosted workflows.",
+  "source_head": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+  "source_tree": "977fd17194f47cc10d97f38b050c489c4082d7a9",
+  "base_ref": "codex/ci-v2-docs-base-20261203",
+  "base_sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+  "tested_merge_sha": "8291690b51a49ae756341fceff095995395d8404",
+  "observed_at_utc": "2026-12-02T20:33:03.805Z",
+  "log_observed_at_utc": "2026-12-02T20:33:23.567Z",
+  "source_comparison": {
+    "url": "https://github.com/yvettfang-netizen/phoenix/compare/c63293c2db803d0e4b3b959e45e335360f15e921...85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+    "ahead_by": 3,
+    "behind_by": 0,
+    "merge_base": "c63293c2db803d0e4b3b959e45e335360f15e921",
+    "files": [
+      {
+        "path": "docs/architecture/pr-consolidation-v1/ci-v2/evidence/fallback-dispatch-probe-20261203.md",
+        "blob_oid": "1dda11de2d6ab740f0d8985ad93f740ee557093f",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 0
+      },
+      {
+        "path": "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md",
+        "blob_oid": "25a9a1c183de205b2db23a76f250712bcd2cad4b",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0
+      }
+    ],
+    "from_fbf0": {
+      "ahead_by": 1,
+      "behind_by": 0,
+      "files": [
+        {
+          "path": "docs/architecture/pr-consolidation-v1/ci-v2/evidence/fallback-dispatch-probe-20261203.md",
+          "blob_oid": "1dda11de2d6ab740f0d8985ad93f740ee557093f",
+          "status": "modified",
+          "additions": 2,
+          "deletions": 0
+        }
+      ],
+      "implementation_changed": false
+    }
+  },
+  "source_verification": {
+    "manifest": "fbf0-review/source-manifest.json",
+    "method": "The existing exported .github subtree was verified file-by-file against Git blob OIDs. fbf0-to-85ae changes only one documentation file, so that router/policy/workflow source is unchanged. This is a verified source export, not a reconstructed complete commit.",
+    "router": {
+      "path": ".github/scripts/ci-v2-router.mjs",
+      "git_blob_oid": "e318e71aeeaa9983dd5b2453ceee9758f5ac7814",
+      "sha256": "37c7c85a31a475fe0559b0d0129a90fdaae0f8018c4b29c86e84cb3024fef4b9"
+    },
+    "policy": {
+      "path": ".github/ci/modules.json",
+      "git_blob_oid": "b804f2e4c3fe88e5fd60a9f5a0acbc285250e650",
+      "sha256": "00aceb11c0da8d032ac1ccb441c1aac9e259d2e3368927fedd7bb892997f9401"
+    }
+  },
+  "plan_reconstruction": {
+    "method": "One local read-only routeChanges evaluation using the exact API base-to-head paths and Hosted source/run context; no file output or test-suite rerun. The resulting digest exactly equals the aggregate's Hosted routing_digest.",
+    "context": {
+      "base_sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+      "source_head_sha": "85ae1fc3b3f6cc95b1fc94486cd6a53bba3cf073",
+      "merge_base_sha": "c63293c2db803d0e4b3b959e45e335360f15e921",
+      "expected_sha": "8291690b51a49ae756341fceff095995395d8404",
+      "tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+      "source_mode": "merge",
+      "run_id": "46961571762",
+      "run_attempt": "1"
+    },
+    "changed_files": [
+      {
+        "status": "M",
+        "paths": [
+          "docs/architecture/pr-consolidation-v1/ci-v2/evidence/fallback-dispatch-probe-20261203.md"
+        ]
+      },
+      {
+        "status": "M",
+        "paths": [
+          "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md"
+        ]
+      }
+    ],
+    "classification": {
+      "reliable": false,
+      "kind": "FULL_FALLBACK",
+      "reasons": [
+        "unclassified-path"
+      ]
+    },
+    "path_reasons": [
+      {
+        "path": "docs/architecture/pr-consolidation-v1/ci-v2/evidence/fallback-dispatch-probe-20261203.md",
+        "reason": "unclassified-path"
+      },
+      {
+        "path": "docs/handoff/ci-v2-docs-only-hosted-probe-20261203.md",
+        "reason": "allowlisted-non-runtime-documentation",
+        "modules": []
+      }
+    ],
+    "routing_digest": "df9527782fe860726317bd99b1b0cb46d53766d1f0da1c5362e29aafeea6b89a",
+    "hosted_digest_equal": true,
+    "fallback_workflows": [
+      ".github/workflows/academic-studio-b0.yml",
+      ".github/workflows/academic-studio-c0.yml",
+      ".github/workflows/academic-studio-p01-package-a.yml",
+      ".github/workflows/academy-online-teaching-pilot.yml",
+      ".github/workflows/canonical-0037-read-audit.yml",
+      ".github/workflows/canonical-only-legacy-boundary.yml",
+      ".github/workflows/education-assessment-candidate.yml",
+      ".github/workflows/education-page-validation.yml",
+      ".github/workflows/family-os-foundation.yml",
+      ".github/workflows/family-service-p1.yml",
+      ".github/workflows/family-student-projection.yml",
+      ".github/workflows/health-compass-validation.yml",
+      ".github/workflows/identity-page-validation.yml",
+      ".github/workflows/p0-learning-catalog.yml",
+      ".github/workflows/service-project-workbench.yml",
+      ".github/workflows/website-consultation-candidate.yml",
+      ".github/workflows/website-pr-checks.yml"
+    ],
+    "website_sites": [
+      "website/phoenix-nova-website-v5",
+      "website/phoenix-east",
+      "website/phoenix-digital-world"
+    ],
+    "scenario_limit": "Unclassified-path-driven full fallback with an accompanying allowlisted safe document. No known runtime path is present; this does not prove mixed known-runtime plus unknown routing."
+  },
+  "hosted": {
+    "run_id": 46961571762,
+    "event": "pull_request",
+    "run_attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "run_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46961571762",
+    "gate_job_id": 143760759378,
+    "gate_url": "https://github.com/yvettfang-netizen/phoenix/actions/runs/46961571762/job/143760759378",
+    "aggregate_status": "CI_PASS",
+    "counts": {
+      "PASSED": 48,
+      "FAILED": 0,
+      "CANCELLED": 0,
+      "NOT_APPLICABLE": 0,
+      "MISSING_EVIDENCE": 0
+    },
+    "collector_problems": [],
+    "gate_problems": [],
+    "fallback": {
+      "required": true,
+      "workflow_paths": [
+        ".github/workflows/academic-studio-b0.yml",
+        ".github/workflows/academic-studio-c0.yml",
+        ".github/workflows/academic-studio-p01-package-a.yml",
+        ".github/workflows/academy-online-teaching-pilot.yml",
+        ".github/workflows/canonical-0037-read-audit.yml",
+        ".github/workflows/canonical-only-legacy-boundary.yml",
+        ".github/workflows/education-assessment-candidate.yml",
+        ".github/workflows/education-page-validation.yml",
+        ".github/workflows/family-os-foundation.yml",
+        ".github/workflows/family-service-p1.yml",
+        ".github/workflows/family-student-projection.yml",
+        ".github/workflows/health-compass-validation.yml",
+        ".github/workflows/identity-page-validation.yml",
+        ".github/workflows/p0-learning-catalog.yml",
+        ".github/workflows/service-project-workbench.yml",
+        ".github/workflows/website-consultation-candidate.yml",
+        ".github/workflows/website-pr-checks.yml"
+      ],
+      "evidence_source": "reusable_workflow_jobs_in_current_canonical_pull_request_run"
+    },
+    "canonical_jobs": {
+      "total": 49,
+      "success": 49
+    },
+    "source_head_checks": {
+      "total": 52,
+      "success": 50,
+      "skipped": 2,
+      "source": "ci85-hosted-final-receipt.json, independently saved by root after the earlier nonterminal frozen metadata snapshot"
+    },
+    "contracts": {
+      "job_id": 143750783364,
+      "passed": 93,
+      "failed": 0,
+      "skipped": 0
+    },
+    "website_source_checks": [
+      {
+        "check": "website-pr-checks.yml::Route Website checks",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-nova-website-v5",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-east",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::website/phoenix-digital-world",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      },
+      {
+        "check": "website-pr-checks.yml::Website routed checks",
+        "applicable": true,
+        "status": "PASSED",
+        "reason": "current-check-succeeded",
+        "expected_tested_sha": "8291690b51a49ae756341fceff095995395d8404",
+        "expected_run_id": "46961571762",
+        "expected_run_attempt": "1",
+        "shared_backend_enabled": null
+      }
+    ],
+    "aggregate_artifact": {
+      "id": 15651800476,
+      "name": "ci-v2-aggregate-gate-46961571762-1",
+      "zip_sha256": "c1b43499ecf24c24cf652ea4559868b59e633761a0d3be2e8ed1e50b7d4b0a3d",
+      "digest_source": "Hosted upload log",
+      "payload_downloaded": false
+    }
+  },
+  "source_files": [
+    "ci85-aggregate-final.json",
+    "ci85-hosted-final-receipt.json",
+    "ci85-aggregate-143760759378.log"
+  ],
+  "gate_effect": {
+    "newly_verified": [
+      "G-03 unclassified-path full-fallback terminal acceptance with all 17 reusable workflows and 48/48 final gate",
+      "G-06 called Website Route, three sites and wrapper source accepted by the final aggregate"
+    ],
+    "retained_verified": [
+      "4ac/main ordinary full-route 48/48",
+      "fbf0/c632 docs-only 6 PASS / 42 NOT_APPLICABLE",
+      "fbf0 existing contracts 93/93 and independent local safety probe 17/17"
+    ],
+    "remaining": [
+      "Known-runtime plus unknown mixed-path fallback/de-duplication Hosted acceptance",
+      "Current implementation same-run retry acceptance; this run is attempt 1",
+      "Matched-input net runner/billed cost evidence",
+      "Final main-base candidate selection and applicable merge validation"
+    ],
+    "not_claimed": [
+      "G-03/G-06 entire-phase blanket PASS",
+      "Main merge",
+      "Ruleset cutover",
+      "Product acceptance",
+      "Release readiness",
+      "Production verification"
+    ]
+  },
+  "preservation": "700 actual failure and 946 cancelled/failed fallback attempt remain historical evidence. The newer terminal pass does not rewrite their outcomes.",
+  "mutations": {
+    "candidate_source": 0,
+    "remote": 0,
+    "workflow_dispatch_or_rerun": 0,
+    "production": 0
+  }
+}

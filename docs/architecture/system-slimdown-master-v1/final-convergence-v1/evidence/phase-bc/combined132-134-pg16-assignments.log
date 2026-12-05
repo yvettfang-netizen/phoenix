@@ -1,0 +1,44 @@
+SOURCE SHA256 b8078ebbc4b12f03108ff1be7f91157737fc25a1cd165ec819ef3e6a06739eb9 (Gate C unnumbered candidate)
+PASS Gate C does not enter formal migration ledger
+PASS Gate C preserves formal migration checksums
+PASS Gate C creates one bounded academy schema
+PASS Gate C tables use FORCE RLS
+PASS direct app SELECT of raw attempt denied
+PASS direct app UPDATE of append-only suggestion denied
+PASS teacher creates canonical exercise version
+PASS teacher review event is recorded before publish
+PASS teacher publishes reviewed version to enrolled student
+PASS publish request is idempotent
+PASS second assignment for same canonical enrollment/version is denied
+PASS student publish denial returns neutral fields only
+PASS student assignment list returns scalar-only public prompt allow-list
+PASS student assignment read hides expected answer and rubric
+PASS parallel exercise identity/version collision is denied
+PASS exercise identity remains single canonical row
+PASS student-only submission accepted for enrolled student
+PASS same student submission request replays idempotently
+PASS same request with changed raw answer is rejected
+PASS student submission with wrong exercise version is rejected
+PASS unauthorised family member cannot read unpublished/nonexistent review
+PASS unauthorised family member cannot list published ASKWISE summaries
+PASS assigned teacher may read raw answer and reviewed rubric through scoped API
+PASS teacher official review is appended
+PASS official review request is idempotent
+PASS teacher publishes official review
+PASS official review publication is idempotent
+PASS authorised guardian reads published-only official review
+PASS guardian response shape excludes raw answer
+PASS authorised guardian lists latest published summary with opaque student ref
+PASS student self may read own published official review
+PASS student context cannot invoke family summary list
+PASS internal ASKWISE suggestion is appended separately
+PASS suggestion request is idempotent
+PASS suggestion request cannot mutate existing suggestion
+PASS trusted teacher UI can append a separate teacher suggestion
+PASS assigned teacher reads internal and teacher suggestions through STAFF API
+PASS student context cannot read teacher/internal suggestions
+PASS raw attempt is append-only even for direct owner mutation
+PASS attempt allow/deny decisions are audited
+PASS published review allow/deny decisions are audited
+PASS suggestion allow/deny decisions are audited
+AUDIT ASKWISE_ASSIGNMENT:ALLOW:7; ASKWISE_ASSIGNMENT:DENY:2; ASKWISE_ATTEMPT:ALLOW:2; ASKWISE_ATTEMPT:DENY:2; ASKWISE_EXERCISE_VERSION:ALLOW:2; ASKWISE_EXERCISE_VERSION:DENY:2; ASKWISE_FAMILY_SUMMARY:ALLOW:1; ASKWISE_FAMILY_SUMMARY:DENY:2; ASKWISE_OFFICIAL_REVIEW:ALLOW:2; ASKWISE_PUBLISHED_REVIEW:ALLOW:2; ASKWISE_PUBLISHED_REVIEW:DENY:1; ASKWISE_RAW_ATTEMPT:ALLOW:1; ASKWISE_REVIEW_PUBLICATION:ALLOW:2; ASKWISE_SUGGESTION:ALLOW:4; ASKWISE_SUGGESTION:DENY:2

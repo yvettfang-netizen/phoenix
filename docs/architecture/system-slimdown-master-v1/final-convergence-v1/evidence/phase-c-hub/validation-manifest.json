@@ -1,0 +1,128 @@
+{
+  "createdAtUtc": "2026-12-02T19:23:59.603805+00:00",
+  "testedHead": "53aefbd2b92ec719560026b787d66e5d077a1a87",
+  "testedTree": "5eec8f6c7c11cdd24374077493c6e7e5bcdc626e",
+  "base": "51eccfdf5d19c2d75204b97f280c3a50f921726e",
+  "previousAuditedHead": "7b309f4cf6fafd3d4415b06943360489c6d91f24",
+  "node": "v24.22.3",
+  "pg": {
+    "16": "16.16.0-beta.19",
+    "17": "17.12.0-beta.19"
+  },
+  "typecheck": "PASS",
+  "build": "PASS",
+  "unit": {
+    "passed": 4,
+    "failed": 0
+  },
+  "postgres": {
+    "16": "PASS",
+    "17": "PASS"
+  },
+  "isolation": "Random localhost-only disposable DB; synthetic records; formal 0001-0037 plus profile/material candidate; cleanup completed",
+  "formalMigrationDeltaAgainstMain": [],
+  "gitCompositionOnly": {
+    "heads": [
+      "53aefbd2b92ec719560026b787d66e5d077a1a87",
+      "12ea3b8df11023f4550f12c4bcfe1bfd3e16726c"
+    ],
+    "exitCode": 0,
+    "output": "d15ddfe397f3364126852ae1942ca8a88bad0d63",
+    "combinedRuntimeTested": false
+  },
+  "logFiles": [
+    {
+      "path": "typecheck-53aefbd2.log",
+      "sha256": "663b7aecff87ca38feda2ce12452baab10ef7cc3d593447c2e3599756ee30705",
+      "size": 227,
+      "exitCode": 0,
+      "head": "53aefbd2b92ec719560026b787d66e5d077a1a87"
+    },
+    {
+      "path": "build-53aefbd2.log",
+      "sha256": "c0be45a8d26ee0d79b890d7108ba277f746652eb2ab0c4c8594fb0276d2a649f",
+      "size": 214,
+      "exitCode": 0,
+      "head": "53aefbd2b92ec719560026b787d66e5d077a1a87"
+    },
+    {
+      "path": "unit-53aefbd2.log",
+      "sha256": "23e963ba8d855aa5a9e70480d81176516e1530d456e908891e149208342f925c",
+      "size": 759,
+      "exitCode": 0,
+      "head": "53aefbd2b92ec719560026b787d66e5d077a1a87"
+    },
+    {
+      "path": "pg16-53aefbd2.log",
+      "sha256": "d7579a308b63bfe78cde9907fdf86bafa53b767888be084b36ce70914ed60f70",
+      "size": 601,
+      "exitCode": 0,
+      "head": "53aefbd2b92ec719560026b787d66e5d077a1a87"
+    },
+    {
+      "path": "pg17-53aefbd2.log",
+      "sha256": "a260cbc9224754101ffe3e8f27a78ebd2f5fbb4b203dd3ea5ce6c669cacfdac1",
+      "size": 601,
+      "exitCode": 0,
+      "head": "53aefbd2b92ec719560026b787d66e5d077a1a87"
+    }
+  ],
+  "sourceDelta": [
+    {
+      "path": ".github/workflows/student-application-hub.yml",
+      "blob": "515f5ee3d1c6d8272882d8cb4babe758852282d0"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/http/app.ts",
+      "blob": "ca4056644b53788e15878c852205f198a0658176"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/services/service-workbench.ts",
+      "blob": "93be49304ece61ce494f8adb77cce88e6704cefa"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/material-http.ts",
+      "blob": "958a77c51e84c3273d06184d64542643aecddcc9"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/material-store.ts",
+      "blob": "b58fdee3a0a136d6ca050f9499e1164370c25e9c"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/profile-http.ts",
+      "blob": "ef8aad7015e87718f392c5ba533bbab1cb72cb75"
+    },
+    {
+      "path": "Phoenix Compass/education compass/server/src/student-application-hub/profile-store.ts",
+      "blob": "36139da01930def83001467a28af1aee6b239f7b"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/.gitattributes",
+      "blob": "cc2d335b83020c594d56d8abc728b84cb5f966b2"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/materials.sql",
+      "blob": "4e8fa9a4eb236a6496a4ec6fc8b8db8fa62914d5"
+    },
+    {
+      "path": "database/canonical/forward-candidates/student-application-hub/profile.sql",
+      "blob": "70d421619b7e696e54a0a71f1ea8a710023d6a29"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/material-http-cases.mjs",
+      "blob": "4652932f020c0714d376f04603f676a297d3a835"
+    },
+    {
+      "path": "database/canonical/verification/student-hub/profile-http.mjs",
+      "blob": "b27563dbe53b7b847bb104d6de3a9f898c6f669a"
+    },
+    {
+      "path": "docs/architecture/student-application-hub-v1/ACCEPTANCE.md",
+      "blob": "9c24820739b01ea3ee5e10dd3e68e30a7ef51829"
+    }
+  ],
+  "localSourceMutations": false,
+  "productionWrites": false,
+  "remoteWritesByThisAgent": false,
+  "realStudentDataUsed": false
+}
