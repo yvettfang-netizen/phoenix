@@ -204,7 +204,11 @@ async function assertConsultation(route) {
   assert.match(await page.getByTestId("education-preparation-status").innerText(), /(?:尚未发送咨询|No enquiry has been sent)/i, `${route}: initial preparation status is missing`);
 
   const requests = [];
-  const record = request => requests.push({ url: request.url(), method: request.method() });
+  const record = request => {
+    const url = new URL(request.url());
+    if (url.searchParams.has("_rsc") || request.headers()["next-router-prefetch"] === "1" || request.headers().purpose === "prefetch") return;
+    requests.push({ url: request.url(), method: request.method() });
+  };
   page.on("request", record);
   try {
     for (const value of ["planning", "hong-kong", "global", "academic", "academy"]) {
